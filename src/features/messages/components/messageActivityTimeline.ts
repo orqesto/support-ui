@@ -193,15 +193,26 @@ export function autoReplySentLabel(details: Record<string, unknown> | null): str
   // Where it went out, when the record says (backend 2026-11-23): a mailbox's fixed receipt
   // confirmation, the Telegram bot, the website chat.
   const path = details?.['replyPath'];
+  // One automatic email per incoming email (backend 2026-11-28): a keyword rule's reply that went
+  // out replaces the receipt confirmation; a confirmation that waited for a rule says so. Entries
+  // without these fields read as before.
   if (path === 'acknowledgment' || details?.['source'] === 'acknowledgment')
-    return 'Receipt confirmation sent automatically';
+    return `Receipt confirmation sent automatically${
+      details?.['deferredForKeywordRule'] === true
+        ? ' — sent after waiting for a keyword rule’s reply'
+        : ''
+    }`;
   if (path === 'telegram') return 'The Telegram bot answered';
   if (path === 'widget') return 'The website chat answered on its own';
   if (typeof ruleName === 'string' && ruleName) {
     const matched = typeof keyword === 'string' && keyword ? ` (keyword "${keyword}")` : '';
     const withKb =
       typeof details?.['knowledgeSource'] === 'string' ? ' with a knowledge base answer' : '';
-    return `Auto-reply sent by rule "${ruleName}"${matched}${withKb}${resolved}`;
+    const replaced =
+      details?.['replacedAcknowledgment'] === true
+        ? ' — sent instead of the receipt confirmation'
+        : '';
+    return `Auto-reply sent by rule "${ruleName}"${matched}${withKb}${replaced}${resolved}`;
   }
   // The AI's "need more information" question (the status is left as it was).
   if (details?.['source'] === 'missing_info')
