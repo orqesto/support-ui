@@ -245,6 +245,45 @@ describe('the Activity line (also the Audit Logs row) never prints a code', () =
       'AI auto-reply sent'
     );
   });
+
+  it('one automatic email per incoming email: a rule reply that replaced the confirmation, a confirmation that waited', () => {
+    expect(
+      autoReplySentLabel({
+        ruleName: 'Returns',
+        keyword: 'refund',
+        toStatus: 'open',
+        replacedAcknowledgment: true,
+        acknowledgment: 'replaced_by_keyword_rule',
+      })
+    ).toBe(
+      'Auto-reply sent by rule "Returns" (keyword "refund") — sent instead of the receipt confirmation'
+    );
+    expect(
+      autoReplySentLabel({
+        ruleName: 'Returns',
+        toStatus: 'resolved',
+        replacedAcknowledgment: true,
+      })
+    ).toBe(
+      'Auto-reply sent by rule "Returns" — sent instead of the receipt confirmation — resolved'
+    );
+    expect(
+      autoReplySentLabel({
+        replyPath: 'acknowledgment',
+        source: 'acknowledgment',
+        deferredForKeywordRule: true,
+      })
+    ).toBe(
+      'Receipt confirmation sent automatically — sent after waiting for a keyword rule’s reply'
+    );
+    // CONTROL (version skew): entries without the fields read exactly as before.
+    expect(autoReplySentLabel({ ruleName: 'Returns', keyword: 'refund', toStatus: 'open' })).toBe(
+      'Auto-reply sent by rule "Returns" (keyword "refund")'
+    );
+    expect(autoReplySentLabel({ replyPath: 'acknowledgment', source: 'acknowledgment' })).toBe(
+      'Receipt confirmation sent automatically'
+    );
+  });
 });
 
 describe('the review flags the fixed rules set have labels', () => {
