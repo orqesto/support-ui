@@ -1,5 +1,11 @@
 import DOMPurify from 'dompurify';
 import { liftLinks } from '@/lib/liftLinks';
+import {
+  isKeywordRuleDraft,
+  isPlainRuleDraft,
+  ruleKnowledgeOf,
+  type RuleKnowledge,
+} from '../keywordRuleDraft';
 
 export function renderMarkdown(raw: string): string {
   /*
@@ -124,6 +130,8 @@ export type GhostInsertSource =
   | 'lead_qualification'
   | 'documentation'
   | 'knowledge_base'
+  // A plain keyword rule's kept reply: the team's own text, not a past reply ('message').
+  | 'keyword_rule'
   | 'message';
 
 /**
@@ -154,6 +162,8 @@ export type GhostOption = {
    * the team's own, so the caption names the rule and never says "AI".
    */
   ruleName?: string;
+  /** A "Template + KB" rule's reply: what its knowledge answer came from ("KB 90%"). */
+  ruleKnowledge?: RuleKnowledge;
   /**
    * The source an insert reports (usage statistics) — from the stored source, never read off the
    * label. Absent on options built elsewhere: then the type's default.
@@ -251,14 +261,12 @@ export type SuggestedAnswerMeta = {
   heldPhrase?: string;
   /** Held for low confidence and also on this restricted topic (2026-11-25). */
   heldRestrictedTopic?: string;
+  /** The knowledge-base entry the answer came from (a rule's knowledge answer, an AI reply). */
+  referencedKBId?: number;
 };
 
-/**
- * A keyword rule's own reply, kept as the draft (`source: 'keyword_rule'`): the team's text, not a
- * model's. A rule that adds a knowledge base answer stores that answer's source instead.
- */
-export const isKeywordRuleDraft = (sa: { source?: unknown } | undefined | null): boolean =>
-  sa?.source === 'keyword_rule';
+/** A keyword rule's reply kept as the draft, plain or with a knowledge answer (keywordRuleDraft.ts). */
+export { isKeywordRuleDraft, isPlainRuleDraft };
 
 export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): GhostOption | null {
   if (!sa?.answer) return null;
@@ -280,11 +288,20 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
   const autoStatus = autoStatusOf(sa);
   if (isKeywordRuleDraft(sa)) {
     const name = typeof sa.keywordRule?.name === 'string' ? sa.keywordRule.name.trim() : '';
+    const ruleKnowledge = ruleKnowledgeOf(sa);
     return {
       answer: sa.answer,
       label: 'RULE',
       type: 'similar',
       ruleName: name,
+      // Usage statistics: the knowledge a rule's reply was written from, or the rule itself.
+      ...(ruleKnowledge ? { ruleKnowledge } : {}),
+      insertSource:
+        ruleKnowledge === 'DOCS'
+          ? 'documentation'
+          : ruleKnowledge === 'KB'
+            ? 'knowledge_base'
+            : 'keyword_rule',
       ...(confidence !== undefined ? { confidence } : {}),
       ...(autoStatus ? { autoStatus } : {}),
     };
@@ -309,7 +326,10 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
  * keyword rule's kept reply reads `Keyword rule "Returns"`: nobody's model wrote it.
  */
 export const ghostCaption = (
-  option: Pick<GhostOption, 'confidence' | 'sourceTitle' | 'ruleName' | 'autoStatus'>
+  option: Pick<
+    GhostOption,
+    'confidence' | 'sourceTitle' | 'ruleName' | 'ruleKnowledge' | 'autoStatus'
+  >
 ): string =>
   [
     option.ruleName !== undefined
@@ -319,7 +339,13 @@ export const ghostCaption = (
       : option.autoStatus?.question
         ? 'AI question for missing details'
         : 'AI suggestion',
-    option.confidence !== undefined ? `${Math.round(option.confidence * 100)}%` : null,
+    // A rule's knowledge answer says what the percentage is of: "KB 90%".
+    [
+      option.ruleKnowledge ?? null,
+      option.confidence !== undefined ? `${Math.round(option.confidence * 100)}%` : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || null,
     option.sourceTitle ?? null,
   ]
     .filter((part): part is string => part !== null)

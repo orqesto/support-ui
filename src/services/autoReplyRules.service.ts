@@ -38,6 +38,12 @@ export type AutoReplyRule = {
    * older backend) → false.
    */
   holdingReply: boolean;
+  /**
+   * What the rule covers, in one sentence (BE 2026-11-30): with it the rule also answers emails
+   * that mean this, with none of its keywords. null = keywords only. ⛔ ABSENT (undefined) = the
+   * backend does not send the field (an older one): the form then shows no description field.
+   */
+  description?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -56,6 +62,8 @@ export type AutoReplyRuleInput = {
   afterReply?: AfterReply;
   /** Omitted on create → false; omitted on update → unchanged. */
   holdingReply?: boolean;
+  /** Omitted on create → none; omitted on update → unchanged; null clears it. */
+  description?: string | null;
 };
 
 /** The backend's default knowledge base match (autoReplyRulesService KB_MATCH_DEFAULT). */
@@ -84,6 +92,12 @@ const normalizeRule = (raw: Partial<AutoReplyRule> | null | undefined): AutoRepl
       : [],
     afterReply: raw.afterReply === 'pending' ? 'pending' : 'resolve',
     holdingReply: raw.holdingReply === true,
+    ...('description' in raw
+      ? {
+          description:
+            typeof raw.description === 'string' && raw.description.trim() ? raw.description : null,
+        }
+      : {}),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   };

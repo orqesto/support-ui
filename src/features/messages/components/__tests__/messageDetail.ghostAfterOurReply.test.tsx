@@ -91,7 +91,9 @@ vi.mock('../MessagePanelTabs', () => ({
     <div data-testid="panel-tabs" data-variant={variant ?? 'rail'} />
   ),
 }));
-vi.mock('../ThreadMessageItem', () => ({ ThreadMessageItem: () => null }));
+vi.mock('../ThreadMessageItem', () => ({
+  ThreadMessageItem: () => <div data-testid="thread-item" />,
+}));
 vi.mock('../MessageGhostBubble', () => ({
   MessageGhostBubble: ({
     ghostOption,
@@ -155,8 +157,16 @@ const renderWithThread = (rows: unknown[], shown: Message = message) => {
   );
 };
 
-const answeredFlag = async (expected: 'true' | 'false') =>
-  waitFor(() => expect(screen.getByTestId('ghost')).toHaveAttribute('data-answered', expected));
+/**
+ * ⛔ The flag is 'false' BEFORE the thread's events are read, so a check for 'false' alone passes
+ * on any rule. The events must be on screen first (the thread's own rows), then the flag is read.
+ */
+const answeredFlag = async (expected: 'true' | 'false') => {
+  await waitFor(() => expect(screen.getAllByTestId('thread-item').length).toBeGreaterThan(0));
+  await waitFor(() =>
+    expect(screen.getByTestId('ghost')).toHaveAttribute('data-answered', expected)
+  );
+};
 
 beforeEach(() => {
   aiDrafts.off = false;
@@ -194,6 +204,116 @@ describe('MessageDetail — no AI suggestion after our reply', () => {
       event(1, 'inbound', '2026-10-01T10:00:00Z'),
       event(2, 'agent_reply', '2026-10-01T11:00:00Z'),
       event(3, 'inbound', '2026-10-01T12:00:00Z'),
+    ]);
+    await answeredFlag('false');
+  });
+});
+
+/**
+ * The mailbox's automatic receipt confirmation ("we got your message") is ours and it is the last
+ * message of every fresh thread on a mailbox that confirms receipt — but it answers nothing. It
+ * must not hide the suggestion (a keyword rule's kept reply in check-only mode, or the AI's draft).
+ */
+describe('MessageDetail — a receipt confirmation is not an answer', () => {
+  // As the backend writes it (acknowledgment reply service): a bot_reply with both marks.
+  const receipt = (id: number, at: string) => ({
+    ...event(id, 'bot_reply', at),
+    authorEmail: 'bot',
+    metadata: { acknowledgmentReply: true, source: 'acknowledgment', sourceId: 1 },
+  });
+  const ruleDraft = {
+    ...message,
+    metadata: {
+      suggestedAnswer: {
+        answer: STORED,
+        source: 'keyword_rule',
+        keywordRule: { id: 4, name: 'Returns' },
+        wouldSend: true,
+      },
+    },
+  } as unknown as Message;
+  const shows = async () => {
+    await waitFor(() => expect(svc.message.getThreadMessages).toHaveBeenCalled());
+    await answeredFlag('false');
+    expect(screen.getByTestId('ghost').textContent).toBe(STORED);
+  };
+
+  it('the receipt confirmation is the last message: the suggestion shows', async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      receipt(2, '2026-10-01T10:00:05Z'),
+    ]);
+    await shows();
+  });
+
+  it("the same for a keyword rule's kept reply (check-only mode)", async () => {
+    renderWithThread(
+      [event(1, 'inbound', '2026-10-01T10:00:00Z'), receipt(2, '2026-10-01T10:00:05Z')],
+      ruleDraft
+    );
+    await shows();
+  });
+
+  it('a receipt confirmation and then an internal note: the suggestion shows', async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      receipt(2, '2026-10-01T10:00:05Z'),
+      event(3, 'note', '2026-10-01T10:05:00Z'),
+    ]);
+    await shows();
+  });
+
+  it('an older backend that stamps only `source: acknowledgment`: the suggestion shows', async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      { ...receipt(2, '2026-10-01T10:00:05Z'), metadata: { source: 'acknowledgment' } },
+    ]);
+    await shows();
+  });
+
+  it('CONTROL: an agent replied after the receipt confirmation: answered', async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      receipt(2, '2026-10-01T10:00:05Z'),
+      event(3, 'agent_reply', '2026-10-01T11:00:00Z'),
+    ]);
+    await answeredFlag('true');
+  });
+
+  it('CONTROL: an automatic reply that was SENT is the last message: answered', async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      receipt(2, '2026-10-01T10:00:05Z'),
+      {
+        ...event(3, 'bot_reply', '2026-10-01T10:01:00Z'),
+        authorEmail: 'bot',
+        metadata: { isAutoReply: true, repliedByAI: true, source: 'documentation' },
+      },
+    ]);
+    await answeredFlag('true');
+  });
+
+  it("CONTROL: a keyword rule's reply that was SENT is the last message: answered", async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      {
+        ...event(2, 'bot_reply', '2026-10-01T10:01:00Z'),
+        authorEmail: 'bot',
+        metadata: {
+          isAutoReply: true,
+          source: 'keyword_rule',
+          keywordRule: { id: 4, name: 'Returns' },
+        },
+      },
+    ]);
+    await answeredFlag('true');
+  });
+
+  it('CONTROL: a customer message that carries the mark is still the customer', async () => {
+    renderWithThread([
+      event(1, 'inbound', '2026-10-01T10:00:00Z'),
+      event(2, 'agent_reply', '2026-10-01T11:00:00Z'),
+      { ...event(3, 'inbound', '2026-10-01T12:00:00Z'), metadata: { source: 'acknowledgment' } },
     ]);
     await answeredFlag('false');
   });

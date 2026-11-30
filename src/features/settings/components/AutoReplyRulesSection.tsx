@@ -35,10 +35,10 @@ import {
   FIRST_NAME_PLACEHOLDER,
   hasErrors,
   hasNamePlaceholder,
-  HOLDING_REPLY_HELP_OFF,
-  HOLDING_REPLY_HELP_ON,
-  HOLDING_REPLY_LABEL,
   holdingReplyPayload,
+  descriptionPayload,
+  descriptionSupported,
+  ruleSavedAlert,
   insertKbPlaceholder,
   insertNamePlaceholder,
   KB_ANSWER_PLACEHOLDER,
@@ -50,6 +50,7 @@ import {
   type RuleDraft,
   type RuleDraftErrors,
 } from './autoReplyRuleForm';
+import { AutoReplyRuleDescriptionField, HoldingReplyField } from './AutoReplyRuleDescriptionField';
 import { RuleRepliesPausedNotice } from './ruleCheckHeld';
 
 type Props = {
@@ -70,17 +71,22 @@ type Editing = {
   savedAfterReply?: AfterReply;
   /** The rule's stored "Holding reply": an update sends the field only when it changed. */
   savedHoldingReply?: boolean;
+  /** The rule's stored description: an update sends the field only when it changed. */
+  savedDescription?: string | null;
 };
 
 const RuleForm = ({
   editing,
   saving,
+  showDescription,
   onChange,
   onSave,
   onCancel,
 }: {
   editing: Editing;
   saving: boolean;
+  /** The backend stores descriptions (descriptionSupported): else no field is shown. */
+  showDescription: boolean;
   onChange: (draft: RuleDraft) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -280,23 +286,20 @@ const RuleForm = ({
           }
         />
       </div>
-      <div className="space-y-1">
-        <Toggle
-          checked={draft.holdingReply}
+      <HoldingReplyField
+        checked={draft.holdingReply}
+        error={errors.holdingReply}
+        disabled={saving}
+        onChange={(next) => onChange({ ...draft, holdingReply: next })}
+      />
+      {showDescription && (
+        <AutoReplyRuleDescriptionField
+          value={draft.description}
+          error={errors.description}
           disabled={saving}
-          label={HOLDING_REPLY_LABEL}
-          ariaDescribedBy="auto-reply-rule-holding-help"
-          onChange={(next) => onChange({ ...draft, holdingReply: next })}
+          onChange={(next) => onChange({ ...draft, description: next })}
         />
-        <p id="auto-reply-rule-holding-help" className="text-xs text-muted-foreground">
-          {draft.holdingReply ? HOLDING_REPLY_HELP_ON : HOLDING_REPLY_HELP_OFF}
-        </p>
-        {errors.holdingReply && (
-          <p className="text-xs text-destructive" role="alert">
-            {errors.holdingReply}
-          </p>
-        )}
-      </div>
+      )}
       <div className="flex flex-wrap gap-2 justify-end">
         <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onCancel}>
           Cancel
@@ -343,6 +346,7 @@ export const AutoReplyRulesSection = ({
   // Nothing is claimed on an unknown (loading, a failed request, a backend that could not tell).
   const { ai: ruleCheckAi, heldReason } = useRuleCheckAi();
   const { hasPermission } = usePermissions();
+  const showDescription = descriptionSupported(rules);
   const rulesCouldSend = autoReplyEnabled && rules.some((rule) => rule.enabled);
   const noAiForRules = rulesCouldSend && (ruleCheckAi === 'none' || ruleCheckAi === 'unusable');
   // The AI is usable, but the workspace's AI is paused (a standing state the backend names): the
@@ -384,10 +388,12 @@ export const AutoReplyRulesSection = ({
         kbMatchPercent: String(Math.round(rule.kbMinSimilarity * 100)),
         afterReply: rule.afterReply,
         holdingReply: rule.holdingReply,
+        description: rule.description ?? '',
       },
       errors: {},
       savedAfterReply: rule.afterReply,
       savedHoldingReply: rule.holdingReply,
+      savedDescription: rule.description ?? null,
     });
 
   const save = useCallback(async () => {
@@ -415,23 +421,26 @@ export const AutoReplyRulesSection = ({
         editing.draft.holdingReply,
         editing.ruleId === null ? undefined : editing.savedHoldingReply
       ),
+      // Never from a hidden field (an older backend): the draft then holds nothing typed.
+      ...(showDescription &&
+        descriptionPayload(
+          editing.draft.description,
+          editing.ruleId === null ? undefined : editing.savedDescription
+        )),
     };
     setSaving(true);
     try {
+      let stored: AutoReplyRule;
       if (editing.ruleId === null) {
-        const created = await autoReplyRulesService.create(payload);
-        setRules((prev) => [...prev, created]);
+        stored = await autoReplyRulesService.create(payload);
+        setRules((prev) => [...prev, stored]);
       } else {
-        const updated = await autoReplyRulesService.update(editing.ruleId, payload);
-        setRules((prev) => prev.map((rule) => (rule.id === updated.id ? updated : rule)));
+        stored = await autoReplyRulesService.update(editing.ruleId, payload);
+        setRules((prev) => prev.map((rule) => (rule.id === stored.id ? stored : rule)));
       }
       setEditing(null);
-      onShowAlert({
-        open: true,
-        title: 'Saved',
-        description: 'Keyword rule saved',
-        variant: 'success',
-      });
+      // A description an older backend dropped is said, never passed off as saved.
+      onShowAlert({ open: true, title: 'Saved', ...ruleSavedAlert(payload, stored) });
     } catch (err) {
       const fieldErrors = errorsFromFields(
         ruleErrorFields(err),
@@ -452,7 +461,7 @@ export const AutoReplyRulesSection = ({
     } finally {
       setSaving(false);
     }
-  }, [editing, onShowAlert]);
+  }, [editing, onShowAlert, showDescription]);
 
   const toggle = async (rule: AutoReplyRule, enabled: boolean) => {
     setBusyRuleId(rule.id);
@@ -550,6 +559,7 @@ export const AutoReplyRulesSection = ({
           <RuleForm
             editing={editing}
             saving={saving}
+            showDescription={showDescription}
             onChange={(draft) => setEditing({ ...editing, draft, errors: {} })}
             onSave={() => void save()}
             onCancel={() => setEditing(null)}
@@ -572,6 +582,7 @@ export const AutoReplyRulesSection = ({
                   <RuleForm
                     editing={editing}
                     saving={saving}
+                    showDescription={showDescription}
                     onChange={(draft) => setEditing({ ...editing, draft, errors: {} })}
                     onSave={() => void save()}
                     onCancel={() => setEditing(null)}

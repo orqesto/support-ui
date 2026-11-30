@@ -67,6 +67,7 @@ const Settings = ({ settings }: { settings: NonNullable<PlatformSettings['aiTeam
           {spec.help} Default {spec.defaultValue}; allowed {spec.min} to {spec.max}.
         </p>
       </div>
+      {Object.keys(changed).length > 0 && <p className="text-xs text-warning">Not saved yet</p>}
       <Button
         disabled={save.isPending || Boolean(error) || Object.keys(changed).length === 0}
         onClick={() =>

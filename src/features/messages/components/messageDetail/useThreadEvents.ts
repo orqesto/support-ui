@@ -15,6 +15,7 @@ import {
   withDeliveryUpdates,
 } from '../threadNewEvents';
 import { threadTimeOf } from '../threadDays';
+import { isReceiptConfirmation } from '../autoSentMark';
 import { useHoldReasonClearedRefresh } from '../../hooks/useHoldReasonClearedRefresh';
 import { THREAD_PAGE } from './detailConstants';
 import { useSendingRecheck } from './useSendingRecheck';
@@ -255,8 +256,13 @@ export function useThreadEvents(
   // The last message (notes aside) is ours — an agent's reply or the auto-reply. The stored AI
   // draft answered the customer's email, which is answered now: the thread shows no suggestion
   // until the customer writes again (a new email gets a new draft from the backend).
+  // ⛔ The mailbox's receipt confirmation ("we got your message") is NOT an answer and is passed
+  // over like a note: it follows every first email on a mailbox that confirms receipt, so counting
+  // it hid every suggestion there — a keyword rule's kept reply and the AI's draft alike.
   const lastWordOurs = useMemo(() => {
-    const last = [...sortedThread].reverse().find((event) => event.type !== 'note');
+    const last = [...sortedThread]
+      .reverse()
+      .find((event) => event.type !== 'note' && !isReceiptConfirmation(event));
     return last ? isOutgoingEvent(last) : false;
   }, [sortedThread]);
   // Where the thread's events stand for THIS conversation — one rule for the draft and the marker.
