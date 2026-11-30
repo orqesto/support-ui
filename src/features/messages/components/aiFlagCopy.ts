@@ -1,4 +1,5 @@
 import type { ContradictionCheckMetadata } from '@/types/ai';
+import { isKeywordRuleDraft, ruleKnowledgeOf } from './keywordRuleDraft';
 
 /**
  * Plain words for the AI flags the backend now explains (old-AI-features audit, 2026-10-21).
@@ -116,9 +117,9 @@ export const suggestionSublabel = (
     .join(' · ') || undefined;
 
 /**
- * The same, from the stored draft itself. A keyword rule's kept reply (`source: 'keyword_rule'`)
- * names its rule first — `Keyword rule "Returns"` — as the thread's ghost does: the team's own
- * text, never called the AI's.
+ * The same, from the stored draft itself. A keyword rule's kept reply (keywordRuleDraft.ts) names
+ * its rule first — `Keyword rule "Returns"` — as the thread's ghost does: never called the AI's.
+ * A "Template + KB" rule's reply says what its percentage is of: `… · KB 90% · …`.
  */
 export const suggestionSublabelOf = (draft: {
   confidence?: unknown;
@@ -128,11 +129,15 @@ export const suggestionSublabelOf = (draft: {
   keywordRule?: unknown;
 }): string | undefined => {
   const rest = suggestionSublabel(draft.confidence, draft.notSent, draft.wouldSend);
-  if (draft.source !== 'keyword_rule') return rest;
+  if (!isKeywordRuleDraft(draft)) return rest;
   const rule = draft.keywordRule as { name?: unknown } | null | undefined;
   const name = typeof rule?.name === 'string' ? rule.name.trim() : '';
   const named = name ? `Keyword rule "${name}"` : 'Keyword rule';
-  return rest ? `${named} · ${rest}` : named;
+  const knowledge = ruleKnowledgeOf(draft);
+  // `rest` opens with the percentage when there is one: "KB 90% · …", else "KB · …".
+  const hasPercent = typeof draft.confidence === 'number' && !!draft.confidence;
+  const tail = knowledge ? [knowledge, rest].filter(Boolean).join(hasPercent ? ' ' : ' · ') : rest;
+  return tail ? `${named} · ${tail}` : named;
 };
 
 export const NEEDS_REVIEW_LABEL = 'Needs review';

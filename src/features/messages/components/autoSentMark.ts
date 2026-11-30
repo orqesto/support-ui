@@ -6,6 +6,15 @@ export type AutoSentMark = { label: string; title: string };
 const TITLE = 'Nobody on the team wrote or sent this reply: it went out on its own.';
 
 /**
+ * The mailbox's automatic receipt confirmation ("we got your message"): the backend writes it as a
+ * `bot_reply` with `metadata.acknowledgmentReply` (and `source: 'acknowledgment'`). It answers
+ * nothing — the customer's email is still waiting for a reply.
+ */
+export const isReceiptConfirmation = (msg: Pick<MessageEvent, 'type' | 'metadata'>): boolean =>
+  msg.type !== 'inbound' &&
+  (msg.metadata?.acknowledgmentReply === true || msg.metadata?.source === 'acknowledgment');
+
+/**
  * The mark on a reply that went out with no person behind it, read from the event itself:
  * - the receipt confirmation ("we got your message"): `metadata.acknowledgmentReply` (it carries
  *   no `isAutoReply`);
@@ -22,7 +31,7 @@ export const autoSentMark = (msg: Pick<MessageEvent, 'type' | 'metadata'>): Auto
   const rule = meta.keywordRule as { name?: unknown } | null | undefined;
   const ruleName = typeof rule?.name === 'string' && rule.name ? rule.name : null;
   const byRule = ruleName !== null || meta.source === 'keyword_rule';
-  const receipt = meta.acknowledgmentReply === true || meta.source === 'acknowledgment';
+  const receipt = isReceiptConfirmation(msg);
   // A rule's and a receipt confirmation's fixed text is the team's own; a bot's is just fixed.
   const allowed = allowedByWords(meta.allowedBy, byRule || receipt);
   const why = allowed ? ` Allowed because ${allowed}.` : '';

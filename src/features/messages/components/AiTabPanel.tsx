@@ -12,6 +12,7 @@ import type {
 import { getSpamCheck, humanizeSignalFlag, spamClassLabel } from '@/lib/messageHelpers';
 import { SIMILAR_RESULTS_LIMIT, SIMILAR_RESULTS_MIN_SIMILARITY } from '@/lib/constants';
 import { messageService } from '@/services/message.service';
+import { PILL, PILL_ACTIVE, PILL_BASE, PillText } from './suggestionSourcePill';
 import { AnswerPreview } from './AnswerPreview';
 import { SimilarMessagesDialog } from '@/features/messages/components/SimilarMessagesDialog';
 import { Spinner } from '@/components/ui/Spinner';
@@ -26,12 +27,13 @@ import {
   insertSourceOf,
   priorityLabel,
   toGhostOption,
-  isKeywordRuleDraft,
+  isPlainRuleDraft,
   type GhostInsertSource,
   type SuggestedAnswerMeta,
 } from './messageDetailConstants';
 import { AnalysisDegradedHint, analysisInfoValue } from './AnalysisDegradedHint';
 import { suggestionSublabelOf } from './aiFlagCopy';
+import { writtenFromKbEntry } from './keywordRuleDraft';
 import { useIsWorkspaceAdmin } from '@/hooks/useIsWorkspaceAdmin';
 import { isNoEmailVisitor, senderLabel } from '@/lib/visitorEmail';
 
@@ -81,6 +83,8 @@ type SuggestedAnswer = {
   /** The uploaded document the DOCS answer came from (`documentation.id`); absent on older data. */
   sourceDocumentId?: number;
   documentationId?: number;
+  /** The knowledge-base ENTRY the answer came from (a rule's knowledge answer, an AI reply). */
+  referencedKBId?: number;
   kbSources?: KBSourceRef[];
 };
 
@@ -174,34 +178,6 @@ const SUM_CARD = 'rounded-[9px] border border-border bg-card px-3 py-2.5';
 /** v4's small ghost label, in sentence case rather than the shouting uppercase LABEL. */
 const GHOST_LABEL = 'text-[11px] font-medium text-faint-foreground';
 
-/** v4 `.k-pill`: a 6px-radius source chip, the label in the display face and the rest plain. */
-const PILL =
-  'inline-flex items-center gap-1 h-auto rounded-[6px] border px-2 py-[3px] font-sans text-[11px] font-normal whitespace-nowrap transition-colors';
-
-const PILL_BASE: Record<ReplyOption['type'], string> = {
-  lead: 'text-ai border-ai-line bg-ai-muted hover:bg-ai-muted hover:text-ai',
-  documentation:
-    'text-primary border-primary-line bg-primary-muted hover:bg-primary-muted hover:text-primary',
-  similar:
-    'text-warning border-warning-line bg-warning-muted hover:bg-warning-muted hover:text-warning',
-};
-
-/** v4 `.k-pill.on`: the selected source gets a 1.5px border in its own colour. */
-const PILL_ACTIVE: Record<ReplyOption['type'], string> = {
-  lead: `${PILL_BASE.lead} border-[1.5px] border-current`,
-  documentation: `${PILL_BASE.documentation} border-[1.5px] border-current`,
-  similar: `${PILL_BASE.similar} border-[1.5px] border-current`,
-};
-
-/** "AI 87%", "PAST REPLY 82% → j@x.net": staging's label and sublabel, v4's two weights. */
-const PillText = ({ option }: { option: Pick<ReplyOption, 'label' | 'sublabel'> }) => (
-  <>
-    <b className="font-display text-[10px] font-semibold tracking-[0.08em]">{option.label}</b>
-    {/* The space is in the text, not only the gap: it is what a screen reader and a copy hear. */}
-    {option.sublabel && <span>{` ${option.sublabel}`}</span>}
-  </>
-);
-
 export function AiTabPanel({
   message,
   onGhostClick,
@@ -220,10 +196,11 @@ export function AiTabPanel({
     A reply a model wrote BEFORE drafts were switched off is still stored on the message, and the
     backend cannot refuse it — it is already here. So it is offered only once the setting is KNOWN
     to be on; with drafts off the agent gets the past replies and KB matches, which people wrote.
-    A keyword rule's kept reply is the team's own text, not a model's: offered either way.
+    A PLAIN keyword rule's kept reply is the team's own text, not a model's: offered either way.
+    A rule's knowledge answer is model-written: hidden with drafts off like any other.
   */
   const storedSuggestion = message.metadata?.suggestedAnswer as SuggestedAnswer | undefined;
-  const offerStored = isKeywordRuleDraft(storedSuggestion) || (aiDraftsKnown && !aiDraftsOff);
+  const offerStored = isPlainRuleDraft(storedSuggestion) || (aiDraftsKnown && !aiDraftsOff);
   const suggestedAnswer = offerStored && !hideStoredDraft ? storedSuggestion : undefined;
   const autoReply = message.metadata?.autoReply as AutoReply | undefined;
   const { aiConfigured } = useAiConfigured();
@@ -341,6 +318,19 @@ export function AiTabPanel({
   // Guard against undefined comparisons: only deduplicate when the suggestedAnswer
   // actually has a matching ID set — undefined !== undefined is false and would
   // incorrectly drop every documentation result when no pre-computed answer exists.
+  // The knowledge-base entry the SHOWN stored answer was written from (writtenFromKbEntry), found
+  // again as a match: that one match is dropped and the stored option takes its title and link.
+  // Never an answer combined from several entries — a different text under the first one's id.
+  const kbTwin =
+    suggestedAnswer?.answer && !autoReply?.sent && writtenFromKbEntry(suggestedAnswer)
+      ? fetchedSimilar.find(
+          (result) =>
+            result.source === 'documentation' &&
+            typeof result.documentationId === 'number' &&
+            result.documentationId === suggestedAnswer.referencedKBId &&
+            !(result.references && result.references.length > 1)
+        )
+      : undefined;
   const similarResults = fetchedSimilar.filter((result) => {
     if (
       suggestedAnswer?.similarMessageId !== null &&
@@ -354,7 +344,7 @@ export function AiTabPanel({
       result.documentationId === suggestedAnswer.documentationId
     )
       return false;
-    return true;
+    return result !== kbTwin;
   });
   // The SAME condition the options list renders the AI answer on (below): once an auto-reply
   // was sent it is not offered, so it must not be counted — the KB tab badge and the ghost
@@ -406,18 +396,18 @@ export function AiTabPanel({
         ? (suggestedAnswer.sourceDocumentId ??
           suggestedAnswer.referencedChunks?.[0] ??
           suggestedAnswer.documentationId)
-        : undefined,
+        : kbTwin?.documentationId,
       // With the document known, the first chunk the answer used says where in it to open.
       sourceHref: isDocs
         ? documentationHref(suggestedAnswer.sourceDocumentId, { chunkId: suggestedAnswer.referencedChunks?.[0] })
-        : undefined,
+        : kbEntryHref(kbTwin?.documentationId),
       messageId: suggestedAnswer.similarMessageId,
       content: matchingResult?.content,
       subject: matchingResult?.subject,
       sender: matchingResult?.sender,
       kbSources:
         isLead && suggestedAnswer.kbSources?.length ? suggestedAnswer.kbSources : undefined,
-      documentTitle: isLead ? leadKBDocSource?.title : undefined,
+      documentTitle: isLead ? leadKBDocSource?.title : kbTwin?.documentTitle,
     });
   }
 
@@ -497,9 +487,14 @@ export function AiTabPanel({
       {/* Suggested reply with source switcher */}
       {section !== 'analysis' && (listLoading || options.length > 0) && (
         // v4 `.k-sr`: header + "Use in reply", the source pills, the answer, the source line.
-        <div className="grid gap-[9px] rounded-[10px] border border-border bg-card px-3 py-[11px]">
-          <div className="flex items-center gap-2">
-            <span className={`flex-1 ${GHOST_LABEL}`}>Suggested reply</span>
+        // ⛔ The one column is `minmax(0,1fr)`: a grid's default track is as wide as its widest
+        // child's unbreakable content, which pushed the card (and the button) past the panel.
+        <div
+          data-testid="suggested-reply-card"
+          className="grid grid-cols-[minmax(0,1fr)] gap-[9px] min-w-0 rounded-[10px] border border-border bg-card px-3 py-[11px]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`flex-1 min-w-0 ${GHOST_LABEL}`}>Suggested reply</span>
             {!listLoading && activeOption && onGhostClick && (
               <Button
                 variant="primary"
@@ -511,7 +506,7 @@ export function AiTabPanel({
                     activeOption.attachments
                   )
                 }
-                className="h-7 px-[9px] rounded-[7px] font-sans text-[11.5px]"
+                className="flex-none h-7 px-[9px] rounded-[7px] font-sans text-[11.5px] whitespace-nowrap"
               >
                 Use in reply
               </Button>
@@ -536,7 +531,11 @@ export function AiTabPanel({
           {options.length > 1 && (
             // Toggle buttons in a named group (staging's plain buttons + aria-pressed): tab roles
             // promised arrow-key movement and a tabpanel that this row does not have.
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Suggestion source">
+            <div
+              className="flex flex-wrap gap-1.5 min-w-0"
+              role="group"
+              aria-label="Suggestion source"
+            >
               {options.map((opt) => {
                 const isActive = opt.id === (activeOption?.id ?? options[0]?.id);
                 return (
@@ -561,7 +560,7 @@ export function AiTabPanel({
           )}
 
           {options.length === 1 && activeOption && (
-            <div className="flex">
+            <div className="flex min-w-0">
               <span className={`${PILL} cursor-default ${PILL_BASE[activeOption.type]}`}>
                 <PillText option={activeOption} />
               </span>
@@ -631,7 +630,7 @@ export function AiTabPanel({
                     </Button>
                   </div>
                 )}
-              {activeOption.messageId &&
+              {activeOption.messageId !== undefined &&
                 activeOption.messageId > 0 &&
                 !activeOption.documentationId &&
                 !activeOption.kbSources && (

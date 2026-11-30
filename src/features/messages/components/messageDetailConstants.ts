@@ -40,6 +40,7 @@ export {
   suggestedAnswerToHtml,
   toGhostOption,
   isKeywordRuleDraft,
+  isPlainRuleDraft,
   insertSourceOf,
   ghostCaption,
   answerToEditorHtml,
