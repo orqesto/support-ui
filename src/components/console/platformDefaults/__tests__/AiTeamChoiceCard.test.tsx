@@ -36,7 +36,8 @@ const wrap = (node: ReactNode) =>
   );
 
 const SETTINGS = {
-  aiTeamChoiceEnabled: { value: true, source: 'default' as const },
+  // OFF by default (BE 2026-11-30): the state the backend sends until an admin turns it on.
+  aiTeamChoiceEnabled: { value: false, source: 'default' as const },
   aiTeamChoiceMinConfidence: { value: 0.7, source: 'default' as const },
 };
 const confidenceInput = (): HTMLInputElement =>
@@ -59,21 +60,22 @@ describe('AiTeamChoiceCard', () => {
   });
   it('shows the current switch and confidence; nothing to save until something changes', () => {
     wrap(<AiTeamChoiceCard settings={SETTINGS} />);
+    // OFF renders OFF (a fixture of ON let an `enabled ?? true` mutant pass).
     expect(screen.getByRole('switch', { name: 'AI picks the team' })).toHaveAttribute(
       'aria-checked',
-      'true'
+      'false'
     );
     expect(confidenceInput().value).toBe('0.7');
     expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('turning it off sends only the switch', async () => {
+  it('turning it on sends only the switch', async () => {
     wrap(<AiTeamChoiceCard settings={SETTINGS} />);
     fireEvent.click(screen.getByRole('switch', { name: 'AI picks the team' }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0].url).toMatch(/\/routing$/);
-    expect(patches[0].body).toEqual({ aiTeamChoiceEnabled: false });
+    expect(patches[0].body).toEqual({ aiTeamChoiceEnabled: true });
   });
 
   it('a new confidence in range sends only the confidence', async () => {
@@ -108,7 +110,7 @@ describe('AiTeamChoiceCard', () => {
     fireEvent.click(saveButton());
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0].body).toEqual({
-      aiTeamChoiceEnabled: false,
+      aiTeamChoiceEnabled: true,
       aiTeamChoiceMinConfidence: 0.72,
     });
   });
@@ -153,7 +155,7 @@ describe('normalizeAiTeamChoice', () => {
     expect(block.aiTeamChoice).toBeUndefined();
     expect(
       normalizeRoutingBlock({
-        aiTeamChoiceEnabled: { value: true, source: 'default' },
+        aiTeamChoiceEnabled: { value: false, source: 'default' },
         aiTeamChoiceMinConfidence: { value: 0.7, source: 'default' },
       }).aiTeamChoice
     ).toEqual(SETTINGS);

@@ -46,7 +46,13 @@ const EMAIL_AI = [
   'send_failed',
   'settings_changed',
 ];
-const KEYWORD_RULE = ['would_send', 'sender_reply_limit', 'kb_hold_phrase'];
+const KEYWORD_RULE = [
+  'would_send',
+  'sender_reply_limit',
+  'kb_hold_phrase',
+  'acknowledgment_already_sent',
+  'acknowledgment_in_flight',
+];
 const MISSING_INFO = ['would_send', 'settings_changed', 'plan_limit'];
 const TELEGRAM = [
   'plan-not-entitled',
