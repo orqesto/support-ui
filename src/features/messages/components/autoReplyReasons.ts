@@ -107,6 +107,11 @@ export const WITHHELD_REASON: Record<string, string> = {
   plan_allotment_reached: "the plan's auto-reply limit",
   workspace_blocked: 'the workspace is waiting for a plan',
   kb_placeholder_in_plain_rule: 'the reply still holds {{kb_answer}}',
+  // One automatic email per incoming email (BE 2026-11-30): the email's receipt confirmation went
+  // (or may have) before the rule could answer. The record's `detail` says which; these are the
+  // words when it has none.
+  acknowledgment_already_sent: 'the receipt confirmation already went to the customer',
+  acknowledgment_in_flight: 'the receipt confirmation was still being sent',
   // A placeholder the reply cannot fill (an agent's name), kept by a rule saved before the save
   // check refused it (2026-11-27). The record's `detail` is the backend's own sentence.
   [RULE_PLACEHOLDER_UNFILLED]:

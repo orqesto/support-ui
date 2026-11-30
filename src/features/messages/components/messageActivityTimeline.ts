@@ -385,7 +385,10 @@ function withheldLabel(details: Record<string, unknown> | null): string {
   // The backend's own sentence: for an unfillable placeholder (it says what to do), and for an
   // outcome this bundle does not know — never a bare code.
   const sentence = textOf(details ?? {}, ['detail']);
-  if (sentence.includes(' ') && (reason === RULE_PLACEHOLDER_UNFILLED || !why))
+  if (
+    sentence.includes(' ') &&
+    (reason === RULE_PLACEHOLDER_UNFILLED || reason.startsWith('acknowledgment_') || !why)
+  )
     return `${rule} matched${byMeaning ? ' by meaning' : ''} but its reply did not go out. ${sentence}`;
   return `${rule} matched${byMeaning ? ' by meaning' : ''} but its reply did not go out: ${why ?? WITHHELD_REASON_UNKNOWN}`;
 }
@@ -394,6 +397,13 @@ export function auditEntryLabel(action: string, details: Record<string, unknown>
   if (action === 'routing.decision') return routingDecisionLabel(details);
   if (action === 'message.auto_reply_sent') return autoReplySentLabel(details);
   if (action === 'message.auto_reply_withheld') return autoReplyWithheldLabel(details);
+  // The AI team choice moved the thread out of triage (BE writes the team's name since 2026-11-30;
+  // an older entry has none).
+  if (action === 'message.auto_route' && details?.['reason'] === 'ai_team_choice') {
+    const name = details['newDeptName'];
+    const team = typeof name === 'string' && name.trim() ? name : 'a team';
+    return `Routed to ${team} by AI — the routing rules could not place this email`;
+  }
   if (action === 'message.status_change') {
     const from = statusWord(details?.['from']);
     const to = statusWord(details?.['to']);
