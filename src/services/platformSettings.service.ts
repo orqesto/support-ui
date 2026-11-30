@@ -20,6 +20,7 @@ import {
 } from './platformSecrets';
 import {
   normalizeRoutingBlock,
+  type AiTeamChoiceSettings,
   type PlatformRoutingInput,
   type RoutingSettings,
   type SkillPatternCaps,
@@ -150,6 +151,8 @@ export type PlatformSettings = {
   routing?: RoutingSettings;
   /** Skill routing pattern caps (2026-11-09) from the `routing` block; absent on an older BE. */
   skillPatternCaps?: SkillPatternCaps;
+  /** The AI team choice switch and confidence (2026-11-30) from the `routing` block; absent on an older BE. */
+  aiTeamChoice?: AiTeamChoiceSettings;
   /**
    * Mail-import limits (`ingestion.*`, 2026-10-18): how long one import run may hold its mailbox
    * and the per-minute rate of the attachment and KB-message queues. Each field is present only

@@ -193,6 +193,10 @@ describe('routing.decision entries (spec §4.5)', () => {
       'Routed to Support by the AI classifier',
     ],
     [
+      { reason: 'ai_team_choice', departmentName: dept, rules: [] },
+      'Routed to Support by AI — the routing rules could not place this email',
+    ],
+    [
       { reason: 'single_dept_rescue', departmentName: dept, rules: [] },
       'Routed to Support automatically',
     ],

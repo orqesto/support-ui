@@ -129,9 +129,32 @@ export const SKILL_PATTERN_CAP_SPECS: Record<SkillPatternCapField, RoutingSettin
 
 export type SkillPatternCaps = Record<SkillPatternCapField, ResolvedField<number>>;
 
+/**
+ * The AI team choice (BE 2026-11-30): an email the routing rules could not place gets one model
+ * call that names a team; at or above the confidence it moves there, else it waits for a person.
+ * Same `routing` block of GET /settings and the same PATCH; read separately so a backend that
+ * predates it hides nothing else.
+ */
+export const AI_TEAM_CHOICE_CONFIDENCE_SPEC: RoutingSettingSpec = {
+  label: 'Minimum confidence to move the email',
+  help: 'The AI names a team and how sure it is (0 to 1). At or above this value the email moves to that team; below it, it waits for a person to route it.',
+  defaultValue: 0.7,
+  min: 0,
+  max: 1,
+  integer: false,
+};
+
+export type AiTeamChoiceSettings = {
+  /** Never null: the normalizer refuses a non-boolean value (the whole group is then absent). */
+  aiTeamChoiceEnabled: { value: boolean; source: FieldSource };
+  aiTeamChoiceMinConfidence: ResolvedField<number>;
+};
+
 /** PATCH /settings/routing — any non-empty subset. */
 export type PlatformRoutingInput = Partial<
-  Record<RoutingSettingField | SkillPatternCapField, number>
+  Record<RoutingSettingField | SkillPatternCapField | 'aiTeamChoiceMinConfidence', number> & {
+    aiTeamChoiceEnabled: boolean;
+  }
 >;
 
 const SOURCES: readonly FieldSource[] = ['db', 'env', 'default'];
@@ -165,13 +188,41 @@ export const normalizeRouting = (raw: unknown): RoutingSettings | undefined =>
 export const normalizeSkillPatternCaps = (raw: unknown): SkillPatternCaps | undefined =>
   readFields(raw, SKILL_PATTERN_CAP_FIELDS);
 
-/** The `routing` block's two halves, each present only when this backend reports all of it. */
+/** The AI team choice switch and confidence from the same block, or undefined (older backend). */
+export const normalizeAiTeamChoice = (raw: unknown): AiTeamChoiceSettings | undefined => {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const record = raw as Record<string, unknown>;
+  const enabled = record['aiTeamChoiceEnabled'];
+  if (typeof enabled !== 'object' || enabled === null) return undefined;
+  const { value, source } = enabled as { value?: unknown; source?: unknown };
+  if (typeof value !== 'boolean') return undefined;
+  const confidence = readFields(raw, ['aiTeamChoiceMinConfidence'] as const);
+  if (!confidence) return undefined;
+  return {
+    aiTeamChoiceEnabled: {
+      value,
+      source: SOURCES.includes(source as FieldSource) ? (source as FieldSource) : 'default',
+    },
+    aiTeamChoiceMinConfidence: confidence.aiTeamChoiceMinConfidence,
+  };
+};
+
+/** The `routing` block's parts, each present only when this backend reports all of it. */
 export const normalizeRoutingBlock = (
   raw: unknown
-): { routing?: RoutingSettings; skillPatternCaps?: SkillPatternCaps } => {
+): {
+  routing?: RoutingSettings;
+  skillPatternCaps?: SkillPatternCaps;
+  aiTeamChoice?: AiTeamChoiceSettings;
+} => {
   const routing = normalizeRouting(raw);
   const skillPatternCaps = normalizeSkillPatternCaps(raw);
-  return { ...(routing ? { routing } : {}), ...(skillPatternCaps ? { skillPatternCaps } : {}) };
+  const aiTeamChoice = normalizeAiTeamChoice(raw);
+  return {
+    ...(routing ? { routing } : {}),
+    ...(skillPatternCaps ? { skillPatternCaps } : {}),
+    ...(aiTeamChoice ? { aiTeamChoice } : {}),
+  };
 };
 
 /** Why `text` cannot be saved for `spec`, or null when it can. */

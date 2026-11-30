@@ -158,6 +158,8 @@ export function routingDecisionLabel(details: Record<string, unknown> | null): s
   if (reason === 'sender_history')
     return `Routed to ${dept} — where this sender’s mail usually goes`;
   if (reason === 'ai_primary') return `Routed to ${dept} by the AI classifier`;
+  if (reason === 'ai_team_choice')
+    return `Routed to ${dept} by AI — the routing rules could not place this email`;
   const rules = Array.isArray(details?.['rules']) ? (details['rules'] as RoutingRuleDetail[]) : [];
   const leading = leadingLiveRule(rules);
   if (typeof reason === 'string' && SIMILARITY_REASONS.has(reason)) {
