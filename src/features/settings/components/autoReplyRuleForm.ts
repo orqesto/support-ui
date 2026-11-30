@@ -29,6 +29,8 @@ export type RuleDraft = {
   afterReply: AfterReply;
   /** A holding reply: the team still answers, so the check sends it for any message on the topic. */
   holdingReply: boolean;
+  /** What the rule covers, as typed; empty = keywords only. */
+  description: string;
 };
 
 export type RuleDraftErrors = {
@@ -38,6 +40,7 @@ export type RuleDraftErrors = {
   kbMinSimilarity?: string;
   afterReply?: string;
   holdingReply?: string;
+  description?: string;
 };
 
 export const KB_MATCH_PERCENT_MIN = 80;
@@ -62,7 +65,59 @@ export const emptyDraft = (): RuleDraft => ({
   kbMatchPercent: String(KB_MATCH_PERCENT_DEFAULT),
   afterReply: 'resolve',
   holdingReply: false,
+  description: '',
 });
+
+export const RULE_DESCRIPTION_LABEL = 'What this rule covers (one sentence)';
+export const RULE_DESCRIPTION_HELP =
+  'With a description, this rule also answers emails that mean this, in any language, even without a keyword. Leave empty to match keywords only.';
+/** The backend's limit (autoReplyRulesService RULE_DESCRIPTION_MAX_LENGTH). */
+export const RULE_DESCRIPTION_MAX = 200;
+const RULE_DESCRIPTION_NOT_ACCEPTED = `The description was not accepted: one sentence of text, at most ${RULE_DESCRIPTION_MAX} characters.`;
+const RULE_DESCRIPTION_TOO_LONG = `The description can be at most ${RULE_DESCRIPTION_MAX} characters.`;
+
+/** The description as the backend stores it: one line, trimmed; empty → null. */
+export const ruleDescriptionValue = (typed: string): string | null =>
+  typed.replace(/\s+/gu, ' ').trim() || null;
+
+/**
+ * The `description` part of a save (FE/BE skew, as holdingReplyPayload). A new rule sends it only
+ * when written; an edit only when the admin changed it — null clears it.
+ */
+export const descriptionPayload = (
+  typed: string,
+  /** The rule's stored value; undefined for a new rule. */
+  saved: string | null | undefined
+): { description?: string | null } => {
+  const description = ruleDescriptionValue(typed);
+  const changed =
+    saved === undefined ? description !== null : description !== ruleDescriptionValue(saved ?? '');
+  return changed ? { description } : {};
+};
+
+/**
+ * Does the backend store descriptions? Its rows say: an older one sends no `description` key, and
+ * the form then shows no field (a control that silently does nothing). With no rule to read it
+ * off, the field is shown — and a save whose answer lacks the key says so (descriptionNotStored).
+ */
+export const descriptionSupported = (rules: readonly { description?: string | null }[]): boolean =>
+  rules.length === 0 || rules.some((rule) => rule.description !== undefined);
+
+/** A description was sent and the saved rule came back without the field: an older backend. */
+export const descriptionNotStored = (
+  payload: { description?: string | null },
+  saved: { description?: string | null }
+): boolean => typeof payload.description === 'string' && saved.description === undefined;
+/** What a save says: "saved", or that an older backend dropped the description. */
+export const ruleSavedAlert = (
+  payload: { description?: string | null },
+  saved: { description?: string | null }
+): { description: string; variant: 'success' | 'warning' } =>
+  descriptionNotStored(payload, saved)
+    ? { description: RULE_DESCRIPTION_NOT_STORED, variant: 'warning' }
+    : { description: 'Keyword rule saved', variant: 'success' };
+export const RULE_DESCRIPTION_NOT_STORED =
+  'Keyword rule saved, but this server does not store rule descriptions yet: the rule matches its keywords only.';
 
 export const HOLDING_REPLY_LABEL = 'Holding reply (the team still answers)';
 export const HOLDING_REPLY_HELP_ON =
@@ -227,6 +282,8 @@ export const validateDraft = (draft: RuleDraft): RuleDraftErrors => {
     errors.replyText = `${KB_ANSWER_PLACEHOLDER} is filled only when "Add an answer from the knowledge base" is on. Turn it on, or remove ${KB_ANSWER_PLACEHOLDER} from the reply.`;
   if (draft.useKnowledgeBase && kbMatchFraction(draft.kbMatchPercent) === null)
     errors.kbMinSimilarity = KB_MATCH_RANGE_MESSAGE;
+  if ((ruleDescriptionValue(draft.description) ?? '').length > RULE_DESCRIPTION_MAX)
+    errors.description = RULE_DESCRIPTION_TOO_LONG;
   return errors;
 };
 
@@ -239,6 +296,7 @@ const FORM_FIELDS = [
   'kbMinSimilarity',
   'afterReply',
   'holdingReply',
+  'description',
 ] as const;
 
 /**
@@ -269,5 +327,9 @@ export const errorsFromFields = (
   if (fields.includes('afterReply')) errors.afterReply = 'Choose what happens after the reply.';
   if (fields.includes('holdingReply'))
     errors.holdingReply = 'The holding reply setting was not accepted. Try again later.';
+  // Among several refused fields the one message is the description's only when it says so.
+  if (fields.includes('description'))
+    errors.description =
+      message && /\bdescription\b/iu.test(message) ? message : RULE_DESCRIPTION_NOT_ACCEPTED;
   return errors;
 };

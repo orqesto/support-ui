@@ -49,6 +49,14 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AiTeamChoiceCard', () => {
+  it('says "Not saved yet" while a change is unsaved, and not before', () => {
+    wrap(<AiTeamChoiceCard settings={SETTINGS} />);
+    expect(screen.queryByText('Not saved yet')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'AI picks the team' }));
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'AI picks the team' }));
+    expect(screen.queryByText('Not saved yet')).not.toBeInTheDocument();
+  });
   it('shows the current switch and confidence; nothing to save until something changes', () => {
     wrap(<AiTeamChoiceCard settings={SETTINGS} />);
     expect(screen.getByRole('switch', { name: 'AI picks the team' })).toHaveAttribute(

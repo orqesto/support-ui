@@ -14,6 +14,7 @@ import { PresenceCard } from '@/components/console/platformDefaults/PresenceCard
 import { RoutingProposalsCard } from '@/components/console/platformDefaults/RoutingProposalsCard';
 import { SkillPatternsCard } from '@/components/console/platformDefaults/SkillPatternsCard';
 import { AiTeamChoiceCard } from '@/components/console/platformDefaults/AiTeamChoiceCard';
+import { KeywordMeaningMatchCard } from '@/components/console/platformDefaults/KeywordMeaningMatchCard';
 import { ConsoleLoading } from '@/components/console/ConsoleLoading';
 import { Alert } from '@/components/ui/Alert';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
@@ -60,6 +61,7 @@ export const PlatformDefaults = () => {
           <PresenceCard presence={query.data.presence} />
           <RoutingProposalsCard routing={query.data.routing} />
           <AiTeamChoiceCard settings={query.data.aiTeamChoice} />
+          <KeywordMeaningMatchCard setting={query.data.drafts?.keywordMeaningMatch} />
           <SkillPatternsCard caps={query.data.skillPatternCaps} />
         </div>
       )}

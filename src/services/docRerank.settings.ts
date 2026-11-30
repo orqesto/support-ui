@@ -1,5 +1,10 @@
 import { isRecord } from '@/lib/isRecord';
 import type { FieldSource } from './resolvedField';
+import {
+  readKeywordMeaningMatch,
+  type KeywordMeaningMatchInput,
+  type KeywordMeaningMatchSetting,
+} from './keywordMeaningMatch.settings';
 
 /**
  * The documentation re-ranking step's switch (`ai.doc_rerank`, on by default): one small model
@@ -33,16 +38,25 @@ export type DraftToggles = {
   docRerank?: DocRerankSetting;
   /** The short-text language reading's switch; absent ⇒ the card shows none. */
   shortTextLanguage?: ShortTextLanguageSetting;
+  /** Keyword rules answering by meaning; absent ⇒ its card says it arrives later. */
+  keywordMeaningMatch?: KeywordMeaningMatchSetting;
 };
 /** The same switches in PUT /settings/drafts. */
-export type DraftTogglesIn = { docRerank?: boolean; shortTextLanguage?: boolean };
+export type DraftTogglesIn = {
+  docRerank?: boolean;
+  shortTextLanguage?: boolean;
+  /** Any non-empty subset of the switch and the cap. */
+  keywordMeaningMatch?: KeywordMeaningMatchInput;
+};
 
 /** Both boolean switches of `drafts`, each present only when the backend sends it. */
 export const readDraftToggles = (raw: Record<string, unknown>): DraftToggles => {
   const docRerank = readDocRerank(raw.docRerank);
   const shortTextLanguage = readDocRerank(raw.shortTextLanguage);
+  const keywordMeaningMatch = readKeywordMeaningMatch(raw.keywordMeaningMatch);
   return {
     ...(docRerank ? { docRerank } : {}),
     ...(shortTextLanguage ? { shortTextLanguage } : {}),
+    ...(keywordMeaningMatch ? { keywordMeaningMatch } : {}),
   };
 };

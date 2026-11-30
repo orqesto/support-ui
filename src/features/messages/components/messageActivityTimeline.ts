@@ -188,6 +188,7 @@ const statusWord = (status: unknown): string | undefined => {
  * An auto-reply went to the customer (BE `message.auto_reply_sent`, 2026-11-13): a keyword rule's
  * prepared reply names its rule and the keyword that matched; otherwise it was the AI's answer.
  */
+const BY_MEANING = ' (matched by meaning)';
 export function autoReplySentLabel(details: Record<string, unknown> | null): string {
   const ruleName = details?.['ruleName'];
   const keyword = details?.['keyword'];
@@ -207,7 +208,13 @@ export function autoReplySentLabel(details: Record<string, unknown> | null): str
   if (path === 'telegram') return 'The Telegram bot answered';
   if (path === 'widget') return 'The website chat answered on its own';
   if (typeof ruleName === 'string' && ruleName) {
-    const matched = typeof keyword === 'string' && keyword ? ` (keyword "${keyword}")` : '';
+    // Matched by MEANING (the rule's description, no keyword in the email): `matchedBy`.
+    const matched =
+      details?.['matchedBy'] === 'meaning'
+        ? BY_MEANING
+        : typeof keyword === 'string' && keyword
+          ? ` (keyword "${keyword}")`
+          : '';
     const withKb =
       typeof details?.['knowledgeSource'] === 'string' ? ' with a knowledge base answer' : '';
     const replaced =
@@ -338,6 +345,7 @@ function withheldLabel(details: Record<string, unknown> | null): string {
   // `uncertain` (with send_failed): the transport cut off, so the email may have gone out.
   const uncertain = reason === 'send_failed' && details?.['uncertain'] === true;
   const path = details?.['replyPath'];
+  const byMeaning = details?.['matchedBy'] === 'meaning' ? BY_MEANING : '';
   // The mail went out; only its record on the thread could not be written (the backend counts
   // it as sent).
   if (details?.['sentUnrecorded'] === true) return AUTO_REPLY_SENT_UNRECORDED;
@@ -351,7 +359,7 @@ function withheldLabel(details: Record<string, unknown> | null): string {
       // is the team's own text.
       const reply =
         typeof details?.['knowledgeSource'] === 'string' ? 'knowledge base answer' : 'reply';
-      return `${rule}: its ${reply} passed every check and would have been sent — check-only mode, so it was not sent`;
+      return `${rule}${byMeaning}: its ${reply} passed every check and would have been sent — check-only mode, so it was not sent`;
     }
     return 'The AI reply passed every check and would have been sent — check-only mode, so it was kept as the draft';
   }
@@ -372,14 +380,14 @@ function withheldLabel(details: Record<string, unknown> | null): string {
   }
   const rule = names.length > 0 ? `Keyword rule ${joinRuleNames(names)}` : 'A keyword rule';
   if (uncertain)
-    return `${rule} matched but its reply may not have been delivered: ${MAY_BE_DELIVERED}`;
+    return `${rule} matched${byMeaning ? ' by meaning' : ''} but its reply may not have been delivered: ${MAY_BE_DELIVERED}`;
   const why = known(WITHHELD_REASON, reason) ?? autoReplyReasonWords(reason);
   // The backend's own sentence: for an unfillable placeholder (it says what to do), and for an
   // outcome this bundle does not know — never a bare code.
   const sentence = textOf(details ?? {}, ['detail']);
   if (sentence.includes(' ') && (reason === RULE_PLACEHOLDER_UNFILLED || !why))
-    return `${rule} matched but its reply did not go out. ${sentence}`;
-  return `${rule} matched but its reply did not go out: ${why ?? WITHHELD_REASON_UNKNOWN}`;
+    return `${rule} matched${byMeaning ? ' by meaning' : ''} but its reply did not go out. ${sentence}`;
+  return `${rule} matched${byMeaning ? ' by meaning' : ''} but its reply did not go out: ${why ?? WITHHELD_REASON_UNKNOWN}`;
 }
 
 export function auditEntryLabel(action: string, details: Record<string, unknown> | null): string {
