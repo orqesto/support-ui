@@ -572,6 +572,34 @@ export const noReplyNeededShown = (message: Message, thread: MessageThread): boo
   return (statusMessage.lastReplyFromClient ?? thread.lastReplyFromClient) !== false;
 };
 
+/** The chip for a stored suggested reply on a thread not flagged for review (getAiState). */
+export const suggestedReplyChip = (
+  message: Message,
+  thread: MessageThread,
+  aiDraftsOff: boolean
+): AiState | null => {
+  const draft = (message.metadata as Record<string, unknown> | undefined)?.suggestedAnswer as
+    | { source?: unknown; suggestedOnly?: unknown; keywordRule?: { name?: unknown } }
+    | null
+    | undefined;
+  if (typeof draft !== 'object' || draft === null) return null;
+  const statusMessage = thread.latestMessage ?? message;
+  if (statusMessage.status === 'resolved' || statusMessage.status === 'closed') return null;
+  if ((statusMessage.lastReplyFromClient ?? thread.lastReplyFromClient) === false) return null;
+  if (draft.source === 'keyword_rule') {
+    const name = typeof draft.keywordRule?.name === 'string' ? draft.keywordRule.name : '';
+    const rule = name ? `Keyword rule "${name}"` : 'A keyword rule';
+    return draft.suggestedOnly === true
+      ? {
+          label: 'Rule suggestion',
+          tooltip: `${rule} may fit — the check did not confirm it. Review before sending.`,
+        }
+      : { label: 'Rule reply ready', tooltip: `${rule} prepared a reply — review and send.` };
+  }
+  if (aiDraftsOff) return null;
+  return { label: 'Suggested reply', tooltip: 'AI prepared a draft reply — review and send.' };
+};
+
 export const getAiState = (
   message: Message,
   thread: MessageThread,
@@ -621,6 +649,11 @@ export const getAiState = (
       tooltip: why,
     };
   }
+  // A reply is waiting to be sent (owner 2026-12-01: visible in the list and kanban, not only in the
+  // thread): a keyword rule's reply (Check only, or one the meaning check did not confirm) or an AI
+  // draft, on a thread that is not finished and where the customer has the last word.
+  const suggestion = suggestedReplyChip(message, thread, aiDraftsOff);
+  if (suggestion) return suggestion;
   if (thread.isLead) {
     // "Lead", not "Qualified lead": nothing qualifies a lead before it is marked (audit
     // 2026-10-21) — the old word claimed a judgement no code makes.
