@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog/ConfirmDialog';
 import { integrationsService } from '@/services/integrations.service';
+import { sourceAddressLabel } from '@/services/sourceAddressLabel';
 import { logger } from '@/lib/logger';
 import type { AutoReplyMode } from '@/services/organization.service';
 
@@ -55,7 +56,7 @@ const readMailboxes = async (teamId: number | undefined): Promise<Mailboxes> => 
       const own =
         teamId === undefined ? undefined : links.find((link) => link.departmentId === teamId);
       return {
-        label: (source.config as { user?: string } | undefined)?.user ?? source.name,
+        label: sourceAddressLabel(source),
         sends: own
           ? own.autoReplyEnabled
           : links.length === 0 || links.some((link) => link.autoReplyEnabled),

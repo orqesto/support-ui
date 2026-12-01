@@ -27,6 +27,7 @@ import {
   type GmailCountResult,
   type Integration,
 } from '@/services/integrations.service';
+import { sourceAddressLabel } from '@/services/sourceAddressLabel';
 import { Label } from '@/components/ui/Label';
 import { DateRangePicker, type DateRangeValue } from '@/components/ui/DateRangePicker';
 import { importRangeDays, importRangePatch, importRangeValue } from '@/lib/importRange';
@@ -512,7 +513,7 @@ export const reviewSourceOf = (integ: Integration): GmailCountReviewSource => {
   ).gmail;
   return {
     id: integ.id,
-    email: (integ.config as { user?: string }).user ?? integ.name,
+    email: sourceAddressLabel(integ),
     enabled: integ.enabled,
     isKnowledgeBase: integ.isKnowledgeBase ?? false,
     searchQuery: gmail?.searchQuery ?? '',
