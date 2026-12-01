@@ -4,6 +4,20 @@ import { TranslateButton } from '@/components/shared/TranslateButton';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
 import { stripHtml } from '@/lib/stripHtml';
+
+/**
+ * The preview with its paragraphs kept (owner 2026-12-01: a rule reply showed as one block): block
+ * tags, <br> and line breaks become line breaks; each line is stripped and squeezed like stripHtml.
+ */
+export const previewWithParagraphs = (html: string): string =>
+  (html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n\n')
+    .split(/\n/)
+    .map((line) => stripHtml(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 import {
   ghostCaption,
   insertSourceOf,
@@ -187,12 +201,12 @@ export function MessageGhostBubble({
           </div>
         </div>
         <div
-          className={`rounded-xl px-[13px] py-[11px] border border-dashed ${tone.line} bg-transparent text-muted-foreground ${tone.hover} group-hover:text-foreground text-[13.5px] leading-[1.62] text-left transition-colors ${PHONE_THREAD_BUBBLE}`}
+          className={`rounded-xl px-[13px] py-[11px] border border-dashed ${tone.line} bg-transparent text-muted-foreground ${tone.hover} group-hover:text-foreground text-[13.5px] leading-[1.62] text-left whitespace-pre-line transition-colors ${PHONE_THREAD_BUBBLE}`}
         >
           {/* Preview only — suggestions are rich text, so the raw markup would
               otherwise show as literal "<p>Hello…</p>". The click handler above
               still passes the ORIGINAL html, which is what the composer wants. */}
-          {shownTranslation ?? stripHtml(ghostOption.answer)}
+          {shownTranslation ?? previewWithParagraphs(ghostOption.answer)}
           {shownTranslation !== null && (
             <span className="block mt-1 text-[10.5px] italic">
               Machine translation, to read — the original is inserted
