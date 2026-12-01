@@ -64,11 +64,19 @@ describe('needs-review reason → words', () => {
     );
   });
 
-  it.each([['other'], [null], [undefined], [''], ['brand_new_code'], ['toString']])(
+  it.each([['other'], [null], [undefined], ['']])(
     '%s → no reason, the plain "Needs review"',
     (code) => {
       expect(needsReviewReasonLabel(code)).toBeNull();
       expect(needsReviewTooltip(code)).toBe('Needs review');
+    }
+  );
+
+  it.each([['brand_new_code'], ['toString']])(
+    '%s → a code without words: "Needs review" pointing to the Activity',
+    (code) => {
+      expect(needsReviewReasonLabel(code)).toBeNull();
+      expect(needsReviewTooltip(code)).toBe("Needs review — see the thread's Activity for why");
     }
   );
 });

@@ -44,6 +44,11 @@ export type AutoReplyRule = {
    * backend does not send the field (an older one): the form then shows no description field.
    */
   description?: string | null;
+  /**
+   * Add the customer's order details at {{order_status}} (BE 2026-12). ⛔ ABSENT (undefined) = an
+   * older backend without the setting: the form then shows no checkbox.
+   */
+  lookupOrder?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -64,7 +69,12 @@ export type AutoReplyRuleInput = {
   holdingReply?: boolean;
   /** Omitted on create → none; omitted on update → unchanged; null clears it. */
   description?: string | null;
+  /** Omitted on create → false; omitted on update → unchanged. */
+  lookupOrder?: boolean;
 };
+
+/** The rules plus the list's optional `orderLookupAvailable` (absent on an older backend). */
+export type AutoReplyRuleList = { rules: AutoReplyRule[]; orderLookupAvailable?: boolean };
 
 /** The backend's default knowledge base match (autoReplyRulesService KB_MATCH_DEFAULT). */
 export const KB_MATCH_DEFAULT = 0.87;
@@ -98,6 +108,7 @@ const normalizeRule = (raw: Partial<AutoReplyRule> | null | undefined): AutoRepl
             typeof raw.description === 'string' && raw.description.trim() ? raw.description : null,
         }
       : {}),
+    ...('lookupOrder' in raw ? { lookupOrder: raw.lookupOrder === true } : {}),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   };
@@ -107,10 +118,19 @@ const BASE = '/api/organizations/auto-reply/rules';
 
 export const autoReplyRulesService = {
   /** Empty on a backend without the route (404): the section then shows no rules. */
-  list: async (): Promise<AutoReplyRule[]> => {
-    const response = await apiClient.get<ApiResponse<Partial<AutoReplyRule>[]>>(BASE);
+  list: async (): Promise<AutoReplyRule[]> => (await autoReplyRulesService.listWithMeta()).rules,
+
+  /** The list and whether a lookup may answer customers (top-level `orderLookupAvailable`). */
+  listWithMeta: async (): Promise<AutoReplyRuleList> => {
+    const response = await apiClient.get<
+      ApiResponse<Partial<AutoReplyRule>[]> & { orderLookupAvailable?: unknown }
+    >(BASE);
     const rows = Array.isArray(response.data.data) ? response.data.data : [];
-    return rows.map(normalizeRule).filter((rule): rule is AutoReplyRule => rule !== null);
+    const available = response.data.orderLookupAvailable;
+    return {
+      rules: rows.map(normalizeRule).filter((rule): rule is AutoReplyRule => rule !== null),
+      ...(typeof available === 'boolean' ? { orderLookupAvailable: available } : {}),
+    };
   },
 
   create: async (input: AutoReplyRuleInput): Promise<AutoReplyRule> => {

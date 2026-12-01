@@ -47,6 +47,9 @@ export const NEEDS_REVIEW_REASON_LABELS: Record<string, string> = {
   spam_verdict: 'Spam check not cleared',
   // The reply was written from another team's knowledge on a thread that has a team (2026-11-23).
   source_other_team: "Answer from another team's knowledge",
+  // A keyword rule's reply needs the customer's order details and the order could not be found
+  // for sure, so the reply was kept as a suggestion; the backend adds a note saying what is missing.
+  rule_order_unresolved: 'Order details missing',
 };
 
 /** A longer explanation where the UI has room for one (the tooltip); the label otherwise. */
@@ -76,6 +79,8 @@ export const NEEDS_REVIEW_REASON_DETAILS: Record<string, string> = {
   spam_verdict: 'The spam check did not clear this email, so no automatic reply was sent',
   source_other_team:
     "The automatic reply was written from another team's knowledge, which may follow different rules, so a person checks whether it applies – it was not sent",
+  rule_order_unresolved:
+    "A keyword rule's reply needs the customer's order details that could not be found automatically — see the note on the thread",
 };
 
 /**
@@ -173,6 +178,7 @@ export const NAMED_REVIEW_REASONS = [
   'not_from_knowledge',
   'spam_verdict',
   'source_other_team',
+  'rule_order_unresolved',
   // A reply held because it only declined the question (email, Telegram, the chat widget), or by
   // another send rule: named like the gate's other holds, not the plain "Needs review".
   'blocked_gate',
@@ -196,6 +202,8 @@ const SEND_GATE_HOLDS: readonly string[] = [
   'not_from_knowledge',
   'spam_verdict',
   'source_other_team',
+  // The kept reply lacks the order details: a person answers, the draft is there to read.
+  'rule_order_unresolved',
   'blocked_gate',
 ];
 export const DRAFT_REVIEW_AND_SEND = 'AI prepared a draft reply — review and send';
@@ -228,10 +236,16 @@ export const needsReviewReasonLabel = (code: string | null | undefined): string 
     ? NEEDS_REVIEW_REASON_LABELS[code]
     : null;
 
-/** "Needs review: Low confidence draft", or the plain "Needs review" when there is no reason. */
+/** A reason this bundle has no words for (a newer backend): never a bare "Needs review". */
+export const NEEDS_REVIEW_UNKNOWN_REASON = "Needs review — see the thread's Activity for why";
+
+/**
+ * "Needs review: Low confidence draft"; for a code this bundle does not know, a pointer to the
+ * Activity; the plain "Needs review" only when there is no reason (or `other`).
+ */
 export const needsReviewTooltip = (code: string | null | undefined): string => {
   const reason = needsReviewReasonLabel(code);
-  if (!reason) return NEEDS_REVIEW_LABEL;
+  if (!reason) return code && code !== 'other' ? NEEDS_REVIEW_UNKNOWN_REASON : NEEDS_REVIEW_LABEL;
   const detail = code ? NEEDS_REVIEW_REASON_DETAILS[code] : undefined;
   return `${NEEDS_REVIEW_LABEL}: ${detail ?? reason}`;
 };

@@ -210,22 +210,53 @@ describe("every review reason of the backend's contract has words", () => {
     expect(needsReviewReasonLabel(code)).toEqual(expect.stringMatching(/\S/));
   });
 
+  /** Codes the backend is adding and the generated contract does not list yet; drop on regen. */
+  const PENDING_CODES = ['rule_order_unresolved'];
+
   it('…and this app labels no code the contract does not have', () => {
     expect(Object.keys(NEEDS_REVIEW_REASON_LABELS).sort()).toEqual(
-      Object.keys(CONTRACT_CODES).sort()
+      [...Object.keys(CONTRACT_CODES), ...PENDING_CODES].sort()
     );
+  });
+});
+
+describe("a keyword rule's reply that lacks the order details (rule_order_unresolved)", () => {
+  const code = 'rule_order_unresolved';
+  const detail =
+    "A keyword rule's reply needs the customer's order details that could not be found automatically — see the note on the thread";
+
+  it('names itself on the list chip and the badge, the tooltip points to the note', () => {
+    expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
+    expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
+      label: 'Order details missing',
+      tooltip: `Needs review: ${detail}`,
+    });
+    const { container } = render(
+      <MessageSignalBadges message={row({ needsReviewReason: code })} />
+    );
+    expect(container.textContent).toContain('· Order details missing');
+  });
+
+  it('with its kept reply stored: the draft is for reference, never "review and send"', () => {
+    const state = getAiState(
+      row({ needsReviewReason: code, metadata: { suggestedAnswer: 'Hello' } }),
+      thread
+    );
+    expect(state?.label).toBe('Order details missing · draft ready');
+    expect(state?.tooltip).toMatch(/^A person must answer — the draft is for reference · /);
   });
 });
 
 describe('a reason this bundle does not know (a newer backend)', () => {
   it.each([['ask_unchecked'], ['some_future_hold'], ['constructor']])(
-    '%s: the plain "Needs review" everywhere, never the code',
+    '%s: "Needs review" pointing to the Activity, never the code',
     (code) => {
+      const fallback = "Needs review — see the thread's Activity for why";
       expect(needsReviewReasonLabel(code)).toBeNull();
-      expect(needsReviewTooltip(code)).toBe('Needs review');
+      expect(needsReviewTooltip(code)).toBe(fallback);
       expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
         label: 'Needs review',
-        tooltip: 'Needs review',
+        tooltip: fallback,
       });
       const { container, unmount } = render(
         <MessageSignalBadges message={row({ needsReviewReason: code })} />
@@ -236,6 +267,19 @@ describe('a reason this bundle does not know (a newer backend)', () => {
       unmount();
     }
   );
+
+  it.each([[null], [undefined], ['other']])(
+    'CONTROL — no reason (%s): the plain "Needs review" tooltip',
+    (code) => {
+      expect(needsReviewTooltip(code)).toBe('Needs review');
+    }
+  );
+
+  it('CONTROL — a known reason keeps its own tooltip, not the fallback', () => {
+    expect(needsReviewTooltip('spam_verdict')).toBe(
+      `Needs review: ${NEEDS_REVIEW_REASON_DETAILS['spam_verdict']}`
+    );
+  });
 
   it('CONTROL — a known reason does put its words on the badge', () => {
     const { container } = render(
