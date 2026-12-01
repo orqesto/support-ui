@@ -46,8 +46,8 @@ describe('suggested reply preview keeps paragraphs', () => {
     );
   });
   it('html paragraphs and <br>, entities decoded, tags gone', () => {
-    expect(previewWithParagraphs('<p>Dear A,</p><p>Thanks &amp; bye<br>DeusPower</p>')).toBe(
-      'Dear A,\n\nThanks & bye\nDeusPower'
+    expect(previewWithParagraphs('<p>Dear A,</p><p>Thanks &amp; bye<br>The team</p>')).toBe(
+      'Dear A,\n\nThanks & bye\nThe team'
     );
   });
 });
