@@ -253,6 +253,9 @@ export type BaseIntegration = {
     | 'confluence';
   enabled: boolean;
   departmentId?: number | null;
+  // Message sources: the canonical mailbox address, plain text, lower-cased (Gmail rows;
+  // null on rows that predate the column). Absent on an older backend.
+  mailboxAddress?: string | null;
   isDefault?: boolean;
   isKnowledgeBase?: boolean; // If true, extract Q&A pairs for KB (email/gmail only)
   // The KB cutoff: conversations received BEFORE this are mined, after it they are

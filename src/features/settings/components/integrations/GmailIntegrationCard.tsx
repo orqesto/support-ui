@@ -39,6 +39,7 @@ import { logger } from '@/lib/logger';
 import { sinceDay } from '@/lib/importRange';
 import { gmailOAuthService } from '@/features/settings/services/gmail-oauth.service';
 import { integrationsService } from '@/services/integrations.service';
+import { sourceAddressLabel } from '@/services/sourceAddressLabel';
 import { useKbRangeDialogStore } from '@/features/settings/stores/kbRangeDialogStore';
 import { formatRangeLabel } from '@/components/ui/DateRangePicker';
 import {
@@ -421,9 +422,7 @@ export const GmailIntegrationCard = ({
                       />
                       <div>
                         <div className="flex gap-2 items-center">
-                          <p className="font-medium">
-                            {(integration.config as { user?: string }).user ?? integration.name}
-                          </p>
+                          <p className="font-medium">{sourceAddressLabel(integration)}</p>
                           {!integration.enabled && <Badge variant="warning">Not syncing</Badge>}
                           <SourceRowBadges source={integration} onReconnect={() => handleReconnect(integration)} />
                         </div>
