@@ -28,19 +28,14 @@ import { Permission } from '@/types/roles';
 import {
   addKeywords,
   AFTER_REPLY_OPTIONS,
-  CUSTOMER_NAME_PLACEHOLDER,
   draftKeywords,
   emptyDraft,
   errorsFromFields,
-  FIRST_NAME_PLACEHOLDER,
   hasErrors,
-  hasNamePlaceholder,
   holdingReplyPayload,
   descriptionPayload,
   descriptionSupported,
   ruleSavedAlert,
-  insertKbPlaceholder,
-  insertNamePlaceholder,
   KB_ANSWER_PLACEHOLDER,
   KB_MATCH_PERCENT_DEFAULT,
   KB_MATCH_PERCENT_MAX,
@@ -52,6 +47,9 @@ import {
 } from './autoReplyRuleForm';
 import { AutoReplyRuleDescriptionField, HoldingReplyField } from './AutoReplyRuleDescriptionField';
 import { RuleRepliesPausedNotice } from './ruleCheckHeld';
+import { AutoReplyRuleOrderLookupField } from './AutoReplyRuleOrderLookupField';
+import { ReplyPlaceholders } from './AutoReplyRulePlaceholders';
+import { lookupOrderPayload, lookupOrderSupported } from './autoReplyRuleOrderLookup';
 
 type Props = {
   /** MANAGE_AUTO_REPLY: workspace admins and moderators. Without it the list is read-only. */
@@ -73,12 +71,18 @@ type Editing = {
   savedHoldingReply?: boolean;
   /** The rule's stored description: an update sends the field only when it changed. */
   savedDescription?: string | null;
+  /** The rule's stored "order details": an update sends the field only when it changed. */
+  savedLookupOrder?: boolean;
 };
+
+/** null = the backend has no order details setting (no checkbox); else the list's flag. */
+type OrderLookup = { available?: boolean } | null;
 
 const RuleForm = ({
   editing,
   saving,
   showDescription,
+  orderLookup,
   onChange,
   onSave,
   onCancel,
@@ -87,6 +91,7 @@ const RuleForm = ({
   saving: boolean;
   /** The backend stores descriptions (descriptionSupported): else no field is shown. */
   showDescription: boolean;
+  orderLookup: OrderLookup;
   onChange: (draft: RuleDraft) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -237,42 +242,22 @@ const RuleForm = ({
         disabled={saving}
         onChange={(ev) => onChange({ ...draft, replyText: ev.target.value })}
       />
-      <p className="text-xs text-muted-foreground" data-testid="auto-reply-rule-placeholders">
-        To greet the customer by name, use <code>{CUSTOMER_NAME_PLACEHOLDER}</code>{' '}
-        (&quot;customer&quot; when the name is unknown; <code>{'{{customer_name|there}}'}</code>{' '}
-        uses your own word) or <code>{FIRST_NAME_PLACEHOLDER}</code> for the first name, and{' '}
-        <code>{'{thread_id}'}</code> for the thread&apos;s number. A rule&apos;s reply is not sent
-        by an agent, so agent placeholders cannot be used, nor <code>{'{ticket_id}'}</code> (the
-        first email has no ticket yet).
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {!hasNamePlaceholder(draft.replyText) && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={saving}
-            onClick={() =>
-              onChange({ ...draft, replyText: insertNamePlaceholder(draft.replyText) })
-            }
-          >
-            <Plus className="mr-1 w-3 h-3" />
-            Insert {CUSTOMER_NAME_PLACEHOLDER}
-          </Button>
-        )}
-        {draft.useKnowledgeBase && !draft.replyText.includes(KB_ANSWER_PLACEHOLDER) && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={saving}
-            onClick={() => onChange({ ...draft, replyText: insertKbPlaceholder(draft.replyText) })}
-          >
-            <Plus className="mr-1 w-3 h-3" />
-            Insert {KB_ANSWER_PLACEHOLDER}
-          </Button>
-        )}
-      </div>
+      <ReplyPlaceholders
+        draft={draft}
+        saving={saving}
+        orderLookup={orderLookup !== null}
+        onChange={onChange}
+      />
+      {orderLookup && (
+        <AutoReplyRuleOrderLookupField
+          checked={draft.lookupOrder}
+          replyText={draft.replyText}
+          orderLookupAvailable={orderLookup.available}
+          error={errors.lookupOrder}
+          disabled={saving}
+          onChange={(next) => onChange({ ...draft, ...next })}
+        />
+      )}
       <div className="max-w-xs">
         <Select
           label="After the reply"
@@ -337,6 +322,7 @@ export const AutoReplyRulesSection = ({
   onShowAlert,
 }: Props) => {
   const [rules, setRules] = useState<AutoReplyRule[]>([]);
+  const [orderLookupAvailable, setOrderLookupAvailable] = useState<boolean>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -347,6 +333,8 @@ export const AutoReplyRulesSection = ({
   const { ai: ruleCheckAi, heldReason } = useRuleCheckAi();
   const { hasPermission } = usePermissions();
   const showDescription = descriptionSupported(rules);
+  const showOrderLookup = lookupOrderSupported(rules, orderLookupAvailable);
+  const orderLookup: OrderLookup = showOrderLookup ? { available: orderLookupAvailable } : null;
   const rulesCouldSend = autoReplyEnabled && rules.some((rule) => rule.enabled);
   const noAiForRules = rulesCouldSend && (ruleCheckAi === 'none' || ruleCheckAi === 'unusable');
   // The AI is usable, but the workspace's AI is paused (a standing state the backend names): the
@@ -358,9 +346,11 @@ export const AutoReplyRulesSection = ({
   useEffect(() => {
     let cancelled = false;
     autoReplyRulesService
-      .list()
-      .then((rows) => {
-        if (!cancelled) setRules(rows);
+      .listWithMeta()
+      .then((list) => {
+        if (cancelled) return;
+        setRules(list.rules);
+        setOrderLookupAvailable(list.orderLookupAvailable);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -389,16 +379,18 @@ export const AutoReplyRulesSection = ({
         afterReply: rule.afterReply,
         holdingReply: rule.holdingReply,
         description: rule.description ?? '',
+        lookupOrder: rule.lookupOrder === true,
       },
       errors: {},
       savedAfterReply: rule.afterReply,
       savedHoldingReply: rule.holdingReply,
       savedDescription: rule.description ?? null,
+      savedLookupOrder: rule.lookupOrder,
     });
 
   const save = useCallback(async () => {
     if (!editing) return;
-    const errors = validateDraft(editing.draft);
+    const errors = validateDraft(editing.draft, showOrderLookup);
     if (hasErrors(errors)) {
       setEditing({ ...editing, errors });
       return;
@@ -426,6 +418,11 @@ export const AutoReplyRulesSection = ({
         descriptionPayload(
           editing.draft.description,
           editing.ruleId === null ? undefined : editing.savedDescription
+        )),
+      ...(showOrderLookup &&
+        lookupOrderPayload(
+          editing.draft.lookupOrder,
+          editing.ruleId === null ? undefined : editing.savedLookupOrder
         )),
     };
     setSaving(true);
@@ -461,7 +458,7 @@ export const AutoReplyRulesSection = ({
     } finally {
       setSaving(false);
     }
-  }, [editing, onShowAlert, showDescription]);
+  }, [editing, onShowAlert, showDescription, showOrderLookup]);
 
   const toggle = async (rule: AutoReplyRule, enabled: boolean) => {
     setBusyRuleId(rule.id);
@@ -560,6 +557,7 @@ export const AutoReplyRulesSection = ({
             editing={editing}
             saving={saving}
             showDescription={showDescription}
+            orderLookup={orderLookup}
             onChange={(draft) => setEditing({ ...editing, draft, errors: {} })}
             onSave={() => void save()}
             onCancel={() => setEditing(null)}
@@ -583,6 +581,7 @@ export const AutoReplyRulesSection = ({
                     editing={editing}
                     saving={saving}
                     showDescription={showDescription}
+                    orderLookup={orderLookup}
                     onChange={(draft) => setEditing({ ...editing, draft, errors: {} })}
                     onSave={() => void save()}
                     onCancel={() => setEditing(null)}
@@ -605,6 +604,7 @@ export const AutoReplyRulesSection = ({
                         <Badge variant="secondary">Waits for customer</Badge>
                       )}
                       {rule.holdingReply && <Badge variant="secondary">Holding reply</Badge>}
+                      {rule.lookupOrder && <Badge variant="secondary">Order details</Badge>}
                       {!rule.enabled && <Badge variant="secondary">Off</Badge>}
                     </div>
                     <div className="flex flex-wrap gap-1">

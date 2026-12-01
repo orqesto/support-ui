@@ -1,4 +1,5 @@
 import type { AfterReply } from '@/services/autoReplyRules.service';
+import { orderLookupError } from './autoReplyRuleOrderLookup';
 
 /**
  * Keyword auto-reply rule form — the pure half: adding keywords from what was typed, and the inline
@@ -31,6 +32,8 @@ export type RuleDraft = {
   holdingReply: boolean;
   /** What the rule covers, as typed; empty = keywords only. */
   description: string;
+  /** Add the customer's order details at {{order_status}} (shown only when the backend has it). */
+  lookupOrder: boolean;
 };
 
 export type RuleDraftErrors = {
@@ -41,6 +44,7 @@ export type RuleDraftErrors = {
   afterReply?: string;
   holdingReply?: string;
   description?: string;
+  lookupOrder?: string;
 };
 
 export const KB_MATCH_PERCENT_MIN = 80;
@@ -66,6 +70,7 @@ export const emptyDraft = (): RuleDraft => ({
   afterReply: 'resolve',
   holdingReply: false,
   description: '',
+  lookupOrder: false,
 });
 
 export const RULE_DESCRIPTION_LABEL = 'What this rule covers (one sentence)';
@@ -262,7 +267,11 @@ export const addKeywords = (existing: readonly string[], typed: string): string[
 export const draftKeywords = (draft: RuleDraft): string[] =>
   addKeywords(draft.keywords, draft.keywordInput);
 
-export const validateDraft = (draft: RuleDraft): RuleDraftErrors => {
+export const validateDraft = (
+  draft: RuleDraft,
+  /** The backend has "Add the customer's order details" (lookupOrderSupported). */
+  orderLookupSupported = false
+): RuleDraftErrors => {
   const errors: RuleDraftErrors = {};
   const keywords = draftKeywords(draft);
   if (keywords.length === 0) errors.keywords = 'Add at least one keyword.';
@@ -280,6 +289,10 @@ export const validateDraft = (draft: RuleDraft): RuleDraftErrors => {
   // (the backend refuses it too, 400 on replyText).
   else if (!draft.useKnowledgeBase && /\{\{\s*kb_answer\s*\}\}/i.test(draft.replyText))
     errors.replyText = `${KB_ANSWER_PLACEHOLDER} is filled only when "Add an answer from the knowledge base" is on. Turn it on, or remove ${KB_ANSWER_PLACEHOLDER} from the reply.`;
+  else {
+    const orderError = orderLookupError(draft.lookupOrder, draft.replyText, orderLookupSupported);
+    if (orderError) errors.replyText = orderError;
+  }
   if (draft.useKnowledgeBase && kbMatchFraction(draft.kbMatchPercent) === null)
     errors.kbMinSimilarity = KB_MATCH_RANGE_MESSAGE;
   if ((ruleDescriptionValue(draft.description) ?? '').length > RULE_DESCRIPTION_MAX)
@@ -297,6 +310,7 @@ const FORM_FIELDS = [
   'afterReply',
   'holdingReply',
   'description',
+  'lookupOrder',
 ] as const;
 
 /**
@@ -327,6 +341,8 @@ export const errorsFromFields = (
   if (fields.includes('afterReply')) errors.afterReply = 'Choose what happens after the reply.';
   if (fields.includes('holdingReply'))
     errors.holdingReply = 'The holding reply setting was not accepted. Try again later.';
+  if (fields.includes('lookupOrder'))
+    errors.lookupOrder = 'The order details setting was not accepted. Try again later.';
   // Among several refused fields the one message is the description's only when it says so.
   if (fields.includes('description'))
     errors.description =
