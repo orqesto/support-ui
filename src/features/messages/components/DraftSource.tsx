@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { documentationHref } from '@/lib/documentationLink';
 import { logger } from '@/lib/logger';
-import { messageAiApi } from '@/services/message/messageAi.api';
+import { messageAiApi, type DocumentPart } from '@/services/message/messageAi.api';
 
 /** The document parts the AI was given for a draft (`sourceDocumentId`, `referencedChunks`). */
 export type DraftSourceRef = { documentId: number; chunkIds: number[] };
@@ -12,7 +12,7 @@ export type DraftSourceRef = { documentId: number; chunkIds: number[] };
 type State =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; parts: { id: number; content: string }[] };
+  | { status: 'ready'; parts: DocumentPart[] };
 
 /** The document's page, at the first part the draft used; opens beside the thread. */
 export const draftSourceHref = (source: DraftSourceRef): string =>
@@ -23,18 +23,16 @@ export const draftSourceHref = (source: DraftSourceRef): string =>
  * read the draft's language (2026-12-02). No AI call. Not a translation, and it says so.
  */
 const SourceParts = ({ source }: { source: DraftSourceRef }) => {
-  const { documentId } = source;
-  const wanted = source.chunkIds.join(',');
+  // The backend gives at most 20 parts a call; a draft is given far fewer.
+  const wanted = source.chunkIds.slice(0, 20).join(',');
   const [state, setState] = useState<State>({ status: 'loading' });
   useEffect(() => {
     let cancelled = false;
     setState({ status: 'loading' });
     messageAiApi
-      .getDocumentParts(documentId)
+      .getDocumentParts(wanted.split(',').map(Number))
       .then((parts) => {
-        const ids = wanted.split(',').map(Number);
-        const used = ids.flatMap((id) => parts.filter((part) => part.id === id));
-        if (!cancelled) setState({ status: 'ready', parts: used });
+        if (!cancelled) setState({ status: 'ready', parts });
       })
       .catch((error: unknown) => {
         logger.warn('The draft source could not be loaded', error);
@@ -43,7 +41,7 @@ const SourceParts = ({ source }: { source: DraftSourceRef }) => {
     return () => {
       cancelled = true;
     };
-  }, [documentId, wanted]);
+  }, [wanted]);
 
   if (state.status === 'loading') {
     return (
@@ -55,10 +53,7 @@ const SourceParts = ({ source }: { source: DraftSourceRef }) => {
   }
   if (state.status === 'failed') {
     return (
-      <Alert role="status">
-        The source could not be loaded. Hide and show it to try again. The document may also belong
-        to a team you are not a member of.
-      </Alert>
+      <Alert role="status">The source could not be loaded. Hide and show it to try again.</Alert>
     );
   }
   const elsewhere = source.chunkIds.length - state.parts.length;
@@ -73,14 +68,20 @@ const SourceParts = ({ source }: { source: DraftSourceRef }) => {
           key={part.id}
           className="mt-2 pl-2 border-l-2 border-ai-line whitespace-pre-wrap [overflow-wrap:anywhere]"
         >
+          {part.title && (
+            <b className="block text-[10.5px]">
+              {part.title}
+              {part.replaced && ' (text from before the document changed)'}
+            </b>
+          )}
           {part.content}
         </blockquote>
       ))}
       {elsewhere > 0 && (
         <p className="mt-2 text-[10.5px] italic">
           {state.parts.length === 0
-            ? 'The parts given to the AI were not found in this document. It may have changed or been deleted.'
-            : `${elsewhere} more ${elsewhere === 1 ? 'part was' : 'parts were'} given to the AI: from another document, or changed since.`}
+            ? 'The parts given to the AI are no longer stored, or you may not read them.'
+            : `${elsewhere} more ${elsewhere === 1 ? 'part was' : 'parts were'} given to the AI: no longer stored, or you may not read ${elsewhere === 1 ? 'it' : 'them'}.`}
         </p>
       )}
     </>
