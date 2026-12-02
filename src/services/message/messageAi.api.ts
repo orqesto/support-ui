@@ -3,17 +3,26 @@ import { apiClient } from '@/lib/api-client';
 import { getErrorStatus } from '@/lib/errorMessages';
 import type { ApiResponse } from '@/types';
 
+export type DocumentPart = { id: number; content: string; title?: string; replaced?: boolean };
+const isDocumentPart = (row: unknown): row is DocumentPart =>
+  typeof row === 'object' &&
+  row !== null &&
+  typeof (row as { id?: unknown }).id === 'number' &&
+  typeof (row as { content?: unknown }).content === 'string';
+
 export const messageAiApi = {
-  /** A document's stored parts. Open to agents (`view_messages`), inside their teams. */
-  getDocumentParts: async (documentId: number): Promise<{ id: number; content: string }[]> => {
-    const { data } = await apiClient.get<unknown>(`/api/documentation/${documentId}/content`);
-    return (Array.isArray(data) ? (data as unknown[]) : []).filter(
-      (row): row is { id: number; content: string } =>
-        typeof row === 'object' &&
-        row !== null &&
-        typeof (row as { id?: unknown }).id === 'number' &&
-        typeof (row as { content?: unknown }).content === 'string'
+  /** The document parts a draft names, from any document, also replaced ones (kept 90 days). */
+  getDocumentParts: async (ids: number[]): Promise<DocumentPart[]> => {
+    // The backend takes at most 20 ids a call; a draft usually names far fewer.
+    const pages = Array.from({ length: Math.ceil(ids.length / 20) }, (_page, index) =>
+      ids.slice(index * 20, (index + 1) * 20)
     );
+    const answers = await Promise.all(
+      pages.map((page) => apiClient.get<unknown>(`/api/documentation/parts?ids=${page.join(',')}`))
+    );
+    return answers
+      .flatMap(({ data }) => (Array.isArray(data) ? (data as unknown[]) : []))
+      .filter(isDocumentPart);
   },
 
   getSimilarResolvedMessages: async (id: number, limit = 5, minSimilarity = 0.7) => {

@@ -18,9 +18,8 @@ const DRAFT: SuggestedAnswerMeta = {
   referencedChunks: [31, 30],
 };
 const PARTS = [
-  { id: 30, content: 'Closed on Sundays.', chunkIndex: 0 },
-  { id: 31, content: 'Open until six.', chunkIndex: 1 },
-  { id: 32, content: 'Not used.', chunkIndex: 2 },
+  { id: 31, content: 'Open until six.', title: 'Hours', replaced: true },
+  { id: 30, content: 'Closed on Sundays.', title: 'Sundays', replaced: false },
 ];
 const card = (stored: SuggestedAnswerMeta) => (
   <MessageGhostBubble
@@ -69,10 +68,10 @@ describe('the draft source', () => {
     expect(get).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
     await screen.findByText('Open until six.');
-    expect(get).toHaveBeenCalledWith('/api/documentation/12/content');
+    expect(get).toHaveBeenCalledWith('/api/documentation/parts?ids=31,30');
     expect([...document.querySelectorAll('blockquote')].map((quote) => quote.textContent)).toEqual([
-      'Open until six.',
-      'Closed on Sundays.',
+      'Hours (text from before the document changed)Open until six.',
+      'SundaysClosed on Sundays.',
     ]);
     expect(screen.getByText(/not a translation of the draft/)).toBeTruthy();
     expect(screen.queryByText(/more part/)).toBeNull();
@@ -82,18 +81,29 @@ describe('the draft source', () => {
     expect(screen.queryByText('Open until six.')).toBeNull();
   });
 
-  it('says how many parts are not in this document', async () => {
-    get.mockResolvedValue({ data: PARTS });
+  it('says how many parts cannot be shown', async () => {
+    get.mockResolvedValue({ data: [PARTS[0]] });
     show({ ...DRAFT, referencedChunks: [31, 900] });
     fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
     await screen.findByText(/1 more part was given to the AI/);
+  });
+
+  it('asks in groups of 20, the most the backend takes', async () => {
+    get.mockResolvedValue({ data: [] });
+    show({ ...DRAFT, referencedChunks: Array.from({ length: 21 }, (_id, index) => index + 1) });
+    fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
+    await screen.findByText(/are no longer stored/);
+    const asked = get.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/parts'));
+    expect(asked.map((url) => url.split('ids=')[1].split(',').length)).toEqual([20, 1]);
   });
 
   it('says it when none is found, and when the document cannot be read', async () => {
     get.mockResolvedValueOnce({ data: [] }).mockRejectedValueOnce(new Error('404'));
     const view = show(DRAFT);
     fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
-    await screen.findByText(/were not found in this document/);
+    await screen.findByText(/are no longer stored/);
     view.rerender(card({ ...DRAFT, answer: 'Otra respuesta.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
     await screen.findByText(/could not be loaded/);
@@ -102,10 +112,10 @@ describe('the draft source', () => {
   it('a late answer for the earlier document is dropped', async () => {
     let late: (value: { data: unknown }) => void = () => undefined;
     get.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
-    get.mockResolvedValueOnce({ data: [{ id: 31, content: 'New document.' }] });
+    get.mockResolvedValueOnce({ data: [{ id: 40, content: 'New document.' }] });
     const view = show(DRAFT);
     fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
-    view.rerender(card({ ...DRAFT, sourceDocumentId: 13 }));
+    view.rerender(card({ ...DRAFT, referencedChunks: [40] }));
     await screen.findByText('New document.');
     await act(async () => {
       late({ data: PARTS });
