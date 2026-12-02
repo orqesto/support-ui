@@ -175,12 +175,24 @@ export const messageAiApi = {
     id: number;
     name: string;
     type: string;
+    /** The source's own addresses, main first; [] when unreadable; absent from an older backend. */
+    addresses?: string[];
   }> | null> => {
     try {
       const response = await apiClient.get<
-        ApiResponse<Array<{ id: number; name: string; type: string }>>
+        ApiResponse<Array<{ id: number; name: string; type: string; addresses?: unknown }>>
       >('/api/messages/compose/sources');
-      return Array.isArray(response.data.data) ? response.data.data : [];
+      if (!Array.isArray(response.data.data)) return [];
+      return response.data.data.map(({ addresses, ...source }) =>
+        Array.isArray(addresses)
+          ? {
+              ...source,
+              addresses: addresses.filter(
+                (address): address is string => typeof address === 'string'
+              ),
+            }
+          : source
+      );
     } catch (err) {
       if (getErrorStatus(err) === 404) return null;
       throw err;

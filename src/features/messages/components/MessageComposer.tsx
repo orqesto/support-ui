@@ -12,6 +12,7 @@ import { ComposerAiActions } from './ComposerAiActions';
 import { isBlankRichText } from '@/lib/stripHtml';
 import { TemplatePicker } from '@/components/shared/TemplatePicker';
 import { RecipientFields, replyToLabel } from './RecipientFields';
+import { ReplyFromPicker } from './messageDetail/ReplyFromPicker';
 import { useIsPhone } from './useIsPhone';
 import { TranslateButton } from '@/components/shared/TranslateButton';
 import { RestoredDraftNotice } from '@/components/shared/RestoredDraftNotice';
@@ -53,6 +54,7 @@ export function MessageComposer({
   onRecipientDraftChange,
   participants,
   submitting,
+  replyFrom,
   onSend,
   richEditorRef,
   noteEditorRef,
@@ -366,6 +368,14 @@ export function MessageComposer({
       >
         {/* Addressing, above the editor as in any mail client. Reply-only: an
             internal note is not delivered to anyone. */}
+        {composerMode === 'reply' && replyFrom && !atRest && (
+          <ReplyFromPicker
+            options={replyFrom.options}
+            value={replyFrom.value}
+            onChange={replyFrom.onChange}
+            disabled={submitting}
+          />
+        )}
         {composerMode === 'reply' && recipientDraft && onRecipientDraftChange && !atRest && (
           <RecipientFields
             draft={recipientDraft}

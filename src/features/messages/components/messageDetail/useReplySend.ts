@@ -41,6 +41,8 @@ import {
 import { afterSendNotes } from '../afterSendNotes';
 import { useTemplateSend } from './useTemplateSend';
 import { postReply } from './postReply';
+import { replyFromToSend, shownReplyFrom } from './replyFrom';
+import type { HeldReply, WaitingReply } from './heldReply';
 import type { SendAction } from '../ComposerSendButton';
 import { useSendActions, type AfterSend } from './useSendActions';
 import type { ResolveMode } from '../resolveMode';
@@ -52,17 +54,6 @@ import type { useDetailDialogs } from './useDetailDialogs';
 import type { useReplyComposerState } from './useReplyComposerState';
 import type { useThreadEvents } from './useThreadEvents';
 
-/** The reply as it was when Send was pressed: what a send that waits for the thread sends. */
-type HeldReply = {
-  composer: string;
-  composerMode: 'reply' | 'note';
-  selectedFiles: File[];
-  recipientDraft: RecipientDraft;
-  aiSource: ReturnType<typeof useComposerText>['aiSource'];
-  aiDraft: ReturnType<typeof useComposerText>['aiDraft'];
-  /** What happens after it is out (resolve, save to KB, hold, nothing) — as pressed, too. */
-  after: AfterSend;
-};
 /** How long a reply waits for its thread's events before it gives up (nothing is sent). */
 export const WAIT_FOR_THREAD_MS = 10_000;
 export const THREAD_NOT_LOADED =
@@ -134,6 +125,8 @@ export function useReplySend({
     lastAssignRef,
     lastSendModeRef,
     sendIdempotencyKeyRef,
+    replyFrom,
+    fromChoice,
   } = replyState;
   const { setNotesBump, setThreadRefreshKey, pullNewEvents, threadMessages, threadEventsFor } =
     thread;
@@ -200,13 +193,7 @@ export function useReplySend({
      - The read fails, or takes longer than WAIT_FOR_THREAD_MS: nothing is sent, the text stays,
        and the bar says so.
   */
-  const waitingRef = useRef<{
-    readUnderWay: boolean;
-    messageId: number;
-    args: [ReplyAssignIntent | undefined, boolean, boolean, boolean];
-    held: HeldReply;
-    timer: ReturnType<typeof setTimeout>;
-  } | null>(null);
+  const waitingRef = useRef<WaitingReply | null>(null);
   const liveComposer = composer;
   const liveMode = composerMode;
   const liveFiles = selectedFiles;
@@ -275,6 +262,7 @@ export function useReplySend({
             aiDraft,
             // Read now: nothing pressed during the wait can change what this reply does next.
             after: afterSendRef.current,
+            from: shownReplyFrom(replyFrom, fromChoice, resendOf, threadMessages),
           },
           timer: setTimeout(() => {
             if (waitingRef.current === null) return;
@@ -357,6 +345,11 @@ export function useReplySend({
       // The stored-files choice of a resend from the composer (ResendNotice); absent = default.
       const keepStoredFiles =
         composerResendOf === undefined ? undefined : resendOf?.keepStoredFiles;
+      // The From (replyFrom.ts): a resend always names the one the picker shows, a new reply only
+      // one off the default; a thread with no addresses to pick never sends one. A reply that
+      // waited for its thread goes from the From shown when Send was pressed.
+      const shown = held ? held.from : shownReplyFrom(replyFrom, fromChoice, resendOf, loaded);
+      const fromAddress = replyFromToSend(replyFrom, shown, !!resendOfEventId);
       // Notes aren't emails — no idempotency needed, and a note must not read, register or clear
       // the reply's token: one kept from a failed reply has to survive the note so that reply's
       // retry still dedups. A reply reuses a failed attempt's token only when it delivers the SAME
@@ -381,6 +374,8 @@ export function useReplySend({
                 resendOfEventId ?? null,
                 // Which files go is part of the email.
                 keepStoredFiles ?? null,
+                // …and so is whom it comes from.
+                fromAddress ?? null,
               ])
             );
       // Not in the key's payload above: "Send anyway" is the same reply, so it keeps the key.
@@ -417,6 +412,7 @@ export function useReplySend({
             recipients,
             assign,
             guard,
+            fromAddress,
           });
         }
         // success — the next reply is a new logical send
@@ -619,6 +615,8 @@ export function useReplySend({
       liveMode,
       liveFiles,
       liveRecipients,
+      fromChoice,
+      replyFrom,
       notLoaded,
       replyState.noChatReply,
       message.id,

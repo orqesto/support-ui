@@ -31,7 +31,21 @@ import { useComposerTemplates } from './composer/useComposerTemplates';
 // The addressing rows' names, as in a mail client: small, muted, one column wide.
 const ROW_LABEL = 'w-14 shrink-0 text-xs text-muted-foreground';
 
-type ComposeSource = { id: number; name: string; type: string };
+type ComposeSource = { id: number; name: string; type: string; addresses?: string[] };
+
+/*
+  From lists each address a source sends from (reply from alias, 2026-12-02): one option per source
+  × address, valued `${id}|${address}`. A source with no readable addresses — or a backend that does
+  not send them — keeps today's single option (its id). The first address is the source's main one:
+  picking it sends no `fromAddress`, exactly as before.
+*/
+const fromOptionsOf = (src: ComposeSource) =>
+  src.addresses && src.addresses.length > 0
+    ? src.addresses.map((address) => ({
+        value: `${src.id}|${address}`,
+        label: `${address} (${src.name})`,
+      }))
+    : [{ value: String(src.id), label: `${src.name} (${src.type})` }];
 
 type Props = {
   open: boolean;
@@ -58,6 +72,18 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
   const [sourcesError, setSourcesError] = useState<string | null>(null);
 
   const [messageSourceId, setMessageSourceId] = useState<number | null>(null);
+  // An address of that source other than its main one; null = the main one (no `fromAddress`).
+  const [fromAddress, setFromAddress] = useState<string | null>(null);
+  const pickFrom = (value: string) => {
+    // `${id}|${address}`: cut at the FIRST '|' — the id is digits, while an address's local part
+    // may itself hold a '|'.
+    const cut = value.indexOf('|');
+    const id = cut < 0 ? value : value.slice(0, cut);
+    const address = cut < 0 ? '' : value.slice(cut + 1);
+    const source = sources.find((src) => src.id === Number(id));
+    setMessageSourceId(source ? source.id : null);
+    setFromAddress(source && address && address !== source.addresses?.[0] ? address : null);
+  };
   const [to, setTo] = useState('');
   // Comma/space separated, parsed on submit. Revealed on demand — most outbound
   // mail is to one person and a permanently-open pair of empty fields is noise.
@@ -111,6 +137,7 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
     setFiles([]);
     setError(null);
     setAiBusy(false);
+    setFromAddress(null);
   }, [open]);
 
   /*
@@ -138,8 +165,11 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
       setRestoredFiles(typeof data.files === 'number' ? data.files : 0);
       const sourceId = typeof data.messageSourceId === 'number' ? data.messageSourceId : null;
       restoredSourceRef.current = sourceId;
-      if (sourceId !== null && sources.some((src) => src.id === sourceId))
+      if (sourceId !== null && sources.some((src) => src.id === sourceId)) {
         setMessageSourceId(sourceId);
+        // Another source's alias never rides on this one: its main address.
+        setFromAddress(null);
+      }
     },
     [sources]
   );
@@ -199,6 +229,7 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
         const restoredSource = loaded.find((src) => src.id === restoredSourceRef.current);
         if (restoredSource) setMessageSourceId(restoredSource.id);
         else if (loaded[0]) setMessageSourceId(loaded[0].id);
+        setFromAddress(null);
       })
       .catch((err: unknown) => {
         logger.error('[ComposeNewModal] failed to load sources', err);
@@ -219,6 +250,14 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
   const removeFile = (index: number) => {
     setFiles((prev) => prev.filter((_, idx) => idx !== index));
   };
+
+  // The option shown: the source's chosen address, else its main one (or its single option).
+  const shownSource = sources.find((src) => src.id === messageSourceId);
+  const fromValue = shownSource
+    ? shownSource.addresses?.length
+      ? `${shownSource.id}|${fromAddress ?? shownSource.addresses[0]}`
+      : String(shownSource.id)
+    : '';
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -253,6 +292,8 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
     try {
       const response = await messageService.composeNew({
         messageSourceId,
+        // Only an address of the source it goes from (never one left over from another source).
+        ...(fromAddress && shownSource?.addresses?.includes(fromAddress) && { fromAddress }),
         to: toList,
         cc: parseTypedAddresses(cc),
         bcc: parseTypedAddresses(bcc),
@@ -328,15 +369,12 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
                     aria-label="From"
                     size="sm"
                     className="flex-1"
-                    value={String(messageSourceId ?? '')}
-                    onChange={(value) => setMessageSourceId(Number(value) || null)}
+                    value={fromValue}
+                    onChange={pickFrom}
                     disabled={submitting}
                     required
                     placeholder="Pick a source"
-                    options={emailSources.map((src) => ({
-                      value: String(src.id),
-                      label: `${src.name} (${src.type})`,
-                    }))}
+                    options={emailSources.flatMap(fromOptionsOf)}
                   />
                 )}
               </div>

@@ -48,6 +48,11 @@ export type MessageComposerProps = {
   /** Everyone on the thread who is not us — offered as Reply all and one-click Cc. */
   participants?: string[];
   /**
+   * The reply's From (reply from alias): the mailbox's own addresses and the one shown. The picker
+   * appears only with two addresses or more, in Reply mode.
+   */
+  replyFrom?: { options: string[]; value: string | null; onChange: (address: string) => void };
+  /**
    * Reports which AI mode produced the text now in the composer (null when the
    * agent undoes back to their own text), so the send can be stamped with its
    * true author. The second argument is that draft as applied, carried on the

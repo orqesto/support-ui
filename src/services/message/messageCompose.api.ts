@@ -16,10 +16,24 @@ import type {
   ReceivedAddressRow,
   ReplyAssignIntent,
   ReplyCollision,
+  ReplyFrom,
   ReplyRecipients,
   SenderCandidate,
   WhatsAppTemplateSend,
 } from './message.types';
+
+/**
+ * The reply-from answer as the composer reads it (the one cleaning — the composer reuses it): non-
+ * address entries dropped; no default without options. Anything else (an older backend) ⇒ none.
+ */
+export const normaliseReplyFrom = (raw: unknown): ReplyFrom => {
+  const data = (raw ?? null) as Partial<ReplyFrom> | null;
+  const options = Array.isArray(data?.options)
+    ? data.options.filter((address): address is string => typeof address === 'string')
+    : [];
+  if (options.length === 0) return { options: [], defaultFrom: null };
+  return { options, defaultFrom: typeof data?.defaultFrom === 'string' ? data.defaultFrom : null };
+};
 
 export const messageComposeApi = {
   reply: async (
@@ -39,9 +53,12 @@ export const messageComposeApi = {
      * knowledge base, as the "Resolve & Save to KB" button does. Its own field — `resolve` alone
      * only resolves, and until 2026-11-20 that was all this option sent.
      */
-    saveToKb = false
+    saveToKb = false,
+    /** The From picker's choice (an address of the thread's mailbox); absent = the server's default. */
+    fromAddress?: string
   ) => {
     const response = await apiClient.post<ApiResponse<void>>(`/api/messages/${id}/reply`, {
+      ...(fromAddress && { fromAddress }),
       // The agent's answer to the ownership prompt; omitted when nothing was asked.
       ...(assign && { assign }),
       // Omitted entirely for a template send: the server renders the body from the
@@ -109,10 +126,13 @@ export const messageComposeApi = {
     assign?: ReplyAssignIntent,
     collision?: ReplyCollision,
     /** "Send, resolve & save to KB" — see `reply`. */
-    saveToKb = false
+    saveToKb = false,
+    /** The From picker's choice — see `reply`. */
+    fromAddress?: string
   ) => {
     const formData = new FormData();
     formData.append('content', content);
+    if (fromAddress) formData.append('fromAddress', fromAddress);
     if (assign) formData.append('assign', assign);
     formData.append('resolve', String(resolve));
     if (saveToKb) formData.append('saveToKb', 'true');
@@ -258,6 +278,21 @@ export const messageComposeApi = {
   // Compose a brand-new outbound email (#18). Creates a new conversation
   // and dispatches via the chosen integration's email channel. Attachments
   // are optional.
+  /**
+   * The From picker of the reply composer: the thread mailbox's own addresses (main first) and the
+   * one a reply goes from by default. `options: []` — a chat channel, a thread with no readable
+   * mailbox, or a backend without the route (404): no picker, and no `fromAddress` is ever sent.
+   * Any other failure is read the same way: the reply then goes from the server's default.
+   */
+  getReplyFrom: async (id: number): Promise<ReplyFrom> => {
+    try {
+      const response = await apiClient.get<ApiResponse<unknown>>(`/api/messages/${id}/reply-from`);
+      return normaliseReplyFrom(response.data.data);
+    } catch {
+      return { options: [], defaultFrom: null };
+    }
+  },
+
   composeNew: async (input: {
     messageSourceId: number;
     /** Several since 2026-10-19; the first is the thread's customer. */
@@ -267,9 +302,12 @@ export const messageComposeApi = {
     subject: string;
     content: string;
     attachments?: File[];
+    /** One of the source's own addresses (compose sources' `addresses`); absent = its main one. */
+    fromAddress?: string;
   }) => {
     const formData = new FormData();
     formData.append('messageSourceId', String(input.messageSourceId));
+    if (input.fromAddress) formData.append('fromAddress', input.fromAddress);
     // One address goes as a plain string — the only shape a backend from before the list change
     // accepts, so the common case keeps working whichever backend is deployed. Several go JSON-
     // encoded like cc/bcc.

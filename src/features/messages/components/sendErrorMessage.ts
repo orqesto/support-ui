@@ -18,9 +18,14 @@ type ReplyNotDelivered = components['schemas']['ReplyNotDelivered'];
  */
 export const GENERIC_SEND_FAILURE = 'Failed to send. Please try again.';
 
+/** The reply's From was refused (400 FROM_NOT_ALLOWED, reply from alias): nothing was sent. */
+export const FROM_NOT_ALLOWED_TEXT = "That address can't send from this mailbox — pick another.";
+
 export const resolveSendFailureMessage = (err: unknown): string => {
   const status = (err as { status?: number } | undefined)?.status;
   const isClientError = typeof status === 'number' && status >= 400 && status < 500;
+  const code = (err as { data?: { code?: unknown } } | undefined)?.data?.code;
+  if (status === 400 && code === 'FROM_NOT_ALLOWED') return FROM_NOT_ALLOWED_TEXT;
 
   if (isClientError && err instanceof Error && err.message.trim()) {
     return err.message;
