@@ -81,11 +81,22 @@ describe('the draft source', () => {
     expect(screen.queryByText('Open until six.')).toBeNull();
   });
 
-  it('says how many parts are not in this document', async () => {
+  it('says how many parts cannot be shown', async () => {
     get.mockResolvedValue({ data: [PARTS[0]] });
     show({ ...DRAFT, referencedChunks: [31, 900] });
     fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
     await screen.findByText(/1 more part was given to the AI/);
+  });
+
+  it('asks in groups of 20, the most the backend takes', async () => {
+    get.mockResolvedValue({ data: [] });
+    show({ ...DRAFT, referencedChunks: Array.from({ length: 21 }, (_id, index) => index + 1) });
+    fireEvent.click(screen.getByRole('button', { name: 'Show source' }));
+    await screen.findByText(/are no longer stored/);
+    const asked = get.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/parts'));
+    expect(asked.map((url) => url.split('ids=')[1].split(',').length)).toEqual([20, 1]);
   });
 
   it('says it when none is found, and when the document cannot be read', async () => {

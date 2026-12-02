@@ -23,8 +23,7 @@ export const draftSourceHref = (source: DraftSourceRef): string =>
  * read the draft's language (2026-12-02). No AI call. Not a translation, and it says so.
  */
 const SourceParts = ({ source }: { source: DraftSourceRef }) => {
-  // The backend gives at most 20 parts a call; a draft is given far fewer.
-  const wanted = source.chunkIds.slice(0, 20).join(',');
+  const wanted = source.chunkIds.join(',');
   const [state, setState] = useState<State>({ status: 'loading' });
   useEffect(() => {
     let cancelled = false;

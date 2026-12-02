@@ -13,8 +13,16 @@ const isDocumentPart = (row: unknown): row is DocumentPart =>
 export const messageAiApi = {
   /** The document parts a draft names, from any document, also replaced ones (kept 90 days). */
   getDocumentParts: async (ids: number[]): Promise<DocumentPart[]> => {
-    const { data } = await apiClient.get<unknown>(`/api/documentation/parts?ids=${ids.join(',')}`);
-    return (Array.isArray(data) ? (data as unknown[]) : []).filter(isDocumentPart);
+    // The backend takes at most 20 ids a call; a draft usually names far fewer.
+    const pages = Array.from({ length: Math.ceil(ids.length / 20) }, (_page, index) =>
+      ids.slice(index * 20, (index + 1) * 20)
+    );
+    const answers = await Promise.all(
+      pages.map((page) => apiClient.get<unknown>(`/api/documentation/parts?ids=${page.join(',')}`))
+    );
+    return answers
+      .flatMap(({ data }) => (Array.isArray(data) ? (data as unknown[]) : []))
+      .filter(isDocumentPart);
   },
 
   getSimilarResolvedMessages: async (id: number, limit = 5, minSimilarity = 0.7) => {
