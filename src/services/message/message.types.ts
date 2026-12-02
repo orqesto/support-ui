@@ -322,6 +322,9 @@ export type ReplyCollision = {
   keepStoredFiles?: boolean;
 };
 
+/** GET /api/messages/:id/reply-from: the reply composer's From picker (options main-first). */
+export type ReplyFrom = { options: string[]; defaultFrom: string | null };
+
 export type ReplyRecipients = {
   to?: string[];
   cc?: string[];

@@ -34,6 +34,7 @@ import { useThreadUnsentDraft } from './messageDetail/useThreadUnsentDraft';
 import { useGuardedClassify } from './messageDetail/useGuardedClassify';
 import { useDetailDialogs } from './messageDetail/useDetailDialogs';
 import { useReplyComposerState } from './messageDetail/useReplyComposerState';
+import { composerReplyFrom } from './messageDetail/replyFrom';
 import { useLiveThreadSync } from './messageDetail/useLiveThreadSync';
 import { useGhostOption } from './messageDetail/useGhostOption';
 import { usePanelTabs } from './messageDetail/usePanelTabs';
@@ -711,6 +712,8 @@ export function MessageDetail({
               composerMode={composerMode}
               setComposerMode={setComposerMode}
               submitting={submitting}
+              // From: the pick, else the preset — the replaced reply's From while resending one.
+              replyFrom={composerReplyFrom(replyState, thread.threadMessages)}
               // Ctrl+Shift+Enter (and the folded box's round Send) is always a plain Send: a keystroke never
               // resolves or saves to the KB — that takes the Send ▾ button, as resolving takes its
               // dialog (openResolveDialog). Notes post as before.

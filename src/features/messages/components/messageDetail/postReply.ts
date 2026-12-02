@@ -23,10 +23,14 @@ export const postReply = (
     recipients?: ReplyRecipients;
     assign?: ReplyAssignIntent;
     guard?: ReplyCollision;
+    /** The From picker's address; absent = the server's default From. */
+    fromAddress?: string;
   }
 ): Promise<unknown> => {
   const { composer, selectedFiles, resolveInSend, aiSource, idempotencyKey, aiDraft } = reply;
-  const { recipients, assign, guard } = reply;
+  const { recipients, assign, guard, fromAddress } = reply;
+  // Only when there is one: a reply without a From is posted exactly as before.
+  const from: [] | [string] = fromAddress === undefined ? [] : [fromAddress];
   return selectedFiles.length > 0
     ? messageService.replyWithAttachments(
         threadId,
@@ -40,7 +44,8 @@ export const postReply = (
         recipients,
         assign,
         guard,
-        resolveInSend
+        resolveInSend,
+        ...from
       )
     : messageService.reply(
         threadId,
@@ -54,6 +59,7 @@ export const postReply = (
         recipients,
         assign,
         guard,
-        resolveInSend
+        resolveInSend,
+        ...from
       );
 };

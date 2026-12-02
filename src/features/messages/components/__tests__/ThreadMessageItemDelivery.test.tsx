@@ -316,3 +316,10 @@ describe('a failed send as the 502 answer and the socket event report it', () =>
     ).toBe(false);
   });
 });
+
+describe('the From a reply went from (reply from alias)', () => {
+  it('an agent reply sent from an alias reads "via <alias>"', () => {
+    render(<ThreadMessageItem msg={reply(null, { authorEmail: 'sales@shop.example' })} />);
+    expect(screen.getByText('· via sales@shop.example')).toBeTruthy();
+  });
+});

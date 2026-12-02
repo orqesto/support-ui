@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import type { ReplyAssignIntent } from '@/services/message.service';
+import { messageService, type ReplyAssignIntent } from '@/services/message.service';
 import type { Message } from '@/types';
 import type { RichTextEditorHandle } from '@/components/shared/RichTextEditor';
 import { resolveComposerWindow } from '../whatsappWindowState';
@@ -9,6 +9,7 @@ import type { WhatsAppTemplate } from '../whatsappTemplates';
 import type { KeptSendKey } from './sendKey';
 import type { Setter } from './types';
 import type { FailedSend, ResendTarget, StillSending } from '../deliveryState';
+import { NO_REPLY_FROM, normaliseReplyFrom, type ReplyFromOptions } from './replyFrom';
 
 /** Files, send failures, the channel window, WhatsApp templates and the editor refs. */
 
@@ -97,6 +98,42 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
   // it must neither carry a failed reply's token (the BE would answer with that reply and never send
   // the template) nor leave its own for the next reply.
   const templateIdempotencyKeyRef = useRef<KeptSendKey | null>(null);
+  /*
+    The From picker (reply from alias, 2026-12-02): the thread mailbox's own addresses, read once per
+    thread — a chat channel has none, so it is not asked. Kept WITH the thread it was read for: a
+    switch never shows the previous thread's addresses.
+  */
+  const [replyFromRead, setReplyFromRead] = useState<{ id: number; from: ReplyFromOptions } | null>(
+    null
+  );
+  const asksReplyFrom = !message.channel || message.channel === 'email';
+  useEffect(() => {
+    if (!asksReplyFrom) return;
+    let current = true;
+    const id = message.id;
+    messageService
+      .getReplyFrom(id)
+      .then((answer) => {
+        if (current) setReplyFromRead({ id, from: normaliseReplyFrom(answer) });
+      })
+      .catch(() => {
+        if (current) setReplyFromRead({ id, from: NO_REPLY_FROM });
+      });
+    return () => {
+      current = false;
+    };
+  }, [message.id, asksReplyFrom]);
+  const replyFrom =
+    asksReplyFrom && replyFromRead?.id === message.id ? replyFromRead.from : NO_REPLY_FROM;
+  // The agent's pick; null = follow the preset (MessageDetail). Forgotten when the thread or the
+  // resend changes — a Resend set after the composer opened moves the picker to that reply's From.
+  const choiceScope = `${message.id}|${resendOf?.eventId ?? ''}`;
+  const [fromPick, setFromPick] = useState<{ scope: string; address: string } | null>(null);
+  const fromChoice = fromPick?.scope === choiceScope ? fromPick.address : null;
+  const setFromChoice = useCallback(
+    (address: string) => setFromPick({ scope: choiceScope, address }),
+    [choiceScope]
+  );
 
   useEffect(() => {
     if (!message.whatsappWindow) return;
@@ -179,6 +216,9 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
     noteEditorRef,
     sendIdempotencyKeyRef,
     templateIdempotencyKeyRef,
+    replyFrom,
+    fromChoice,
+    setFromChoice,
     composerWindow,
     // No reply can be sent, whatever the composer's mode (useReplySend's guards).
     noChatReply: resolveChatReplyBlock(message, 'reply').blocked,

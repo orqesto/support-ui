@@ -7,6 +7,9 @@ import { forwardRef, useImperativeHandle } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { chooseOption, listOptions } from '@/test/chooseOption';
+import { useAuthStore } from '@/stores/authStore';
+import { unsentDraftKey, writeUnsentDraft } from '@/lib/unsentDrafts';
 
 const svc = vi.hoisted(() => ({
   composeNew: vi.fn(),
@@ -130,6 +133,120 @@ describe('Compose new — To', () => {
       'one@example.com',
       'two@example.com',
     ]);
+  });
+});
+
+describe('Compose new — From lists each address of a source', () => {
+  const MAIN = 'support@shop.example';
+  const ALIAS = 'sales@shop.example';
+  const sendMinimal = async () => {
+    type('To', 'one@example.com');
+    type('Subject', 'Hello');
+    type('Message', '<p>Hi</p>');
+    fireEvent.click(screen.getByRole('button', { name: /^send$/i }));
+    await waitFor(() => expect(svc.composeNew).toHaveBeenCalled());
+    return svc.composeNew.mock.calls[0][0] as { messageSourceId: number; fromAddress?: string };
+  };
+
+  it('two addresses: two options; the alias picked goes as fromAddress with its source', async () => {
+    svc.getComposeSources.mockResolvedValue([
+      { id: 3, name: 'Support', type: 'gmail', addresses: [MAIN, ALIAS] },
+      { id: 4, name: 'Billing', type: 'email', addresses: [] },
+    ]);
+    await renderModal();
+    expect(await listOptions(screen.getByLabelText('From'))).toEqual([
+      `${MAIN} (Support)`,
+      `${ALIAS} (Support)`,
+      'Billing (email)',
+    ]);
+    await chooseOption(screen.getByLabelText('From'), `${ALIAS} (Support)`);
+    const sent = await sendMinimal();
+    expect(sent.messageSourceId).toBe(3);
+    expect(sent.fromAddress).toBe(ALIAS);
+  });
+
+  it('an address whose local part holds a "|" is sent whole', async () => {
+    svc.getComposeSources.mockResolvedValue([
+      { id: 3, name: 'Support', type: 'gmail', addresses: [MAIN, 'ops|desk@shop.example'] },
+    ]);
+    await renderModal();
+    await chooseOption(screen.getByLabelText('From'), 'ops|desk@shop.example (Support)');
+    const sent = await sendMinimal();
+    expect(sent.messageSourceId).toBe(3);
+    expect(sent.fromAddress).toBe('ops|desk@shop.example');
+  });
+
+  it('the main address (preselected, or picked back) sends no fromAddress — as today', async () => {
+    svc.getComposeSources.mockResolvedValue([
+      { id: 3, name: 'Support', type: 'gmail', addresses: [MAIN, ALIAS] },
+    ]);
+    await renderModal();
+    await chooseOption(screen.getByLabelText('From'), `${ALIAS} (Support)`);
+    await chooseOption(screen.getByLabelText('From'), `${MAIN} (Support)`);
+    const sent = await sendMinimal();
+    expect(sent.messageSourceId).toBe(3);
+    expect(sent.fromAddress).toBeUndefined();
+  });
+
+  it('an alias of one source never rides on another: a restored draft for source B sends B’s main', async () => {
+    useAuthStore.setState({ selectedOrganizationId: 5, user: { id: 11 } } as never);
+    svc.getComposeSources.mockResolvedValue([
+      { id: 3, name: 'Support', type: 'gmail', addresses: [MAIN, ALIAS] },
+      { id: 4, name: 'Billing', type: 'gmail', addresses: ['billing@shop.example'] },
+    ]);
+    const view = render(
+      <MemoryRouter>
+        <ComposeNewModal open onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+    await screen.findByLabelText('From');
+    await chooseOption(screen.getByLabelText('From'), `${ALIAS} (Support)`);
+    view.rerender(
+      <MemoryRouter>
+        <ComposeNewModal open={false} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+    const key = unsentDraftKey(11, 5, 'compose-new');
+    if (key)
+      writeUnsentDraft(key, {
+        messageSourceId: 4,
+        to: 'one@example.com',
+        cc: '',
+        bcc: '',
+        subject: 'Hello',
+        content: '<p>Hi</p>',
+        files: 0,
+      });
+    view.rerender(
+      <MemoryRouter>
+        <ComposeNewModal open onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Restored your unsent message')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText('From').closest('[class*="control"]')?.textContent).toContain(
+        'billing@shop.example'
+      )
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^send$/i }));
+    await waitFor(() => expect(svc.composeNew).toHaveBeenCalled());
+    const sent = svc.composeNew.mock.calls[0][0] as {
+      messageSourceId: number;
+      fromAddress?: string;
+    };
+    expect(sent.messageSourceId).toBe(4);
+    expect(sent.fromAddress).toBeUndefined();
+    window.localStorage.clear();
+    useAuthStore.setState({ selectedOrganizationId: null, user: null } as never);
+  });
+
+  it('a backend without `addresses`: one option per source, as today, and no fromAddress', async () => {
+    svc.getComposeSources.mockResolvedValue([{ id: 3, name: 'Support', type: 'gmail' }]);
+    await renderModal();
+    expect(await listOptions(screen.getByLabelText('From'))).toEqual(['Support (gmail)']);
+    const sent = await sendMinimal();
+    expect(sent.messageSourceId).toBe(3);
+    expect(sent.fromAddress).toBeUndefined();
   });
 });
 
@@ -338,7 +455,11 @@ describe('Compose new — ⌘⇧↵ / Ctrl+Shift+↵', () => {
     type('Message', '<p>Hi</p>');
   };
   const pressSend = () =>
-    fireEvent.keyDown(screen.getByLabelText('Message'), { key: 'Enter', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByLabelText('Message'), {
+      key: 'Enter',
+      ctrlKey: true,
+      shiftKey: true,
+    });
 
   it('sends from the editor', async () => {
     await renderModal();
