@@ -63,14 +63,16 @@ describe('TranslateButton', () => {
       translated: { content: 'Ditt paket är i tullen.', language: 'sv' },
     });
     render(
-      <TranslateButton text="Ihr Paket ist im Zoll." onTranslated={onTranslated} onCleared={onCleared} />
+      <TranslateButton
+        text="Ihr Paket ist im Zoll."
+        onTranslated={onTranslated}
+        onCleared={onCleared}
+      />
     );
 
     await pick('Swedish');
 
-    await waitFor(() =>
-      expect(translateText).toHaveBeenCalledWith('Ihr Paket ist im Zoll.', 'sv')
-    );
+    await waitFor(() => expect(translateText).toHaveBeenCalledWith('Ihr Paket ist im Zoll.', 'sv'));
     expect(onTranslated).toHaveBeenCalledWith('Ditt paket är i tullen.', undefined, 'sv');
     expect(translateMessage).not.toHaveBeenCalled();
     expect(translateTicket).not.toHaveBeenCalled();
@@ -135,8 +137,12 @@ describe('TranslateButton', () => {
     await waitFor(() => expect(onTranslated).toHaveBeenCalled());
 
     fireEvent.click(screen.getByLabelText('Translate'));
-    expect(screen.getByRole('option', { name: 'Swedish' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('option', { name: 'German' }).getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('option', { name: 'Swedish' }).getAttribute('aria-selected')).toBe(
+      'true'
+    );
+    expect(screen.getByRole('option', { name: 'German' }).getAttribute('aria-selected')).toBe(
+      'false'
+    );
   });
 
   it('stays shut while a translation is in flight — one translation at a time', () => {
@@ -147,5 +153,19 @@ describe('TranslateButton', () => {
 
     expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull();
     expect(screen.queryByText('Swedish')).toBeNull();
+  });
+
+  it('a text that is only read may come back from the offline translator, marked', async () => {
+    const onTranslated = vi.fn();
+    translateText.mockResolvedValue({
+      translated: { content: 'Hello', language: 'de', engine: 'offline', factsKept: false },
+    } as Translated);
+    render(<TranslateButton text="Hola" readOnly onTranslated={onTranslated} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
+    fireEvent.click(await screen.findByText('German'));
+    await waitFor(() =>
+      expect(onTranslated).toHaveBeenCalledWith('Hello', undefined, 'de', { factsKept: false })
+    );
+    expect(translateText).toHaveBeenCalledWith('Hola', 'de', 'read');
   });
 });

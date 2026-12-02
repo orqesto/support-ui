@@ -16,6 +16,9 @@ type TranslationResponse = {
     content: string;
     description?: string;
     language: string;
+    /** 'offline': the offline translator made it, the AI had declined. */
+    engine?: string;
+    factsKept?: boolean;
   };
 };
 
@@ -71,14 +74,15 @@ export const useTranslation = () => {
    * goes into the composer. Same response shape as the two above so TranslateButton can
    * offer the ONE language dropdown on every surface instead of a fixed target.
    */
-  const translateText = async (text: string, targetLanguage: string) => {
+  const translateText = async (text: string, targetLanguage: string, purpose?: 'read') => {
     setIsTranslating(true);
     setError(null);
 
     try {
       const response = await apiClient.post<{ success: boolean; data: TranslationResponse }>(
         '/api/translation/text/translate',
-        { text, targetLanguage }
+        // 'read': never put in a reply, so a declined text may be translated offline.
+        purpose ? { text, targetLanguage, purpose } : { text, targetLanguage }
       );
       return response.data.data;
     } catch (err) {

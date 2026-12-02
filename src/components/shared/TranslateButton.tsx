@@ -6,11 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { toast } from '@/lib/toast';
-import {
-  isAiDraftsOffError,
-  AI_DRAFTS_OFF_MESSAGE,
-} from '@/lib/errorMessages';
+import { isAiDraftsOffError, AI_DRAFTS_OFF_MESSAGE } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
+import { offlineMarkOf, type OfflineMark } from '@/lib/offlineTranslation';
 import { useAiRefusalText } from '@/features/subscription/shell';
 import { useIsWorkspaceAdmin } from '@/hooks/useIsWorkspaceAdmin';
 
@@ -25,7 +23,14 @@ type TranslateButtonProps = {
    */
   getText?: () => string;
   /** `language` is the code the agent picked, for callers that label the result. */
-  onTranslated: (content: string, subject?: string, language?: string) => void;
+  onTranslated: (
+    content: string,
+    subject?: string,
+    language?: string,
+    offline?: OfflineMark
+  ) => void;
+  /** The result is only read, never put in a reply: a declined text may be translated offline. */
+  readOnly?: boolean;
   onCleared?: () => void;
   /**
    * Offer "Show original" after a translation (default). Off where the translation REPLACED
@@ -43,6 +48,12 @@ type TranslateButtonProps = {
   disabled?: boolean;
 };
 
+/** The fourth argument only when there is a mark. */
+const offlineArgs = (translated: Parameters<typeof offlineMarkOf>[0]): OfflineMark[] => {
+  const mark = offlineMarkOf(translated);
+  return mark ? [mark] : [];
+};
+
 export const TranslateButton = ({
   messageId,
   ticketId,
@@ -57,6 +68,7 @@ export const TranslateButton = ({
   label,
   tooltip,
   disabled = false,
+  readOnly = false,
 }: TranslateButtonProps) => {
   const [selectedLanguage, setSelectedLanguage] = useState('');
   const [hasTranslation, setHasTranslation] = useState(false);
@@ -73,7 +85,12 @@ export const TranslateButton = ({
     try {
       if (messageId) {
         const result = await translateMessage(messageId, language);
-        onTranslated(result.translated.content, result.translated.subject, language);
+        onTranslated(
+          result.translated.content,
+          result.translated.subject,
+          language,
+          ...offlineArgs(result.translated)
+        );
       } else if (ticketId) {
         const result = await translateTicket(ticketId, language);
         onTranslated(result.translated.description ?? '', result.translated.title, language);
@@ -84,8 +101,15 @@ export const TranslateButton = ({
           setSelectedLanguage('');
           return;
         }
-        const result = await translateText(source, language);
-        onTranslated(result.translated.content, undefined, language);
+        const result = readOnly
+          ? await translateText(source, language, 'read')
+          : await translateText(source, language);
+        onTranslated(
+          result.translated.content,
+          undefined,
+          language,
+          ...offlineArgs(result.translated)
+        );
       }
       // Replaced in place: there is no "translated state" to show or clear, and the picker must
       // allow the same language again after the agent edits the text.

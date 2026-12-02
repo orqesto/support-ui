@@ -25,20 +25,26 @@ vi.mock('@/features/messages/hooks/useMessageHtml', () => ({
 }));
 
 const mounts = vi.hoisted(() => ({ count: 0 }));
+const mark = vi.hoisted(() => ({ offline: undefined as { factsKept: boolean } | undefined }));
 vi.mock('@/components/shared/TranslateButton', async () => {
   const { useEffect } = await import('react');
   return {
     TranslateButton: ({
       onTranslated,
     }: {
-      onTranslated: (content: string, subject?: string, language?: string) => void;
+      onTranslated: (
+        content: string,
+        subject?: string,
+        language?: string,
+        offline?: { factsKept: boolean }
+      ) => void;
     }) => {
       // Counts MOUNTS, so a test can see the notice's "Show original" reset the button.
       useEffect(() => {
         mounts.count += 1;
       }, []);
       return (
-        <button onClick={() => onTranslated(TRANSLATED_TEXT, undefined, 'es')}>
+        <button onClick={() => onTranslated(TRANSLATED_TEXT, undefined, 'es', mark.offline)}>
           mock-translate
         </button>
       );
@@ -96,6 +102,17 @@ describe('ThreadMessageItem — the translated notice (v3)', () => {
     expect(screen.getByRole('table')).toBeTruthy();
     // The button was remounted, so its own "translated" state cannot disagree with the bubble.
     expect(mounts.count).toBe(before + 1);
+  });
+
+  it.each([
+    [true, /It may contain mistakes/],
+    [false, /A number or link differs/],
+  ])('warns on an offline translation (facts kept: %s)', (factsKept, words) => {
+    mark.offline = { factsKept };
+    render(<ThreadMessageItem msg={inboundMsg} />);
+    fireEvent.click(screen.getByText('mock-translate'));
+    expect(screen.getByText(words)).toBeTruthy();
+    mark.offline = undefined;
   });
 
   it('CONTROL: an untranslated message carries no notice', () => {

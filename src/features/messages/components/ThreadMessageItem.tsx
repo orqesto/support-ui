@@ -1,6 +1,7 @@
 import { memo, useCallback, useRef, useState } from 'react';
 import { User } from 'lucide-react';
 import { TranslateButton } from '@/components/shared/TranslateButton';
+import { offlineWarning, type OfflineMark } from '@/lib/offlineTranslation';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { envelopeBadge, eventEnvelope } from '@/lib/messageEnvelope';
@@ -65,6 +66,7 @@ function ThreadMessageItemView({
   // remounts the TranslateButton when the notice's own "Show original" is pressed, so the
   // button's internal "translated" state cannot disagree with what the bubble shows.
   const [translatedLanguage, setTranslatedLanguage] = useState<string | null>(null);
+  const [offline, setOffline] = useState<OfflineMark | undefined>(undefined);
   const [translateKey, setTranslateKey] = useState(0);
   const showOriginal = () => {
     setTranslatedContent(null);
@@ -75,6 +77,7 @@ function ThreadMessageItemView({
     translatedContent === null ? null : (
       <TranslatedNotice
         language={translatedLanguage}
+        offline={offline}
         onAgent={onAgent}
         onShowOriginal={showOriginal}
       />
@@ -165,8 +168,9 @@ function ThreadMessageItemView({
       <TranslateButton
         key={translateKey}
         messageId={msg.id}
-        onTranslated={(content, _subject, language) => {
+        onTranslated={(content, _subject, language, mark) => {
           setTranslatedContent(content);
+          setOffline(mark);
           setTranslatedLanguage(language ?? null);
         }}
         onCleared={() => {
@@ -377,10 +381,12 @@ export const ThreadMessageItem = memo(ThreadMessageItemView);
  */
 function TranslatedNotice({
   language,
+  offline,
   onAgent,
   onShowOriginal,
 }: {
   language: string | null;
+  offline?: OfflineMark;
   onAgent: boolean;
   onShowOriginal: () => void;
 }) {
@@ -398,7 +404,9 @@ function TranslatedNotice({
       <span
         className={`flex-1 min-w-[120px] text-[11px] ${onAgent ? 'text-agent-dim' : 'text-muted-foreground'}`}
       >
-        machine translation, plain text — formatting stays on the original
+        {offline
+          ? offlineWarning(offline)
+          : 'machine translation, plain text — formatting stays on the original'}
       </span>
       <Button
         variant="ghost"

@@ -8,6 +8,7 @@ import { AiDraftsCard } from '@/components/console/platformDefaults/AiDraftsCard
 import { CustomApiHealthCard } from '@/components/console/platformDefaults/CustomApiHealthCard';
 import { AnalysisHourlyCard } from '@/components/console/platformDefaults/AnalysisHourlyCard';
 import { FreeStarterCard } from '@/components/console/platformDefaults/FreeStarterCard';
+import { OfflineTranslationCard } from '@/components/console/platformDefaults/OfflineTranslationCard';
 import { EmbeddingThreadsCard } from '@/components/console/platformDefaults/EmbeddingThreadsCard';
 import { IngestionCard } from '@/components/console/platformDefaults/IngestionCard';
 import { PresenceCard } from '@/components/console/platformDefaults/PresenceCard';
@@ -58,6 +59,7 @@ export const PlatformDefaults = () => {
           <FreeStarterCard />
           <IngestionCard ingestion={query.data.ingestion} fairOrder={query.data.fairOrder} />
           <EmbeddingThreadsCard embeddingThreads={query.data.embeddingThreads} />
+          <OfflineTranslationCard />
           <PresenceCard presence={query.data.presence} />
           <RoutingProposalsCard routing={query.data.routing} />
           <AiTeamChoiceCard settings={query.data.aiTeamChoice} />
