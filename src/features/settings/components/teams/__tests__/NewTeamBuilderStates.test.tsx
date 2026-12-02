@@ -472,3 +472,85 @@ describe('NewTeamBuilder create and done', () => {
     expect(create()).toBeInactive();
   });
 });
+
+describe('NewTeamBuilder leaving', () => {
+  const unload = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('an untouched page is left without a question', async () => {
+    renderBuilder();
+    await screen.findByLabelText('sales@shop.example');
+    expect(unload()).toBe(false);
+  });
+
+  it.each([
+    ['a name', () => type('Team name', 'Repairs')],
+    ['a description', () => type('What does it handle?', 'Repairs')],
+    [
+      'an example',
+      () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Add an example' }));
+        type('Example email 1', 'It broke');
+      },
+    ],
+    ['a tick', () => fireEvent.click(screen.getByLabelText('sales@shop.example'))],
+    ['a preset', () => startFrom('Support desk')],
+    [
+      'a preset with its texts emptied',
+      async () => {
+        await startFrom('Support desk');
+        type('Team name', '');
+        type('What does it handle?', '');
+      },
+    ],
+    ['a color', () => type('Team color', '#112233')],
+    [
+      'a library rule',
+      async () => {
+        openAdvanced();
+        fireEvent.click(await screen.findByRole('switch', { name: 'Pick Rule 1' }));
+      },
+    ],
+  ])('%s: a reload asks first', async (_what, change) => {
+    renderBuilder();
+    await screen.findByLabelText('sales@shop.example');
+    await Promise.resolve(change());
+    expect(unload()).toBe(true);
+  });
+
+  it('a link on the page asks, in words for a new team', async () => {
+    renderBuilder();
+    await screen.findByLabelText('sales@shop.example');
+    type('Team name', 'Repairs');
+    const link = document.createElement('a');
+    link.setAttribute('href', '/elsewhere');
+    screen.getByTestId('new-team-form').append(link);
+    fireEvent.click(link);
+    expect(
+      await screen.findByText(
+        'This team is not created yet. Leaving now discards what you entered.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('a created team, or one that may exist, is left without a question', async () => {
+    dept.create.mockResolvedValueOnce({});
+    renderBuilder();
+    await blankNamed('Repairs');
+    fireEvent.click(create());
+    await screen.findByText(/was probably created/);
+    expect(unload()).toBe(false);
+  });
+
+  it('the done screen does not ask', async () => {
+    dept.create.mockResolvedValueOnce({ id: 9 });
+    renderBuilder();
+    await blankNamed('Repairs');
+    fireEvent.click(create());
+    await screen.findByTestId('new-team-done');
+    expect(unload()).toBe(false);
+  });
+});

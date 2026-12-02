@@ -159,7 +159,10 @@ export const TeamPage = ({ teamId }: { teamId: number }) => {
   };
 
   return (
-    <LeaveGuard dirty={dirty}>
+    <LeaveGuard
+      dirty={dirty}
+      description="You have unsaved changes to this team. Leaving now discards them."
+    >
       <div className="space-y-5" data-testid="team-page">
         <BackToTeams />
         {notice && <Alert variant="info">{notice}</Alert>}

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError } from '@/test/apiError';
@@ -79,6 +79,15 @@ const value = (label: string) =>
   screen.getByLabelText<HTMLInputElement | HTMLTextAreaElement>(label).value;
 const ticked = (label: string) => screen.getByLabelText<HTMLInputElement>(label).checked;
 const refused = (code: string, status = 409) => apiError(status, { code, error: 'server words' });
+
+/** Saves, and checks the order the two calls go out in. */
+const saveInOrder = async (expected: string[]) => {
+  const order: string[] = [];
+  update.mockImplementationOnce(() => Promise.resolve(order.push('patch')));
+  svc.setMailboxes.mockImplementationOnce(() => Promise.resolve(order.push('put')));
+  fireEvent.click(save());
+  await waitFor(() => expect(order).toEqual(expected));
+};
 
 beforeEach(() => {
   client = newClient();
@@ -207,7 +216,10 @@ describe('TeamPage: the plain-words fields', () => {
   it('saved ticks stay while the list loads again, with nothing left to save', async () => {
     await renderPage();
     tick('help@shop.example');
-    svc.listTeamMailboxes.mockReturnValue(new Promise(() => undefined));
+    // The list asked for before the PUT answers; the one after it does not.
+    svc.listTeamMailboxes
+      .mockResolvedValueOnce(list([SALES, HELP, OLD]))
+      .mockReturnValue(new Promise(() => undefined));
     fireEvent.click(save());
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(ticked('help@shop.example')).toBe(true);
@@ -322,6 +334,210 @@ describe('TeamPage: the plain-words fields', () => {
     await waitFor(() => expect(ticked('help@shop.example')).toBe(true));
     fireEvent.click(save());
     await waitFor(() => expect(svc.setMailboxes).toHaveBeenCalledWith(5, [12, 13]));
+  });
+
+  it('a save uses the list as it is now: keeps a new link, drops a deleted mailbox', async () => {
+    await renderPage();
+    tick('help@shop.example');
+    const fresh = box(15, 'new@shop.example', true);
+    svc.listTeamMailboxes.mockResolvedValue(list([SALES, HELP, fresh]));
+    fireEvent.click(save());
+    await waitFor(() => expect(svc.setMailboxes).toHaveBeenCalledWith(5, [11, 12, 15]));
+  });
+
+  it('a list request already out when Save is pressed is not trusted: it asks again', async () => {
+    await renderPage();
+    tick('help@shop.example');
+    let late: (value: unknown) => void = () => undefined;
+    svc.listTeamMailboxes.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    void client.invalidateQueries({ queryKey: ['team-mailboxes'] });
+    await waitFor(() => expect(svc.listTeamMailboxes).toHaveBeenCalledTimes(2));
+    svc.listTeamMailboxes.mockResolvedValue(list([SALES, HELP]));
+    fireEvent.click(save());
+    await waitFor(() => expect(svc.setMailboxes).toHaveBeenCalledWith(5, [11, 12]));
+    late(list([]));
+  });
+
+  it('the fresh list cannot be loaded: no PUT, and the page says the mailboxes were not saved', async () => {
+    await renderPage();
+    type('Team name', 'Fixes');
+    tick('help@shop.example');
+    svc.listTeamMailboxes.mockRejectedValueOnce(new Error('down'));
+    fireEvent.click(save());
+    expect(
+      await screen.findByText(/^Saved: team name\. Not saved: mailboxes\. Their list could not/)
+    ).toBeTruthy();
+    expect(svc.setMailboxes).not.toHaveBeenCalled();
+    expect(ticked('help@shop.example')).toBe(true);
+  });
+
+  it.each([409, 500])('a failed PUT (%i) loads the list again', async (status) => {
+    svc.setMailboxes.mockRejectedValueOnce(await apiError(status, {}));
+    await renderPage();
+    tick('help@shop.example');
+    fireEvent.click(save());
+    // Opening, before the PUT, after it.
+    await waitFor(() => expect(svc.listTeamMailboxes).toHaveBeenCalledTimes(3));
+  });
+
+  it('a saved PUT reloads this list and marks the New team list stale', async () => {
+    client.setQueryData(['team-builder-mailboxes'], list([]));
+    await renderPage();
+    tick('help@shop.example');
+    fireEvent.click(save());
+    await screen.findByText('Saved.');
+    await waitFor(() => expect(svc.listTeamMailboxes).toHaveBeenCalledTimes(3));
+    expect(client.getQueryState(['team-builder-mailboxes'])?.isInvalidated).toBe(true);
+  });
+
+  it('opening the page loads the list even when a recent one is kept', async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } });
+    client.setQueryData(['team-mailboxes', 5], list([]));
+    await renderPage();
+    expect(svc.listTeamMailboxes).toHaveBeenCalledTimes(1);
+  });
+
+  it('a later change by a colleague replaces what this page saved', async () => {
+    const view = await renderPage();
+    type('Team name', 'Fixes');
+    fireEvent.click(save());
+    await screen.findByText('Saved.');
+    view.rerender(page(5));
+    expect(value('Team name')).toBe('Fixes');
+    teamsState.data = [{ ...TEAM, description: 'Other words here' }];
+    view.rerender(page(5));
+    expect(value('Team name')).toBe('Fixes');
+    teamsState.data = [{ ...TEAM, name: 'Fixes', description: 'Other words here' }];
+    view.rerender(page(5));
+    teamsState.data = [{ ...TEAM, name: 'By a colleague', description: 'Other words here' }];
+    view.rerender(page(5));
+    expect(value('Team name')).toBe('By a colleague');
+    expect(save()).toBeInactive();
+  });
+
+  it.each(['', 'short'])('description "%s" and no mailbox left: mailboxes first', async (text) => {
+    await renderPage();
+    type('What does it handle?', text);
+    fireEvent.click(screen.getByRole('button', { name: 'Untick all mailboxes' }));
+    await saveInOrder(['put', 'patch']);
+  });
+
+  it.each([
+    ['a mailbox stays', 'short', ['sales@shop.example']],
+    ['the description is long enough', 'Long enough text', ['sales@shop.example', 'old']],
+  ])('%s: fields first', async (_why, text, unticked) => {
+    await renderPage();
+    type('What does it handle?', text);
+    for (const label of unticked) fireEvent.click(screen.getByLabelText(new RegExp(label)));
+    await saveInOrder(['patch', 'put']);
+  });
+
+  it('an old short description that is not being changed: fields first', async () => {
+    teamsState.data = [{ ...TEAM, description: 'short' }];
+    await renderPage();
+    type('Team name', 'Fixes');
+    fireEvent.click(screen.getByRole('button', { name: 'Untick all mailboxes' }));
+    await saveInOrder(['patch', 'put']);
+  });
+
+  it.each([
+    ['What does it handle?', { description: 'From a colleague' }, 'From a colleague'],
+    ['Example email 1', { exampleMessages: ['From a colleague'] }, 'From a colleague'],
+  ])("%s: a colleague's later change replaces the saved value", async (label, change, text) => {
+    const view = await renderPage();
+    type(label, 'Saved from this page');
+    fireEvent.click(save());
+    await screen.findByText('Saved.');
+    teamsState.data = [{ ...TEAM, name: 'Unrelated change' }];
+    view.rerender(page(5));
+    expect(value(label)).toBe('Saved from this page');
+    teamsState.data = [{ ...TEAM, ...change }];
+    view.rerender(page(5));
+    expect(value(label)).toBe(text);
+  });
+
+  it('no clear answer, and the reloaded list shows it saved: still no "Saved."', async () => {
+    svc.setMailboxes.mockRejectedValueOnce(await apiError(500, {}));
+    await renderPage();
+    svc.listTeamMailboxes
+      .mockResolvedValueOnce(list([SALES, HELP, OLD]))
+      .mockResolvedValue(list([SALES, { ...HELP, linked: true }, OLD]));
+    tick('help@shop.example');
+    fireEvent.click(save());
+    await screen.findByText(/^The answer for mailboxes did not arrive/);
+    await waitFor(() => expect(save()).toBeInactive());
+    expect(screen.queryByText('Saved.')).toBeNull();
+  });
+
+  const emptyAll = () => {
+    type('What does it handle?', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Untick all mailboxes' }));
+    fireEvent.click(save());
+  };
+
+  it('mailboxes first, then a refused PATCH: says which part is saved', async () => {
+    update.mockRejectedValueOnce(await refused('TEAM_NEEDS_RULE_OR_DESCRIPTION', 400));
+    await renderPage();
+    emptyAll();
+    expect(
+      (await screen.findByText(/^Saved: mailboxes\. Not saved: "What does it handle\?"\./))
+        .textContent
+    ).toContain('chat channel');
+  });
+
+  it('mailboxes first and refused: nothing was saved, no PATCH', async () => {
+    svc.setMailboxes.mockRejectedValueOnce(await refused('MAILBOX_NEEDS_TEAM'));
+    await renderPage();
+    emptyAll();
+    expect(await screen.findByText(/^Nothing was saved\./)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('mailboxes first and no clear answer: the text was not sent', async () => {
+    svc.setMailboxes.mockRejectedValueOnce(await apiError(500, {}));
+    await renderPage();
+    emptyAll();
+    expect(
+      await screen.findByText(/^The answer for mailboxes did not arrive.* Not saved: "What/)
+    ).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('mailboxes first and their fresh list fails: nothing was sent', async () => {
+    await renderPage();
+    svc.listTeamMailboxes.mockRejectedValueOnce(new Error('down'));
+    emptyAll();
+    expect(
+      await screen.findByText(/^Nothing was saved\. The list of mailboxes could not/)
+    ).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+    expect(svc.setMailboxes).not.toHaveBeenCalled();
+  });
+
+  it('a refused mailbox link has its own words, without chat channels', async () => {
+    svc.setMailboxes.mockRejectedValueOnce(await refused('TEAM_NEEDS_RULE_OR_DESCRIPTION', 400));
+    await renderPage();
+    tick('help@shop.example');
+    fireEvent.click(save());
+    const text = (await screen.findByText(/^Nothing was saved\./)).textContent;
+    expect(text).toContain('To add a mailbox');
+    expect(text).not.toContain('chat');
+  });
+
+  it('a new save clears the old error, is busy meanwhile, and an error shows no Saved', async () => {
+    update.mockRejectedValueOnce(await refused('TEAM_INACTIVE'));
+    await renderPage();
+    type('Team name', 'Fixes');
+    fireEvent.click(save());
+    await screen.findByText(/^Nothing was saved\./);
+    expect(screen.queryByText('Saved.')).toBeNull();
+    let finish = (): void => undefined;
+    update.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    fireEvent.click(save());
+    expect(screen.queryByText(/^Nothing was saved\./)).toBeNull();
+    expect(save()).toBeInactive();
+    act(() => finish());
+    expect(await screen.findByText('Saved.')).toBeTruthy();
   });
 
   it('mailboxes that cannot be loaded: said, can be loaded again, the texts still save', async () => {
@@ -453,6 +669,7 @@ describe('TeamPage: leaving', () => {
     type('Team name', 'Fixes');
     const link = screen.getByRole('link', { name: 'Back to Teams' });
     fireEvent.click(link, { metaKey: true });
+    fireEvent.click(link, { shiftKey: true });
     expect(screen.queryByText('Discard changes?')).toBeNull();
     expect(fireEvent.click(link)).toBe(false);
   });

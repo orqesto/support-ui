@@ -2,8 +2,10 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
+type Props = { dirty: boolean; description: string; children: ReactNode };
+
 /** Asks before a link inside it, or a reload, throws unsaved changes away. */
-export const LeaveGuard = ({ dirty, children }: { dirty: boolean; children: ReactNode }) => {
+export const LeaveGuard = ({ dirty, description, children }: Props) => {
   const navigate = useNavigate();
   const [target, setTarget] = useState<string | null>(null);
   useEffect(() => {
@@ -32,7 +34,7 @@ export const LeaveGuard = ({ dirty, children }: { dirty: boolean; children: Reac
         onOpenChange={(open) => !open && setTarget(null)}
         onConfirm={() => target !== null && navigate(target)}
         title="Discard changes?"
-        description="You have unsaved changes to this team. Leaving now discards them."
+        description={description}
         confirmText="Discard"
         cancelText="Keep editing"
         variant="warning"

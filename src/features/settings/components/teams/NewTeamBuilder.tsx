@@ -24,6 +24,7 @@ import {
 } from '../../services/teamBuilder.service';
 import { ApplyResultSummary } from './ApplyResultSummary';
 import { ExampleEmails } from './ExampleEmails';
+import { LeaveGuard } from './LeaveGuard';
 import { LibraryPicker } from './LibraryPicker';
 import { LimitedText } from './LimitedText';
 import { MailboxPicker } from './MailboxPicker';
@@ -122,6 +123,7 @@ export const NewTeamBuilder = () => {
   const [examples, setExamples] = useState<string[]>([]);
   // null = no fresh answer yet. Set once from it; a later refetch never changes the ticks.
   const [tickedIds, setTickedIds] = useState<number[] | null>(null);
+  const [ticksTouched, setTicksTouched] = useState(false);
   // Started unticked, and not ticked by the admin since.
   const [leftOut, setLeftOut] = useState<number[]>([]);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -174,6 +176,17 @@ export const NewTeamBuilder = () => {
   const describes = trimmedDescription.length >= DESCRIPTION_MIN_TO_LINK;
   const hasRoutingRules = preset ? (preset.flowCounts.routing ?? 0) > 0 : pickedRouting.size > 0;
   const linkBlocked = ticked.length > 0 && !describes && !hasRoutingRules;
+
+  // A team that may exist already is not lost by leaving.
+  const dirty =
+    !maybeCreated &&
+    (trimmed !== '' ||
+      trimmedDescription !== '' ||
+      exampleMessages.length > 0 ||
+      choice !== BLANK ||
+      picked.size > 0 ||
+      color !== DEFAULT_COLOR ||
+      ticksTouched);
 
   /** Why Create cannot be pressed yet, said before the click. */
   const missing = (): string | null => {
@@ -432,156 +445,164 @@ export const NewTeamBuilder = () => {
     : `${rulesCount(picked.size)} picked`;
 
   return (
-    <div className="space-y-6">
-      {aiOffText && (
-        <Alert variant="info" role="status">
-          {aiOffText}
-        </Alert>
-      )}
-
-      <div>
-        <Label htmlFor="new-team-name">Team name</Label>
-        <LimitedText
-          id="new-team-name"
-          value={name}
-          max={NAME_MAX}
-          counter={false}
-          onChange={(next) => {
-            setName(next);
-            setNameTyped(true);
-          }}
-        />
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="new-team-description">What does it handle?</Label>
-        <LimitedText
-          id="new-team-description"
-          describedBy="new-team-description-hint"
-          rows={3}
-          value={description}
-          max={DESCRIPTION_MAX}
-          placeholder="For example: repairs, spare parts and warranty claims"
-          onChange={(next) => {
-            setDescription(next);
-            setDescriptionTyped(true);
-          }}
-        />
-        <p id="new-team-description-hint" className="text-xs text-muted-foreground">
-          Use plain words. When AI sorts your mail, it reads the first 400 characters.
-        </p>
-      </div>
-
-      <ExampleEmails value={examples} onChange={setExamples} />
-
-      <MailboxPicker
-        mailboxes={mailboxes}
-        ticked={ticked}
-        aiOn={aiOn}
-        leftOut={leftOut}
-        onChange={(next) => {
-          setTickedIds(next);
-          setLeftOut((before) => before.filter((id) => !next.includes(id)));
-        }}
-        aiKnown={aiChoice !== null}
-        loading={mailboxesLoading}
-        failed={mailboxesFailed}
-        reloading={mailboxesLoading && errorUpdateCount > 0 && isFetching}
-        onRetry={() => void mailboxQuery.refetch()}
-      />
-
-      <section className="space-y-2">
-        <Select
-          label="Start from"
-          value={preset ? choice : BLANK}
-          onChange={startFrom}
-          options={[
-            { value: BLANK, label: 'Blank' },
-            ...presets.map((one) => ({ value: presetKey(one), label: one.name })),
-          ]}
-        />
-        {isLoading && <Spinner />}
-        {presetsFailed && (
-          <Alert variant="danger">{getApiErrorMessage(presetsError) ?? PRESETS_FAILED_TEXT}</Alert>
-        )}
-        {preset && (
-          <div className="space-y-1" data-testid="chosen-preset">
-            <p className="text-xs text-muted-foreground">{preset.description}</p>
-            <div className="flex flex-wrap gap-1">
-              {preset.roles.map((role) => (
-                <Badge key={role} variant="secondary">
-                  {TEAM_ROLE_LABELS[role]}
-                </Badge>
-              ))}
-            </div>
-            <RemoveWorkspacePreset key={presetKey(preset)} preset={preset} disabled={busy} />
-          </div>
-        )}
-      </section>
-
-      <Disclosure
-        title="Advanced"
-        summary="Rules from the library and the team color"
-        open={advancedOpen}
-        onOpenChange={(next) => {
-          setAdvancedOpen(next);
-          if (next) setAdvancedSeen(true);
-        }}
-      >
-        <Input
-          type="color"
-          label="Team color"
-          value={color}
-          onChange={(event) => setColor(event.target.value)}
-          className="p-1 w-10 h-9"
-        />
-        {preset ? (
-          <p className="text-sm text-muted-foreground">
-            The rules come from the preset. You can add more on the team's page.
-          </p>
-        ) : (
-          // Loaded on the first opening; kept after, so the ticks stay.
-          advancedSeen && <LibraryPicker selected={picked} onChange={onPick} />
-        )}
-      </Disclosure>
-
-      <TryEmailPanel
-        draft={{ name: trimmed, description: trimmedDescription, exampleMessages }}
-        mailboxes={mailboxes}
-        ticked={ticked}
-        mailboxState={mailboxesFailed ? 'failed' : mailboxesLoading ? 'loading' : 'ready'}
-        note={
-          preset || picked.size > 0
-            ? "The new team's rules are not counted in a try, only its name, description and examples."
-            : undefined
-        }
-      />
-
-      <section className="space-y-3">
-        <p className="text-sm">{summary}</p>
-        {/* While the roles dialog is open it shows the error itself. */}
-        {error && !held && <Alert variant="danger">{error}</Alert>}
-        {kept && (
+    <LeaveGuard
+      dirty={dirty}
+      description="This team is not created yet. Leaving now discards what you entered."
+    >
+      <div className="space-y-6" data-testid="new-team-form">
+        {aiOffText && (
           <Alert variant="info" role="status">
-            {KEPT_TEXT}
+            {aiOffText}
           </Alert>
         )}
-        {missingText && (
-          <p id="new-team-missing" className="text-sm text-muted-foreground" aria-live="polite">
-            {missingText}
+
+        <div>
+          <Label htmlFor="new-team-name">Team name</Label>
+          <LimitedText
+            id="new-team-name"
+            value={name}
+            max={NAME_MAX}
+            counter={false}
+            onChange={(next) => {
+              setName(next);
+              setNameTyped(true);
+            }}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="new-team-description">What does it handle?</Label>
+          <LimitedText
+            id="new-team-description"
+            describedBy="new-team-description-hint"
+            rows={3}
+            value={description}
+            max={DESCRIPTION_MAX}
+            placeholder="For example: repairs, spare parts and warranty claims"
+            onChange={(next) => {
+              setDescription(next);
+              setDescriptionTyped(true);
+            }}
+          />
+          <p id="new-team-description-hint" className="text-xs text-muted-foreground">
+            Use plain words. When AI sorts your mail, it reads the first 400 characters.
           </p>
-        )}
-        <Button
-          className="w-full sm:w-auto"
-          onClick={onCreate}
-          isLoading={busy}
-          disabled={busy || !ready || maybeCreated}
-          aria-describedby={missingText ? 'new-team-missing' : undefined}
+        </div>
+
+        <ExampleEmails value={examples} onChange={setExamples} />
+
+        <MailboxPicker
+          mailboxes={mailboxes}
+          ticked={ticked}
+          aiOn={aiOn}
+          leftOut={leftOut}
+          onChange={(next) => {
+            setTickedIds(next);
+            setTicksTouched(true);
+            setLeftOut((before) => before.filter((id) => !next.includes(id)));
+          }}
+          aiKnown={aiChoice !== null}
+          loading={mailboxesLoading}
+          failed={mailboxesFailed}
+          reloading={mailboxesLoading && errorUpdateCount > 0 && isFetching}
+          onRetry={() => void mailboxQuery.refetch()}
+        />
+
+        <section className="space-y-2">
+          <Select
+            label="Start from"
+            value={preset ? choice : BLANK}
+            onChange={startFrom}
+            options={[
+              { value: BLANK, label: 'Blank' },
+              ...presets.map((one) => ({ value: presetKey(one), label: one.name })),
+            ]}
+          />
+          {isLoading && <Spinner />}
+          {presetsFailed && (
+            <Alert variant="danger">
+              {getApiErrorMessage(presetsError) ?? PRESETS_FAILED_TEXT}
+            </Alert>
+          )}
+          {preset && (
+            <div className="space-y-1" data-testid="chosen-preset">
+              <p className="text-xs text-muted-foreground">{preset.description}</p>
+              <div className="flex flex-wrap gap-1">
+                {preset.roles.map((role) => (
+                  <Badge key={role} variant="secondary">
+                    {TEAM_ROLE_LABELS[role]}
+                  </Badge>
+                ))}
+              </div>
+              <RemoveWorkspacePreset key={presetKey(preset)} preset={preset} disabled={busy} />
+            </div>
+          )}
+        </section>
+
+        <Disclosure
+          title="Advanced"
+          summary="Rules from the library and the team color"
+          open={advancedOpen}
+          onOpenChange={(next) => {
+            setAdvancedOpen(next);
+            if (next) setAdvancedSeen(true);
+          }}
         >
-          Create team
-        </Button>
-      </section>
-      {heldDialog}
-    </div>
+          <Input
+            type="color"
+            label="Team color"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+            className="p-1 w-10 h-9"
+          />
+          {preset ? (
+            <p className="text-sm text-muted-foreground">
+              The rules come from the preset. You can add more on the team's page.
+            </p>
+          ) : (
+            // Loaded on the first opening; kept after, so the ticks stay.
+            advancedSeen && <LibraryPicker selected={picked} onChange={onPick} />
+          )}
+        </Disclosure>
+
+        <TryEmailPanel
+          draft={{ name: trimmed, description: trimmedDescription, exampleMessages }}
+          mailboxes={mailboxes}
+          ticked={ticked}
+          mailboxState={mailboxesFailed ? 'failed' : mailboxesLoading ? 'loading' : 'ready'}
+          note={
+            preset || picked.size > 0
+              ? "The new team's rules are not counted in a try, only its name, description and examples."
+              : undefined
+          }
+        />
+
+        <section className="space-y-3">
+          <p className="text-sm">{summary}</p>
+          {/* While the roles dialog is open it shows the error itself. */}
+          {error && !held && <Alert variant="danger">{error}</Alert>}
+          {kept && (
+            <Alert variant="info" role="status">
+              {KEPT_TEXT}
+            </Alert>
+          )}
+          {missingText && (
+            <p id="new-team-missing" className="text-sm text-muted-foreground" aria-live="polite">
+              {missingText}
+            </p>
+          )}
+          <Button
+            className="w-full sm:w-auto"
+            onClick={onCreate}
+            isLoading={busy}
+            disabled={busy || !ready || maybeCreated}
+            aria-describedby={missingText ? 'new-team-missing' : undefined}
+          >
+            Create team
+          </Button>
+        </section>
+        {heldDialog}
+      </div>
+    </LeaveGuard>
   );
 };

@@ -110,11 +110,11 @@ export type MailboxOption = {
 /** When the AI may choose a team for real mail here. */
 export type AiChoice = { atSave: boolean; waitingMail: boolean; aiAvailable: boolean };
 
-/** `aiChoice` null = not said. */
 /** A mailbox as one saved team sees it. `autoReplyEnabled`: null = not linked, or not said. */
 export type TeamMailbox = MailboxOption & { linked: boolean; autoReplyEnabled: boolean | null };
 export type TeamMailboxList = { mailboxes: TeamMailbox[]; aiChoice: AiChoice | null };
 
+/** `aiChoice` null = not said. */
 export type MailboxList = { mailboxes: MailboxOption[]; aiChoice: AiChoice | null };
 
 /** A team being written. `teamId` = a saved team being edited. */
