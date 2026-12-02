@@ -2,6 +2,7 @@ import { AlertTriangle, Building2, GitBranch } from 'lucide-react';
 import type { Department } from '@/types';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { tintedChip } from '@/lib/userColor';
+import { ICON_PILL, PILL_TEXT } from './chipFit';
 
 /**
  * Compact dept chip used in inbox list + kanban cards. Renders one of three
@@ -26,8 +27,14 @@ type Props = {
   label?: string;
 };
 
-const baseChipClasses =
-  'inline-flex gap-1 items-center px-1.5 py-0.5 text-[10px] font-medium rounded';
+// One line, never drawn past its own box (ICON_PILL, chipFit.ts): in a narrow card header the
+// name shortens to a few letters, then wraps out of sight, leaving the dot and icon. Each chip's
+// `min-w-[…]` is its padding + border + dot/icon; below that the header hides the whole chip
+// (headerFit.ts). The tooltip carries the name. The border is always there (transparent when
+// not drawn) so every variant's line sits the same in its 20px.
+const baseChipClasses = `${ICON_PILL} h-5 px-1.5 border text-[10px] font-medium rounded`;
+const nameClass = `leading-[18px] grow ${PILL_TEXT}`;
+const TOOLTIP_CLASS = 'inline-flex min-w-0 max-w-full';
 
 const renderTooltipContent = (variant: Variant, dept?: Department): React.ReactNode => {
   if (variant === 'needs') {
@@ -60,12 +67,12 @@ export const DepartmentBadge = ({ variant, dept, label }: Props) => {
 
   if (variant === 'needs') {
     return (
-      <Tooltip content={tooltipContent} size="sm">
+      <Tooltip content={tooltipContent} size="sm" className={TOOLTIP_CLASS}>
         <span
-          className={`${baseChipClasses} border border-dashed border-border-strong text-foreground`}
+          className={`${baseChipClasses} min-w-[24px] border-dashed border-border-strong text-foreground`}
         >
-          <AlertTriangle className="w-2.5 h-2.5" />
-          <span>{label ?? 'Needs routing'}</span>
+          <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+          <span className={nameClass}>{label ?? 'Needs routing'}</span>
         </span>
       </Tooltip>
     );
@@ -75,10 +82,12 @@ export const DepartmentBadge = ({ variant, dept, label }: Props) => {
 
   if (variant === 'near-miss') {
     return (
-      <Tooltip content={tooltipContent} size="sm">
-        <span className={`${baseChipClasses} bg-primary-muted text-primary`}>
-          <GitBranch className="w-2.5 h-2.5" />
-          <span>{label ?? dept.name}</span>
+      <Tooltip content={tooltipContent} size="sm" className={TOOLTIP_CLASS}>
+        <span
+          className={`${baseChipClasses} min-w-[24px] border-transparent bg-primary-muted text-primary`}
+        >
+          <GitBranch className="w-2.5 h-2.5 shrink-0" />
+          <span className={nameClass}>{label ?? dept.name}</span>
         </span>
       </Tooltip>
     );
@@ -91,15 +100,15 @@ export const DepartmentBadge = ({ variant, dept, label }: Props) => {
   // A blank colour falls back to indigo like a missing one, as before.
   const chip = tintedChip(dept.color, 0.13, 'rgb(99,102,241)');
   return (
-    <Tooltip content={tooltipContent} size="sm">
-      <span className={`${baseChipClasses} border ${chip.className}`} style={chip.style}>
+    <Tooltip content={tooltipContent} size="sm" className={TOOLTIP_CLASS}>
+      <span className={`${baseChipClasses} min-w-[36px] ${chip.className}`} style={chip.style}>
         <span
           aria-hidden="true"
           className="w-2 h-2 rounded-full shrink-0"
           style={{ backgroundColor: 'var(--uc-dot)' }}
         />
-        <Building2 className="w-2.5 h-2.5" />
-        <span className="font-medium">{label ?? dept.slug}</span>
+        <Building2 className="w-2.5 h-2.5 shrink-0" />
+        <span className={`font-medium ${nameClass}`}>{label ?? dept.slug}</span>
       </span>
     </Tooltip>
   );
