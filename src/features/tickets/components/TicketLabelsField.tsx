@@ -1,6 +1,11 @@
 import { Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { labelPickerEmptyText, type LabelsStatus } from '@/components/shared/labelPickerText';
+import { canCreateLabelFor, labelPickerOptions } from '@/components/shared/labelScope';
+import { useAuthStore } from '@/stores/authStore';
+import { useDepartments } from '@/hooks/useDepartments';
+import { usePermissions } from '@/hooks/usePermissions';
+import { toast } from '@/lib/toast';
 import { hashNameToLabelColor } from '@/features/messages/shell';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
@@ -13,15 +18,26 @@ import { useSeededState } from '@/lib/seededState';
 /**
  * The ticket's labels in the properties sidebar: chips, and "+ Label" — a search-or-create picker
  * for whoever may manage labels. Shown only to someone who may view labels (the caller checks).
+ * Another team's label is listed greyed with its team named (labelScope): the server refuses it
+ * on a ticket of this team.
  */
 export const TicketLabelsField = ({
   ticketId,
+  departmentId,
   canManage,
 }: {
   ticketId: number;
+  /** The ticket's team; `null` — no team — takes workspace-wide labels only. */
+  departmentId: number | null;
   canManage: boolean;
 }) => {
   const hasManageLabels = canManage;
+  const { data: allDepts = [] } = useDepartments();
+  const { isOrgAdmin } = usePermissions();
+  const teamIds = useAuthStore((state) => state.user?.departmentIds);
+  // A new label is the ticket's team's, as on a thread (workspace-wide on a ticket with no team);
+  // "Create …" is offered only where the server allows it (canCreateLabelFor).
+  const canCreate = hasManageLabels && canCreateLabelFor(departmentId, { isOrgAdmin, teamIds });
   // From the last read (seededState): a tab switch draws the chips at once.
   const [ticketLabels, setTicketLabels] = useSeededState<Label[]>(
     ['ticket', ticketId, 'labels'],
@@ -39,6 +55,7 @@ export const TicketLabelsField = ({
       const created = await labelService.createLabel({
         name,
         color: hashNameToLabelColor(name),
+        departmentIds: departmentId !== null ? [departmentId] : [],
       });
       setAllLabels((prev) => [created, ...prev]);
       setTicketLabels((prev) => [...prev, created]);
@@ -47,10 +64,12 @@ export const TicketLabelsField = ({
       } catch (assignErr) {
         logger.error('Failed to assign newly-created label:', assignErr);
         setTicketLabels((prev) => prev.filter((lbl) => lbl.id !== created.id));
+        toast.failure(`add “${created.name}”`, assignErr);
       }
       setLabelPickerKey((key) => key + 1);
     } catch (err) {
       logger.error('Failed to create label:', err);
+      toast.failure(`create “${name}”`, err);
     }
   };
 
@@ -90,7 +109,9 @@ export const TicketLabelsField = ({
         setTicketLabels((prev) => [...prev, label]);
       }
     } catch (error) {
+      // Said, not only logged: a refused tick (another team's label) used to do nothing at all.
       logger.error('Failed to toggle label:', error);
+      toast.failure(assigned ? `remove “${label.name}”` : `add “${label.name}”`, error);
     }
   };
 
@@ -125,11 +146,12 @@ export const TicketLabelsField = ({
           variant="popover"
           multi
           aria-label="Labels"
-          options={allLabels.map((label) => ({
-            value: String(label.id),
-            label: label.name,
-            color: label.color,
-          }))}
+          options={labelPickerOptions({
+            labels: allLabels,
+            itemTeamId: departmentId,
+            teamName: (id) => allDepts.find((dept) => dept.id === id)?.name,
+            applied: ticketLabels,
+          })}
           value={ticketLabels.map((label) => String(label.id))}
           onChange={(next) => {
             // The panel ticks one label per press: find it and run the same toggle as the chips.
@@ -143,15 +165,11 @@ export const TicketLabelsField = ({
             if (label) void handleToggleLabel(label);
           }}
           // Only once the list is known: before that "Create Bug" would duplicate an existing Bug.
-          creatable={hasManageLabels && labelsStatus === 'ready'}
+          creatable={canCreate && labelsStatus === 'ready'}
           // The same wording as the message header's label picker (one helper for both).
-          noOptionsMessage={() =>
-            labelPickerEmptyText(labelsStatus, allLabels.length, hasManageLabels)
-          }
+          noOptionsMessage={() => labelPickerEmptyText(labelsStatus, allLabels.length, canCreate)}
           onCreate={(name) => void handleCreateLabel(name)}
-          placeholder={
-            hasManageLabels && labelsStatus === 'ready' ? 'Search or create…' : 'Search…'
-          }
+          placeholder={canCreate && labelsStatus === 'ready' ? 'Search or create…' : 'Search…'}
           // A failed load is retried each time the picker opens — not a dead end.
           onOpenChange={(open) => {
             if (open && labelsStatus === 'error') setLabelsAttempt((attempt) => attempt + 1);

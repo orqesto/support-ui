@@ -11,6 +11,7 @@ import {
   Copy,
   MessagesSquare,
   Paperclip,
+  ShieldAlert,
   Ticket,
 } from 'lucide-react';
 import { ticketChip } from './ticketChip';
@@ -23,7 +24,16 @@ import { useDepartments } from '@/hooks/useDepartments';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { useCurrentOrgCode } from '@/hooks/useCurrentOrgCode';
 import { getChannelIcon, formatConvId, getConvUrlId } from '@/lib/messageHelpers';
-import { cn, formatAge, safeCssColor } from '@/lib/utils';
+import { cn, safeCssColor } from '@/lib/utils';
+import { ICON_PILL, PILL_TEXT } from './chipFit';
+import {
+  HEADER_CHIP,
+  HEADER_LEAD,
+  HEADER_SENDER,
+  HEADER_SUSPICION,
+  HEADER_TEAM,
+  HeaderWhen,
+} from './headerFit';
 import { DepartmentBadge } from './DepartmentBadge';
 import { MessageSignalBadges } from './MessageSignalBadges';
 import { RowPresence } from '../presence/RowPresence';
@@ -252,39 +262,57 @@ export const KanbanCard = ({
       {/* pr-7 reserves the grip's corner; with a checkbox there too the row must clear BOTH,
           or the age and the box sit on top of each other (owner, 2026-09-22). */}
       <div className={cn('flex items-center gap-1.5 min-w-0', onToggleSelected ? 'pr-14' : 'pr-7')}>
-        {(primaryDept ?? needsRouting) && (
-          <div className="flex items-center gap-1 shrink-0">
-            {needsRouting ? (
-              <DepartmentBadge variant="needs" />
-            ) : (
-              primaryDept && <DepartmentBadge variant="primary" dept={primaryDept} />
+        {/* HEADER_LEAD (headerFit.ts): the sender comes first; the suspicion mark and the team
+            chip take what is left down to their icons, then hide — the team chip first. Both
+            keep their full text in the tooltip / title. The age never gives way. */}
+        <div className={cn(HEADER_LEAD, 'gap-x-1.5')}>
+          {(primaryDept ?? needsRouting) && (
+            <div
+              className={cn(
+                HEADER_CHIP,
+                HEADER_TEAM,
+                needsRouting ? 'min-w-[24px]' : 'min-w-[36px]'
+              )}
+            >
+              {needsRouting ? (
+                <DepartmentBadge variant="needs" />
+              ) : (
+                primaryDept && <DepartmentBadge variant="primary" dept={primaryDept} />
+              )}
+            </div>
+          )}
+          {/* Same mark as the list row: the card sits in a work column now, not a lane of
+              its own, so the verdict has to travel with it. */}
+          {suspicionBadge && (
+            <span
+              className={cn(
+                HEADER_CHIP,
+                HEADER_SUSPICION,
+                ICON_PILL,
+                'min-w-[22px] h-5 px-1.5 text-[10px] font-semibold rounded',
+                suspicionBadge.className
+              )}
+              title="Flagged suspicious — open it to approve or mark as spam"
+            >
+              <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
+              <span className={`leading-5 grow ${PILL_TEXT}`}>{suspicionBadge.label}</span>
+            </span>
+          )}
+          <span className={cn(HEADER_SENDER, 'basis-[80px] gap-1.5')}>
+            {showUnreadDot && (
+              <span
+                aria-label="Unread"
+                title="Unread"
+                className="w-2 h-2 rounded-full bg-primary shrink-0"
+              />
             )}
-          </div>
-        )}
-        {/* Same mark as the list row: the card sits in a work column now, not a lane of
-            its own, so the verdict has to travel with it. */}
-        {suspicionBadge && (
-          <span
-            className={`inline-flex items-center px-1.5 text-[10px] font-semibold rounded shrink-0 ${suspicionBadge.className}`}
-            title="Flagged suspicious — open it to approve or mark as spam"
-          >
-            {suspicionBadge.label}
+            <span className="text-xs shrink-0 text-muted-foreground">
+              {getChannelIcon(msg.channel)}
+            </span>
+            <span className={`flex-1 min-w-0 text-sm truncate ${senderClass}`}>{customer}</span>
           </span>
-        )}
-        {showUnreadDot && (
-          <span
-            aria-label="Unread"
-            title="Unread"
-            className="w-2 h-2 rounded-full bg-primary shrink-0"
-          />
-        )}
-        <span className="text-xs shrink-0 text-muted-foreground">
-          {getChannelIcon(msg.channel)}
-        </span>
-        <span className={`flex-1 min-w-0 text-sm truncate ${senderClass}`}>{customer}</span>
-        <span className="font-mono whitespace-nowrap shrink-0 text-[11px] text-muted-foreground">
-          {formatAge(activityAt)}
-        </span>
+        </div>
+        <HeaderWhen at={activityAt} />
       </div>
 
       {/* Which of our addresses this arrived at — see MessageListItem. */}
@@ -300,12 +328,12 @@ export const KanbanCard = ({
           then spacer pushes assign (Claim or avatar) to the right. flex-wrap so a
           flood of labels can spill to a second visual line without breaking the
           right-pinned assign. */}
-      <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-border/60">
+      <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-border/60 [&>*]:max-w-full">
         <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
 
         {priorityBadge && (
           <span
-            className={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-semibold ${priorityBadge.className}`}
+            className={`inline-block h-5 leading-5 px-1.5 rounded text-[11px] font-semibold max-w-full truncate ${priorityBadge.className}`}
           >
             {priorityBadge.label}
           </span>
@@ -313,7 +341,7 @@ export const KanbanCard = ({
 
         {aiState && (
           <Tooltip content={aiState.tooltip} size="sm">
-            <span className="inline-flex items-center h-5 px-1.5 rounded text-[11px] font-semibold bg-ai-muted text-ai">
+            <span className="inline-block h-5 leading-5 px-1.5 rounded text-[11px] font-semibold max-w-full truncate bg-ai-muted text-ai">
               {aiState.label}
             </span>
           </Tooltip>
@@ -331,12 +359,12 @@ export const KanbanCard = ({
             }
             size="sm"
           >
-            <span className="inline-flex items-center gap-1 h-5 px-1.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground">
+            <span className="inline-flex items-center gap-1 h-5 px-1.5 rounded-full text-[11px] font-medium max-w-full whitespace-nowrap bg-muted text-muted-foreground">
               <span
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: safeCssColor(label.color) }}
               />
-              {label.name}
+              <span className="truncate">{label.name}</span>
             </span>
           </Tooltip>
         ))}
@@ -351,7 +379,7 @@ export const KanbanCard = ({
             }
             size="sm"
           >
-            <span className="inline-flex items-center h-5 px-1.5 rounded-full text-[11px] font-semibold bg-muted text-muted-foreground">
+            <span className="inline-flex items-center h-5 px-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-muted text-muted-foreground">
               +{overflowLabels.length}
             </span>
           </Tooltip>

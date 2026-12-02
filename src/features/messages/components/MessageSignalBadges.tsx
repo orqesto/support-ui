@@ -23,6 +23,7 @@ import {
   slaWaitClock,
 } from './inboxCardHelpers';
 import { hasActiveContradiction, needsReviewReasonLabel, needsReviewTooltip } from './aiFlagCopy';
+import { FIT_BOX, SEGMENT_PILL } from './chipFit';
 
 type Props = {
   message: Message;
@@ -314,6 +315,54 @@ export const MessageSignalBadges = ({ message, size = 'md', mode = 'full' }: Pro
 };
 
 /**
+ * The SLA / risk pill: warning icon, label, and (SLA) the "· 3d 7h over" detail. Built as
+ * SEGMENTS (chipFit.ts): each part carries the chip's colour, rounded at both ends, and each
+ * later part tucks 16px under the one before it — drawn above it (z-index), whose round end
+ * hides the later part's square start; 14px of left padding keeps the 4px gap between texts. So
+ * the colour covers exactly the parts that show: once the label has wrapped away the pill is its
+ * icon, not the box's width. The backgrounds are opaque, so the overlaps do not darken.
+ */
+const AlertPill = ({
+  tone,
+  size,
+  label,
+  detail,
+}: {
+  tone: 'breach' | 'risk';
+  size: 'sm' | 'md';
+  label: string;
+  detail?: string;
+}) => {
+  const sm = size === 'sm';
+  const seg = `${sm ? 'h-5 leading-5' : 'h-6 leading-6'} rounded-full ${
+    tone === 'breach' ? 'bg-destructive-muted' : 'bg-warning-muted'
+  }`;
+  // A text part: at least ~3.5em of text (plus its padding) or it wraps away; then it widens.
+  const text = `relative -ml-4 truncate max-w-max ${
+    sm ? 'pl-[14px] pr-1.5 basis-[calc(3.5em+20px)]' : 'pl-4 pr-2 basis-[calc(3.5em+24px)]'
+  } ${seg}`;
+  return (
+    <Badge
+      variant={tone === 'breach' ? 'danger' : 'warning'}
+      className={`${SEGMENT_PILL} bg-transparent p-0 ${sm ? 'h-5 min-w-[22px] text-[11px]' : 'h-6 min-w-[32px] text-xs'}`}
+    >
+      <span
+        className={`relative z-[3] flex items-center shrink-0 ${sm ? 'px-1.5' : 'px-2'} ${seg}`}
+      >
+        <AlertTriangle className={sm ? 'w-2.5 h-2.5' : 'w-4 h-4'} />
+      </span>
+      {/* The label widens before the detail does (grow 1000 vs 1). */}
+      <span className={`z-[2] font-semibold grow-[1000] ${text}`}>{label}</span>
+      {detail && (
+        <span className={`z-[1] grow ${text}`}>
+          <span className="opacity-80">· {detail}</span>
+        </span>
+      )}
+    </Badge>
+  );
+};
+
+/**
  * Card-mode rendering: at most one severity badge (SLA when applicable, then
  * the top risk signal) plus a `+N` overflow chip when other risk signals are
  * hidden. Category, bot, labels, KB, resolved are explicitly excluded — they
@@ -321,8 +370,10 @@ export const MessageSignalBadges = ({ message, size = 'md', mode = 'full' }: Pro
  * the detail view (category, bot).
  */
 const CardModeBadges = ({ message, size }: { message: Message; size: 'sm' | 'md' }) => {
-  const ic = size === 'sm' ? 'w-2.5 h-2.5' : 'w-4 h-4';
-  const slaPad = size === 'sm' ? 'h-5 px-1.5 text-[11px]' : 'h-6 px-2 text-xs';
+  // The pill's height, padding and type; the box it sits in.
+  const slaPad = size === 'sm' ? 'h-5 py-0 px-1.5 text-[11px]' : 'h-6 py-0 px-2 text-xs';
+  const lead = size === 'sm' ? 'leading-5' : 'leading-6';
+  const box = size === 'sm' ? FIT_BOX : `${FIT_BOX} h-6`;
 
   const sla = getSlaCardText(message);
   const risks = getRiskSignals(message);
@@ -344,37 +395,40 @@ const CardModeBadges = ({ message, size }: { message: Message; size: 'sm' | 'md'
 
   return (
     <>
+      {/* One line at its own height, never outside its box (chipFit.ts). As the room shrinks
+          the SLA chip gives up, in order: the "· 3d 7h over" detail (shortened, then gone),
+          the "Breached"/"At risk" label (shortened, then gone) — leaving the warning icon in
+          the chip's colour, sized to the icon — and only when even the icon does not fit, the
+          chip. The tooltip has the full text. */}
       {top.kind === 'sla' && (
         <Tooltip
           content={`SLA ${top.sla.label.toLowerCase()} · ${top.sla.detail}`}
           size="sm"
+          className={box}
         >
-          <Badge
-            variant={top.sla.variant === 'breach' ? 'danger' : 'warning'}
-            className={`inline-flex gap-1 items-center ${slaPad}`}
-          >
-            <AlertTriangle className={ic} />
-            <span className="font-semibold">{top.sla.label}</span>
-            <span className="opacity-80">· {top.sla.detail}</span>
-          </Badge>
+          <AlertPill
+            tone={top.sla.variant === 'breach' ? 'breach' : 'risk'}
+            size={size}
+            label={top.sla.label}
+            detail={top.sla.detail}
+          />
         </Tooltip>
       )}
       {top.kind === 'risk' && (
-        <Tooltip content={top.risk.tooltip} size="sm">
-          <Badge
-            variant={top.risk.tone === 'breach' ? 'danger' : 'warning'}
-            className={`inline-flex gap-1 items-center ${slaPad}`}
-          >
-            <AlertTriangle className={ic} />
-            {top.risk.label}
-          </Badge>
+        <Tooltip content={top.risk.tooltip} size="sm" className={box}>
+          <AlertPill
+            tone={top.risk.tone === 'breach' ? 'breach' : 'risk'}
+            size={size}
+            label={top.risk.label}
+          />
         </Tooltip>
       )}
+      {/* "+N" is whole or hidden: it wraps out of its box when the box is narrower. */}
       {overflow.length > 0 && (
-        <Tooltip content={renderOverflowTooltip(overflow)} size="sm">
+        <Tooltip content={renderOverflowTooltip(overflow)} size="sm" className={box}>
           <Badge
             variant="secondary"
-            className={`inline-flex items-center ${slaPad} font-semibold`}
+            className={`inline-flex items-center shrink-0 whitespace-nowrap ${slaPad} ${lead} font-semibold`}
           >
             +{overflow.length}
           </Badge>

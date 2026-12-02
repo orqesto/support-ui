@@ -59,7 +59,10 @@ vi.mock('@/hooks/useTeamsEnabled', async (importOriginal) => ({
 vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true }),
 }));
-vi.mock('@/hooks/useDepartments', () => ({ useDepartmentById: () => undefined }));
+vi.mock('@/hooks/useDepartments', () => ({
+  useDepartmentById: () => undefined,
+  useDepartments: () => ({ data: [] }),
+}));
 vi.mock('@/lib/logger', () => ({ logger: { error: () => {}, info: () => {} } }));
 vi.mock('@/components/admin/AssignmentSelect', () => ({ AssignmentSelect: () => null }));
 vi.mock('@/components/shared/RichTextEditor', () => ({ default: () => null }));

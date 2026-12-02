@@ -396,7 +396,11 @@ export const TicketDetail = ({
           {canViewLabels &&
             field(
               'Labels',
-              <TicketLabelsField ticketId={ticket.id} canManage={hasManageLabels} />,
+              <TicketLabelsField
+                ticketId={ticket.id}
+                departmentId={ticket.departmentId ?? null}
+                canManage={hasManageLabels}
+              />,
               true
             )}
         </div>

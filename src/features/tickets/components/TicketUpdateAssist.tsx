@@ -23,6 +23,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { editorHtmlToText } from '@/lib/editorText';
 import { normalizeEditorHtml } from '@/lib/editorSchema';
 import { getApiErrorMessage } from '@/lib/errorMessages';
+import { aiRefusalText } from '@/lib/starterAllowance';
+import { useIsWorkspaceAdmin } from '@/hooks/useIsWorkspaceAdmin';
 import { logger } from '@/lib/logger';
 import { stripHtml } from '@/lib/stripHtml';
 import {
@@ -117,6 +119,7 @@ export const useGenerateTicketUpdate = (input: {
   apply: (html: string) => void;
 }) => {
   const { ticketId, currentTicket, draft, blank, setComposing, setError, setNotice, apply } = input;
+  const isAdmin = useIsWorkspaceAdmin();
   return async () => {
     setError(null);
     setNotice(null);
@@ -138,7 +141,10 @@ export const useGenerateTicketUpdate = (input: {
     } catch (err) {
       logger.error('Failed to draft the ticket update', err);
       if (currentTicket.current !== startedOn) return;
-      setError(getApiErrorMessage(err) ?? 'The update could not be drafted.');
+      // An AI refusal or a timeout (504 AI_TIMEOUT) in the viewer's words, as on the thread.
+      setError(
+        aiRefusalText(err, isAdmin) ?? getApiErrorMessage(err) ?? 'The update could not be drafted.'
+      );
     } finally {
       setComposing(false);
     }

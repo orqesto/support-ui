@@ -32,7 +32,9 @@ import { logger } from '@/lib/logger';
 import { SPAM_LOG_CARD_COPY } from '@/lib/spamLogCardCopy';
 import { Highlight } from '@/components/ui/Highlight';
 import { previewText } from '@/lib/stripHtml';
-import { cn, formatAge, formatDate, formatWhen, safeCssColor } from '@/lib/utils';
+import { cn, formatAge, formatDate, safeCssColor } from '@/lib/utils';
+import { FIT_BOX, TEXT_PILL } from './chipFit';
+import { HEADER_CHIP, HEADER_LEAD, HEADER_SENDER, HEADER_TEAM, HeaderWhen } from './headerFit';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { DepartmentBadge } from './DepartmentBadge';
@@ -106,6 +108,17 @@ type MessageListItemProps = {
   /** Opened, its full record still on the way: the row says it is busy (aria-busy). */
   pending?: boolean;
 };
+
+/**
+ * The table row's signal cell: two chips at most, on ONE 20px line. Each chip sits in a FIT_BOX
+ * (chipFit.ts) at its full width or the cell's, whichever is less. Line breaking measures those
+ * widths, so a second chip shows only when it fits WHOLE beside the first at the first's full
+ * width; otherwise it wraps onto the line the cell does not show. The first chip, alone on the
+ * line, shrinks inside its box — detail, then label, down to its icon — and is hidden only when
+ * not even that fits.
+ */
+const ONE_LINE_SIGNALS =
+  'flex-wrap content-start items-center gap-[5px] h-5 min-w-0 overflow-hidden [&>*]:max-w-full [&>*:nth-child(n+3)]:hidden';
 
 /** The From line: the sender's name, else the bare address — never `addr <addr>`. */
 const senderShort = (sender: string | null | undefined): string => {
@@ -349,8 +362,9 @@ const MessageListItemRow = ({
     </>
   );
 
-  const chipClass =
-    'inline-flex items-center h-5 px-1.5 rounded text-[11px] font-semibold shrink-0';
+  // Each chip is a TEXT_PILL in a FIT_BOX (chipFit.ts): whole, or shortened to a few letters and
+  // "…", or hidden — never a stub, never outside its box. The tooltip or title has all of it.
+  const chipClass = TEXT_PILL;
 
   /*
     The signal chips. The compact line keeps the ones that change what you do next — risk,
@@ -363,7 +377,7 @@ const MessageListItemRow = ({
   const signals = (
     <>
       {envelope && (
-        <Tooltip content={envelope.title} size="sm">
+        <Tooltip content={envelope.title} size="sm" className={FIT_BOX}>
           <span className={`${chipClass} bg-muted text-muted-foreground`}>{envelope.label}</span>
         </Tooltip>
       )}
@@ -379,48 +393,58 @@ const MessageListItemRow = ({
         reads as a bug: you click expecting a thread and get a modal. Say so first.
       */}
       {isBlockedSpamLog && (
-        <span
-          className={`${chipClass} bg-warning-muted text-warning`}
-          title={SPAM_LOG_CARD_COPY.chipTitle}
-        >
-          {SPAM_LOG_CARD_COPY.chip}
+        <span className={FIT_BOX}>
+          <span
+            className={`${chipClass} bg-warning-muted text-warning`}
+            title={SPAM_LOG_CARD_COPY.chipTitle}
+          >
+            {SPAM_LOG_CARD_COPY.chip}
+          </span>
         </span>
       )}
 
       {!compact && statusBadge && (
-        <span className={`${chipClass} ${statusBadge.className}`}>{statusBadge.label}</span>
+        <span className={FIT_BOX}>
+          <span className={`${chipClass} ${statusBadge.className}`}>{statusBadge.label}</span>
+        </span>
       )}
 
       {/* Says why an otherwise ordinary thread is asking for attention. Without it these
           rejoin the board looking like any other thread, with nothing indicating that
           opening one is what assigns its department. */}
       {routingBadge && (
-        <span
-          className={`${chipClass} ${routingBadge.className}`}
-          title="Open this thread to choose its team"
-        >
-          {routingBadge.label}
+        <span className={FIT_BOX}>
+          <span
+            className={`${chipClass} ${routingBadge.className}`}
+            title="Open this thread to choose its team"
+          >
+            {routingBadge.label}
+          </span>
         </span>
       )}
 
       {/* ⛔ The thread is SHOWN now instead of hidden, so it must be MARKED. Unbadged
           suspicion renders possible phishing as ordinary mail — worse than hiding it. */}
       {suspicionBadge && (
-        <span
-          className={`${chipClass} ${suspicionBadge.className}`}
-          title="Flagged suspicious — open it to approve or mark as spam"
-        >
-          {suspicionBadge.label}
+        <span className={FIT_BOX}>
+          <span
+            className={`${chipClass} ${suspicionBadge.className}`}
+            title="Flagged suspicious — open it to approve or mark as spam"
+          >
+            {suspicionBadge.label}
+          </span>
         </span>
       )}
 
       {/* The table has a priority column of its own. */}
       {!compact && priorityBadge && (
-        <span className={`${chipClass} ${priorityBadge.className}`}>{priorityBadge.label}</span>
+        <span className={FIT_BOX}>
+          <span className={`${chipClass} ${priorityBadge.className}`}>{priorityBadge.label}</span>
+        </span>
       )}
 
       {aiState && (
-        <Tooltip content={aiState.tooltip} size="sm">
+        <Tooltip content={aiState.tooltip} size="sm" className={FIT_BOX}>
           <span className={`${chipClass} bg-ai-muted text-ai`}>{aiState.label}</span>
         </Tooltip>
       )}
@@ -438,12 +462,12 @@ const MessageListItemRow = ({
             }
             size="sm"
           >
-            <span className="inline-flex items-center gap-1 h-5 px-[7px] rounded-full text-[11px] font-medium bg-muted text-muted-foreground shrink-0">
+            <span className="inline-flex items-center gap-1 h-5 px-[7px] rounded-full text-[11px] font-medium bg-muted text-muted-foreground shrink-0 max-w-full whitespace-nowrap">
               <span
                 className="w-[7px] h-[7px] rounded-full shrink-0"
                 style={{ backgroundColor: safeCssColor(label.color) }}
               />
-              {label.name}
+              <span className="truncate">{label.name}</span>
             </span>
           </Tooltip>
         ))}
@@ -458,7 +482,7 @@ const MessageListItemRow = ({
           }
           size="sm"
         >
-          <span className="inline-flex items-center h-5 px-[7px] rounded-full text-[11px] font-semibold bg-muted text-muted-foreground shrink-0">
+          <span className="inline-flex items-center h-5 px-[7px] rounded-full text-[11px] font-semibold bg-muted text-muted-foreground shrink-0 whitespace-nowrap">
             +{overflowLabels.length}
           </span>
         </Tooltip>
@@ -466,6 +490,7 @@ const MessageListItemRow = ({
 
       {isOneSidedOutbound && !isOrphanOutgoing && (
         <Tooltip
+          className={FIT_BOX}
           content="No customer message in this thread — we sent, nobody replied, and no one has picked it up in the app. It may be deliberate outreach; it is here so it does not go unnoticed."
           size="sm"
         >
@@ -475,6 +500,7 @@ const MessageListItemRow = ({
 
       {isOrphanOutgoing && (
         <Tooltip
+          className={FIT_BOX}
           content="Outbound echo — a sent message we couldn't pair with an inbound parent. No analysis runs on it because there's nothing to ask."
           size="sm"
         >
@@ -684,14 +710,7 @@ const MessageListItemRow = ({
             </span>
           )}
         </div>
-        <div
-          className={cn(
-            wide('xl:flex'),
-            'items-center gap-[5px] min-w-0 overflow-hidden [&>*:nth-child(n+3)]:hidden'
-          )}
-        >
-          {signals}
-        </div>
+        <div className={cn(wide('xl:flex'), ONE_LINE_SIGNALS)}>{signals}</div>
         <div className={wide('md:block')}>
           <ThreadStatusCell status={status} />
         </div>
@@ -720,9 +739,7 @@ const MessageListItemRow = ({
         >
           {msg.priority && <PriorityIcon priority={msg.priority} />}
           <ThreadStatusCell status={status} />
-          <span className="flex gap-[5px] min-w-0 overflow-hidden [&>*:nth-child(n+3)]:hidden">
-            {signals}
-          </span>
+          <span className={cn('flex', ONE_LINE_SIGNALS)}>{signals}</span>
           <span className="flex-1" />
           {copyRef}
           <RowPresence conversationId={msg.id} />
@@ -753,22 +770,27 @@ const MessageListItemRow = ({
             up, not scanned, and a header row of its own cost every row a full
             line of height with the board showing barely three cards. */}
         <div className="flex items-center gap-[7px] min-w-0">
-          {(primaryDept ?? needsRouting) && (
-            <div className="flex items-center gap-1 shrink-0">
-              {needsRouting ? (
-                <DepartmentBadge variant="needs" />
-              ) : (
-                primaryDept && <DepartmentBadge variant="primary" dept={primaryDept} />
-              )}
-            </div>
-          )}
-          {identity}
-          <span
-            className="font-mono whitespace-nowrap shrink-0 text-[11px] text-muted-foreground"
-            title={formatDate(activityAt)}
-          >
-            {formatWhen(activityAt)}
-          </span>
+          {/* HEADER_LEAD (headerFit.ts): the sender comes first, the team chip takes what is
+              left down to its icon, then hides; the date before the age drops before either. */}
+          <div className={HEADER_LEAD}>
+            {(primaryDept ?? needsRouting) && (
+              <div
+                className={cn(
+                  HEADER_CHIP,
+                  HEADER_TEAM,
+                  needsRouting ? 'min-w-[24px]' : 'min-w-[36px]'
+                )}
+              >
+                {needsRouting ? (
+                  <DepartmentBadge variant="needs" />
+                ) : (
+                  primaryDept && <DepartmentBadge variant="primary" dept={primaryDept} />
+                )}
+              </div>
+            )}
+            <span className={cn(HEADER_SENDER, 'gap-[7px]')}>{identity}</span>
+          </div>
+          <HeaderWhen at={activityAt} withDate />
         </div>
 
         {/* Which of our addresses this arrived at. A mailbox answers to several
@@ -796,7 +818,8 @@ const MessageListItemRow = ({
         {/* Sig row — signals, then the reference footer, then the assignee.
             Separator above marks the boundary between content (title/subject/preview)
             and the metadata block (chips + reference footer). */}
-        <div className="flex flex-wrap gap-[5px] items-center mt-[3px] pt-[7px] border-t border-hair">
+        {/* [&>*]:max-w-full: no chip (or the tooltip wrapping it) is ever wider than the card. */}
+        <div className="flex flex-wrap gap-[5px] items-center mt-[3px] pt-[7px] border-t border-hair [&>*]:max-w-full">
           {signals}
           {refs}
           <span className="flex-1" />
