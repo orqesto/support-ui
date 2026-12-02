@@ -4,6 +4,18 @@ import { getErrorStatus } from '@/lib/errorMessages';
 import type { ApiResponse } from '@/types';
 
 export const messageAiApi = {
+  /** A document's stored parts. Open to agents (`view_messages`), inside their teams. */
+  getDocumentParts: async (documentId: number): Promise<{ id: number; content: string }[]> => {
+    const { data } = await apiClient.get<unknown>(`/api/documentation/${documentId}/content`);
+    return (Array.isArray(data) ? (data as unknown[]) : []).filter(
+      (row): row is { id: number; content: string } =>
+        typeof row === 'object' &&
+        row !== null &&
+        typeof (row as { id?: unknown }).id === 'number' &&
+        typeof (row as { content?: unknown }).content === 'string'
+    );
+  },
+
   getSimilarResolvedMessages: async (id: number, limit = 5, minSimilarity = 0.7) => {
     const params = new URLSearchParams({
       limit: limit.toString(),

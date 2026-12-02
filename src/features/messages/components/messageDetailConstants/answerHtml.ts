@@ -1,3 +1,4 @@
+import type { DraftSourceRef } from '../DraftSource';
 import DOMPurify from 'dompurify';
 import { liftLinks } from '@/lib/liftLinks';
 import {
@@ -176,6 +177,8 @@ export type GhostOption = {
    * draft, and on an older backend that does not record it.
    */
   autoStatus?: GhostAutoStatus;
+  /** The document parts it was written from; absent on an older draft that stored no document. */
+  docSource?: DraftSourceRef;
 };
 
 /**
@@ -263,10 +266,21 @@ export type SuggestedAnswerMeta = {
   heldRestrictedTopic?: string;
   /** The knowledge-base entry the answer came from (a rule's knowledge answer, an AI reply). */
   referencedKBId?: number;
+  /** A documentation answer: the document, and the ids of the parts (chunks) it used. */
+  sourceDocumentId?: number;
+  referencedChunks?: number[];
 };
 
 /** A keyword rule's reply kept as the draft, plain or with a knowledge answer (keywordRuleDraft.ts). */
 export { isKeywordRuleDraft, isPlainRuleDraft };
+
+/** Both must be stored: an older draft has chunk ids only, and they are not document ids. */
+const docSourceOf = (sa: SuggestedAnswerMeta): DraftSourceRef | undefined => {
+  const isId = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0;
+  if (sa.source !== 'documentation' || !isId(sa.sourceDocumentId)) return undefined;
+  const chunkIds = Array.isArray(sa.referencedChunks) ? sa.referencedChunks.filter(isId) : [];
+  return { documentId: sa.sourceDocumentId, chunkIds: [...new Set(chunkIds)] };
+};
 
 export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): GhostOption | null {
   if (!sa?.answer) return null;
@@ -306,6 +320,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
       ...(autoStatus ? { autoStatus } : {}),
     };
   }
+  const docSource = docSourceOf(sa);
   const sourceTitle = sa.kbSources
     ?.find((ref) => ref.type === 'documentation' && ref.title?.trim())
     ?.title?.trim();
@@ -318,6 +333,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
     ...(confidence !== undefined ? { confidence } : {}),
     ...(sourceTitle ? { sourceTitle } : {}),
     ...(autoStatus ? { autoStatus } : {}),
+    ...(docSource ? { docSource } : {}),
   };
 }
 
