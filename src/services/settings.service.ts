@@ -329,6 +329,11 @@ export type Label = {
   // Present on list/create/update responses; the applied-label reads (ticket/message)
   // may omit it, so treat as optional at the consumer.
   departmentIds?: number[];
+  /**
+   * A thread's labels only (`getMessageLabels`): its own ('conversation'), or shown through its
+   * linked ticket ('ticket') or its contact ('contact') — those are changed there, not here.
+   */
+  source?: 'conversation' | 'ticket' | 'contact';
   createdAt: string;
   updatedAt: string;
 };

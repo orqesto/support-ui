@@ -4,6 +4,7 @@ import type { LabelsStatus } from '@/components/shared/labelPickerText';
 import { labelService, type Label } from '@/services/settings.service';
 import type { Message } from '@/types';
 import { logger } from '@/lib/logger';
+import { toast } from '@/lib/toast';
 import { useSeededState } from '@/lib/seededState';
 import { hashNameToLabelColor } from '../inboxCardHelpers';
 
@@ -154,8 +155,11 @@ export function useHeaderLabelHandlers({
         if (assigned) await labelService.removeLabelFromMessage(message.id, label.id);
         else await labelService.assignLabelToMessage(message.id, label.id);
       } catch (err) {
+        // Said, not only logged: a refused tick used to just untick itself (another team's
+        // label: "Label not found or team mismatch"), and the agent took it for a misclick.
         logger.error('Failed to toggle label:', err);
         setMessageLabels(prev);
+        toast.failure(assigned ? `remove “${label.name}”` : `add “${label.name}”`, err);
       } finally {
         endLabelWrite();
       }
@@ -170,11 +174,18 @@ export function useHeaderLabelHandlers({
       try {
         // Scope the new label to THIS message's department so it's immediately
         // applicable (and so non-admins, who can't create org-wide labels, succeed).
-        // Broader multi-department scoping is done from Label settings.
+        // Broader multi-department scoping is done from Label settings. A thread still waiting
+        // to be routed has no team yet — its stored one is a placeholder (labelOutOfScope) — so
+        // its new label is workspace-wide (the server allows that to admins only, so the picker
+        // offers "Create …" there only to them — HeaderMetaStrip).
+        const team =
+          message.status !== 'needs_routing' && typeof message.departmentId === 'number'
+            ? message.departmentId
+            : null;
         const created = await labelService.createLabel({
           name,
           color: hashNameToLabelColor(name),
-          departmentIds: typeof message.departmentId === 'number' ? [message.departmentId] : [],
+          departmentIds: team === null ? [] : [team],
         });
         setAllLabels((prev) => [created, ...prev]);
         // Auto-assign the newly-created label so the user doesn't need to click it
@@ -186,16 +197,18 @@ export function useHeaderLabelHandlers({
         } catch (assignErr) {
           logger.error('Failed to assign newly-created label:', assignErr);
           setMessageLabels((prev) => prev.filter((lbl) => lbl.id !== created.id));
+          toast.failure(`add “${created.name}”`, assignErr);
         }
         setShowLabelPicker(false);
       } catch (err) {
         logger.error('Failed to create label:', err);
+        toast.failure(`create “${name}”`, err);
       } finally {
         endLabelWrite();
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps unchanged from MessageDetailHeader; beginLabelWrite/endLabelWrite are new each render, so listing them would re-create this handler every render
-    [message.id, message.departmentId]
+    [message.id, message.departmentId, message.status]
   );
 
   return { handleToggleLabel, handleCreateLabel };

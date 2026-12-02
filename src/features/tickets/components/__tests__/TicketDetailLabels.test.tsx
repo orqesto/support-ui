@@ -58,10 +58,15 @@ const perms = { all: true, denied: new Set<string>() };
 vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({
     hasPermission: (permission: string) => perms.all && !perms.denied.has(permission),
+    // The ticket here has no team: creating a label from it is workspace-wide, an admin's.
+    isOrgAdmin: true,
   }),
 }));
 // The sidebar names the ticket's department from the cached list; no query client here.
-vi.mock('@/hooks/useDepartments', () => ({ useDepartmentById: () => undefined }));
+vi.mock('@/hooks/useDepartments', () => ({
+  useDepartmentById: () => undefined,
+  useDepartments: () => ({ data: [] }),
+}));
 vi.mock('@/lib/logger', () => ({ logger: { error: () => {}, info: () => {} } }));
 vi.mock('@/components/admin/AssignmentSelect', () => ({ AssignmentSelect: () => null }));
 vi.mock('@/components/shared/RichTextEditor', () => ({ default: () => null }));

@@ -10,6 +10,11 @@ export type Option = {
   color?: string;
   isDisabled?: boolean;
   /**
+   * 'popover' only: a short muted line under the row's text — e.g. why a disabled row cannot be
+   * picked ("Only for Billing"). It is part of the row, so a screen reader reads it with the label.
+   */
+  note?: string;
+  /**
    * A named section of the menu (e.g. "Mentors" in an assignee picker). Options without one come
    * first, then each section under its heading, in the order the sections first appear. 'default',
    * 'chip' and 'value' variants.

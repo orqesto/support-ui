@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import ReactSelectLib, { type Props as ReactSelectProps } from 'react-select';
+import ReactSelectLib, { type AriaOnFocus, type Props as ReactSelectProps } from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import { Check } from 'lucide-react';
 import { cn, safeCssColor } from '@/lib/utils';
@@ -9,6 +9,35 @@ import type { Option } from './select.types';
 
 /** Gap kept between the panel and either edge of the visible page. */
 const EDGE_MARGIN_PX = 8;
+
+/**
+ * What a screen reader hears as focus moves over the rows — react-select's own wording, plus a
+ * row's `note` ("Lead disabled, Only for Sales, 3 of 5."). On Apple devices react-select does not
+ * point the input at the focused row (`aria-activedescendant`), so this message is ALL a
+ * VoiceOver user hears: without the note, a greyed row said only "disabled", never why. Used only
+ * when some option has a note; other menus keep react-select's default untouched.
+ */
+export const announceFocusWithNote: AriaOnFocus<Option> = ({
+  context,
+  focused,
+  options,
+  label = '',
+  selectValue,
+  isDisabled,
+  isSelected,
+  isAppleDevice,
+}) => {
+  const position = (list: readonly unknown[] | undefined) =>
+    list?.length ? `${list.indexOf(focused) + 1} of ${list.length}` : '';
+  if (context === 'value' && selectValue)
+    return `value ${label} focused, ${position(selectValue)}.`;
+  if (context === 'menu' && isAppleDevice) {
+    const status = `${isSelected ? ' selected' : ''}${isDisabled ? ' disabled' : ''}`;
+    const note = focused.note ? `, ${focused.note}` : '';
+    return `${label}${status}${note}, ${position(options)}.`;
+  }
+  return '';
+};
 
 type SelectPopoverProps = {
   trigger: (state: { open: boolean; toggle: () => void }) => React.ReactNode;
@@ -257,11 +286,31 @@ export const SelectPopover = ({
       }
     },
     components: { DropdownIndicator: null, IndicatorSeparator: null },
+    ...(options.some((opt) => opt.note)
+      ? { ariaLiveMessages: { onFocus: announceFocusWithNote } }
+      : {}),
     formatOptionLabel: (data: Option, { context }: { context: 'menu' | 'value' }) =>
       context === 'menu' ? (
         <span className="flex gap-2 items-center w-full">
-          {data.color && <ColorDot color={data.color} />}
-          <span className="flex-1 truncate">{data.menuLabel ?? data.label}</span>
+          {/* A disabled row with a note dims its dot and text only: the note keeps the normal
+              muted contrast (dimmed with the row it measured ~2.2:1 — too faint to read). */}
+          {data.color && (
+            <span className={cn('flex', data.note && data.isDisabled && 'opacity-50')}>
+              <ColorDot color={data.color} />
+            </span>
+          )}
+          {data.note ? (
+            <span className="flex flex-col flex-1 min-w-0">
+              <span className={cn('truncate', data.isDisabled && 'opacity-50')}>
+                {data.menuLabel ?? data.label}
+              </span>
+              {/* The comma separates label and note for a screen reader; the note wraps. */}
+              <span className="sr-only">, </span>
+              <span className="text-xs text-muted-foreground">{data.note}</span>
+            </span>
+          ) : (
+            <span className="flex-1 truncate">{data.menuLabel ?? data.label}</span>
+          )}
           {selectedValues.includes(data.value) && (
             <Check className="w-3.5 h-3.5 flex-shrink-0 opacity-70" />
           )}
@@ -279,11 +328,20 @@ export const SelectPopover = ({
       input: () => 'text-sm max-sm:text-base',
       menu: () => '!static !m-0 !shadow-none',
       menuList: () => 'max-h-64 overflow-y-auto',
-      option: ({ isFocused, isDisabled }: { isFocused: boolean; isDisabled: boolean }) =>
+      option: ({
+        isFocused,
+        isDisabled,
+        data,
+      }: {
+        isFocused: boolean;
+        isDisabled: boolean;
+        data: Option;
+      }) =>
         cn(
           'flex items-center rounded px-2 py-1.5 text-sm text-foreground cursor-pointer',
           isFocused && 'bg-accent',
-          isDisabled && 'opacity-50 cursor-not-allowed'
+          // A row with a note dims its own parts (formatOptionLabel), not the note.
+          isDisabled && (data.note ? 'cursor-not-allowed' : 'opacity-50 cursor-not-allowed')
         ),
       noOptionsMessage: () => 'px-2 py-1.5 text-sm text-muted-foreground text-left',
     },

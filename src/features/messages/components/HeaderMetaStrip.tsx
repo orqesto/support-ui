@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { autoRoutedReasonLabel, autoRoutedTooltip } from './aiFlagCopy';
 import { labelPickerEmptyText, type LabelsStatus } from '@/components/shared/labelPickerText';
+import { inheritedLabelText, labelPickerOptions } from '@/components/shared/labelScope';
 import { Button } from '@/components/ui/Button';
 import { useDepartmentById, useDepartments } from '@/hooks/useDepartments';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
@@ -110,6 +111,9 @@ export function HeaderMetaStrip({
   //   - everyone else → only depts they're a member of
   const isGlobalAdmin = currentUser?.role === 'admin';
   const canRouteAnyDept = isGlobalAdmin || isOrgAdmin;
+  // "Create …" only where it can succeed: a label made on a thread still waiting for a team is
+  // workspace-wide (useHeaderLabels), which the server lets only admins create.
+  const canCreateHere = !!onCreateLabel && (!needsRouting || isOrgAdmin);
   const userDeptIds = new Set(currentUser?.departmentIds ?? []);
   const activeDeptOptions = allDepts
     .filter((dept) => dept.active && (canRouteAnyDept || userDeptIds.has(dept.id)))
@@ -316,33 +320,53 @@ export function HeaderMetaStrip({
                 Labels
               </span>
             )}
-            {messageLabels.map((label) => (
-              // v4 `.tagpill[data-t]`: a tint of the label colour with a 7px dot, not a solid fill.
-              <span
-                key={label.id}
-                data-testid="label-pill"
-                className={`inline-flex items-center gap-[5px] h-[22px] pl-[7px] ${hasManageLabels ? 'pr-1' : 'pr-2'} rounded-full border text-[11.5px] font-medium whitespace-nowrap ${tintedChip(label.color, 0.12).className}`}
-                style={tintedChip(label.color, 0.12).style}
-              >
+            {messageLabels.map((label) => {
+              // A label the thread shows through its contact or linked ticket is changed there:
+              // the thread's remove only takes off its own, so an × here would do nothing.
+              const inherited = inheritedLabelText(label.source);
+              const removable = hasManageLabels && !inherited;
+              const pill = (
+                // v4 `.tagpill[data-t]`: a tint of the label colour with a 7px dot, not a solid fill.
                 <span
-                  aria-hidden
-                  className="w-[7px] h-[7px] rounded-full flex-none"
-                  style={{ background: safeCssColor(label.color) }}
-                />
-                {label.name}
-                {hasManageLabels && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onToggleLabel(label)}
-                    className="flex items-center justify-center w-3.5 h-3.5 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-transparent transition-colors"
-                    aria-label={`Remove ${label.name}`}
-                  >
-                    <X className="w-2 h-2" />
-                  </Button>
-                )}
-              </span>
-            ))}
+                  key={label.id}
+                  data-testid="label-pill"
+                  className={`inline-flex items-center gap-[5px] h-[22px] pl-[7px] ${removable ? 'pr-1' : 'pr-2'} rounded-full border text-[11.5px] font-medium whitespace-nowrap ${inherited ? 'border-dashed ' : ''}${tintedChip(label.color, 0.12).className}`}
+                  style={tintedChip(label.color, 0.12).style}
+                >
+                  <span
+                    aria-hidden
+                    className="w-[7px] h-[7px] rounded-full flex-none"
+                    style={{ background: safeCssColor(label.color) }}
+                  />
+                  {label.name}
+                  {inherited && (
+                    <span className="sr-only">
+                      {label.source === 'contact'
+                        ? ' (from the contact)'
+                        : ' (from the linked ticket)'}
+                    </span>
+                  )}
+                  {removable && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onToggleLabel(label)}
+                      className="flex items-center justify-center w-3.5 h-3.5 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-transparent transition-colors"
+                      aria-label={`Remove ${label.name}`}
+                    >
+                      <X className="w-2 h-2" />
+                    </Button>
+                  )}
+                </span>
+              );
+              return inherited ? (
+                <Tooltip key={label.id} content={inherited} size="sm">
+                  {pill}
+                </Tooltip>
+              ) : (
+                pill
+              );
+            })}
 
             {hasManageLabels && (
               <Select
@@ -361,11 +385,15 @@ export function HeaderMetaStrip({
                 panelProps={{ 'data-label-picker': true }}
                 // Rows only from a list known to be current: ticking during a reload let the
                 // reload's older answer overwrite the tick just made (the chip vanished).
-                options={(labelsStatus === 'ready' ? allLabels : []).map((label) => ({
-                  value: String(label.id),
-                  label: label.name,
-                  color: label.color,
-                }))}
+                // Another team's label is listed but greyed, with its team named; one shown through
+                // the contact or ticket likewise (labelScope). A thread still waiting for a team
+                // has none yet: its stored team is only a placeholder (see labelOutOfScope).
+                options={labelPickerOptions({
+                  labels: labelsStatus === 'ready' ? allLabels : [],
+                  itemTeamId: needsRouting ? null : (message.departmentId ?? null),
+                  teamName: (id) => allDepts.find((dept) => dept.id === id)?.name,
+                  applied: messageLabels,
+                })}
                 value={listedAssignedIds}
                 onChange={(next) => {
                   // One tick or untick per change: hand that one label to the parent's toggle.
@@ -376,13 +404,13 @@ export function HeaderMetaStrip({
                   if (label) onToggleLabel(label);
                 }}
                 // Only once the list is known: before that "Create Bug" would duplicate an existing Bug.
-                creatable={!!onCreateLabel && labelsStatus === 'ready'}
+                creatable={canCreateHere && labelsStatus === 'ready'}
                 onCreate={(name) => void onCreateLabel?.(name)}
                 placeholder={
-                  onCreateLabel && labelsStatus === 'ready' ? 'Search or create…' : 'Search…'
+                  canCreateHere && labelsStatus === 'ready' ? 'Search or create…' : 'Search…'
                 }
                 noOptionsMessage={() =>
-                  labelPickerEmptyText(labelsStatus, allLabels.length, !!onCreateLabel)
+                  labelPickerEmptyText(labelsStatus, allLabels.length, canCreateHere)
                 }
                 trigger={({ toggle }) => (
                   <Button
