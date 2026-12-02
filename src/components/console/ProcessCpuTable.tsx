@@ -2,7 +2,12 @@ import { Badge } from '@/components/ui/Badge';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import type { ProcessCpu, ProcessCpuReport } from '@/services/platform.service';
 
-const ROLE_LABEL = { backend: 'Backend', embedding: 'Embedding model', other: 'Other' } as const;
+const ROLE_LABEL = {
+  backend: 'Backend',
+  embedding: 'Embedding model',
+  translation: 'Offline translator',
+  other: 'Other',
+} as const;
 
 const columns: ColumnDef<ProcessCpu>[] = [
   {
@@ -53,7 +58,9 @@ export const ProcessCpuTable = ({ report }: { report?: ProcessCpuReport }) => {
   if (!report) return null;
   if (!report.available) {
     return (
-      <p className="text-xs text-muted-foreground">Per-process CPU unavailable ({report.reason}).</p>
+      <p className="text-xs text-muted-foreground">
+        Per-process CPU unavailable ({report.reason}).
+      </p>
     );
   }
   return (

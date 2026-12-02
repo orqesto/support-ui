@@ -65,6 +65,9 @@ const noopMutation = {
   mutateAsync: vi.fn(() => Promise.resolve()),
   isPending: false,
 };
+vi.mock('@/components/console/platformDefaults/OfflineTranslationCard', () => ({
+  OfflineTranslationCard: () => null,
+}));
 vi.mock('@/hooks/useBackendVersion', () => ({
   useBackendVersion: () => ({ data: { bedrockInstanceProfile: false }, isLoading: false }),
 }));

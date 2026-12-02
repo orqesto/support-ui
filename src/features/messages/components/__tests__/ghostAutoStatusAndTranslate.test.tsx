@@ -11,12 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 type Translated = { translated: { content: string; language: string } };
-const translateText = vi.fn<(text: string, language: string) => Promise<Translated>>();
+const translateText = vi.fn<(...args: unknown[]) => Promise<Translated>>();
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => ({
     translateMessage: vi.fn(),
     translateTicket: vi.fn(),
-    translateText: (text: string, language: string) => translateText(text, language),
+    translateText: (...args: unknown[]) => translateText(...args),
     isTranslating: false,
     error: null,
   }),
@@ -190,6 +190,19 @@ describe('the draft card says what became of an automatic reply', () => {
 });
 
 describe('the draft card can be translated to read', () => {
+  it.each([
+    [true, /It may contain mistakes/],
+    [false, /A number or link differs/],
+  ])('warns under an offline translation (facts kept: %s)', async (factsKept, words) => {
+    translateText.mockResolvedValue({
+      translated: { content: 'Open until six.', language: 'de', engine: 'offline', factsKept },
+    } as Translated);
+    show({ answer: ANSWER, source: 'documentation', wouldSend: true });
+    fireEvent.click(screen.getByLabelText('Translate'));
+    fireEvent.click(await screen.findByText('German'));
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
   it('translates the draft text, shows it, goes back to the original; the insert stays the original', async () => {
     translateText.mockResolvedValue({
       translated: { content: 'Freitags bis sechs geöffnet.', language: 'de' },
@@ -200,7 +213,7 @@ describe('the draft card can be translated to read', () => {
     await waitFor(() =>
       expect(screen.getByText('Freitags bis sechs geöffnet.')).toBeInTheDocument()
     );
-    expect(translateText).toHaveBeenCalledWith(ANSWER, 'de');
+    expect(translateText).toHaveBeenCalledWith(ANSWER, 'de', 'read');
     // Choosing a language never inserted the draft.
     expect(onGhostClick).not.toHaveBeenCalled();
     fireEvent.click(card());

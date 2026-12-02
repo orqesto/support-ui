@@ -3,6 +3,7 @@ import { Sparkles, BookOpen } from 'lucide-react';
 import { TranslateButton } from '@/components/shared/TranslateButton';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
+import { offlineWarning, type OfflineMark } from '@/lib/offlineTranslation';
 import { stripHtml } from '@/lib/stripHtml';
 
 /**
@@ -94,7 +95,11 @@ export function MessageGhostBubble({
 }: Props) {
   // The draft as translated for the agent to read (the insert stays the original), and the
   // draft it belongs to: a new draft shows its own text again.
-  const [translated, setTranslated] = useState<{ of: string; text: string } | null>(null);
+  const [translated, setTranslated] = useState<{
+    of: string;
+    text: string;
+    offline?: OfflineMark;
+  } | null>(null);
   const empty = !composer || composer === '<p></p>';
   const zoneOpen = empty && composerMode === 'reply' && !resolved && !answered;
   const showZone = !autoReply?.sent && zoneOpen;
@@ -214,7 +219,10 @@ export function MessageGhostBubble({
             <TranslateButton
               key={ghostOption.answer}
               text={stripHtml(ghostOption.answer)}
-              onTranslated={(content) => setTranslated({ of: ghostOption.answer, text: content })}
+              readOnly
+              onTranslated={(content, _subject, _language, offline) =>
+                setTranslated({ of: ghostOption.answer, text: content, offline })
+              }
               onCleared={() => setTranslated(null)}
             />
           </div>
@@ -229,6 +237,11 @@ export function MessageGhostBubble({
           {shownTranslation !== null && (
             <span className="block mt-1 text-[10.5px] italic">
               Machine translation, to read — the original is inserted
+            </span>
+          )}
+          {shownTranslation !== null && translated?.offline && (
+            <span role="note" className="block mt-1 text-[10.5px] font-semibold text-warning">
+              {offlineWarning(translated.offline)}
             </span>
           )}
           <span

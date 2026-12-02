@@ -12,7 +12,7 @@
 export type ProcessCpu = {
   pid: number;
   name: string;
-  role: 'backend' | 'embedding' | 'other';
+  role: 'backend' | 'embedding' | 'translation' | 'other';
   cores: number | null;
   percent: number | null;
   rssMB: number | null;
