@@ -26,7 +26,11 @@ const perms = { isOrgAdmin: true };
 vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, isOrgAdmin: perms.isOrgAdmin }),
 }));
-vi.mock('@/stores/authStore', () => ({ useAuthStore: () => ({ id: 1, role: 'admin' }) }));
+/** The signed-in user: not a global admin; `departmentIds` are the teams they belong to. */
+const viewer = { user: { id: 1, role: 'user', departmentIds: [3] as number[] } };
+vi.mock('@/stores/authStore', () => ({
+  useAuthStore: (select: (state: typeof viewer) => unknown) => select(viewer),
+}));
 vi.mock('@/services/message.service', () => ({ messageService: {} }));
 vi.mock('@/components/admin/AssignmentSelect', () => ({ AssignmentSelect: () => null }));
 vi.mock('@/features/messages/components/WhyParked', () => ({ WhyParked: () => null }));
@@ -36,6 +40,7 @@ const { HeaderMetaStrip } = await import('../HeaderMetaStrip');
 afterEach(() => {
   cleanup();
   perms.isOrgAdmin = true;
+  viewer.user.departmentIds = [3];
 });
 
 const label = (
@@ -169,8 +174,23 @@ describe('thread label picker — "Create …" only where it can succeed', () =>
     expect(screen.queryByText('Create "Brand new"')).toBeNull();
   });
 
-  it("CONTROL: a routed thread offers it to a non-admin (the label is its team's)", () => {
+  it("CONTROL: a routed thread offers it to a non-admin of its team (the label is the team's)", () => {
     perms.isOrgAdmin = false;
+    renderStrip(thread({ status: 'open', departmentId: 3 }));
+    typeName();
+    expect(screen.getByText('Create "Brand new"')).toBeTruthy();
+  });
+
+  it("not to a non-admin outside the thread's team (the server: only teams you belong to)", () => {
+    perms.isOrgAdmin = false;
+    viewer.user.departmentIds = [4];
+    renderStrip(thread({ status: 'open', departmentId: 3 }));
+    typeName();
+    expect(screen.queryByText('Create "Brand new"')).toBeNull();
+  });
+
+  it('CONTROL: an admin outside the team may still create it', () => {
+    viewer.user.departmentIds = [4];
     renderStrip(thread({ status: 'open', departmentId: 3 }));
     typeName();
     expect(screen.getByText('Create "Brand new"')).toBeTruthy();

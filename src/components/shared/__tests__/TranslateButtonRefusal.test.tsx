@@ -72,6 +72,20 @@ describe('TranslateButton: AI refusals', () => {
     expect(await translate()).toMatch(/Your free AI allowance is used — ask your admin/);
   });
 
+  it('504 AI_TIMEOUT: an agent reads "The AI took too long to answer"', async () => {
+    await refuse(504, {
+      success: false,
+      error: 'The AI took too long to answer. Try again in a moment.',
+      code: 'AI_TIMEOUT',
+    });
+    expect(await translate()).toBe('The AI took too long to answer. Try again in a moment.');
+  });
+
+  it("CONTROL: an older backend's generic 500 toasts as before (the masked server error)", async () => {
+    await refuse(500, { success: false, error: 'Translation failed' });
+    expect(await translate()).toBe('A server error occurred. Please try again later.');
+  });
+
   it('the old backend code (AI_USAGE_LIMIT_EXCEEDED) is mapped too', async () => {
     await refuse(402, { code: 'AI_USAGE_LIMIT_EXCEEDED', error: 'Upgrade your plan.' });
     expect(await translate()).not.toMatch(/Upgrade/);

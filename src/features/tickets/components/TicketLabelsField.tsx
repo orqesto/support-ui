@@ -1,7 +1,8 @@
 import { Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { labelPickerEmptyText, type LabelsStatus } from '@/components/shared/labelPickerText';
-import { labelPickerOptions } from '@/components/shared/labelScope';
+import { canCreateLabelFor, labelPickerOptions } from '@/components/shared/labelScope';
+import { useAuthStore } from '@/stores/authStore';
 import { useDepartments } from '@/hooks/useDepartments';
 import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from '@/lib/toast';
@@ -33,9 +34,10 @@ export const TicketLabelsField = ({
   const hasManageLabels = canManage;
   const { data: allDepts = [] } = useDepartments();
   const { isOrgAdmin } = usePermissions();
-  // A new label is the ticket's team's, as on a thread. A ticket with no team gets a
-  // workspace-wide one, which the server lets only admins create — so only they are offered it.
-  const canCreate = hasManageLabels && (departmentId !== null || isOrgAdmin);
+  const teamIds = useAuthStore((state) => state.user?.departmentIds);
+  // A new label is the ticket's team's, as on a thread (workspace-wide on a ticket with no team);
+  // "Create …" is offered only where the server allows it (canCreateLabelFor).
+  const canCreate = hasManageLabels && canCreateLabelFor(departmentId, { isOrgAdmin, teamIds });
   // From the last read (seededState): a tab switch draws the chips at once.
   const [ticketLabels, setTicketLabels] = useSeededState<Label[]>(
     ['ticket', ticketId, 'labels'],
@@ -165,13 +167,9 @@ export const TicketLabelsField = ({
           // Only once the list is known: before that "Create Bug" would duplicate an existing Bug.
           creatable={canCreate && labelsStatus === 'ready'}
           // The same wording as the message header's label picker (one helper for both).
-          noOptionsMessage={() =>
-            labelPickerEmptyText(labelsStatus, allLabels.length, canCreate)
-          }
+          noOptionsMessage={() => labelPickerEmptyText(labelsStatus, allLabels.length, canCreate)}
           onCreate={(name) => void handleCreateLabel(name)}
-          placeholder={
-            canCreate && labelsStatus === 'ready' ? 'Search or create…' : 'Search…'
-          }
+          placeholder={canCreate && labelsStatus === 'ready' ? 'Search or create…' : 'Search…'}
           // A failed load is retried each time the picker opens — not a dead end.
           onOpenChange={(open) => {
             if (open && labelsStatus === 'error') setLabelsAttempt((attempt) => attempt + 1);

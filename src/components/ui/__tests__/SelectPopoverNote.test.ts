@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { createElement } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Select } from '../Select';
 import { announceFocusWithNote } from '../Select/SelectPopover';
 import type { Option } from '../Select';
@@ -68,5 +68,52 @@ describe('a greyed row in the popover', () => {
   it('CONTROL: without a note it is dimmed whole, as before', () => {
     renderMenu([{ value: '3', label: 'Lead', isDisabled: true }]);
     expect(screen.getByRole('option', { name: /^Lead/ }).className).toContain('opacity-50');
+  });
+});
+
+describe('the popover really announces the note (react-select in Apple mode)', () => {
+  const platform = Object.getOwnPropertyDescriptor(window.navigator, 'platform');
+  afterEach(() => {
+    cleanup();
+    if (platform) Object.defineProperty(window.navigator, 'platform', platform);
+    else Reflect.deleteProperty(window.navigator, 'platform');
+  });
+
+  const liveText = () =>
+    [...document.querySelectorAll('[aria-live]')].map((el) => el.textContent ?? '').join(' ');
+
+  const focusThirdRow = (rows: Option[]) => {
+    // react-select reads the platform when it mounts: a Mac makes the live region the only voice.
+    Object.defineProperty(window.navigator, 'platform', { value: 'MacIntel', configurable: true });
+    render(
+      createElement(Select, {
+        variant: 'popover',
+        multi: true,
+        'aria-label': 'Labels',
+        open: true,
+        onOpenChange: () => {},
+        options: rows,
+        value: [],
+        onChange: () => {},
+        trigger: () => null,
+      })
+    );
+    const input = screen.getByRole('combobox', { name: 'Labels' });
+    // Down until the third row ("Lead") has focus — where the menu starts is react-select's call.
+    for (let step = 0; step < 4 && !/Lead/.test(liveText()); step += 1) {
+      fireEvent.keyDown(input, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 });
+    }
+    return liveText();
+  };
+
+  it('focus on a greyed row with a note: the live region says the note', () => {
+    expect(focusThirdRow(options)).toContain('Lead disabled, Only for Sales, 3 of 3.');
+  });
+
+  it("CONTROL: rows without notes keep react-select's own wording", () => {
+    const plain = options.map(({ note: _note, ...row }) => row);
+    const text = focusThirdRow(plain);
+    expect(text).toContain('Lead disabled, 3 of 3.');
+    expect(text).not.toContain('Only for');
   });
 });

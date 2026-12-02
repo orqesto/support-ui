@@ -25,6 +25,21 @@ export const labelOutOfScope = (
   return teams;
 };
 
+/**
+ * Whether "Create …" in a thread's or ticket's label picker can succeed — the server's rule
+ * (labelController `resolveRequestedDepartments`). The new label is the item's team's (or
+ * workspace-wide when the item has no team — or is a thread still waiting for one): an org admin
+ * (or a global admin) may create either; anyone else only a label for a team they belong to, so
+ * not for an item outside their teams and never a workspace-wide one ("You can only assign labels
+ * to teams you belong to" / "Only admins can create org-wide labels").
+ */
+export const canCreateLabelFor = (
+  itemTeamId: number | null | undefined,
+  viewer: { isOrgAdmin: boolean; teamIds: readonly number[] | undefined }
+): boolean =>
+  viewer.isOrgAdmin ||
+  (itemTeamId !== null && itemTeamId !== undefined && !!viewer.teamIds?.includes(itemTeamId));
+
 /** Most team names a hint lists before "+N more". */
 const MAX_NAMED_TEAMS = 3;
 

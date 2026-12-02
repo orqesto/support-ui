@@ -425,6 +425,28 @@ describe('ComposerAiActions — the editor is the only input', () => {
       }
     );
 
+    // The provider did not answer in time: 504 AI_TIMEOUT on compose (generate) and polish alike.
+    it.each([
+      ['generate', ''],
+      ['polish', '<p>mine</p>'],
+    ])(
+      '%s timed out (504 AI_TIMEOUT): "The AI took too long to answer"',
+      async (_mode, initial) => {
+        composeReply.mockRejectedValue(
+          await apiError(504, {
+            success: false,
+            error: 'The AI took too long to answer. Try again in a moment.',
+            code: 'AI_TIMEOUT',
+          })
+        );
+        render(<Host initial={initial} />);
+        pressDraft();
+        expect((await screen.findByRole('alert')).textContent).toContain(
+          'The AI took too long to answer. Try again in a moment.'
+        );
+      }
+    );
+
     it('a budget refusal (AI_BUDGET_PAUSED) never offers buying to an agent', async () => {
       composeReply.mockRejectedValue(
         await apiError(402, {

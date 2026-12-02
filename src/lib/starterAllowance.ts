@@ -81,7 +81,13 @@ export const AI_REFUSAL_CODES: readonly string[] = [
   'AI_PAUSED',
   // Older backend's translation code; drop one release after the starter allowance ships.
   'AI_USAGE_LIMIT_EXCEEDED',
+  // Not a refusal but a 504: the provider did not answer in time (enhance, compose, polish,
+  // ticket update, translation). Listed here so every AI action says it in one sentence.
+  'AI_TIMEOUT',
 ];
+
+/** The AI provider took too long (504 AI_TIMEOUT); the same words for admins and agents. */
+export const AI_TIMEOUT_TEXT = 'The AI took too long to answer. Try again in a moment.';
 
 /** The route of the workspace's own AI key settings (Settings › Integrations › AI Providers). */
 export const AI_KEY_SETTINGS_PATH = '/settings#integrations/ai-providers';
@@ -272,6 +278,9 @@ export const aiRefusalText = (err: unknown, isAdmin: boolean): string | undefine
         ? body.message
         : undefined;
   switch (code) {
+    // Fixed here, not the server's text: nothing to buy or configure, only to try again.
+    case 'AI_TIMEOUT':
+      return AI_TIMEOUT_TEXT;
     case FREE_AI_ALLOWANCE_USED:
       return isAdmin ? (serverText ?? STARTER_USED_ADMIN_TEXT) : STARTER_USED_AGENT_TEXT;
     // Our words for the two newer codes (M7: the server's sentences stay English).

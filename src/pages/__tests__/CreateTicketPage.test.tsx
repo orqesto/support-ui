@@ -663,6 +663,24 @@ describe('AI enhance refused by the Free starter allowance', () => {
     }
   );
 
+  it('504 AI_TIMEOUT: "The AI took too long to answer", for an agent too', async () => {
+    const { apiError } = await import('@/test/apiError');
+    enhanceRefusal = (await apiError(504, {
+      success: false,
+      error: 'The AI took too long to answer. Try again in a moment.',
+      code: 'AI_TIMEOUT',
+    })) as Error;
+    auth.user = SUPPORT;
+    perms.create = true;
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(await screen.findByTestId('description'), 'Expected delays.');
+    await user.click(screen.getByRole('button', { name: /AI enhance/ }));
+    expect(
+      await screen.findByText('The AI took too long to answer. Try again in a moment.')
+    ).toBeInTheDocument();
+  });
+
   it('any other failure keeps "Please try again"', async () => {
     const { apiError } = await import('@/test/apiError');
     enhanceRefusal = (await apiError(500, { error: 'boom' })) as Error;

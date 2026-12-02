@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Label } from '@/services/settings.service';
 import {
+  canCreateLabelFor,
   inheritedLabelText,
   labelOutOfScope,
   labelPickerOptions,
@@ -140,5 +141,22 @@ describe('labelPickerOptions', () => {
   it('CONTROL: with no team labels at all nothing is greyed', () => {
     const rows = labelPickerOptions({ labels: [label(1, 'VIP', [])], itemTeamId: null, teamName });
     expect(rows.some((row) => row.isDisabled)).toBe(false);
+  });
+});
+
+describe('canCreateLabelFor (the server: admins anything, others their own teams only)', () => {
+  it("a non-admin may create a label for an item of their team, not for another team's", () => {
+    expect(canCreateLabelFor(BILLING, { isOrgAdmin: false, teamIds: [BILLING] })).toBe(true);
+    expect(canCreateLabelFor(SALES, { isOrgAdmin: false, teamIds: [BILLING] })).toBe(false);
+  });
+
+  it('a non-admin never creates a workspace-wide one (item with no team / waiting to be routed)', () => {
+    expect(canCreateLabelFor(null, { isOrgAdmin: false, teamIds: [BILLING] })).toBe(false);
+  });
+
+  it('an admin may create for any team and workspace-wide; unknown teams count as none', () => {
+    expect(canCreateLabelFor(SALES, { isOrgAdmin: true, teamIds: [] })).toBe(true);
+    expect(canCreateLabelFor(null, { isOrgAdmin: true, teamIds: undefined })).toBe(true);
+    expect(canCreateLabelFor(BILLING, { isOrgAdmin: false, teamIds: undefined })).toBe(false);
   });
 });

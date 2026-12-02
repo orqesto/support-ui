@@ -8,7 +8,11 @@ import { Select } from '@/components/ui/Select';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { autoRoutedReasonLabel, autoRoutedTooltip } from './aiFlagCopy';
 import { labelPickerEmptyText, type LabelsStatus } from '@/components/shared/labelPickerText';
-import { inheritedLabelText, labelPickerOptions } from '@/components/shared/labelScope';
+import {
+  canCreateLabelFor,
+  inheritedLabelText,
+  labelPickerOptions,
+} from '@/components/shared/labelScope';
 import { Button } from '@/components/ui/Button';
 import { useDepartmentById, useDepartments } from '@/hooks/useDepartments';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
@@ -111,9 +115,15 @@ export function HeaderMetaStrip({
   //   - everyone else → only depts they're a member of
   const isGlobalAdmin = currentUser?.role === 'admin';
   const canRouteAnyDept = isGlobalAdmin || isOrgAdmin;
-  // "Create …" only where it can succeed: a label made on a thread still waiting for a team is
-  // workspace-wide (useHeaderLabels), which the server lets only admins create.
-  const canCreateHere = !!onCreateLabel && (!needsRouting || isOrgAdmin);
+  // "Create …" only where it can succeed (canCreateLabelFor): the new label is this thread's
+  // team's — workspace-wide on a thread still waiting for one (useHeaderLabels) — and the server
+  // lets a non-admin create only a label for a team they belong to.
+  const canCreateHere =
+    !!onCreateLabel &&
+    canCreateLabelFor(needsRouting ? null : (message.departmentId ?? null), {
+      isOrgAdmin,
+      teamIds: currentUser?.departmentIds,
+    });
   const userDeptIds = new Set(currentUser?.departmentIds ?? []);
   const activeDeptOptions = allDepts
     .filter((dept) => dept.active && (canRouteAnyDept || userDeptIds.has(dept.id)))

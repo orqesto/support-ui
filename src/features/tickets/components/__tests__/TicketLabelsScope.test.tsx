@@ -25,6 +25,10 @@ const perms = { isOrgAdmin: false };
 vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({ isOrgAdmin: perms.isOrgAdmin }),
 }));
+const viewer = { user: { departmentIds: [3] as number[] } };
+vi.mock('@/stores/authStore', () => ({
+  useAuthStore: (select: (state: typeof viewer) => unknown) => select(viewer),
+}));
 vi.mock('@/services/settings.service', () => ({
   labelService: {
     getTicketLabels: () => Promise.resolve([]),
@@ -50,6 +54,7 @@ const { TicketLabelsField } = await import('../TicketLabelsField');
 beforeEach(() => {
   vi.clearAllMocks();
   perms.isOrgAdmin = false;
+  viewer.user.departmentIds = [3];
 });
 afterEach(cleanup);
 
@@ -106,6 +111,13 @@ describe('ticket label picker — "Create …"', () => {
     fireEvent.click(screen.getByText('Create "Brand new"'));
     await waitFor(() => expect(createLabel).toHaveBeenCalledTimes(1));
     expect(createLabel.mock.calls[0][0]).toMatchObject({ name: 'Brand new', departmentIds: [3] });
+  });
+
+  it('a ticket of a team the viewer is not in: not offered to a non-admin (refused: not their team)', async () => {
+    viewer.user.departmentIds = [4];
+    await open(3, 8);
+    typeName();
+    expect(screen.queryByText('Create "Brand new"')).toBeNull();
   });
 
   it('a ticket with no team: not offered to a non-admin (it would be workspace-wide, refused)', async () => {
