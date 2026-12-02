@@ -1,9 +1,23 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RolesHeldError, TeamNotReturnedError } from '../../../services/teamBuilder.service';
 import type * as BuilderService from '../../../services/teamBuilder.service';
+import {
+  PRESET,
+  EMPTY_APPLY,
+  item,
+  renderBuilder,
+  type,
+  startFrom,
+  blankNamed,
+  openAdvanced,
+  create,
+  untickAll,
+  MAILBOXES,
+  LINKS,
+  pickPresetAndName,
+} from './newTeamKit';
 
 const svc = vi.hoisted(() => ({
   listPresets: vi.fn(),
@@ -12,7 +26,12 @@ const svc = vi.hoisted(() => ({
   applyItems: vi.fn(),
   listLibrary: vi.fn(),
   archivePreset: vi.fn(),
+  listMailboxes: vi.fn(),
+  setMailboxes: vi.fn(),
+  tryEmail: vi.fn(),
 }));
+const ai = vi.hoisted(() => ({ getProviders: vi.fn() }));
+vi.mock('@/services/ai.service', () => ({ aiService: ai }));
 const dept = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../../../services/teamBuilder.service', async (orig) => ({
   ...(await orig<typeof BuilderService>()),
@@ -20,71 +39,14 @@ vi.mock('../../../services/teamBuilder.service', async (orig) => ({
 }));
 vi.mock('@/services/department.service', () => ({ departmentService: dept }));
 
-const { NewTeamBuilder, slugOf } = await import('../NewTeamBuilder');
+const { slugOf } = await import('../NewTeamBuilder');
 const { LibraryPicker, MAX_PICKS } = await import('../LibraryPicker');
-
-const TeamProbe = () => {
-  const location = useLocation();
-  const notice = (location.state as { notice?: string } | null)?.notice ?? '';
-  return (
-    <p>
-      team page {location.pathname} {notice}
-    </p>
-  );
-};
-
-const PRESET = {
-  scope: 'platform',
-  id: 3,
-  key: 'support',
-  name: 'Support desk',
-  description: 'Everyday support rules',
-  roles: ['generalRules'],
-  itemCount: 12,
-  flowCounts: {},
-  source: 'builtin',
-  retiredCount: 0,
-};
-const EMPTY_APPLY = {
-  inserted: 12,
-  alreadyPresent: 0,
-  retired: 0,
-  failed: [],
-  rolesSet: [],
-  previousHolders: [],
-};
-const item = (id: number, flow: string, extra = {}) => ({
-  id,
-  flow,
-  name: `Rule ${id}`,
-  description: 'Does a thing',
-  purposeGroup: null,
-  preview: null,
-  ...extra,
-});
-
-const renderBuilder = () =>
-  render(
-    <MemoryRouter initialEntries={['/settings/teams/new']}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <Routes>
-          <Route path="/settings/teams/new" element={<NewTeamBuilder />} />
-          <Route path="/settings/teams/:teamId" element={<TeamProbe />} />
-        </Routes>
-      </QueryClientProvider>
-    </MemoryRouter>
-  );
-
-const pickPresetAndName = async () => {
-  fireEvent.click(await screen.findByText('Support desk'));
-  fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Billing Team' } });
-};
 
 beforeEach(() => {
   vi.clearAllMocks();
   svc.listPresets.mockResolvedValue([PRESET]);
+  svc.listMailboxes.mockResolvedValue(MAILBOXES);
+  ai.getProviders.mockResolvedValue({ success: true, data: { enabled: [{}], available: [] } });
   svc.listLibrary.mockImplementation((params: { flow?: string; q?: string; page?: number }) =>
     Promise.resolve({
       items: params.flow === 'detection' ? [item(2, 'detection')] : [item(1, 'spam')],
@@ -105,7 +67,7 @@ describe('NewTeamBuilder', () => {
       warnings: [],
     });
     renderBuilder();
-    expect(await screen.findByText('From scratch')).toBeTruthy();
+    await screen.findByLabelText('sales@shop.example');
     await pickPresetAndName();
     expect(screen.getByText('12 rules from Support desk')).toBeTruthy();
     const create = screen.getByRole('button', { name: 'Create team' });
@@ -116,6 +78,8 @@ describe('NewTeamBuilder', () => {
     expect(svc.createFromPreset).toHaveBeenCalledWith({
       preset: { scope: 'platform', id: 3 },
       name: 'Billing Team',
+      description: 'Everyday support rules',
+      sourceLinks: LINKS,
       color: expect.any(String) as string,
     });
   });
@@ -157,14 +121,15 @@ describe('NewTeamBuilder', () => {
     svc.listPresets.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }));
     renderBuilder();
     expect(await screen.findByText('The presets could not be loaded.')).toBeTruthy();
-    // CONTROL: From scratch still works without presets.
-    expect(screen.getByText('From scratch')).toBeTruthy();
+    // CONTROL: a blank team still works without presets.
+    expect(screen.getByText('Blank')).toBeTruthy();
+    await blankNamed('Ops');
+    expect(create()).not.toBeInactive();
   });
 
-  it('a preset with one item says "1 rule", on the card and in the confirm line', async () => {
+  it('a preset with one item says "1 rule" in the confirm line', async () => {
     svc.listPresets.mockResolvedValue([{ ...PRESET, itemCount: 1 }]);
     renderBuilder();
-    expect(await screen.findByText('1 rule')).toBeTruthy();
     await pickPresetAndName();
     expect(screen.getByText('1 rule from Support desk')).toBeTruthy();
   });
@@ -192,8 +157,8 @@ describe('NewTeamBuilder', () => {
       })
     );
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Ops' } });
+    await blankNamed('Ops');
+    openAdvanced();
     fireEvent.click(await screen.findByLabelText('Pick Rule 1'));
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
     const alert = await screen.findByText(/its rules could not be added/);
@@ -205,7 +170,7 @@ describe('NewTeamBuilder', () => {
       Promise.resolve({ items: [], total: 0, page: 1, pageSize: 50, countsByFlow: {}, q: params.q })
     );
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
+    openAdvanced();
     expect(await screen.findByText('The library has no rules.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Search the library'), { target: { value: 'zzz' } });
     expect(await screen.findByText('No rules match.')).toBeTruthy();
@@ -249,8 +214,8 @@ describe('NewTeamBuilder', () => {
     dept.create.mockResolvedValue({ id: 7, name: 'Billing Team' });
     svc.applyItems.mockResolvedValue({ ...EMPTY_APPLY, inserted: 2 });
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Billing Team' } });
+    await blankNamed('Billing Team');
+    openAdvanced();
     fireEvent.click(await screen.findByLabelText('Pick Rule 1'));
     fireEvent.click(screen.getByText('Detection'));
     fireEvent.click(await screen.findByLabelText('Pick Rule 2'));
@@ -260,6 +225,8 @@ describe('NewTeamBuilder', () => {
     expect(dept.create).toHaveBeenCalledWith({
       name: 'Billing Team',
       slug: 'billing-team',
+      description: 'Repairs and warranty claims',
+      sourceLinks: LINKS,
       color: expect.any(String) as string,
     });
     expect(svc.applyItems).toHaveBeenCalledWith(7, [1, 2]);
@@ -268,12 +235,20 @@ describe('NewTeamBuilder', () => {
   });
 
   it('a workspace preset can be removed after a confirm; a built-in one has no Remove; Cancel sends nothing', async () => {
-    const own = { ...PRESET, scope: 'workspace', id: 41, key: 'own', name: 'Our desk', source: 'workspace' };
+    const own = {
+      ...PRESET,
+      scope: 'workspace',
+      id: 41,
+      key: 'own',
+      name: 'Our desk',
+      source: 'workspace',
+    };
     svc.listPresets.mockResolvedValue([PRESET, own]);
     svc.archivePreset.mockResolvedValue(undefined);
     renderBuilder();
-    await screen.findByText('Our desk');
-    expect(screen.queryByRole('button', { name: 'Remove preset Support desk' })).toBeNull();
+    await startFrom('Support desk');
+    expect(screen.queryByRole('button', { name: /^Remove preset/ })).toBeNull();
+    await startFrom('Our desk');
     fireEvent.click(screen.getByRole('button', { name: 'Remove preset Our desk' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(svc.archivePreset).not.toHaveBeenCalled();
@@ -284,42 +259,64 @@ describe('NewTeamBuilder', () => {
     await waitFor(() => expect(screen.queryByText('Our desk')).toBeNull());
   });
 
-  it('removing the chosen workspace preset takes away its confirm step; another preset can be picked', async () => {
-    const own = { ...PRESET, scope: 'workspace', id: 41, key: 'own', name: 'Our desk', source: 'workspace' };
+  it('removing the chosen workspace preset goes back to blank; another preset can be picked', async () => {
+    const own = {
+      ...PRESET,
+      scope: 'workspace',
+      id: 41,
+      key: 'own',
+      name: 'Our desk',
+      source: 'workspace',
+    };
     svc.listPresets.mockResolvedValue([PRESET, own]);
     svc.archivePreset.mockResolvedValue(undefined);
     renderBuilder();
-    fireEvent.click(await screen.findByText('Our desk'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Desk' } });
-    expect(screen.getByRole('button', { name: 'Create team' })).toBeTruthy();
+    await startFrom('Our desk');
+    type('Team name', 'Desk');
+    expect(screen.getByText('12 rules from Our desk')).toBeTruthy();
     svc.listPresets.mockResolvedValue([PRESET]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove preset Our desk' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.queryByText('Our desk')).toBeNull());
-    // CONTROL: picking the built-in again brings the confirm step back.
-    expect(screen.queryByRole('button', { name: 'Create team' })).toBeNull();
-    fireEvent.click(screen.getByText('Support desk'));
-    expect(screen.getByRole('button', { name: 'Create team' })).toBeTruthy();
+    // Back to blank, with the typed name kept; its text is gone.
+    expect(screen.getByText('0 rules picked')).toBeTruthy();
+    expect(screen.getByLabelText('Team name')).toHaveValue('Desk');
+    expect(screen.getByLabelText('What does it handle?')).toHaveValue('');
+    expect(create()).toBeInactive();
+    // CONTROL: another preset can be picked.
+    await startFrom('Support desk');
+    expect(create()).not.toBeInactive();
   });
 
   it('a failed preset removal shows the backend reason and keeps the preset', async () => {
-    const own = { ...PRESET, scope: 'workspace', id: 41, key: 'own', name: 'Our desk', source: 'workspace' };
+    const own = {
+      ...PRESET,
+      scope: 'workspace',
+      id: 41,
+      key: 'own',
+      name: 'Our desk',
+      source: 'workspace',
+    };
     svc.listPresets.mockResolvedValue([own]);
     svc.archivePreset.mockRejectedValue(
-      Object.assign(new Error('Preset not found'), { status: 404, data: { message: 'Preset not found' } })
+      Object.assign(new Error('Preset not found'), {
+        status: 404,
+        data: { message: 'Preset not found' },
+      })
     );
     renderBuilder();
+    await startFrom('Our desk');
     fireEvent.click(await screen.findByRole('button', { name: 'Remove preset Our desk' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('Preset not found')).toBeTruthy();
-    expect(screen.getByText('Our desk')).toBeTruthy();
+    expect(screen.getAllByText('Our desk').length).toBeGreaterThan(0);
   });
 
   it('from scratch with no picks: the team is created and the new-team notice still shows', async () => {
     dept.create.mockResolvedValue({ id: 8, name: 'Empty Team' });
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Empty Team' } });
+    await blankNamed('Empty Team', '');
+    untickAll();
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
     expect(await screen.findByText('The team was created.')).toBeTruthy();
     // It has no rules, so it does not claim to start with rules.
@@ -344,7 +341,7 @@ describe('NewTeamBuilder', () => {
       })
     );
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
+    openAdvanced();
     expect(await screen.findByText('subject contains refund')).toBeTruthy();
     expect(screen.queryByText('Capability')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
@@ -368,8 +365,7 @@ describe('NewTeamBuilder', () => {
       },
     });
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Extra' } });
+    await blankNamed('Extra');
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
     expect(await screen.findByText(/Your plan includes 1 team/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create team' })).toBeTruthy();
@@ -404,8 +400,8 @@ describe('NewTeamBuilder', () => {
     dept.create.mockResolvedValue({ id: 7, name: 'Billing Team' });
     svc.applyItems.mockRejectedValue({ response: { status: 500, data: {} } });
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Billing Team' } });
+    await blankNamed('Billing Team');
+    openAdvanced();
     fireEvent.click(await screen.findByLabelText('Pick Rule 1'));
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
     expect(
@@ -421,8 +417,8 @@ describe('NewTeamBuilder', () => {
     let finish: (value: unknown) => void = () => undefined;
     svc.applyItems.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
-    fireEvent.change(screen.getByLabelText('Team name'), { target: { value: 'Billing Team' } });
+    await blankNamed('Billing Team');
+    openAdvanced();
     fireEvent.click(await screen.findByLabelText('Pick Rule 1'));
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
     await waitFor(() => expect(svc.applyItems).toHaveBeenCalled());
@@ -494,7 +490,7 @@ describe('NewTeamBuilder', () => {
       })
     );
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
+    openAdvanced();
     await screen.findByLabelText('Pick Rule 1');
     fireEvent.change(screen.getByLabelText('Search the library'), { target: { value: 'x' } });
     await screen.findByLabelText('Pick Rule 2');
@@ -518,7 +514,7 @@ describe('NewTeamBuilder', () => {
       });
     });
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
+    openAdvanced();
     await screen.findByLabelText('Pick Rule 1');
     fireEvent.change(screen.getByLabelText('Search the library'), { target: { value: 'x' } });
     await waitFor(() =>
@@ -531,7 +527,7 @@ describe('NewTeamBuilder', () => {
 
   it('the first library request asks for the first flow', async () => {
     renderBuilder();
-    fireEvent.click(await screen.findByText('From scratch'));
+    openAdvanced();
     await screen.findByLabelText('Pick Rule 1');
     expect(svc.listLibrary.mock.calls[0][0]).toMatchObject({ flow: 'spam' });
   });

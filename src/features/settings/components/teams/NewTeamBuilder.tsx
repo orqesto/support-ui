@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { ChoiceCard } from '@/components/ui/ChoiceCard';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { Select } from '@/components/ui/Select';
 import { Spinner } from '@/components/ui/Spinner';
+import { Textarea } from '@/components/ui/Textarea';
+import { useAiConfigured } from '@/hooks/useAiConfigured';
 import { departmentService } from '@/services/department.service';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import {
@@ -18,19 +21,31 @@ import {
   type HeldRole,
   type PresetRef,
   type PresetView,
+  type WorkspaceLibraryItem,
 } from '../../services/teamBuilder.service';
-import { LibraryPicker } from './LibraryPicker';
 import { ApplyResultSummary } from './ApplyResultSummary';
+import { ExampleEmails } from './ExampleEmails';
+import { LibraryPicker } from './LibraryPicker';
+import { MailboxPicker } from './MailboxPicker';
 import { RemoveWorkspacePreset } from './RemoveWorkspacePreset';
 import { RolesHeldDialog } from './RolesHeldDialog';
-import { TEAM_ROLE_LABELS } from './teamLabels';
+import { TryEmailPanel } from './TryEmailPanel';
+import {
+  AI_CHOICE_OFF_TEXT,
+  cleanExamples,
+  DESCRIPTION_MAX,
+  DESCRIPTION_MIN_TO_LINK,
+  DESCRIPTION_ONLY_TEXT,
+  TEAM_ROLE_LABELS,
+} from './teamLabels';
 import { teamPagePath } from './teamPaths';
 
 const NAME_MAX = 100;
 const DEFAULT_COLOR = '#6366f1';
-const SCRATCH = 'scratch';
+const BLANK = 'blank';
 /** The backend's new-team notice key (ApplyResultSummary shows its text). */
 const NEW_TEAM_NOTICE = 'rules_only_until_traffic';
+const NO_ROUTING_RULES = 'NO_ROUTING_RULES';
 const NO_RULES_YET_TEXT =
   'This team has no rules yet. Add rules from the library on its page; it learns from real mail once threads reach it.';
 const PRESET_NOT_APPLIED_TEXT =
@@ -47,6 +62,10 @@ export const slugOf = (name: string): string =>
 
 const TEAM_NOT_RETURNED_TEXT =
   'The team was probably created, but the reply did not include it. Check the teams list before trying again.';
+const MAILBOXES_NOT_SAVED_TEXT = 'The team was created, but its mailboxes could not be linked.';
+const NEEDS_TEXT = `To link mailboxes, describe what this team handles (at least ${DESCRIPTION_MIN_TO_LINK} characters)`;
+const NEEDS_TEXT_BLANK = `${NEEDS_TEXT}, or pick a routing rule under Advanced, or start from a preset with routing rules. Or untick all mailboxes.`;
+const NEEDS_TEXT_PRESET = `${NEEDS_TEXT}: this preset has no routing rules. Or untick all mailboxes.`;
 const PRESETS_FAILED_TEXT = 'The presets could not be loaded.';
 
 const rulesCount = (count: number): string => `${count} ${count === 1 ? 'rule' : 'rules'}`;
@@ -69,7 +88,14 @@ type Held = { heldRoles: HeldRole[]; teamId: number | null };
 const refOf = (preset: PresetView): PresetRef => ({ scope: preset.scope, id: preset.id });
 const presetKey = (preset: PresetView): string => `${preset.scope}:${preset.id}`;
 
-/** Builds a team from a preset or from scratch: start from, name, rules, confirm, create. */
+/** A typed text wins, an empty one included; else the preset's, cut to the field's limit. */
+const typedOr = (typed: string | null, fromPreset: string | undefined, max: number): string =>
+  typed ?? (fromPreset ?? '').slice(0, max);
+
+/**
+ * The New team page: name, what it handles, example emails, mailboxes, a preset or blank, and the
+ * rules and colour under Advanced. Try an email asks about the fields as they are.
+ */
 export const NewTeamBuilder = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -82,10 +108,25 @@ export const NewTeamBuilder = () => {
     queryKey: ['team-presets'],
     queryFn: () => teamBuilderService.listPresets(),
   });
-  const [choice, setChoice] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const mailboxQuery = useQuery({
+    queryKey: ['team-builder-mailboxes'],
+    queryFn: () => teamBuilderService.listMailboxes(),
+    // A mailbox connected a moment ago must be here.
+    staleTime: 0,
+  });
+  const { aiConfigured } = useAiConfigured();
+  const [choice, setChoice] = useState(BLANK);
+  // null = the admin typed nothing, so a preset may fill it.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const [typedDescription, setTypedDescription] = useState<string | null>(null);
+  const [examples, setExamples] = useState<string[]>([]);
+  // null = not touched: every mailbox that is on.
+  const [tickedIds, setTickedIds] = useState<number[] | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedSeen, setAdvancedSeen] = useState(false);
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [pickedRouting, setPickedRouting] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
@@ -95,9 +136,53 @@ export const NewTeamBuilder = () => {
   const inFlight = useRef(false);
 
   const preset = presets.find((one) => presetKey(one) === choice) ?? null;
-  const fromScratch = choice === SCRATCH;
+  const name = typedOr(typedName, preset?.name, NAME_MAX);
+  const description = typedOr(typedDescription, preset?.description, DESCRIPTION_MAX);
   const trimmed = name.trim();
-  const ready = (preset !== null || fromScratch) && trimmed.length > 0;
+  const trimmedDescription = description.trim();
+  const exampleMessages = cleanExamples(examples);
+  const mailboxes = mailboxQuery.data ?? [];
+  const ticked = mailboxes
+    .filter((one) => (tickedIds === null ? one.enabled : tickedIds.includes(one.id)))
+    .map((one) => one.id);
+  const describes = trimmedDescription.length >= DESCRIPTION_MIN_TO_LINK;
+  const hasRoutingRules = preset ? (preset.flowCounts.routing ?? 0) > 0 : pickedRouting.size > 0;
+  const linkBlocked = ticked.length > 0 && !describes && !hasRoutingRules;
+
+  /** Why Create cannot be pressed yet, said before the click. */
+  const missing = (): string | null => {
+    if (!trimmed) return 'Enter a team name.';
+    if (mailboxQuery.isLoading) return 'The mailboxes are loading.';
+    if (linkBlocked) return preset ? NEEDS_TEXT_PRESET : NEEDS_TEXT_BLANK;
+    return null;
+  };
+  const missingText = missing();
+  const ready = missingText === null;
+
+  /** What both creates send besides the name and colour; an empty part is left out. */
+  const plainWords = {
+    ...(trimmedDescription ? { description: trimmedDescription } : {}),
+    ...(exampleMessages.length > 0 ? { exampleMessages } : {}),
+  };
+  const sourceLinks = ticked.map((messageSourceId) => ({ messageSourceId }));
+
+  const startFrom = (next: string) => {
+    setChoice(next);
+    // An emptied field counts as "typed nothing".
+    if (!typedName?.trim()) setTypedName(null);
+    if (!typedDescription?.trim()) setTypedDescription(null);
+  };
+
+  const onPick = (next: Set<number>, toggled: WorkspaceLibraryItem) => {
+    setPicked(next);
+    if (toggled.flow !== 'routing') return;
+    setPickedRouting((before) => {
+      const after = new Set(before);
+      if (next.has(toggled.id)) after.add(toggled.id);
+      else after.delete(toggled.id);
+      return after;
+    });
+  };
 
   /** One request at a time: a second click while one is out does nothing. */
   const run = async (work: () => Promise<void>) => {
@@ -129,6 +214,8 @@ export const NewTeamBuilder = () => {
           preset: refOf(chosen),
           name: trimmed,
           color,
+          ...plainWords,
+          ...(sourceLinks.length > 0 ? { sourceLinks } : {}),
           ...(moveRoles ? { moveRoles: true } : {}),
         });
         void queryClient.invalidateQueries({ queryKey: ['departments'] });
@@ -148,7 +235,10 @@ export const NewTeamBuilder = () => {
           teamId: res.team.id,
           result: res.apply,
           notice: res.notice,
-          warnings: res.warnings,
+          // "No mail reaches this team" is not true of a team the AI can choose by its description.
+          warnings: res.warnings.map((warning) =>
+            warning === NO_ROUTING_RULES && describes ? DESCRIPTION_ONLY_TEXT : warning
+          ),
         });
       } catch (err) {
         if (err instanceof RolesHeldError) {
@@ -159,33 +249,50 @@ export const NewTeamBuilder = () => {
       }
     });
 
-  const createFromScratch = () =>
+  const createBlank = () =>
     run(async () => {
+      // The backend links mailboxes at create only for a described team; library rules come after.
+      const linkAtCreate = describes && sourceLinks.length > 0;
       const team = await departmentService.create({
         name: trimmed,
         slug: slugOf(trimmed),
         color,
+        ...plainWords,
+        ...(linkAtCreate ? { sourceLinks } : {}),
       });
+      if (typeof team?.id !== 'number') throw new TeamNotReturnedError();
       void queryClient.invalidateQueries({ queryKey: ['departments'] });
       const ids = [...picked];
-      if (ids.length === 0) {
-        setCreated({ teamId: team.id, result: null, notice: null, warnings: [] });
-        return;
+      // The team exists from here on; the done screen waits for the answers (the button is busy).
+      let result: ApplyResult | null = null;
+      if (ids.length > 0) {
+        try {
+          result = await teamBuilderService.applyItems(team.id, ids);
+        } catch (err) {
+          setCreated({ teamId: team.id, result: null, notice: null, warnings: [] });
+          setError(
+            `${rulesNotAddedText(getApiErrorMessage(err))}${
+              sourceLinks.length > 0 && !linkAtCreate ? ' Its mailboxes are not linked.' : ''
+            }`
+          );
+          return;
+        }
       }
-      // The team exists from here on; the done screen waits for the answer (the button is busy).
-      try {
-        const result = await teamBuilderService.applyItems(team.id, ids);
-        setCreated({ teamId: team.id, result, notice: null, warnings: [] });
-      } catch (err) {
-        setCreated({ teamId: team.id, result: null, notice: null, warnings: [] });
-        setError(rulesNotAddedText(getApiErrorMessage(err)));
+      if (sourceLinks.length > 0 && !linkAtCreate) {
+        try {
+          await teamBuilderService.setMailboxes(team.id, ticked);
+        } catch (err) {
+          const reason = getApiErrorMessage(err);
+          setError(`${MAILBOXES_NOT_SAVED_TEXT}${reason ? ` ${sentence(reason)}` : ''}`);
+        }
       }
+      setCreated({ teamId: team.id, result, notice: null, warnings: [] });
     });
 
   const onCreate = () => {
     if (!ready || maybeCreated) return;
     if (preset) void createFromPreset(preset, false);
-    else void createFromScratch();
+    else void createBlank();
   };
 
   const onMove = () => {
@@ -252,7 +359,12 @@ export const NewTeamBuilder = () => {
             there is one, already says what to do; otherwise say the team is empty. */}
         {!created.result && !error && !held && (
           <Alert variant="info" role="status">
-            {NO_RULES_YET_TEXT}
+            {describes ? DESCRIPTION_ONLY_TEXT : NO_RULES_YET_TEXT}
+          </Alert>
+        )}
+        {ticked.length === 0 && (
+          <Alert variant="warning" role="status">
+            No mailbox is linked, so this team gets no new mail.
           </Alert>
         )}
         <Button onClick={() => navigate(teamPagePath(created.teamId))}>Open the team</Button>
@@ -267,81 +379,135 @@ export const NewTeamBuilder = () => {
 
   return (
     <div className="space-y-6">
+      {!aiConfigured && (
+        <Alert variant="info" role="status">
+          {AI_CHOICE_OFF_TEXT}
+        </Alert>
+      )}
+
+      <div>
+        <Label htmlFor="new-team-name">Team name</Label>
+        <Input
+          id="new-team-name"
+          value={name}
+          maxLength={NAME_MAX}
+          onChange={(event) => setTypedName(event.target.value)}
+        />
+      </div>
+
+      <div className="space-y-1">
+        <Label htmlFor="new-team-description">What does it handle?</Label>
+        <Textarea
+          id="new-team-description"
+          aria-describedby="new-team-description-hint"
+          rows={3}
+          value={description}
+          maxLength={DESCRIPTION_MAX}
+          placeholder="For example: repairs, spare parts and warranty claims"
+          onChange={(event) => setTypedDescription(event.target.value)}
+        />
+        <p id="new-team-description-hint" className="text-xs text-muted-foreground">
+          Use plain words. The AI reads the first 400 characters. {description.length} of{' '}
+          {DESCRIPTION_MAX} characters used.
+        </p>
+      </div>
+
+      <ExampleEmails value={examples} onChange={setExamples} />
+
+      <MailboxPicker
+        mailboxes={mailboxes}
+        ticked={ticked}
+        onChange={setTickedIds}
+        loading={mailboxQuery.isLoading}
+        failed={mailboxQuery.isError && !mailboxQuery.data}
+        onRetry={() => void mailboxQuery.refetch()}
+      />
+
       <section className="space-y-2">
-        <h3 className="text-sm font-medium">Start from</h3>
+        <Select
+          label="Start from"
+          value={preset ? choice : BLANK}
+          onChange={startFrom}
+          options={[
+            { value: BLANK, label: 'Blank' },
+            ...presets.map((one) => ({ value: presetKey(one), label: one.name })),
+          ]}
+        />
         {isLoading && <Spinner />}
         {presetsFailed && (
           <Alert variant="danger">{getApiErrorMessage(presetsError) ?? PRESETS_FAILED_TEXT}</Alert>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {presets.map((one) => (
-            <div key={presetKey(one)} className="space-y-1">
-              <ChoiceCard
-                selected={choice === presetKey(one)}
-                onSelect={() => setChoice(presetKey(one))}
-              >
-                <p className="text-sm font-medium">{one.name}</p>
-                <p className="text-xs text-muted-foreground">{one.description}</p>
-                <p className="text-xs text-muted-foreground">{rulesCount(one.itemCount)}</p>
-                <div className="flex flex-wrap gap-1">
-                  {one.roles.map((role) => (
-                    <Badge key={role} variant="secondary">
-                      {TEAM_ROLE_LABELS[role]}
-                    </Badge>
-                  ))}
-                </div>
-              </ChoiceCard>
-              {/* Outside the card: a button inside a ChoiceCard would nest one control in another. */}
-              <RemoveWorkspacePreset preset={one} disabled={busy} />
+        {preset && (
+          <div className="space-y-1" data-testid="chosen-preset">
+            <p className="text-xs text-muted-foreground">{preset.description}</p>
+            <div className="flex flex-wrap gap-1">
+              {preset.roles.map((role) => (
+                <Badge key={role} variant="secondary">
+                  {TEAM_ROLE_LABELS[role]}
+                </Badge>
+              ))}
             </div>
-          ))}
-          <ChoiceCard selected={fromScratch} onSelect={() => setChoice(SCRATCH)}>
-            <p className="text-sm font-medium">From scratch</p>
-            <p className="text-xs text-muted-foreground">Pick the rules yourself.</p>
-          </ChoiceCard>
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <h3 className="text-sm font-medium">Name</h3>
-        <div className="flex gap-3 items-end">
-          <div className="flex-1 space-y-1">
-            <Label htmlFor="new-team-name">Team name</Label>
-            <Input
-              id="new-team-name"
-              value={name}
-              maxLength={NAME_MAX}
-              onChange={(event) => setName(event.target.value)}
-            />
+            <RemoveWorkspacePreset key={presetKey(preset)} preset={preset} disabled={busy} />
           </div>
-          <Input
-            type="color"
-            aria-label="Team colour"
-            value={color}
-            onChange={(event) => setColor(event.target.value)}
-            className="p-1 w-10 h-9"
-          />
-        </div>
+        )}
       </section>
 
-      {fromScratch && (
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium">Rules</h3>
-          <LibraryPicker selected={picked} onChange={setPicked} />
-        </section>
-      )}
+      <Disclosure
+        title="Advanced"
+        summary="Rules from the library and the team color"
+        open={advancedOpen}
+        onOpenChange={(next) => {
+          setAdvancedOpen(next);
+          if (next) setAdvancedSeen(true);
+        }}
+      >
+        <Input
+          type="color"
+          label="Team color"
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
+          className="p-1 w-10 h-9"
+        />
+        {preset ? (
+          <p className="text-sm text-muted-foreground">
+            The rules come from the preset. You can add more on the team's page.
+          </p>
+        ) : (
+          // Loaded on the first opening; kept after, so the ticks stay.
+          advancedSeen && <LibraryPicker selected={picked} onChange={onPick} />
+        )}
+      </Disclosure>
 
-      {(preset !== null || fromScratch) && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-medium">Confirm</h3>
-          <p className="text-sm">{summary}</p>
-          {/* While the roles dialog is open it shows the error itself. */}
-          {error && !held && <Alert variant="danger">{error}</Alert>}
-          <Button onClick={onCreate} isLoading={busy} disabled={!ready || maybeCreated}>
-            Create team
-          </Button>
-        </section>
-      )}
+      <TryEmailPanel
+        draft={{ name: trimmed, description: trimmedDescription, exampleMessages }}
+        mailboxes={mailboxes}
+        ticked={ticked}
+        note={
+          preset || picked.size > 0
+            ? "The new team's rules are not counted in a try, only its name, description and examples."
+            : undefined
+        }
+      />
+
+      <section className="space-y-3">
+        <p className="text-sm">{summary}</p>
+        {/* While the roles dialog is open it shows the error itself. */}
+        {error && !held && <Alert variant="danger">{error}</Alert>}
+        {missingText && (
+          <p id="new-team-missing" className="text-sm text-muted-foreground" aria-live="polite">
+            {missingText}
+          </p>
+        )}
+        <Button
+          className="w-full sm:w-auto"
+          onClick={onCreate}
+          isLoading={busy}
+          disabled={busy || !ready || maybeCreated}
+          aria-describedby={missingText ? 'new-team-missing' : undefined}
+        >
+          Create team
+        </Button>
+      </section>
       {heldDialog}
     </div>
   );

@@ -4,12 +4,14 @@ import { apiError } from '@/test/apiError';
 const get = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const post = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const patch = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const put = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const del = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
     get: (...args: unknown[]) => get(...args),
     post: (...args: unknown[]) => post(...args),
     patch: (...args: unknown[]) => patch(...args),
+    put: (...args: unknown[]) => put(...args),
     delete: (...args: unknown[]) => del(...args),
   },
 }));
@@ -24,6 +26,7 @@ beforeEach(() => {
   get.mockReset();
   post.mockReset();
   patch.mockReset();
+  put.mockReset();
   del.mockReset();
 });
 
@@ -265,5 +268,64 @@ describe('the other calls', () => {
       lastMatchedAt: null,
       createdAt: null,
     });
+  });
+});
+
+describe('plain-words calls', () => {
+  it('listMailboxes: email and Gmail only, every team, the address as label, off ones marked', async () => {
+    get.mockResolvedValue(
+      ok([
+        {
+          id: 1,
+          type: 'gmail',
+          name: 'Gmail-x',
+          mailboxAddress: 'sales@shop.example',
+          enabled: true,
+        },
+        { id: 2, type: 'email', name: 'Old', config: { user: 'old@shop.example' }, enabled: false },
+        { id: 3, type: 'telegram', name: 'Bot', enabled: true },
+        { id: 1, type: 'openai', name: 'AI', enabled: true },
+      ])
+    );
+    expect(await teamBuilderService.listMailboxes()).toEqual([
+      { id: 1, label: 'sales@shop.example', enabled: true },
+      { id: 2, label: 'old@shop.example', enabled: false },
+    ]);
+    // The team picked in the header must not hide mailboxes.
+    expect(get).toHaveBeenCalledWith('/api/integrations', { headers: { 'X-Every-Team': 'true' } });
+  });
+
+  it('setMailboxes puts the ids', async () => {
+    put.mockResolvedValue(ok({ messageSourceIds: [1, 2] }));
+    await teamBuilderService.setMailboxes(7, [1, 2]);
+    expect(put).toHaveBeenCalledWith('/api/departments/7/mailboxes', { messageSourceIds: [1, 2] });
+  });
+
+  const TRY = { messageSourceId: 1, subject: '', text: 'Hello' };
+  const ANSWER = {
+    team: { id: null, name: 'Repairs', isDraft: true },
+    sure: false,
+    decidedBy: 'ai',
+    aiState: 'used',
+    aiAtSaveOn: false,
+    draftOffered: false,
+  };
+
+  it('tryEmail posts the body and reads every field of the answer', async () => {
+    post.mockResolvedValue(ok({ ...ANSWER, reason: 'model words' }));
+    expect(await teamBuilderService.tryEmail(TRY)).toEqual(ANSWER);
+    expect(post).toHaveBeenCalledWith('/api/departments/try-email', TRY);
+  });
+
+  it('tryEmail: a missing new field reads as "nothing to say"; an unreadable answer throws', async () => {
+    const { aiAtSaveOn: _on, draftOffered: _offered, ...older } = ANSWER;
+    post.mockResolvedValue(ok({ ...older, team: null }));
+    expect(await teamBuilderService.tryEmail(TRY)).toMatchObject({
+      team: null,
+      aiAtSaveOn: null,
+      draftOffered: true,
+    });
+    post.mockResolvedValue(ok({ ...ANSWER, aiState: 'odd' }));
+    await expect(teamBuilderService.tryEmail(TRY)).rejects.toThrow();
   });
 });

@@ -1,5 +1,7 @@
 import { apiClient } from '@/lib/api-client';
 import { getErrorBody, getErrorStatus } from '@/lib/errorMessages';
+import { integrationsService } from '@/services/integrations.service';
+import { sourceAddressLabel } from '@/services/sourceAddressLabel';
 import type { Department } from '@/types';
 
 /**
@@ -96,6 +98,38 @@ export type WorkspaceLibraryItem = {
   description: string;
   purposeGroup: string | null;
   preview: string | null;
+};
+
+/** A mailbox as the team screens show it. `enabled: false` = its mail is not read now. */
+export type MailboxOption = { id: number; label: string; enabled: boolean };
+
+/** A team being written. `teamId` = a saved team being edited. */
+export type TeamDraft = {
+  teamId?: number;
+  name: string;
+  description: string;
+  exampleMessages: string[];
+};
+
+export type TryEmailInput = {
+  messageSourceId: number;
+  subject: string;
+  text: string;
+  draft?: TeamDraft;
+};
+
+/** `team` null = the email would wait in Needs Routing. */
+export type TryEmailResult = {
+  team: { id: number | null; name: string; isDraft: boolean } | null;
+  /** Can be false with a team: a likely one, not a clear match. */
+  sure: boolean;
+  /** `rules` = without AI: also similar mail and the only team of the mailbox. */
+  decidedBy: 'rules' | 'ai' | 'none';
+  aiState: 'used' | 'off' | 'limit' | 'failed' | 'not_needed';
+  /** The switch for choosing by AI when new email arrives (there are others); null = not said. */
+  aiAtSaveOn: boolean | null;
+  /** False: the mailbox has too many teams, so the AI was not offered the draft. */
+  draftOffered: boolean;
 };
 
 export type TeamRuleSummary = {
@@ -232,6 +266,31 @@ const normaliseRuleRow = (raw: unknown): TeamRuleRow | null => {
   };
 };
 
+const TRY_DECIDED_BY = ['rules', 'ai', 'none'] as const;
+const TRY_AI_STATES = ['used', 'off', 'limit', 'failed', 'not_needed'] as const;
+const oneOf = <T extends string>(values: readonly T[], raw: unknown): T | undefined =>
+  values.find((value) => value === raw);
+
+/** Throws when the answer says nothing usable: a guess would read as "waits in Needs Routing". */
+const normaliseTry = (raw: unknown): TryEmailResult => {
+  const body = objectOf(raw);
+  const decidedBy = oneOf(TRY_DECIDED_BY, body.decidedBy);
+  const aiState = oneOf(TRY_AI_STATES, body.aiState);
+  if (!decidedBy || !aiState) throw new Error('The answer could not be read');
+  const team = objectOf(body.team);
+  return {
+    team:
+      typeof team.name === 'string'
+        ? { id: numberOrNull(team.id), name: team.name, isDraft: team.isDraft === true }
+        : null,
+    sure: body.sure === true,
+    decidedBy,
+    aiState,
+    aiAtSaveOn: typeof body.aiAtSaveOn === 'boolean' ? body.aiAtSaveOn : null,
+    draftOffered: body.draftOffered !== false,
+  };
+};
+
 const notNull = <T>(value: T | null): value is T => value !== null;
 
 /** Only the params that are set, so the request carries no `undefined` keys. */
@@ -259,6 +318,9 @@ export const teamBuilderService = {
   createFromPreset: async (input: {
     preset: PresetRef;
     name: string;
+    description?: string;
+    exampleMessages?: string[];
+    sourceLinks?: { messageSourceId: number }[];
     color?: string;
     moveRoles?: boolean;
   }): Promise<CreateFromPresetResult> => {
@@ -313,6 +375,32 @@ export const teamBuilderService = {
       itemIds,
     });
     return normaliseApply(unwrap(response.data));
+  },
+
+  /**
+   * The workspace's email mailboxes, switched-off ones too. Read from the integrations list: the
+   * team's own list (`/:id/mailboxes`) needs a team that exists.
+   */
+  listMailboxes: async (): Promise<MailboxOption[]> => {
+    const rows = (await integrationsService.getAll({ everyTeam: true })).data ?? [];
+    return rows
+      .filter((row) => row.type === 'email' || row.type === 'gmail')
+      .map((row) => ({
+        id: row.id,
+        label: sourceAddressLabel(row),
+        enabled: row.enabled !== false,
+      }));
+  },
+
+  /** Set exactly which mailboxes the team takes mail from. */
+  setMailboxes: async (teamId: number, messageSourceIds: number[]): Promise<void> => {
+    await apiClient.put(`/api/departments/${teamId}/mailboxes`, { messageSourceIds });
+  },
+
+  /** Which team would take this email. Saves nothing; may cost one AI call. */
+  tryEmail: async (input: TryEmailInput): Promise<TryEmailResult> => {
+    const response = await apiClient.post<unknown>('/api/departments/try-email', input);
+    return normaliseTry(unwrap(response.data));
   },
 
   saveAsPreset: async (

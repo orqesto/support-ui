@@ -75,6 +75,10 @@ export type CreateTeamInput = {
   slug: string;
   color?: string;
   description?: string;
+  /** Up to 3 example emails for the AI team choice. */
+  exampleMessages?: string[];
+  /** Mailboxes the new team takes mail from. */
+  sourceLinks?: { messageSourceId: number }[];
 };
 
 /** The list response's `teamPlan`: how many teams are on against what the plan allows. */
