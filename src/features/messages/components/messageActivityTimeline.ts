@@ -158,8 +158,9 @@ export function routingDecisionLabel(details: Record<string, unknown> | null): s
   if (reason === 'sender_history')
     return `Routed to ${dept} — where this sender’s mail usually goes`;
   if (reason === 'ai_primary') return `Routed to ${dept} by the AI classifier`;
-  if (reason === 'ai_team_choice')
-    return `Routed to ${dept} by AI — the routing rules could not place this email`;
+  // At save the AI can also replace a team picked by similarity, so this never says why. Only the
+  // later move out of triage (message.auto_route) knows that nothing could place the email.
+  if (reason === 'ai_team_choice') return `Routed to ${dept} by AI`;
   const rules = Array.isArray(details?.['rules']) ? (details['rules'] as RoutingRuleDetail[]) : [];
   const leading = leadingLiveRule(rules);
   if (typeof reason === 'string' && SIMILARITY_REASONS.has(reason)) {
