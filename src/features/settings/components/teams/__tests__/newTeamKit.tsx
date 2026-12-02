@@ -24,7 +24,7 @@ export const PRESET = {
   description: 'Everyday support rules',
   roles: ['generalRules'],
   itemCount: 12,
-  flowCounts: {},
+  flowCounts: { routing: 3 },
   source: 'builtin',
   retiredCount: 0,
 };

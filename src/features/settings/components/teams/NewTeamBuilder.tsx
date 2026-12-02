@@ -122,6 +122,8 @@ export const NewTeamBuilder = () => {
   const [examples, setExamples] = useState<string[]>([]);
   // null = no fresh answer yet. Set once from it; a later refetch never changes the ticks.
   const [tickedIds, setTickedIds] = useState<number[] | null>(null);
+  // Started unticked, and not ticked by the admin since.
+  const [leftOut, setLeftOut] = useState<number[]>([]);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedSeen, setAdvancedSeen] = useState(false);
   const [color, setColor] = useState(DEFAULT_COLOR);
@@ -164,7 +166,9 @@ export const NewTeamBuilder = () => {
     // admin ticks such a mailbox on purpose.
     const tickedAtStart = (one: MailboxOption): boolean =>
       one.enabled && (aiSorts || one.activeTeams !== 1);
-    setTickedIds(mailboxData.mailboxes.filter(tickedAtStart).map((one) => one.id));
+    const starting = mailboxData.mailboxes.filter(tickedAtStart).map((one) => one.id);
+    setTickedIds(starting);
+    setLeftOut(mailboxData.mailboxes.map((one) => one.id).filter((id) => !starting.includes(id)));
   }, [tickedIds, mailboxData, isFetching, isError, isFetchedAfterMount]);
 
   const describes = trimmedDescription.length >= DESCRIPTION_MIN_TO_LINK;
@@ -474,7 +478,11 @@ export const NewTeamBuilder = () => {
         mailboxes={mailboxes}
         ticked={ticked}
         aiOn={aiOn}
-        onChange={setTickedIds}
+        leftOut={leftOut}
+        onChange={(next) => {
+          setTickedIds(next);
+          setLeftOut((before) => before.filter((id) => !next.includes(id)));
+        }}
         aiKnown={aiChoice !== null}
         loading={mailboxesLoading}
         failed={mailboxesFailed}

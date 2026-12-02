@@ -277,7 +277,7 @@ describe('NewTeamBuilder, plain words', () => {
 
   it('a preset with routing rules needs no description; one without says so', async () => {
     svc.listPresets.mockResolvedValue([
-      { ...PRESET, description: '' },
+      { ...PRESET, description: '', flowCounts: {} },
       { ...PRESET, id: 4, name: 'Routed desk', description: '', flowCounts: { routing: 2 } },
     ]);
     renderBuilder();

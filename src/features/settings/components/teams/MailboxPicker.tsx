@@ -16,6 +16,8 @@ type Props = {
   aiKnown: boolean;
   /** The team exists already; a mailbox it is linked to is shared already. */
   savedTeam?: boolean;
+  /** Started unticked by the page, and not touched by the admin since. */
+  leftOut?: number[];
   onChange: (next: number[]) => void;
   loading: boolean;
   failed: boolean;
@@ -44,6 +46,7 @@ export const MailboxPicker = ({
   aiOn,
   aiKnown,
   savedTeam = false,
+  leftOut = [],
   onChange,
   loading,
   failed,
@@ -51,10 +54,10 @@ export const MailboxPicker = ({
   onRetry,
 }: Props) => {
   const warning = loading || failed ? null : warningOf(mailboxes, ticked);
-  const single = mailboxes.filter((one) => one.activeTeams === 1 && !one.linked);
+  const single = mailboxes.filter((one) => one.enabled && one.activeTeams === 1 && !one.linked);
   const singleTicked = single.filter((one) => ticked.includes(one.id));
   const singleLeftOut =
-    !savedTeam && !aiOn && single.some((one) => one.enabled && !ticked.includes(one.id));
+    !aiOn && single.some((one) => leftOut.includes(one.id) && !ticked.includes(one.id));
   return (
     <div role="group" aria-labelledby="team-mailboxes-title" className="space-y-2">
       <h3 id="team-mailboxes-title" className="text-sm font-medium">

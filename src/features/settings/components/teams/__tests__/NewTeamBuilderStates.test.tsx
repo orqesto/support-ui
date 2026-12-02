@@ -127,6 +127,44 @@ describe('NewTeamBuilder mailboxes', () => {
     );
   });
 
+  it('the single-team count leaves out switched-off mailboxes', async () => {
+    svc.listMailboxes.mockResolvedValue(list(AI_ON, [solo(1), { ...solo(2), enabled: false }]));
+    renderBuilder();
+    const off = await screen.findByLabelText(/solo2@shop.example/);
+    if (!(off as HTMLInputElement).checked) fireEvent.click(off);
+    expect(screen.getByText(/to one team today/).textContent).toMatch(/^1 ticked mailbox sends/);
+    expect(screen.getByText(/to one team today/).textContent).not.toContain('solo2');
+  });
+
+  it('AI off: a mailbox unticked by hand is not called "not ticked, because AI is off"', async () => {
+    svc.listMailboxes.mockResolvedValue(list(AI_OFF, [...MAILBOXES, solo(1)]));
+    renderBuilder();
+    expect(await screen.findByText(WHY_OFF)).toBeTruthy();
+    const box = screen.getByLabelText('solo1@shop.example');
+    fireEvent.click(box);
+    fireEvent.click(box);
+    expect(box).not.toBeChecked();
+    expect(screen.queryByText(WHY_OFF)).toBeNull();
+  });
+
+  it('30 mailboxes: all ticked, all sent', async () => {
+    dept.create.mockResolvedValue({ id: 9 });
+    const many = Array.from({ length: 30 }, (_unused, at) => ({ ...solo(at + 1), activeTeams: 2 }));
+    svc.listMailboxes.mockResolvedValue(list(AI_ON, many));
+    renderBuilder();
+    expect(await screen.findByLabelText('solo30@shop.example')).toBeChecked();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(30);
+    type('Team name', 'Repairs');
+    type('What does it handle?', 'Repairs and warranty claims');
+    fireEvent.click(create());
+    await waitFor(() => expect(dept.create).toHaveBeenCalled());
+    expect(dept.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceLinks: many.map((one) => ({ messageSourceId: one.id })),
+      })
+    );
+  });
+
   it('ticks all and none', async () => {
     renderBuilder();
     const sales = await screen.findByLabelText('sales@shop.example');

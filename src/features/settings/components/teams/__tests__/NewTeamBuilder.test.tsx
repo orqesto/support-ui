@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe('NewTeamBuilder', () => {
-  it('lists presets and From scratch; picking a preset and a name sends createFromPreset once even on a double click', async () => {
+  it('lists presets and Blank; picking a preset and a name sends createFromPreset once even on a double click', async () => {
     svc.createFromPreset.mockResolvedValue({
       team: { id: 9, name: 'Billing Team' },
       apply: EMPTY_APPLY,
