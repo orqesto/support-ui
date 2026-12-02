@@ -1,21 +1,24 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError } from '@/test/apiError';
 import { listOptions } from '@/test/chooseOption';
 import type * as BuilderService from '../../../services/teamBuilder.service';
 import {
-  PRESET,
+  AI_ON,
   EMPTY_APPLY,
-  item,
-  renderBuilder,
-  type,
-  startFrom,
-  blankNamed,
-  openAdvanced,
-  create,
-  untickAll,
+  LINKS,
   MAILBOXES,
+  PRESET,
+  SINGLE,
+  blankNamed,
+  create,
+  item,
+  openAdvanced,
   pickPresetAndName,
+  renderBuilder,
+  startFrom,
+  type,
+  untickAll,
 } from './newTeamKit';
 
 const svc = vi.hoisted(() => ({
@@ -29,8 +32,6 @@ const svc = vi.hoisted(() => ({
   setMailboxes: vi.fn(),
   tryEmail: vi.fn(),
 }));
-const ai = vi.hoisted(() => ({ getProviders: vi.fn() }));
-vi.mock('@/services/ai.service', () => ({ aiService: ai }));
 const dept = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../../../services/teamBuilder.service', async (orig) => ({
   ...(await orig<typeof BuilderService>()),
@@ -41,8 +42,7 @@ vi.mock('@/services/department.service', () => ({ departmentService: dept }));
 beforeEach(() => {
   vi.clearAllMocks();
   svc.listPresets.mockResolvedValue([PRESET]);
-  svc.listMailboxes.mockResolvedValue(MAILBOXES);
-  ai.getProviders.mockResolvedValue({ success: true, data: { enabled: [{}], available: [] } });
+  svc.listMailboxes.mockResolvedValue({ mailboxes: MAILBOXES, aiChoice: AI_ON });
   svc.listLibrary.mockImplementation((params: { flow?: string; q?: string; page?: number }) =>
     Promise.resolve({
       items: params.flow === 'detection' ? [item(2, 'detection')] : [item(1, 'spam')],
@@ -320,24 +320,78 @@ describe('NewTeamBuilder, plain words', () => {
   });
 
   it('a workspace with no mailbox can still make a team', async () => {
-    svc.listMailboxes.mockResolvedValue([]);
+    svc.listMailboxes.mockResolvedValue({ mailboxes: [], aiChoice: AI_ON });
     renderBuilder();
     expect(await screen.findByText(/This workspace has no mailbox yet/)).toBeTruthy();
     type('Team name', 'Repairs');
     expect(create()).not.toBeInactive();
   });
 
-  it('says the AI is off only when the workspace has none', async () => {
-    ai.getProviders.mockResolvedValue({ success: true, data: { enabled: [], available: [] } });
-    renderBuilder();
-    expect(await screen.findByText(/^AI team choice is off, so this team gets only/)).toBeTruthy();
-  });
+  const RULES_ONLY =
+    'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it.';
+  const WAITING_ONLY =
+    'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.';
+  const answer = (aiChoice: object | null, mailboxes: object[] = MAILBOXES) =>
+    svc.listMailboxes.mockResolvedValue({ mailboxes, aiChoice });
 
-  it('CONTROL: with AI there is no such line', async () => {
+  it.each([
+    [{ atSave: false, waitingMail: false, aiAvailable: true }, RULES_ONLY],
+    [{ atSave: false, waitingMail: true, aiAvailable: true }, WAITING_ONLY],
+    [{ atSave: true, waitingMail: false, aiAvailable: false }, RULES_ONLY],
+    // With no AI at all nothing looks at waiting mail either.
+    [{ atSave: true, waitingMail: true, aiAvailable: false }, RULES_ONLY],
+    [AI_ON, null],
+    [null, null],
+  ])('AI choice %j says "%s" before any try', async (aiChoice, sentence) => {
+    answer(aiChoice);
     renderBuilder();
     await screen.findByLabelText('sales@shop.example');
-    await waitFor(() => expect(ai.getProviders).toHaveBeenCalled());
-    expect(screen.queryByText(/AI team choice is off/)).toBeNull();
+    expect(screen.queryByText(/AI team choice for new email/)?.textContent ?? null).toBe(sentence);
+    expect(svc.tryEmail).not.toHaveBeenCalled();
+  });
+
+  it('AI on: a single-team mailbox is ticked, and the page says its mail will be sorted', async () => {
+    answer(AI_ON, [...MAILBOXES, SINGLE]);
+    renderBuilder();
+    expect(await screen.findByLabelText('solo@shop.example')).toBeChecked();
+    expect(
+      screen.getByText(
+        'Today all mail to solo@shop.example goes to one team. Adding this team means mail is sorted between them.'
+      )
+    ).toBeTruthy();
+    expect(screen.getAllByText(/Today all mail to/)).toHaveLength(1);
+    expect(screen.queryByText(/matches neither/)).toBeNull();
+    fireEvent.click(screen.getByLabelText('solo@shop.example'));
+    expect(screen.queryByText(/Today all mail to/)).toBeNull();
+  });
+
+  it.each([
+    [{ atSave: false, waitingMail: true, aiAvailable: true }],
+    [{ atSave: true, waitingMail: true, aiAvailable: false }],
+    // Not said: the safe side.
+    [null],
+  ])('AI choice %j: a single-team mailbox starts unticked; ticked, it warns', async (aiChoice) => {
+    answer(aiChoice, [...MAILBOXES, SINGLE]);
+    create201();
+    renderBuilder();
+    const solo = await screen.findByLabelText('solo@shop.example');
+    expect(solo).not.toBeChecked();
+    // CONTROL: the other mailboxes stay ticked.
+    expect(screen.getByLabelText('sales@shop.example')).toBeChecked();
+    expect(screen.queryByText(/Today all mail to/)).toBeNull();
+    fireEvent.click(solo);
+    expect(
+      screen.getByText(
+        'Today all mail to solo@shop.example goes to one team. Adding this team means mail is sorted between them. Mail that matches neither may wait in Needs Routing.'
+      )
+    ).toBeTruthy();
+    expect(screen.getByLabelText('sales@shop.example')).toBeChecked();
+    await blankNamed('Repairs');
+    fireEvent.click(create());
+    await screen.findByTestId('new-team-done');
+    expect(dept.create.mock.calls[0][0]).toMatchObject({
+      sourceLinks: [...LINKS, { messageSourceId: 14 }],
+    });
   });
 
   it('a try sends the fields as they are, saves nothing, and Create works during it', async () => {

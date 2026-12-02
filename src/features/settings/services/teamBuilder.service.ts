@@ -1,7 +1,5 @@
 import { apiClient } from '@/lib/api-client';
 import { getErrorBody, getErrorStatus } from '@/lib/errorMessages';
-import { integrationsService } from '@/services/integrations.service';
-import { sourceAddressLabel } from '@/services/sourceAddressLabel';
 import type { Department } from '@/types';
 
 /**
@@ -101,7 +99,19 @@ export type WorkspaceLibraryItem = {
 };
 
 /** A mailbox as the team screens show it. `enabled: false` = its mail is not read now. */
-export type MailboxOption = { id: number; label: string; enabled: boolean };
+export type MailboxOption = {
+  id: number;
+  label: string;
+  enabled: boolean;
+  /** Teams that take its mail today. */
+  activeTeams: number;
+};
+
+/** When the AI may choose a team for real mail here. */
+export type AiChoice = { atSave: boolean; waitingMail: boolean; aiAvailable: boolean };
+
+/** `aiChoice` null = not said. */
+export type MailboxList = { mailboxes: MailboxOption[]; aiChoice: AiChoice | null };
 
 /** A team being written. `teamId` = a saved team being edited. */
 export type TeamDraft = {
@@ -266,6 +276,15 @@ const normaliseRuleRow = (raw: unknown): TeamRuleRow | null => {
   };
 };
 
+const normaliseAiChoice = (raw: unknown): AiChoice | null => {
+  const { atSave, waitingMail, aiAvailable } = objectOf(raw);
+  return typeof atSave === 'boolean' &&
+    typeof waitingMail === 'boolean' &&
+    typeof aiAvailable === 'boolean'
+    ? { atSave, waitingMail, aiAvailable }
+    : null;
+};
+
 const TRY_DECIDED_BY = ['rules', 'ai', 'none'] as const;
 const TRY_AI_STATES = ['used', 'off', 'limit', 'failed', 'not_needed'] as const;
 const oneOf = <T extends string>(values: readonly T[], raw: unknown): T | undefined =>
@@ -377,19 +396,27 @@ export const teamBuilderService = {
     return normaliseApply(unwrap(response.data));
   },
 
-  /**
-   * The workspace's email mailboxes, switched-off ones too. Read from the integrations list: the
-   * team's own list (`/:id/mailboxes`) needs a team that exists.
-   */
-  listMailboxes: async (): Promise<MailboxOption[]> => {
-    const rows = (await integrationsService.getAll({ everyTeam: true })).data ?? [];
-    return rows
-      .filter((row) => row.type === 'email' || row.type === 'gmail')
-      .map((row) => ({
-        id: row.id,
-        label: sourceAddressLabel(row),
-        enabled: row.enabled !== false,
-      }));
+  /** The workspace's email mailboxes, switched-off ones too, and whether the AI chooses teams. */
+  listMailboxes: async (): Promise<MailboxList> => {
+    const response = await apiClient.get<unknown>('/api/departments/mailboxes');
+    const body = objectOf(unwrap(response.data));
+    if (!Array.isArray(body.mailboxes)) throw new Error('The mailboxes could not be read');
+    return {
+      mailboxes: body.mailboxes.flatMap((entry: unknown) => {
+        const one = objectOf(entry);
+        return typeof one.id === 'number'
+          ? [
+              {
+                id: one.id,
+                label: stringOf(one.address) || stringOf(one.name),
+                enabled: one.enabled !== false,
+                activeTeams: numberOf(one.activeTeams),
+              },
+            ]
+          : [];
+      }),
+      aiChoice: normaliseAiChoice(body.aiTeamChoiceOn),
+    };
   },
 
   /** Set exactly which mailboxes the team takes mail from. */

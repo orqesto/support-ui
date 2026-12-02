@@ -17,6 +17,7 @@ import {
   MAILBOXES,
   LINKS,
   pickPresetAndName,
+  AI_ON,
 } from './newTeamKit';
 
 const svc = vi.hoisted(() => ({
@@ -30,8 +31,6 @@ const svc = vi.hoisted(() => ({
   setMailboxes: vi.fn(),
   tryEmail: vi.fn(),
 }));
-const ai = vi.hoisted(() => ({ getProviders: vi.fn() }));
-vi.mock('@/services/ai.service', () => ({ aiService: ai }));
 const dept = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../../../services/teamBuilder.service', async (orig) => ({
   ...(await orig<typeof BuilderService>()),
@@ -45,8 +44,7 @@ const { LibraryPicker, MAX_PICKS } = await import('../LibraryPicker');
 beforeEach(() => {
   vi.clearAllMocks();
   svc.listPresets.mockResolvedValue([PRESET]);
-  svc.listMailboxes.mockResolvedValue(MAILBOXES);
-  ai.getProviders.mockResolvedValue({ success: true, data: { enabled: [{}], available: [] } });
+  svc.listMailboxes.mockResolvedValue({ mailboxes: MAILBOXES, aiChoice: AI_ON });
   svc.listLibrary.mockImplementation((params: { flow?: string; q?: string; page?: number }) =>
     Promise.resolve({
       items: params.flow === 'detection' ? [item(2, 'detection')] : [item(1, 'spam')],

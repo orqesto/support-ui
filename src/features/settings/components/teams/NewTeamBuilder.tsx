@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Spinner } from '@/components/ui/Spinner';
 import { Textarea } from '@/components/ui/Textarea';
-import { useAiConfigured } from '@/hooks/useAiConfigured';
 import { departmentService } from '@/services/department.service';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import {
@@ -19,6 +18,7 @@ import {
   teamBuilderService,
   type ApplyResult,
   type HeldRole,
+  type MailboxOption,
   type PresetRef,
   type PresetView,
   type WorkspaceLibraryItem,
@@ -31,7 +31,8 @@ import { RemoveWorkspacePreset } from './RemoveWorkspacePreset';
 import { RolesHeldDialog } from './RolesHeldDialog';
 import { TryEmailPanel } from './TryEmailPanel';
 import {
-  AI_CHOICE_OFF_TEXT,
+  aiChoiceOffText,
+  aiPlacesNewMail,
   cleanExamples,
   DESCRIPTION_MAX,
   DESCRIPTION_MIN_TO_LINK,
@@ -114,13 +115,12 @@ export const NewTeamBuilder = () => {
     // A mailbox connected a moment ago must be here.
     staleTime: 0,
   });
-  const { aiConfigured } = useAiConfigured();
   const [choice, setChoice] = useState(BLANK);
   // null = the admin typed nothing, so a preset may fill it.
   const [typedName, setTypedName] = useState<string | null>(null);
   const [typedDescription, setTypedDescription] = useState<string | null>(null);
   const [examples, setExamples] = useState<string[]>([]);
-  // null = not touched: every mailbox that is on.
+  // null = not touched: see tickedAtStart.
   const [tickedIds, setTickedIds] = useState<number[] | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedSeen, setAdvancedSeen] = useState(false);
@@ -141,9 +141,16 @@ export const NewTeamBuilder = () => {
   const trimmed = name.trim();
   const trimmedDescription = description.trim();
   const exampleMessages = cleanExamples(examples);
-  const mailboxes = mailboxQuery.data ?? [];
+  const mailboxes = mailboxQuery.data?.mailboxes ?? [];
+  const aiChoice = mailboxQuery.data?.aiChoice ?? null;
+  const aiOn = aiPlacesNewMail(aiChoice);
+  const aiOffText = aiChoiceOffText(aiChoice);
+  // Without the AI, a second team on a single-team mailbox leaves unmatched mail waiting: the
+  // admin ticks such a mailbox on purpose.
+  const tickedAtStart = (one: MailboxOption): boolean =>
+    one.enabled && (aiOn || one.activeTeams !== 1);
   const ticked = mailboxes
-    .filter((one) => (tickedIds === null ? one.enabled : tickedIds.includes(one.id)))
+    .filter((one) => (tickedIds === null ? tickedAtStart(one) : tickedIds.includes(one.id)))
     .map((one) => one.id);
   const describes = trimmedDescription.length >= DESCRIPTION_MIN_TO_LINK;
   const hasRoutingRules = preset ? (preset.flowCounts.routing ?? 0) > 0 : pickedRouting.size > 0;
@@ -379,9 +386,9 @@ export const NewTeamBuilder = () => {
 
   return (
     <div className="space-y-6">
-      {!aiConfigured && (
+      {aiOffText && (
         <Alert variant="info" role="status">
-          {AI_CHOICE_OFF_TEXT}
+          {aiOffText}
         </Alert>
       )}
 
@@ -417,6 +424,7 @@ export const NewTeamBuilder = () => {
       <MailboxPicker
         mailboxes={mailboxes}
         ticked={ticked}
+        aiOn={aiOn}
         onChange={setTickedIds}
         loading={mailboxQuery.isLoading}
         failed={mailboxQuery.isError && !mailboxQuery.data}

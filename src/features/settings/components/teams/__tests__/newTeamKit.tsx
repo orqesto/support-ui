@@ -81,10 +81,13 @@ export const untickAll = () => {
     fireEvent.click(screen.getByLabelText(label));
 };
 export const MAILBOXES = [
-  { id: 11, label: 'sales@shop.example', enabled: true },
-  { id: 12, label: 'help@shop.example', enabled: true },
-  { id: 13, label: 'old@shop.example', enabled: false },
+  { id: 11, label: 'sales@shop.example', enabled: true, activeTeams: 2 },
+  { id: 12, label: 'help@shop.example', enabled: true, activeTeams: 2 },
+  { id: 13, label: 'old@shop.example', enabled: false, activeTeams: 0 },
 ];
+/** A mailbox whose mail all goes to one team today. */
+export const SINGLE = { id: 14, label: 'solo@shop.example', enabled: true, activeTeams: 1 };
+export const AI_ON = { atSave: true, waitingMail: true, aiAvailable: true };
 export const LINKS = [{ messageSourceId: 11 }, { messageSourceId: 12 }];
 
 export const pickPresetAndName = async () => {

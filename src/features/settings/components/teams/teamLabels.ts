@@ -1,4 +1,4 @@
-import type { TeamRole } from '../../services/teamBuilder.service';
+import type { AiChoice, TeamRole } from '../../services/teamBuilder.service';
 
 /** Plain-language names for the team roles. */
 export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
@@ -54,9 +54,23 @@ export const cleanExamples = (texts: string[]): string[] => [
   ...new Set(texts.map((text) => text.trim()).filter((text) => text.length > 0)),
 ];
 
-/** Shown when the workspace has no AI. */
-export const AI_CHOICE_OFF_TEXT =
-  'AI team choice is off, so this team gets only mail matched by its rules or moved by your agents.';
+/** The AI places new email when it arrives. Not said counts as no. */
+export const aiPlacesNewMail = (ai: AiChoice | null): boolean =>
+  ai !== null && ai.atSave && ai.aiAvailable;
+
+/** What the page says about the AI; null = nothing to say. */
+export const aiChoiceOffText = (ai: AiChoice | null): string | null => {
+  if (ai === null || aiPlacesNewMail(ai)) return null;
+  return ai.waitingMail && ai.aiAvailable
+    ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.'
+    : 'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it.';
+};
+
+/** Shown for a ticked mailbox whose mail all goes to one team today. */
+export const singleTeamText = (mailbox: string, aiOn: boolean): string =>
+  `Today all mail to ${mailbox} goes to one team. Adding this team means mail is sorted between them.${
+    aiOn ? '' : ' Mail that matches neither may wait in Needs Routing.'
+  }`;
 
 /** In place of NO_ROUTING_RULES_TEXT, for a team the AI can choose by its description. */
 export const DESCRIPTION_ONLY_TEXT =

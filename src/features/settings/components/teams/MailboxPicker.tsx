@@ -4,10 +4,13 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Spinner } from '@/components/ui/Spinner';
 import type { MailboxOption } from '../../services/teamBuilder.service';
+import { singleTeamText } from './teamLabels';
 
 type Props = {
   mailboxes: MailboxOption[];
   ticked: number[];
+  /** The AI places new email here. */
+  aiOn: boolean;
   onChange: (next: number[]) => void;
   loading: boolean;
   failed: boolean;
@@ -26,7 +29,15 @@ const warningOf = (mailboxes: MailboxOption[], ticked: number[]): string | null 
 };
 
 /** Which mailboxes the team takes mail from, with a warning when no mail can reach it. */
-export const MailboxPicker = ({ mailboxes, ticked, onChange, loading, failed, onRetry }: Props) => {
+export const MailboxPicker = ({
+  mailboxes,
+  ticked,
+  aiOn,
+  onChange,
+  loading,
+  failed,
+  onRetry,
+}: Props) => {
   const warning = loading || failed ? null : warningOf(mailboxes, ticked);
   return (
     <div role="group" aria-labelledby="team-mailboxes-title" className="space-y-2">
@@ -71,6 +82,13 @@ export const MailboxPicker = ({ mailboxes, ticked, onChange, loading, failed, on
             {warning}
           </Alert>
         )}
+        {mailboxes
+          .filter((one) => ticked.includes(one.id) && one.activeTeams === 1)
+          .map((one) => (
+            <Alert key={one.id} variant="warning" role="status" className="mt-2 break-words">
+              {singleTeamText(one.label, aiOn)}
+            </Alert>
+          ))}
       </div>
     </div>
   );

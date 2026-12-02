@@ -12,8 +12,8 @@ vi.mock('../../../services/teamBuilder.service', async (orig) => ({
 const { TryEmailPanel } = await import('../TryEmailPanel');
 
 const MAILBOXES = [
-  { id: 1, label: 'sales@shop.example', enabled: true },
-  { id: 2, label: 'old@shop.example', enabled: false },
+  { id: 1, label: 'sales@shop.example', enabled: true, activeTeams: 2 },
+  { id: 2, label: 'old@shop.example', enabled: false, activeTeams: 2 },
 ];
 const DRAFT = { name: 'Repairs', description: 'Repairs', exampleMessages: [] };
 const ANSWER = {

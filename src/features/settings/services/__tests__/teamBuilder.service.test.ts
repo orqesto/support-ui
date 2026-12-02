@@ -272,27 +272,37 @@ describe('the other calls', () => {
 });
 
 describe('plain-words calls', () => {
-  it('listMailboxes: email and Gmail only, every team, the address as label, off ones marked', async () => {
+  it('listMailboxes reads the mailboxes and the AI switches', async () => {
+    const aiTeamChoiceOn = { atSave: false, waitingMail: true, aiAvailable: true };
     get.mockResolvedValue(
-      ok([
-        {
-          id: 1,
-          type: 'gmail',
-          name: 'Gmail-x',
-          mailboxAddress: 'sales@shop.example',
-          enabled: true,
-        },
-        { id: 2, type: 'email', name: 'Old', config: { user: 'old@shop.example' }, enabled: false },
-        { id: 3, type: 'telegram', name: 'Bot', enabled: true },
-        { id: 1, type: 'openai', name: 'AI', enabled: true },
-      ])
+      ok({
+        mailboxes: [
+          { id: 1, name: 'Sales', address: 'sales@shop.example', enabled: true, activeTeams: 1 },
+          { id: 2, name: 'Old', address: null, enabled: false, activeTeams: 0 },
+          { name: 'no id' },
+        ],
+        aiTeamChoiceOn,
+      })
     );
-    expect(await teamBuilderService.listMailboxes()).toEqual([
-      { id: 1, label: 'sales@shop.example', enabled: true },
-      { id: 2, label: 'old@shop.example', enabled: false },
-    ]);
-    // The team picked in the header must not hide mailboxes.
-    expect(get).toHaveBeenCalledWith('/api/integrations', { headers: { 'X-Every-Team': 'true' } });
+    expect(await teamBuilderService.listMailboxes()).toEqual({
+      mailboxes: [
+        { id: 1, label: 'sales@shop.example', enabled: true, activeTeams: 1 },
+        { id: 2, label: 'Old', enabled: false, activeTeams: 0 },
+      ],
+      aiChoice: aiTeamChoiceOn,
+    });
+    expect(get).toHaveBeenCalledWith('/api/departments/mailboxes');
+  });
+
+  it('listMailboxes: switches that cannot be read are null, not "off"; no list throws', async () => {
+    const full = { atSave: false, waitingMail: true, aiAvailable: true };
+    for (const gone of ['atSave', 'waitingMail', 'aiAvailable'] as const) {
+      get.mockResolvedValue(ok({ mailboxes: [], aiTeamChoiceOn: { ...full, [gone]: undefined } }));
+      expect((await teamBuilderService.listMailboxes()).aiChoice).toBeNull();
+    }
+    // An answer without the list must not read as "this workspace has no mailbox".
+    get.mockResolvedValue(ok({}));
+    await expect(teamBuilderService.listMailboxes()).rejects.toThrow();
   });
 
   it('setMailboxes puts the ids', async () => {
