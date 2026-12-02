@@ -38,12 +38,12 @@ import {
   DESCRIPTION_MAX,
   DESCRIPTION_MIN_TO_LINK,
   DESCRIPTION_ONLY_TEXT,
+  NAME_MAX,
   NO_MAILBOX_TEXT,
   TEAM_ROLE_LABELS,
 } from './teamLabels';
 import { teamPagePath } from './teamPaths';
 
-const NAME_MAX = 100;
 const DEFAULT_COLOR = '#6366f1';
 const BLANK = 'blank';
 /** The backend's new-team notice key (ApplyResultSummary shows its text). */

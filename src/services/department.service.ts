@@ -304,7 +304,7 @@ export const departmentService = {
   /** Rename or recolour a team. */
   update: async (
     id: number,
-    patch: { name?: string; color?: string; description?: string }
+    patch: { name?: string; color?: string; description?: string; exampleMessages?: string[] }
   ): Promise<Department> => {
     const response = await apiClient.patch<{ success: boolean; data: Department }>(
       `/api/departments/${id}`,

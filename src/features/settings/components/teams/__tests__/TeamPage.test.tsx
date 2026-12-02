@@ -14,6 +14,7 @@ const svc = vi.hoisted(() => ({
   listPresets: vi.fn(),
   listLibrary: vi.fn(),
   setRole: vi.fn(),
+  listTeamMailboxes: vi.fn(),
 }));
 vi.mock('../../../services/teamBuilder.service', async (orig) => ({
   ...(await orig<typeof BuilderService>()),
@@ -56,32 +57,67 @@ const SUMMARY = [
 ];
 const ROWS = {
   items: [
-    { id: 1, label: 'Order mail', active: true, matchCount: 3, lastMatchedAt: '2026-11-01T10:00:00Z', createdAt: '2026-10-01T10:00:00Z' },
-    { id: 2, label: 'Refund mail', active: false, matchCount: 0, lastMatchedAt: null, createdAt: null },
+    {
+      id: 1,
+      label: 'Order mail',
+      active: true,
+      matchCount: 3,
+      lastMatchedAt: '2026-11-01T10:00:00Z',
+      createdAt: '2026-10-01T10:00:00Z',
+    },
+    {
+      id: 2,
+      label: 'Refund mail',
+      active: false,
+      matchCount: 0,
+      lastMatchedAt: null,
+      createdAt: null,
+    },
   ],
   total: 2,
   page: 1,
   pageSize: 50,
 };
-const APPLY = { inserted: 2, alreadyPresent: 0, retired: 0, failed: [], rolesSet: [], previousHolders: [] };
+const APPLY = {
+  inserted: 2,
+  alreadyPresent: 0,
+  retired: 0,
+  failed: [],
+  rolesSet: [],
+  previousHolders: [],
+};
 const PRESET = {
-  scope: 'platform', id: 3, key: 'support', name: 'Support desk', description: 'Everyday rules',
-  roles: [], itemCount: 4, flowCounts: {}, source: 'builtin', retiredCount: 0,
+  scope: 'platform',
+  id: 3,
+  key: 'support',
+  name: 'Support desk',
+  description: 'Everyday rules',
+  roles: [],
+  itemCount: 4,
+  flowCounts: {},
+  source: 'builtin',
+  retiredCount: 0,
 };
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
-const renderPage = (teamId = 5, state?: unknown, client: QueryClient = newClient()) =>
-  render(
+const renderPage = (teamId = 5, state?: unknown, client: QueryClient = newClient()) => {
+  const view = render(
     <MemoryRouter initialEntries={[{ pathname: '/x', state }]}>
       <QueryClientProvider client={client}>
         <TeamPage teamId={teamId} />
       </QueryClientProvider>
     </MemoryRouter>
   );
+  // The rules, roles and presets are under Advanced.
+  const advanced = screen.queryByRole('button', { name: /^Advanced/ });
+  if (advanced) fireEvent.click(advanced);
+  return view;
+};
 
 beforeEach(() => {
   flags = { 'ui.team_builder': true };
   teamsState.data = [TEAM];
+  svc.listTeamMailboxes.mockResolvedValue({ mailboxes: [], aiChoice: null });
   svc.ruleSummary.mockResolvedValue(SUMMARY);
   svc.teamRules.mockResolvedValue(ROWS);
   svc.listPresets.mockResolvedValue([PRESET]);
@@ -112,8 +148,19 @@ describe('TeamPage', () => {
 
   it('a row with no on/off shows a dash and one with no fire record shows Not recorded', async () => {
     svc.teamRules.mockResolvedValue({
-      items: [{ id: 7, label: 'Shipping', active: null, matchCount: null, lastMatchedAt: null, createdAt: '2026-10-01T10:00:00Z' }],
-      total: 1, page: 1, pageSize: 50,
+      items: [
+        {
+          id: 7,
+          label: 'Shipping',
+          active: null,
+          matchCount: null,
+          lastMatchedAt: null,
+          createdAt: '2026-10-01T10:00:00Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 50,
     });
     renderPage();
     await screen.findByText('Shipping');
@@ -127,10 +174,15 @@ describe('TeamPage', () => {
     await screen.findByText('Order mail');
     fireEvent.click(screen.getByRole('switch', { name: 'Never fired' }));
     await waitFor(() =>
-      expect(svc.teamRules).toHaveBeenCalledWith(5, expect.objectContaining({ flow: 'routing', neverFired: true }))
+      expect(svc.teamRules).toHaveBeenCalledWith(
+        5,
+        expect.objectContaining({ flow: 'routing', neverFired: true })
+      )
     );
     fireEvent.click(screen.getByText('Prompts (1)'));
-    await waitFor(() => expect(svc.teamRules).toHaveBeenCalledWith(5, expect.objectContaining({ flow: 'prompts' })));
+    await waitFor(() =>
+      expect(svc.teamRules).toHaveBeenCalledWith(5, expect.objectContaining({ flow: 'prompts' }))
+    );
     expect(screen.queryByRole('switch', { name: 'Never fired' })).toBeNull();
     fireEvent.click(screen.getByText('Response (1)'));
     expect(await screen.findByText('These rules are managed by the system.')).toBeTruthy();
@@ -140,10 +192,20 @@ describe('TeamPage', () => {
   it('Add from library: picking two items sends applyItems once and shows the result', async () => {
     svc.listLibrary.mockResolvedValue({
       items: [
-        { id: 11, flow: 'spam', name: 'Lottery', description: '', purposeGroup: null, preview: null },
+        {
+          id: 11,
+          flow: 'spam',
+          name: 'Lottery',
+          description: '',
+          purposeGroup: null,
+          preview: null,
+        },
         { id: 12, flow: 'spam', name: 'Prize', description: '', purposeGroup: null, preview: null },
       ],
-      total: 2, page: 1, pageSize: 50, countsByFlow: { spam: 2 },
+      total: 2,
+      page: 1,
+      pageSize: 50,
+      countsByFlow: { spam: 2 },
     });
     let finish: (value: unknown) => void = () => {};
     svc.applyItems.mockReturnValue(new Promise((resolve) => (finish = resolve)));
@@ -164,8 +226,12 @@ describe('TeamPage', () => {
 
   it('Apply a preset with a held role asks first; Move sends moveRoles true', async () => {
     svc.applyPreset
-      .mockRejectedValueOnce(new RolesHeldError([{ role: 'generalRules', teamId: 9, teamName: 'Sales team' }]))
-      .mockRejectedValueOnce(new RolesHeldError([{ role: 'generalRules', teamId: 9, teamName: 'Sales team' }]))
+      .mockRejectedValueOnce(
+        new RolesHeldError([{ role: 'generalRules', teamId: 9, teamName: 'Sales team' }])
+      )
+      .mockRejectedValueOnce(
+        new RolesHeldError([{ role: 'generalRules', teamId: 9, teamName: 'Sales team' }])
+      )
       .mockResolvedValueOnce(APPLY);
     renderPage();
     await screen.findByText('Order mail');
@@ -197,17 +263,33 @@ describe('TeamPage', () => {
     renderPage();
     await screen.findByText('Order mail');
     fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
-    fireEvent.change(await screen.findByLabelText('Preset name'), { target: { value: 'My preset' } });
+    fireEvent.change(await screen.findByLabelText('Preset name'), {
+      target: { value: 'My preset' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
-    expect(await screen.findByText('Shipping (Categories): applies to the whole workspace')).toBeTruthy();
+    expect(
+      await screen.findByText('Shipping (Categories): applies to the whole workspace')
+    ).toBeTruthy();
     expect(svc.saveAsPreset).toHaveBeenCalledWith(5, { name: 'My preset', description: '' });
   });
 
   it('a failed action shows its error inside the open dialog', async () => {
     svc.applyItems.mockRejectedValue(new Error('boom'));
     svc.listLibrary.mockResolvedValue({
-      items: [{ id: 11, flow: 'spam', name: 'Lottery', description: '', purposeGroup: null, preview: null }],
-      total: 1, page: 1, pageSize: 50, countsByFlow: { spam: 1 },
+      items: [
+        {
+          id: 11,
+          flow: 'spam',
+          name: 'Lottery',
+          description: '',
+          purposeGroup: null,
+          preview: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      countsByFlow: { spam: 1 },
     });
     renderPage();
     await screen.findByText('Order mail');
@@ -235,7 +317,9 @@ describe('TeamPage', () => {
     await screen.findByText('Order mail');
     expect(client.getQueryState(['team-presets'])?.isInvalidated).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
-    fireEvent.change(await screen.findByLabelText('Preset name'), { target: { value: 'My preset' } });
+    fireEvent.change(await screen.findByLabelText('Preset name'), {
+      target: { value: 'My preset' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
     await screen.findByText('Saved the preset Support desk.');
     expect(client.getQueryState(['team-presets'])?.isInvalidated).toBe(true);
@@ -308,7 +392,9 @@ describe('TeamPage', () => {
     renderPage();
     await screen.findByText('Order mail');
     fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
-    fireEvent.change(await screen.findByLabelText('Preset name'), { target: { value: 'My preset' } });
+    fireEvent.change(await screen.findByLabelText('Preset name'), {
+      target: { value: 'My preset' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByRole('alert')).toBeTruthy());
@@ -316,7 +402,9 @@ describe('TeamPage', () => {
 
   it('a failed Move it here shows the error inside the roles-held dialog and keeps it open', async () => {
     svc.applyPreset
-      .mockRejectedValueOnce(new RolesHeldError([{ role: 'generalRules', teamId: 9, teamName: 'Sales team' }]))
+      .mockRejectedValueOnce(
+        new RolesHeldError([{ role: 'generalRules', teamId: 9, teamName: 'Sales team' }])
+      )
       .mockRejectedValueOnce(new Error('boom'));
     renderPage();
     await screen.findByText('Order mail');
@@ -362,7 +450,9 @@ describe('TeamPage', () => {
   it('an unknown team shows the not-found line', async () => {
     renderPage(99);
     expect(await screen.findByText('This team does not exist or is switched off.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back to Teams' }).getAttribute('href')).toBe('/settings#teams');
+    expect(screen.getByRole('link', { name: 'Back to Teams' }).getAttribute('href')).toBe(
+      '/settings#teams'
+    );
     teamsState.data = [{ ...TEAM, active: false }];
     cleanup();
     renderPage(5);

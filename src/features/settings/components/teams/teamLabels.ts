@@ -43,6 +43,7 @@ export const rolesHeldText = (roleLabel: string, teamName: string): string =>
 export const ROLES_HELD_MOVE_LABEL = 'Move it here';
 export const ROLES_HELD_KEEP_LABEL = 'Keep it there';
 
+export const NAME_MAX = 100;
 export const DESCRIPTION_MAX = 500;
 /** The backend links a team with no routing rule to a mailbox only from this length on (trimmed). */
 export const DESCRIPTION_MIN_TO_LINK = 10;
@@ -97,3 +98,9 @@ export const DESCRIPTION_ONLY_TEXT =
 /** For a described team that takes mail from no mailbox. */
 export const NO_MAILBOX_TEXT =
   'This team has no mailbox, so no new mail reaches it. Link a mailbox to it, or move mail to it by hand.';
+
+/** For a mailbox unticked on a saved team; adding it back later makes a new link. */
+export const removedMailboxText = (mailbox: string, repliesWereOff: boolean): string =>
+  `New mail to ${mailbox} will no longer reach this team.${
+    repliesWereOff ? ' If you add it back later, automatic replies may be on there again.' : ''
+  }`;

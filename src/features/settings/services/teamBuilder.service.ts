@@ -111,6 +111,10 @@ export type MailboxOption = {
 export type AiChoice = { atSave: boolean; waitingMail: boolean; aiAvailable: boolean };
 
 /** `aiChoice` null = not said. */
+/** A mailbox as one saved team sees it. `autoReplyEnabled`: null = not linked, or not said. */
+export type TeamMailbox = MailboxOption & { linked: boolean; autoReplyEnabled: boolean | null };
+export type TeamMailboxList = { mailboxes: TeamMailbox[]; aiChoice: AiChoice | null };
+
 export type MailboxList = { mailboxes: MailboxOption[]; aiChoice: AiChoice | null };
 
 /** A team being written. `teamId` = a saved team being edited. */
@@ -328,6 +332,24 @@ const rolesHeldOrSame = (err: unknown): unknown => {
   return err;
 };
 
+/** Throws when the answer has no list: that must not read as "no mailbox". */
+const readMailboxes = (data: unknown) => {
+  const body = objectOf(unwrap(data));
+  if (!Array.isArray(body.mailboxes)) throw new Error('The mailboxes could not be read');
+  const entries = body.mailboxes.flatMap((entry: unknown) => {
+    const raw = objectOf(entry);
+    if (typeof raw.id !== 'number') return [];
+    const option: MailboxOption = {
+      id: raw.id,
+      label: stringOf(raw.address) || stringOf(raw.name),
+      enabled: raw.enabled !== false,
+      activeTeams: numberOf(raw.otherActiveTeams),
+    };
+    return [{ option, raw }];
+  });
+  return { entries, aiChoice: normaliseAiChoice(body.aiTeamChoiceOn) };
+};
+
 export const teamBuilderService = {
   listPresets: async (): Promise<PresetView[]> => {
     const response = await apiClient.get<unknown>('/api/departments/presets');
@@ -399,23 +421,21 @@ export const teamBuilderService = {
   /** The workspace's email mailboxes, switched-off ones too, and whether the AI chooses teams. */
   listMailboxes: async (): Promise<MailboxList> => {
     const response = await apiClient.get<unknown>('/api/departments/mailboxes');
-    const body = objectOf(unwrap(response.data));
-    if (!Array.isArray(body.mailboxes)) throw new Error('The mailboxes could not be read');
+    const { entries, aiChoice } = readMailboxes(response.data);
+    return { mailboxes: entries.map(({ option }) => option), aiChoice };
+  },
+
+  /** The same list as one saved team sees it: which mailboxes it is linked to. */
+  listTeamMailboxes: async (teamId: number): Promise<TeamMailboxList> => {
+    const response = await apiClient.get<unknown>(`/api/departments/${teamId}/mailboxes`);
+    const { entries, aiChoice } = readMailboxes(response.data);
     return {
-      mailboxes: body.mailboxes.flatMap((entry: unknown) => {
-        const one = objectOf(entry);
-        return typeof one.id === 'number'
-          ? [
-              {
-                id: one.id,
-                label: stringOf(one.address) || stringOf(one.name),
-                enabled: one.enabled !== false,
-                activeTeams: numberOf(one.otherActiveTeams),
-              },
-            ]
-          : [];
-      }),
-      aiChoice: normaliseAiChoice(body.aiTeamChoiceOn),
+      mailboxes: entries.map(({ option, raw }) => ({
+        ...option,
+        linked: raw.linked === true,
+        autoReplyEnabled: typeof raw.autoReplyEnabled === 'boolean' ? raw.autoReplyEnabled : null,
+      })),
+      aiChoice,
     };
   },
 

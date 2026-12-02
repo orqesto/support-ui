@@ -300,6 +300,50 @@ describe('plain-words calls', () => {
     expect(get).toHaveBeenCalledWith('/api/departments/mailboxes');
   });
 
+  it('listTeamMailboxes adds whether the team is linked and its automatic replies', async () => {
+    get.mockResolvedValue(
+      ok({
+        mailboxes: [
+          {
+            id: 1,
+            name: 'A',
+            address: 'a@shop.example',
+            enabled: false,
+            linked: true,
+            otherActiveTeams: 1,
+            autoReplyEnabled: false,
+          },
+          {
+            id: 2,
+            name: 'B',
+            address: null,
+            enabled: true,
+            linked: false,
+            otherActiveTeams: 0,
+            autoReplyEnabled: null,
+          },
+          { id: 3, name: 'C', address: null, enabled: true },
+        ],
+        aiTeamChoiceOn: { atSave: true, waitingMail: true, aiAvailable: true },
+      })
+    );
+    expect((await teamBuilderService.listTeamMailboxes(5)).mailboxes).toEqual([
+      {
+        id: 1,
+        label: 'a@shop.example',
+        enabled: false,
+        activeTeams: 1,
+        linked: true,
+        autoReplyEnabled: false,
+      },
+      { id: 2, label: 'B', enabled: true, activeTeams: 0, linked: false, autoReplyEnabled: null },
+      { id: 3, label: 'C', enabled: true, activeTeams: 0, linked: false, autoReplyEnabled: null },
+    ]);
+    expect(get).toHaveBeenCalledWith('/api/departments/5/mailboxes');
+    get.mockResolvedValue(ok({}));
+    await expect(teamBuilderService.listTeamMailboxes(5)).rejects.toThrow();
+  });
+
   it('listMailboxes: switches that cannot be read are null, not "off"; no list throws', async () => {
     const full = { atSave: false, waitingMail: true, aiAvailable: true };
     for (const gone of ['atSave', 'waitingMail', 'aiAvailable'] as const) {

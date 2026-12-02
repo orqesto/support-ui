@@ -7,6 +7,8 @@ export type Department = {
   name: string;
   slug: string;
   description: string | null;
+  // Up to 3 example emails for the AI team choice. Absent on an older backend.
+  exampleMessages?: string[];
   color: string | null;
   active: boolean;
   // Org-level fallback department: where messages land when no source/rule resolves one.

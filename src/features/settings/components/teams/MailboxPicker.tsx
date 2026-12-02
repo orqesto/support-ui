@@ -4,16 +4,18 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Spinner } from '@/components/ui/Spinner';
-import type { MailboxOption } from '../../services/teamBuilder.service';
+import type { MailboxOption, TeamMailbox } from '../../services/teamBuilder.service';
 import { singleTeamText, singleTeamUntickedText } from './teamLabels';
 
 type Props = {
-  mailboxes: MailboxOption[];
+  mailboxes: (MailboxOption & Partial<TeamMailbox>)[];
   ticked: number[];
   /** The AI places new email here. */
   aiOn: boolean;
   /** Whether the server said if it does. */
   aiKnown: boolean;
+  /** The team exists already; a mailbox it is linked to is shared already. */
+  savedTeam?: boolean;
   onChange: (next: number[]) => void;
   loading: boolean;
   failed: boolean;
@@ -41,6 +43,7 @@ export const MailboxPicker = ({
   ticked,
   aiOn,
   aiKnown,
+  savedTeam = false,
   onChange,
   loading,
   failed,
@@ -48,9 +51,10 @@ export const MailboxPicker = ({
   onRetry,
 }: Props) => {
   const warning = loading || failed ? null : warningOf(mailboxes, ticked);
-  const single = mailboxes.filter((one) => one.activeTeams === 1);
+  const single = mailboxes.filter((one) => one.activeTeams === 1 && !one.linked);
   const singleTicked = single.filter((one) => ticked.includes(one.id));
-  const singleLeftOut = !aiOn && single.some((one) => one.enabled && !ticked.includes(one.id));
+  const singleLeftOut =
+    !savedTeam && !aiOn && single.some((one) => one.enabled && !ticked.includes(one.id));
   return (
     <div role="group" aria-labelledby="team-mailboxes-title" className="space-y-2">
       <h3 id="team-mailboxes-title" className="text-sm font-medium">
@@ -60,8 +64,9 @@ export const MailboxPicker = ({
       {(failed || reloading) && (
         <Alert variant="danger">
           <p>
-            The mailboxes could not be loaded. You can still create the team; it will get no new
-            mail until you link a mailbox.
+            {savedTeam
+              ? 'The mailboxes could not be loaded. You can still save the rest; the mailboxes stay as they are.'
+              : 'The mailboxes could not be loaded. You can still create the team; it will get no new mail until you link a mailbox.'}
           </p>
           <Button
             variant="outline"

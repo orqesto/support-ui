@@ -47,7 +47,7 @@ const AI_STATE_TEXT: Partial<Record<TryEmailResult['aiState'], string>> = {
   failed: 'The AI did not answer this time. Try again in a moment.',
 };
 
-const detailsOf = (result: TryEmailResult): string[] => {
+const detailsOf = (result: TryEmailResult, isSavedTeam: boolean): string[] => {
   const lines: string[] = [];
   // Also similar mail and the only team of a mailbox, so never "a rule matched".
   if (result.decidedBy === 'rules') lines.push('Decided without AI.');
@@ -57,7 +57,9 @@ const detailsOf = (result: TryEmailResult): string[] => {
   const aiText = AI_STATE_TEXT[result.aiState];
   if (aiText) lines.push(aiText);
   if (!result.draftOffered) {
-    lines.push('This mailbox has too many teams for the AI to consider a new one.');
+    lines.push(
+      `This mailbox has too many teams for the AI to consider ${isSavedTeam ? 'this team' : 'a new one'}.`
+    );
   }
   // Only where the AI was asked, or would have been.
   if (result.aiAtSaveOn === false && result.aiState !== 'not_needed') {
@@ -180,7 +182,7 @@ export const TryEmailPanel = ({
             role="status"
           >
             <p className="font-medium break-words">{headline(current.result)}</p>
-            {detailsOf(current.result).map((line) => (
+            {detailsOf(current.result, draft.teamId !== undefined).map((line) => (
               <p key={line} className="text-sm">
                 {line}
               </p>
