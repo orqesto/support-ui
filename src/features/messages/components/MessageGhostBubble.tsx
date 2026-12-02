@@ -27,6 +27,7 @@ import {
   PHONE_THREAD_ROW,
   type GhostOption,
 } from './messageDetailConstants';
+import { DraftSource, draftSourceHref } from './DraftSource';
 import { GHOST_TONE, autoStatusText, ghostToneOf } from './ghostAutoStatus';
 
 type Props = {
@@ -124,13 +125,27 @@ export function MessageGhostBubble({
 
   const tone = GHOST_TONE[ghostToneOf(ghostOption)];
   const statusText = autoStatusText(ghostOption);
+  const pillClass = `inline-flex items-center h-[17px] px-1.5 rounded-[5px] border ${tone.badge} text-[9.5px] tracking-[0.09em] font-semibold uppercase`;
+  const pillText =
+    ghostOption.ruleName !== undefined
+      ? 'Rule'
+      : ghostOption.insertSource === 'knowledge_base'
+        ? 'KB'
+        : ghostOption.type === 'documentation'
+          ? 'Docs'
+          : ghostOption.type;
   const shownTranslation = translated?.of === ghostOption.answer ? translated.text : null;
 
   return (
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onGhostClick(ghostOption.answer, insertSourceOf(ghostOption))}
+      onClick={(event) => {
+        // Selecting text in the card or its source ends in a click here: that is not an insert.
+        const selection = window.getSelection();
+        if (selection?.toString() && event.currentTarget.contains(selection.anchorNode)) return;
+        onGhostClick(ghostOption.answer, insertSourceOf(ghostOption));
+      }}
       // Only Enter on the bubble itself inserts it: Enter on its "+N more" button is that
       // button's press, and inserting first replaced the reply as a side effect.
       onKeyDown={(event) =>
@@ -159,17 +174,21 @@ export function MessageGhostBubble({
               {statusText}
             </span>
           )}
-          <span
-            className={`inline-flex items-center h-[17px] px-1.5 rounded-[5px] border ${tone.badge} text-[9.5px] tracking-[0.09em] font-semibold uppercase`}
-          >
-            {ghostOption.ruleName !== undefined
-              ? 'Rule'
-              : ghostOption.insertSource === 'knowledge_base'
-                ? 'KB'
-                : ghostOption.type === 'documentation'
-                  ? 'Docs'
-                  : ghostOption.type}
-          </span>
+          {ghostOption.docSource ? (
+            // A new tab: the thread and a half-written reply stay where they are.
+            <a
+              href={draftSourceHref(ghostOption.docSource)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open the document this was written from"
+              onClick={(event) => event.stopPropagation()}
+              className={`${pillClass} underline`}
+            >
+              {pillText}
+            </a>
+          ) : (
+            <span className={pillClass}>{pillText}</span>
+          )}
           {/* The pill already names the type; the caption carries what the pill cannot. */}
           <span>{ghostCaption(ghostOption)}</span>
           {alternativeCount > 1 && (
@@ -218,6 +237,9 @@ export function MessageGhostBubble({
             Tap to insert into reply
           </span>
         </div>
+        {ghostOption.docSource && ghostOption.docSource.chunkIds.length > 0 && (
+          <DraftSource key={ghostOption.answer} source={ghostOption.docSource} />
+        )}
       </div>
     </div>
   );
