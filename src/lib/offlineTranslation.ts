@@ -10,4 +10,4 @@ export const offlineMarkOf = (translated: {
 export const offlineWarning = (mark: OfflineMark): string =>
   mark.factsKept
     ? 'Simple machine translation: the AI declined this text. It may contain mistakes, so check the original before you rely on it, above all for doses and safety.'
-    : 'Simple machine translation: the AI declined this text. A number or link differs from the original, so do not rely on it without checking.';
+    : 'Simple machine translation: the AI declined this text. A number or link differs from the original or can be read two ways, so do not rely on it without checking.';
