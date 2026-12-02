@@ -1,21 +1,28 @@
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Spinner } from '@/components/ui/Spinner';
 import type { MailboxOption } from '../../services/teamBuilder.service';
-import { singleTeamText } from './teamLabels';
+import { singleTeamText, singleTeamUntickedText } from './teamLabels';
 
 type Props = {
   mailboxes: MailboxOption[];
   ticked: number[];
   /** The AI places new email here. */
   aiOn: boolean;
+  /** Whether the server said if it does. */
+  aiKnown: boolean;
   onChange: (next: number[]) => void;
   loading: boolean;
   failed: boolean;
+  /** Loading again after a failure. */
+  reloading: boolean;
   onRetry: () => void;
 };
+
+const SINGLE_TEAM_ID = 'team-mailboxes-single';
 
 const warningOf = (mailboxes: MailboxOption[], ticked: number[]): string | null => {
   if (mailboxes.length === 0) {
@@ -33,32 +40,65 @@ export const MailboxPicker = ({
   mailboxes,
   ticked,
   aiOn,
+  aiKnown,
   onChange,
   loading,
   failed,
+  reloading,
   onRetry,
 }: Props) => {
   const warning = loading || failed ? null : warningOf(mailboxes, ticked);
+  const single = mailboxes.filter((one) => one.activeTeams === 1);
+  const singleTicked = single.filter((one) => ticked.includes(one.id));
+  const singleLeftOut = !aiOn && single.some((one) => one.enabled && !ticked.includes(one.id));
   return (
     <div role="group" aria-labelledby="team-mailboxes-title" className="space-y-2">
       <h3 id="team-mailboxes-title" className="text-sm font-medium">
         Mailboxes
       </h3>
-      {loading && <Spinner />}
-      {failed && (
+      {loading && !reloading && <Spinner />}
+      {(failed || reloading) && (
         <Alert variant="danger">
           <p>
             The mailboxes could not be loaded. You can still create the team; it will get no new
             mail until you link a mailbox.
           </p>
-          <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={onRetry}
+            isLoading={reloading}
+            aria-label="Load mailboxes again"
+          >
             Load mailboxes again
           </Button>
         </Alert>
       )}
+      {mailboxes.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Tick all mailboxes"
+            onClick={() => onChange(mailboxes.map((one) => one.id))}
+          >
+            Tick all
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Untick all mailboxes"
+            onClick={() => onChange([])}
+          >
+            Untick all
+          </Button>
+        </div>
+      )}
       {mailboxes.map((one) => (
         <Checkbox
           key={one.id}
+          aria-describedby={singleTicked.includes(one) ? SINGLE_TEAM_ID : undefined}
           checked={ticked.includes(one.id)}
           onChange={(event) =>
             onChange(
@@ -82,14 +122,22 @@ export const MailboxPicker = ({
             {warning}
           </Alert>
         )}
-        {mailboxes
-          .filter((one) => ticked.includes(one.id) && one.activeTeams === 1)
-          .map((one) => (
-            <Alert key={one.id} variant="warning" role="status" className="mt-2 break-words">
-              {singleTeamText(one.label, aiOn)}
-            </Alert>
-          ))}
       </div>
+      {singleLeftOut && (
+        <p className="text-sm text-muted-foreground">{singleTeamUntickedText(aiKnown)}</p>
+      )}
+      {/* Not a live region: each tick would read it all again. The ticked boxes point at it. */}
+      {singleTicked.length > 0 && (
+        <Card
+          id={SINGLE_TEAM_ID}
+          className="p-4 break-words bg-warning-muted border-warning-line text-warning"
+        >
+          {singleTeamText(
+            singleTicked.map((one) => one.label),
+            aiOn
+          )}
+        </Card>
+      )}
     </div>
   );
 };

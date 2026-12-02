@@ -277,8 +277,14 @@ describe('plain-words calls', () => {
     get.mockResolvedValue(
       ok({
         mailboxes: [
-          { id: 1, name: 'Sales', address: 'sales@shop.example', enabled: true, activeTeams: 1 },
-          { id: 2, name: 'Old', address: null, enabled: false, activeTeams: 0 },
+          {
+            id: 1,
+            name: 'Sales',
+            address: 'sales@shop.example',
+            enabled: true,
+            otherActiveTeams: 1,
+          },
+          { id: 2, name: 'Old', address: null, enabled: false, otherActiveTeams: 0 },
           { name: 'no id' },
         ],
         aiTeamChoiceOn,
@@ -324,7 +330,9 @@ describe('plain-words calls', () => {
   it('tryEmail posts the body and reads every field of the answer', async () => {
     post.mockResolvedValue(ok({ ...ANSWER, reason: 'model words' }));
     expect(await teamBuilderService.tryEmail(TRY)).toEqual(ANSWER);
-    expect(post).toHaveBeenCalledWith('/api/departments/try-email', TRY);
+    const { signal } = new AbortController();
+    await teamBuilderService.tryEmail(TRY, signal);
+    expect(post).toHaveBeenLastCalledWith('/api/departments/try-email', TRY, { signal });
   });
 
   it('tryEmail: a missing new field reads as "nothing to say"; an unreadable answer throws', async () => {

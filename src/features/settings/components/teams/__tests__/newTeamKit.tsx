@@ -46,12 +46,12 @@ export const item = (id: number, flow: string, extra = {}) => ({
   ...extra,
 });
 
-export const renderBuilder = () =>
+export const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+export const renderBuilder = (client = newClient()) =>
   render(
     <MemoryRouter initialEntries={['/settings/teams/new']}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <Routes>
           <Route path="/settings/teams/new" element={<NewTeamBuilder />} />
           <Route path="/settings/teams/:teamId" element={<TeamProbe />} />

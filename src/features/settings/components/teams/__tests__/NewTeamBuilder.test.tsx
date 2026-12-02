@@ -38,7 +38,6 @@ vi.mock('../../../services/teamBuilder.service', async (orig) => ({
 }));
 vi.mock('@/services/department.service', () => ({ departmentService: dept }));
 
-const { slugOf } = await import('../NewTeamBuilder');
 const { LibraryPicker, MAX_PICKS } = await import('../LibraryPicker');
 
 beforeEach(() => {
@@ -222,14 +221,13 @@ describe('NewTeamBuilder', () => {
     await screen.findByTestId('apply-result-summary');
     expect(dept.create).toHaveBeenCalledWith({
       name: 'Billing Team',
-      slug: 'billing-team',
       description: 'Repairs and warranty claims',
       sourceLinks: LINKS,
       color: expect.any(String) as string,
     });
     expect(svc.applyItems).toHaveBeenCalledWith(7, [1, 2]);
-    // A new team says it routes on rules only until it sees mail, from scratch too.
-    expect(screen.getByText(/This team starts with rules only/)).toBeTruthy();
+    // Described, and the AI is on: "starts with rules only" is not true of it.
+    expect(screen.queryByText(/This team starts with rules only/)).toBeNull();
   });
 
   it('a workspace preset can be removed after a confirm; a built-in one has no Remove; Cancel sends nothing', async () => {
@@ -276,11 +274,10 @@ describe('NewTeamBuilder', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove preset Our desk' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.queryByText('Our desk')).toBeNull());
-    // Back to blank, with the typed name kept; its text is gone.
+    // Back to blank; the typed name and the filled text stay.
     expect(screen.getByText('0 rules picked')).toBeTruthy();
     expect(screen.getByLabelText('Team name')).toHaveValue('Desk');
-    expect(screen.getByLabelText('What does it handle?')).toHaveValue('');
-    expect(create()).toBeInactive();
+    expect(screen.getByLabelText('What does it handle?')).toHaveValue('Everyday support rules');
     // CONTROL: another preset can be picked.
     await startFrom('Support desk');
     expect(create()).not.toBeInactive();
@@ -376,6 +373,7 @@ describe('NewTeamBuilder', () => {
       notice: 'rules_only_until_traffic',
       warnings: [],
     });
+    svc.listMailboxes.mockResolvedValue({ mailboxes: MAILBOXES, aiChoice: null });
     renderBuilder();
     await pickPresetAndName();
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
@@ -528,15 +526,6 @@ describe('NewTeamBuilder', () => {
     openAdvanced();
     await screen.findByLabelText('Pick Rule 1');
     expect(svc.listLibrary.mock.calls[0][0]).toMatchObject({ flow: 'spam' });
-  });
-});
-
-describe('slugOf', () => {
-  it('caps at 50, trims dashes, and falls back to team', () => {
-    expect(slugOf('A'.repeat(60))).toBe('a'.repeat(50));
-    expect(slugOf(`${'a'.repeat(49)} bbb`)).toBe('a'.repeat(49));
-    expect(slugOf('  --Billing & Co!!  ')).toBe('billing-co');
-    expect(slugOf('日本語 !!!')).toBe('team');
   });
 });
 

@@ -62,16 +62,38 @@ export const aiPlacesNewMail = (ai: AiChoice | null): boolean =>
 export const aiChoiceOffText = (ai: AiChoice | null): string | null => {
   if (ai === null || aiPlacesNewMail(ai)) return null;
   return ai.waitingMail && ai.aiAvailable
-    ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.'
-    : 'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it.';
+    ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.'
+    : 'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
 };
 
-/** Shown for a ticked mailbox whose mail all goes to one team today. */
-export const singleTeamText = (mailbox: string, aiOn: boolean): string =>
-  `Today all mail to ${mailbox} goes to one team. Adding this team means mail is sorted between them.${
-    aiOn ? '' : ' Mail that matches neither may wait in Needs Routing.'
-  }`;
+const MAX_NAMES = 3;
+
+/** Shown for the ticked mailboxes whose mail all goes to one team today. */
+export const singleTeamText = (names: string[], aiOn: boolean): string => {
+  const more = names.length - MAX_NAMES;
+  const shown = names.slice(0, MAX_NAMES).join(', ') + (more > 0 ? ` and ${more} more` : '');
+  const one = names.length === 1;
+  return [
+    `${names.length} ticked ${one ? 'mailbox sends' : 'mailboxes send'} all mail to one team today (${shown}).`,
+    `Adding this team means ${one ? 'its' : 'their'} mail is sorted between the teams.`,
+    ...(aiOn ? [] : ['Mail that matches neither may wait in Needs Routing.']),
+  ].join(' ');
+};
+
+/** Why single-team mailboxes start unticked. */
+export const singleTeamUntickedText = (aiKnown: boolean): string =>
+  `Mailboxes that send all mail to one team are not ticked${
+    aiKnown ? ', because AI is not sorting new mail here' : ''
+  }. Tick one to share it with this team.`;
+
+/** At most `max` long, with no emoji cut in half. */
+export const cutText = (text: string, max: number): string =>
+  text.length <= max ? text : text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 
 /** In place of NO_ROUTING_RULES_TEXT, for a team the AI can choose by its description. */
 export const DESCRIPTION_ONLY_TEXT =
   'This team has no routing rules. It gets mail the AI team choice sends to it, when that is on, or mail your agents move to it.';
+
+/** For a described team that takes mail from no mailbox. */
+export const NO_MAILBOX_TEXT =
+  'This team has no mailbox, so no new mail reaches it. Link a mailbox to it, or move mail to it by hand.';

@@ -410,7 +410,7 @@ export const teamBuilderService = {
                 id: one.id,
                 label: stringOf(one.address) || stringOf(one.name),
                 enabled: one.enabled !== false,
-                activeTeams: numberOf(one.activeTeams),
+                activeTeams: numberOf(one.otherActiveTeams),
               },
             ]
           : [];
@@ -425,8 +425,8 @@ export const teamBuilderService = {
   },
 
   /** Which team would take this email. Saves nothing; may cost one AI call. */
-  tryEmail: async (input: TryEmailInput): Promise<TryEmailResult> => {
-    const response = await apiClient.post<unknown>('/api/departments/try-email', input);
+  tryEmail: async (input: TryEmailInput, signal?: AbortSignal): Promise<TryEmailResult> => {
+    const response = await apiClient.post<unknown>('/api/departments/try-email', input, { signal });
     return normaliseTry(unwrap(response.data));
   },
 

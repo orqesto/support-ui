@@ -69,10 +69,9 @@ export type TeamsOffPreview = {
   staysWithTeam: Array<{ key: string; count?: number }>;
 };
 
-/** New team. The slug is derived from the name; the backend derives the ID prefix. */
+/** New team. The backend makes the slug and the ID prefix from the name. */
 export type CreateTeamInput = {
   name: string;
-  slug: string;
   color?: string;
   description?: string;
   /** Up to 3 example emails for the AI team choice. */

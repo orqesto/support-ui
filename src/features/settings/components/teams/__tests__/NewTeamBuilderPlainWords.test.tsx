@@ -93,12 +93,14 @@ describe('NewTeamBuilder, plain words', () => {
     renderBuilder();
     await screen.findByLabelText('sales@shop.example');
     const text = screen.getByLabelText('What does it handle?');
-    expect(text).toHaveAttribute('maxlength', '500');
-    expect(text).toHaveAccessibleDescription(/first 400 characters/);
+    expect(text).toHaveAccessibleDescription(
+      /When AI sorts your mail, it reads the first 400 characters/
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Add an example' }));
     const example = screen.getByLabelText('Example email 1');
-    expect(example).toHaveAttribute('maxlength', '1000');
-    expect(example).toHaveAccessibleDescription(/first 200 characters/);
+    expect(example).toHaveAccessibleDescription(
+      /When AI sorts your mail, it reads the first 200 characters/
+    );
     expect(example).toHaveFocus();
   });
 
@@ -118,7 +120,6 @@ describe('NewTeamBuilder, plain words', () => {
     await screen.findByTestId('new-team-done');
     expect(dept.create).toHaveBeenCalledWith({
       name: 'Repairs',
-      slug: 'repairs',
       color: expect.any(String) as string,
       description: 'Repairs and spare parts',
       exampleMessages: ['my drill broke'],
@@ -304,7 +305,7 @@ describe('NewTeamBuilder, plain words', () => {
     svc.listMailboxes.mockRejectedValueOnce(await apiError(500));
     create201();
     renderBuilder();
-    await screen.findByText(/The mailboxes could not be loaded/);
+    await screen.findByText(/The mailboxes could not be loaded. You can still/);
     type('Team name', 'Repairs');
     expect(create()).not.toBeInactive();
     fireEvent.click(screen.getByRole('button', { name: 'Load mailboxes again' }));
@@ -328,9 +329,9 @@ describe('NewTeamBuilder, plain words', () => {
   });
 
   const RULES_ONLY =
-    'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it.';
+    'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
   const WAITING_ONLY =
-    'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.';
+    'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.';
   const answer = (aiChoice: object | null, mailboxes: object[] = MAILBOXES) =>
     svc.listMailboxes.mockResolvedValue({ mailboxes, aiChoice });
 
@@ -356,13 +357,13 @@ describe('NewTeamBuilder, plain words', () => {
     expect(await screen.findByLabelText('solo@shop.example')).toBeChecked();
     expect(
       screen.getByText(
-        'Today all mail to solo@shop.example goes to one team. Adding this team means mail is sorted between them.'
+        /^1 ticked mailbox sends all mail to one team today \(solo@shop.example\). Adding this team means its mail is sorted between the teams.$/
       )
     ).toBeTruthy();
-    expect(screen.getAllByText(/Today all mail to/)).toHaveLength(1);
+    expect(screen.getAllByText(/to one team today/)).toHaveLength(1);
     expect(screen.queryByText(/matches neither/)).toBeNull();
     fireEvent.click(screen.getByLabelText('solo@shop.example'));
-    expect(screen.queryByText(/Today all mail to/)).toBeNull();
+    expect(screen.queryByText(/to one team today/)).toBeNull();
   });
 
   it.each([
@@ -378,11 +379,11 @@ describe('NewTeamBuilder, plain words', () => {
     expect(solo).not.toBeChecked();
     // CONTROL: the other mailboxes stay ticked.
     expect(screen.getByLabelText('sales@shop.example')).toBeChecked();
-    expect(screen.queryByText(/Today all mail to/)).toBeNull();
+    expect(screen.queryByText(/to one team today/)).toBeNull();
     fireEvent.click(solo);
     expect(
       screen.getByText(
-        'Today all mail to solo@shop.example goes to one team. Adding this team means mail is sorted between them. Mail that matches neither may wait in Needs Routing.'
+        /^1 ticked mailbox sends all mail to one team today \(solo@shop.example\). .* Mail that matches neither may wait in Needs Routing.$/
       )
     ).toBeTruthy();
     expect(screen.getByLabelText('sales@shop.example')).toBeChecked();
@@ -403,12 +404,15 @@ describe('NewTeamBuilder, plain words', () => {
     type('Subject', 'Broken');
     type('Email text', 'My drill broke');
     fireEvent.click(screen.getByRole('button', { name: 'Try this email' }));
-    expect(svc.tryEmail).toHaveBeenCalledWith({
-      messageSourceId: 11,
-      subject: 'Broken',
-      text: 'My drill broke',
-      draft: { name: 'Repairs', description: 'Repairs and warranty claims', exampleMessages: [] },
-    });
+    expect(svc.tryEmail).toHaveBeenCalledWith(
+      {
+        messageSourceId: 11,
+        subject: 'Broken',
+        text: 'My drill broke',
+        draft: { name: 'Repairs', description: 'Repairs and warranty claims', exampleMessages: [] },
+      },
+      expect.any(AbortSignal)
+    );
     expect(dept.create).not.toHaveBeenCalled();
     fireEvent.click(create());
     await screen.findByTestId('new-team-done');

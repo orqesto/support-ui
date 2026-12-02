@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
+import { LimitedText } from './LimitedText';
 import { EXAMPLE_MAX, MAX_EXAMPLES } from './teamLabels';
 
 type Props = { value: string[]; onChange: (next: string[]) => void };
@@ -25,27 +25,22 @@ export const ExampleEmails = ({ value, onChange }: Props) => {
         Example emails
       </h3>
       <p id={HINT_ID} className="text-xs text-muted-foreground">
-        Optional, up to {MAX_EXAMPLES}. Paste emails this team should get. The AI reads the first
-        200 characters of each.
+        Optional, up to {MAX_EXAMPLES}. Paste emails this team should get. When AI sorts your mail,
+        it reads the first 200 characters of each.
       </p>
       {value.map((text, index) => (
         // The rows have no id of their own and hold no state, so the position is their key.
         <div key={`example-${index + 1}`} className="space-y-1">
-          <Textarea
-            ref={index === value.length - 1 ? lastText : undefined}
-            aria-label={`Example email ${index + 1}`}
-            aria-describedby={HINT_ID}
+          <LimitedText
+            textRef={index === value.length - 1 ? lastText : undefined}
+            ariaLabel={`Example email ${index + 1}`}
+            describedBy={HINT_ID}
             rows={3}
-            maxLength={EXAMPLE_MAX}
+            max={EXAMPLE_MAX}
             value={text}
-            onChange={(event) =>
-              onChange(value.map((one, at) => (at === index ? event.target.value : one)))
-            }
+            onChange={(next) => onChange(value.map((one, at) => (at === index ? next : one)))}
           />
-          <div className="flex gap-2 justify-between items-center">
-            <p className="text-xs text-muted-foreground">
-              {text.length} of {EXAMPLE_MAX} characters
-            </p>
+          <div className="flex justify-end">
             <Button
               variant="ghost"
               size="sm"

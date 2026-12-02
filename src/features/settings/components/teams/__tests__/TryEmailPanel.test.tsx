@@ -58,6 +58,10 @@ describe('TryEmailPanel', () => {
     [{ aiState: 'failed' }, 'The AI did not answer this time. Try again in a moment.'],
     [{ draftOffered: false }, 'This mailbox has too many teams for the AI to consider a new one.'],
     [
+      { aiAtSaveOn: false, aiState: 'failed' },
+      'AI team choice for new email is off in this workspace, so real mail may be routed differently.',
+    ],
+    [
       { aiAtSaveOn: false },
       'AI team choice for new email is off in this workspace, so real mail may be routed differently.',
     ],
@@ -70,6 +74,46 @@ describe('TryEmailPanel', () => {
     tryWith({});
     const answer = (await screen.findByText(/Pretty sure/)).parentElement;
     expect(answer?.textContent).toBe('Would go to Repairs. Pretty sure.');
+  });
+
+  it('does not mention the at-save switch when the AI was not needed', async () => {
+    tryWith({ decidedBy: 'rules', aiState: 'not_needed', aiAtSaveOn: false });
+    await screen.findByText('Decided without AI.');
+    expect(screen.queryByText(/AI team choice for new email/)).toBeNull();
+  });
+
+  it('stops the request when the page is left', () => {
+    svc.tryEmail.mockReturnValue(new Promise(() => undefined));
+    const { unmount } = open();
+    fill();
+    fireEvent.click(tryButton());
+    const signal = svc.tryEmail.mock.calls[0][1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it.each([
+    ['loading', 'The mailboxes are loading.'],
+    ['failed', 'The mailboxes could not be loaded.'],
+    ['ready', 'There is no mailbox to try with.'],
+  ])('no mailboxes, %s: says "%s"', (mailboxState, sentence) => {
+    open({ mailboxes: [], ticked: [], mailboxState });
+    expect(tryButton()).toHaveAccessibleDescription(sentence);
+  });
+
+  it('counts the subject and the text, and says when they were cut', () => {
+    open();
+    const subject = screen.getByLabelText('Subject');
+    fireEvent.change(subject, { target: { value: 'a'.repeat(301) } });
+    expect(subject).toHaveValue('a'.repeat(300));
+    expect(screen.getByText('It was cut to 300 characters.')).toBeTruthy();
+    expect(screen.getByText('300 of 300 characters')).toBeTruthy();
+    fireEvent.change(subject, { target: { value: 'short' } });
+    expect(screen.queryByText(/It was cut/)).toBeNull();
+    fill('b'.repeat(10_001));
+    expect(screen.getByLabelText('Email text')).toHaveValue('b'.repeat(10_000));
+    expect(screen.getByText('It was cut to 10000 characters.')).toBeTruthy();
   });
 
   it('two clicks send one try', async () => {
