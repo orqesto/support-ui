@@ -13,6 +13,7 @@ import {
   aiChoiceOffText,
   aiPlacesNewMail,
   cleanExamples,
+  DESCRIPTION_AI_READS,
   DESCRIPTION_MAX,
   DESCRIPTION_MIN_TO_LINK,
   NAME_MAX,
@@ -203,6 +204,7 @@ export const TeamDetailsForm = ({ team, onSaved, onDirtyChange }: Props) => {
           rows={3}
           value={description}
           max={DESCRIPTION_MAX}
+          aiReads={DESCRIPTION_AI_READS}
           placeholder="For example: repairs, spare parts and warranty claims"
           onChange={(next) => edit({ description: next })}
         />

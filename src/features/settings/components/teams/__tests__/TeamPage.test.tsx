@@ -129,6 +129,16 @@ afterEach(() => {
 });
 
 describe('TeamPage', () => {
+  it('says when the description is longer than the AI reads', () => {
+    const over = 'The AI reads the first 400 characters. The rest is kept for people.';
+    renderPage();
+    expect(screen.queryByText(over)).toBeNull();
+    fireEvent.change(screen.getByLabelText('What does it handle?'), {
+      target: { value: 'x'.repeat(401) },
+    });
+    expect(screen.getByText(over)).toBeTruthy();
+  });
+
   it('shows one tab per flow with totals; the routing tab lists rows with fire counts', async () => {
     renderPage(5, { notice: 'Held roles notice.' });
     expect(await screen.findByText('Routing (2)')).toBeTruthy();

@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Spinner } from '@/components/ui/Spinner';
 import type { MailboxOption, TeamMailbox } from '../../services/teamBuilder.service';
-import { singleTeamText, singleTeamUntickedText } from './teamLabels';
+import { ALL_SWITCHED_OFF_TEXT, singleTeamText, singleTeamUntickedText } from './teamLabels';
 
 type Props = {
   mailboxes: (MailboxOption & Partial<TeamMailbox>)[];
@@ -34,9 +34,7 @@ const warningOf = (mailboxes: MailboxOption[], ticked: number[]): string | null 
   }
   if (ticked.length === 0) return 'No mailbox is ticked, so this team will get no new mail.';
   const live = mailboxes.some((one) => one.enabled && ticked.includes(one.id));
-  return live
-    ? null
-    : 'Every ticked mailbox is switched off, so this team will get no new mail until one is on.';
+  return live ? null : ALL_SWITCHED_OFF_TEXT;
 };
 
 /** Which mailboxes the team takes mail from, with a warning when no mail can reach it. */

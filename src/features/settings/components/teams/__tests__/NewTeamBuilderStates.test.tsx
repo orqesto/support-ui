@@ -258,7 +258,7 @@ describe('NewTeamBuilder create and done', () => {
     await pickRule('spam');
     fireEvent.click(create());
     expect(
-      await screen.findByText(/This team has no routing rules\. It gets mail the AI/)
+      await screen.findByText(/This team has no routing rules\. AI team choice is on/)
     ).toBeTruthy();
     expect(screen.queryByText(/starts with rules only/)).toBeNull();
   });

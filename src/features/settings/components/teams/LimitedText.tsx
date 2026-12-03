@@ -1,7 +1,7 @@
 import { useState, type Ref } from 'react';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
-import { cutText } from './teamLabels';
+import { aiReadsText, cutText } from './teamLabels';
 
 type Props = {
   id?: string;
@@ -16,6 +16,9 @@ type Props = {
   rows?: number;
   placeholder?: string;
   textRef?: Ref<HTMLTextAreaElement>;
+  inputRef?: Ref<HTMLInputElement>;
+  /** The AI reads only this many characters; said once the text is longer. */
+  aiReads?: number;
   counter?: boolean;
 };
 
@@ -34,6 +37,8 @@ export const LimitedText = ({
   rows,
   placeholder,
   textRef,
+  inputRef,
+  aiReads,
   counter = true,
 }: Props) => {
   // The text a cut left; another value (typed, or another row's) has not been cut.
@@ -55,7 +60,7 @@ export const LimitedText = ({
   return (
     <div className="space-y-1">
       {rows === undefined ? (
-        <Input {...field} />
+        <Input ref={inputRef} {...field} />
       ) : (
         <Textarea ref={textRef} rows={rows} {...field} />
       )}
@@ -65,6 +70,9 @@ export const LimitedText = ({
       <div aria-live="polite">
         {cutResult !== null && cutResult === value && (
           <p className="text-xs text-warning">{`It was cut to ${value.length} characters.`}</p>
+        )}
+        {aiReads !== undefined && value.trim().length > aiReads && (
+          <p className="text-xs text-warning">{aiReadsText(aiReads)}</p>
         )}
       </div>
     </div>

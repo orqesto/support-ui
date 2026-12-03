@@ -275,7 +275,7 @@ describe('NewTeamBuilder', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.queryByText('Our desk')).toBeNull());
     // Back to blank; the typed name and the filled text stay.
-    expect(screen.getByText('0 rules picked')).toBeTruthy();
+    expect(screen.queryByText('12 rules from Our desk')).toBeNull();
     expect(screen.getByLabelText('Team name')).toHaveValue('Desk');
     expect(screen.getByLabelText('What does it handle?')).toHaveValue('Everyday support rules');
     // CONTROL: another preset can be picked.

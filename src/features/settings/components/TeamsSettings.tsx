@@ -210,7 +210,10 @@ export const TeamsSettings = () => {
       'Could not switch teams on.'
     );
     setModeSaving(false);
-    if (ok) toast.success('Teams are on. Switch on the teams you want below.');
+    if (ok) {
+      const ownTeam = builderOn ? ', or add your own with New team' : '';
+      toast.success(`Teams are on. Switch on the teams you want below${ownTeam}.`);
+    }
   };
 
   return (

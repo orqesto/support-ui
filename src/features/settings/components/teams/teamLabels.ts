@@ -45,6 +45,8 @@ export const ROLES_HELD_KEEP_LABEL = 'Keep it there';
 
 export const NAME_MAX = 100;
 export const DESCRIPTION_MAX = 500;
+/** How much of the description the AI reads. */
+export const DESCRIPTION_AI_READS = 400;
 /** The backend links a team with no routing rule to a mailbox only from this length on (trimmed). */
 export const DESCRIPTION_MIN_TO_LINK = 10;
 export const MAX_EXAMPLES = 3;
@@ -59,10 +61,17 @@ export const cleanExamples = (texts: string[]): string[] => [
 export const aiPlacesNewMail = (ai: AiChoice | null): boolean =>
   ai !== null && ai.atSave && ai.aiAvailable;
 
+/** Said under a text that is longer than the AI reads. */
+export const aiReadsText = (count: number): string =>
+  `The AI reads the first ${count} characters. The rest is kept for people.`;
+
 /** What the page says about the AI; null = nothing to say. */
 export const aiChoiceOffText = (ai: AiChoice | null): string | null => {
   if (ai === null || aiPlacesNewMail(ai)) return null;
-  return ai.waitingMail && ai.aiAvailable
+  if (!ai.aiAvailable) {
+    return 'AI is not available here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
+  }
+  return ai.waitingMail
     ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.'
     : 'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
 };
@@ -94,6 +103,23 @@ export const cutText = (text: string, max: number): string =>
 /** In place of NO_ROUTING_RULES_TEXT, for a team the AI can choose by its description. */
 export const DESCRIPTION_ONLY_TEXT =
   'This team has no routing rules. It gets mail the AI team choice sends to it, when that is on, or mail your agents move to it.';
+
+export const ALL_SWITCHED_OFF_TEXT =
+  'Every ticked mailbox is switched off, so this team will get no new mail until one is on.';
+
+/** DESCRIPTION_ONLY_TEXT where the page knows the AI's state; `live` = a ticked mailbox is on. */
+export const descriptionOnlyText = (ai: AiChoice | null, live: boolean): string => {
+  if (ai === null) return DESCRIPTION_ONLY_TEXT;
+  const noRules = 'This team has no routing rules.';
+  if (aiPlacesNewMail(ai)) {
+    return `${noRules} AI team choice is on${live ? ', so this team can start getting mail' : ''}.`;
+  }
+  if (ai.waitingMail && ai.aiAvailable) {
+    return `${noRules} AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.`;
+  }
+  const why = ai.aiAvailable ? 'AI team choice is off here' : 'AI is not available here';
+  return `This team has no routing rules and ${why}, so it gets mail only when someone moves it to the team. Add routing rules on its page.`;
+};
 
 /** For a described team that takes mail from no mailbox. */
 export const NO_MAILBOX_TEXT =

@@ -353,6 +353,22 @@ describe('TeamsSettings — the "Use teams" switch', () => {
   });
 });
 
+describe('TeamsSettings — the words after switching teams on', () => {
+  it.each([
+    [true, 'Teams are on. Switch on the teams you want below, or add your own with New team.'],
+    [false, 'Teams are on. Switch on the teams you want below.'],
+  ])('builder %s', async (builder, words) => {
+    uiFlags = { 'ui.team_builder': builder };
+    svc.mode = false;
+    svc.teams = [team(1, 'General team', { isDefault: true })];
+    svc.setTeamsMode.mockResolvedValue({ teamsEnabled: true });
+    renderPage();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Use teams' }));
+    const { toast } = await import('@/lib/toast');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(words));
+  });
+});
+
 describe('TeamsSettings — a switch-off still running on the server', () => {
   const openAndConfirm = async () => {
     svc.previewTeamsOff.mockResolvedValue({
