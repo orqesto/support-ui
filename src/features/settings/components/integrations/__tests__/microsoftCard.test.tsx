@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { StrictMode, type ReactElement } from 'react';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 
@@ -293,6 +294,68 @@ describe('a new mailbox starts like a new Gmail one', () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
+  const fresh = row({ id: 9, enabled: false, lastCheckAt: null });
+  const small = {
+    count: 10, inOdly: 0, missing: 10, unverifiable: 0, capped: false,
+    folders: [], missingSamples: [], windowDays: 30, perRunLimit: 500,
+  };
+  const connectNew = async (wrap: (ui: ReactElement) => ReactElement = (ui) => ui) => {
+    mocks.connect.mockResolvedValue(ok(9));
+    const props = {
+      integrations: [fresh] as never,
+      canConnect: true,
+      onRefresh: () => Promise.resolve(),
+      onShowAlert: vi.fn(),
+    };
+    const ui = wrap(<MicrosoftIntegrationCard {...props} />);
+    const view = render(ui);
+    openAndConnect();
+    await waitFor(() => expect(mocks.count).toHaveBeenCalled());
+    const back = () => render(ui);
+    return { ...view, back };
+  };
+
+  it('a changed range, then leaving and coming back: nothing starts by itself', async () => {
+    const { unmount, back } = await connectNew();
+    fireEvent.click(screen.getByRole('button', { name: /last 30 days/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Last Year' }));
+    expect(useMicrosoftConnectStore.getState().autoStartId).toBeNull();
+    unmount();
+    mocks.count.mockResolvedValue(small);
+    back();
+    expect(await screen.findByText(/10 messages/)).toBeInTheDocument();
+    expect(screen.queryByText(/starts by itself/)).toBeNull();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('leaving during the first count ends the automatic start', async () => {
+    const { unmount, back } = await connectNew();
+    expect(screen.getByText(/starts by itself/)).toBeInTheDocument();
+    unmount();
+    mocks.count.mockResolvedValue(small);
+    back();
+    expect(await screen.findByText(/10 messages/)).toBeInTheDocument();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('an automatic start that was refused is not tried again on the way back', async () => {
+    mocks.count.mockResolvedValue(small);
+    mocks.update.mockRejectedValue(new Error('no'));
+    const { unmount, back } = await connectNew();
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(useMicrosoftConnectStore.getState().autoStartId).toBeNull());
+    unmount();
+    back();
+    expect(await screen.findByText(/10 messages/)).toBeInTheDocument();
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('CONTROL: under StrictMode the first count still starts it', async () => {
+    mocks.count.mockResolvedValue(small);
+    await connectNew((ui) => <StrictMode>{ui}</StrictMode>);
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+  });
+
   it('a running mailbox can be paused', async () => {
     card({ integrations: [row()] as never });
     fireEvent.click(screen.getByRole('button', { name: 'Pause syncing' }));
@@ -354,6 +417,17 @@ describe('a read that Microsoft refuses', () => {
   });
 });
 
+it.each([
+  ['an ended sign-in', 'MICROSOFT_SIGN_IN_AGAIN', 1],
+  ['a short outage', 'MICROSOFT_TEMPORARY', 0],
+])('Compare, %s: the list is read again only when the sign-in ended', async (_name, code, reads) => {
+  mocks.count.mockRejectedValue(Object.assign(new Error('masked'), { status: 409, data: { code } }));
+  const { props } = card({ integrations: [row()] as never });
+  fireEvent.click(screen.getByRole('button', { name: /Compare with Odly/ }));
+  await waitFor(() => expect(props.onShowAlert).toHaveBeenCalled());
+  await waitFor(() => expect(props.onRefresh).toHaveBeenCalledTimes(reads));
+});
+
 describe('a mailbox whose sign-in ended', () => {
   const held = row({ syncHold: { reason: 'auth_failed', retryInMs: 1000, since: 1 } });
 
@@ -403,7 +477,96 @@ it('the range dialog is a dialog that Escape closes', () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+describe('the range dialog', () => {
+  const kinds: Array<[string, () => void]> = [
+    ['Microsoft', () => void card({ integrations: [row()] as never })],
+    [
+      'password',
+      () =>
+        void render(
+          <EmailIntegrationCard
+            integrations={[imapRow] as never}
+            onRefresh={() => Promise.resolve()}
+            onShowAlert={vi.fn()}
+          />
+        ),
+    ],
+  ];
+  const openDialog = async (show: () => void) => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByLabelText('Bulk import historical emails'));
+    return user;
+  };
+  const picker = () => screen.queryByRole('dialog', { name: 'Fetch emails from' });
+  const focused = () => document.activeElement as HTMLElement;
+
+  it.each(kinds)('%s: is named, and a press outside does not close it', async (_name, show) => {
+    const user = await openDialog(show);
+    const dialog = screen.getByRole('dialog', { name: 'Initial Sync Range' });
+    expect(screen.queryByRole('button', { name: 'Close dialog' })).toBeNull();
+    await user.click(dialog.previousElementSibling as Element);
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it.each(kinds)('%s: the date picker works with the keyboard alone', async (_name, show) => {
+    const user = await openDialog(show);
+    const dialog = screen.getByRole('dialog', { name: 'Initial Sync Range' });
+    await user.tab();
+    expect(dialog).toContainElement(focused());
+    const trigger = focused();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toContainElement(focused()));
+    const first = focused();
+    await user.tab();
+    expect(picker()).toContainElement(focused());
+    expect(focused()).not.toBe(first);
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    // Round the end of the panel, never to the page under it.
+    expect(focused()).toHaveTextContent('Custom…');
+    await user.tab();
+    expect(focused()).toBe(first);
+    await user.tab({ shift: true });
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toContainElement(focused()));
+    await user.keyboard('{Escape}');
+    expect(picker()).toBeNull();
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    await waitFor(() => expect(focused()).toBe(trigger));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(kinds)('%s: a day can be chosen with the keyboard', async (_name, show) => {
+    const user = await openDialog(show);
+    await user.tab();
+    const before = focused().textContent;
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toContainElement(focused()));
+    await user.tab({ shift: true });
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(focused()).toHaveAccessibleName('Previous month'));
+    await user.keyboard('{Enter}');
+    for (let step = 0; step < 60 && !/^15 /.test(focused().getAttribute('aria-label') ?? ''); step++)
+      await user.tab();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toBeNull());
+    await user.tab();
+    expect(focused().textContent).not.toBe(before);
+    expect(screen.getByRole('dialog', { name: 'Initial Sync Range' })).toContainElement(focused());
+  });
+});
+
 describe('editing a Microsoft 365 mailbox', () => {
+  it('says which kind of mailbox is edited', () => {
+    card({ integrations: [row()] as never });
+    fireEvent.click(screen.getByLabelText('Edit this mailbox'));
+    expect(screen.getByRole('heading', { name: 'Edit Microsoft 365 mailbox' })).toBeInTheDocument();
+    expect(screen.queryByText('Edit Email Account')).toBeNull();
+  });
+
+
   it('shows the address and the sign-in name, and no IMAP, SMTP or password field', () => {
     card({ integrations: [row()] as never });
     expect(screen.getByText('help@example.com')).toBeInTheDocument();

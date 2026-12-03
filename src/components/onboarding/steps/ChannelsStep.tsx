@@ -118,18 +118,26 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
     fetchIntegrations().catch(() => undefined);
   }, [fetchIntegrations]);
 
+  const microsoft = useMicrosoftCard(integrations);
+  const { connectedRow } = microsoft;
+  const rows = connectedRow ? [...integrations, connectedRow] : integrations;
+  // After every read of the list, which says "not connected" while it leaves this one out.
+  useEffect(() => {
+    if (connectedRow) onConnectedChange(true);
+  }, [connectedRow, integrations, onConnectedChange]);
+
   // Counts every mailbox on the channel, KB-marked or not — see the note in
   // fetchIntegrations. A row that says "Not connected" above a mailbox the user just added
   // is worse than no count at all.
-  const countFor = (key: ChannelKey) => integrations.filter((item) => channelOf(item) === key).length;
+  const countFor = (key: ChannelKey) => rows.filter((item) => channelOf(item) === key).length;
   // A just-connected Gmail mailbox is saved paused until its message count is reviewed. A
   // green "1 connected" over it said the opposite of the truth: nothing was syncing. Only that
   // mailbox has a review to open; a switched-off IMAP box, bot or Slack source is just not
   // syncing. The live ones are still counted beside it.
   const notSyncingFor = (key: ChannelKey) =>
-    integrations.filter((item) => channelOf(item) === key && !item.enabled).length;
+    rows.filter((item) => channelOf(item) === key && !item.enabled).length;
   const awaitingReviewFor = (key: ChannelKey) =>
-    integrations.filter(
+    rows.filter(
       (item) => channelOf(item) === key && pausedSourceState(item) === 'awaiting_review'
     ).length;
 
@@ -142,7 +150,6 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
   // Gmail OAuth is Enterprise-only pre-CASA — drop it from onboarding for regular clients
   // (who use IMAP). null until known; only hide on an explicit false.
   const gmailAvailable = useGmailOAuthAvailability();
-  const microsoft = useMicrosoftCard(integrations);
   const visibleChannels = CHANNELS.filter(
     ({ key }) =>
       (key !== 'gmail' || gmailAvailable !== false) && (key !== 'microsoft' || microsoft.visible)

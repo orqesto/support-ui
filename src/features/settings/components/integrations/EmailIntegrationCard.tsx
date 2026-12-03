@@ -573,6 +573,7 @@ export const EmailIntegrationCard = ({
                       sourceId={integration.id}
                       onClose={() => setCompareId(null)}
                       onShowAlert={onShowAlert}
+                      onRefused={rereadWhenEnded}
                     />
                   )}
                   {editAliases === integration.id && (

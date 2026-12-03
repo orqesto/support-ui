@@ -31,6 +31,8 @@ export type MicrosoftConnected = {
   ok: true;
   data: { id: number; name: string; email: string };
   kbMiningDeferred?: 'plan_inactive';
+  /** Was the mailbox here before? Absent on an older server. */
+  reconnected?: boolean;
 };
 export type MicrosoftConnectResult = MicrosoftConnected | MicrosoftFailure;
 
@@ -92,6 +94,7 @@ const finish = async (
     const response = await apiClient.post<{
       data?: MicrosoftConnected['data'];
       kbMiningDeferred?: string;
+      reconnected?: unknown;
     }>(
       '/api/oauth/microsoft/callback',
       {
@@ -104,9 +107,11 @@ const finish = async (
       { timeout: MICROSOFT_CALLBACK_TIMEOUT_MS }
     );
     if (!response.data.data) return fail('no_answer');
+    const { reconnected } = response.data;
     return {
       ok: true,
       data: response.data.data,
+      ...(typeof reconnected === 'boolean' ? { reconnected } : {}),
       ...(response.data.kbMiningDeferred === 'plan_inactive'
         ? { kbMiningDeferred: 'plan_inactive' as const }
         : {}),

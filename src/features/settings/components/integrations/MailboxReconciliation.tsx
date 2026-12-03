@@ -280,9 +280,11 @@ export const ImapCompareReview = ({
   sourceId,
   onClose,
   onShowAlert,
+  onRefused,
 }: {
   sourceId: number;
   onClose: () => void;
+  onRefused?: (error: unknown) => Promise<void>;
   onShowAlert: (alert: AlertState) => void;
 }) => {
   const [result, setResult] = useState<ImapCountResult | null>(null);
@@ -316,6 +318,7 @@ export const ImapCompareReview = ({
           microsoftReadText(err) ?? apiErrorMessage(err, 'Failed to compare this mailbox with Odly'),
         variant: 'error',
       });
+      await onRefused?.(err);
     } finally {
       setRunning(false);
     }

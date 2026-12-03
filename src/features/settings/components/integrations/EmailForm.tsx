@@ -176,7 +176,13 @@ export const EmailForm = ({
 
   return (
     <div className="p-4 space-y-4 rounded-lg border bg-muted/50">
-      <h4 className="font-display font-medium">{editingId ? 'Edit Email Account' : 'Add New Email Account'}</h4>
+      <h4 className="font-display font-medium">
+        {microsoft
+          ? 'Edit Microsoft 365 mailbox'
+          : editingId
+            ? 'Edit Email Account'
+            : 'Add New Email Account'}
+      </h4>
       {microsoft && (
         <div className="text-sm">
           <p className="font-medium break-all">{microsoft.address}</p>
@@ -453,15 +459,7 @@ export const EmailForm = ({
 
       {/* Same control as Gmail — see SourceKbToggle. Hidden only when a caller still
           passes defaultKB, which no live caller does since the KB section was merged away. */}
-      {microsoft && (
-        <p className="text-xs text-muted-foreground">
-          {config.isKnowledgeBase
-            ? 'This mailbox is used for the Knowledge Base.'
-            : 'This mailbox is not used for the Knowledge Base.'}{' '}
-          That is chosen when the mailbox is connected and cannot be changed here yet.
-        </p>
-      )}
-      {!defaultKB && !microsoft && (
+      {!defaultKB && (
         <SourceKbToggle
           checked={config.isKnowledgeBase ?? false}
           onChange={(next) => onConfigChange({ ...config, isKnowledgeBase: next })}

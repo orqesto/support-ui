@@ -14,7 +14,7 @@ const FOCUSABLE =
   'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), ' +
   '[contenteditable="true"]';
 
-const focusableIn = (root: HTMLElement): HTMLElement[] =>
+export const focusableIn = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (el) => !el.hidden && !el.closest('[aria-hidden="true"]')
   );

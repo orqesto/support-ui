@@ -110,6 +110,9 @@ export const ImapSyncRangeDialog = ({
       onOpenChange={(open) => {
         if (!open && !saving) onClose();
       }}
+      ariaLabel="Initial Sync Range"
+      // A stray click must not lose the chosen range.
+      dismissOnOverlayClick={false}
       className="mx-4 max-w-md"
       size="sm"
     >

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 
 const mocks = vi.hoisted(() => ({
@@ -36,8 +36,8 @@ const mailbox = {
   id: 5, name: 'help@example.com', type: 'email', enabled: true, mailboxAddress: 'help@example.com',
   config: { email: { user: 'help@example.com', oauth: { provider: 'microsoft', address: 'help@example.com' } } },
 };
-const show = async () => {
-  render(<ThemeProvider><ChannelsStep onConnectedChange={vi.fn()} /></ThemeProvider>);
+const show = async (onConnectedChange = vi.fn()) => {
+  render(<ThemeProvider><ChannelsStep onConnectedChange={onConnectedChange} /></ThemeProvider>);
   await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
 };
 
@@ -100,5 +100,32 @@ describe('onboarding: Microsoft 365', () => {
     fireEvent.click(rowButton);
     finish({ ok: false, kind: 'imap_off', text: 'IMAP is off.' });
     expect(await screen.findByText('IMAP is off.')).toBeInTheDocument();
+  });
+
+  it('counts a new mailbox that the list leaves out while another team is selected', async () => {
+    const fresh = {
+      ...mailbox, enabled: false, lastCheckAt: null,
+      config: { email: { ...mailbox.config.email, startPaused: true } },
+    };
+    const changed = vi.fn();
+    await show(changed);
+    expect(changed).toHaveBeenLastCalledWith(false);
+    act(() => useMicrosoftConnectStore.setState({ organizationId: null, connectedRow: fresh as never }));
+    expect(
+      screen.getByRole('button', { name: /^Microsoft 365.*1 not syncing — open to review/ })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Email \(IMAP\).*Not connected/ })).toBeInTheDocument();
+    expect(changed).toHaveBeenLastCalledWith(true);
+  });
+
+  it('counts it once when the list has it, and never one of another workspace', async () => {
+    mocks.getAll.mockResolvedValue({ success: true, data: [mailbox] });
+    await show();
+    act(() => useMicrosoftConnectStore.setState({ organizationId: null, connectedRow: mailbox as never }));
+    expect(screen.getByRole('button', { name: /^Microsoft 365.*1 connected/ })).toBeInTheDocument();
+    act(() =>
+      useMicrosoftConnectStore.setState({ organizationId: 77, connectedRow: { ...mailbox, id: 9 } as never })
+    );
+    expect(screen.getByRole('button', { name: /^Microsoft 365.*1 connected/ })).toBeInTheDocument();
   });
 });

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { microsoftOAuthService } from '@/features/settings/services/microsoft-oauth.service';
-import { useMicrosoftConnectBusy } from '@/features/settings/stores/microsoftConnectStore';
+import { useMicrosoftConnectBusy, useMicrosoftConnectedRow } from '@/features/settings/stores/microsoftConnectStore';
 import { isMicrosoftSource } from '@/lib/mailSource';
+import type { Integration } from '@/services/integrations.service';
 
 /**
  * Can this server connect Microsoft 365 mailboxes? Any plan may. `null` until known and after an
@@ -29,10 +30,22 @@ export const useMicrosoftOAuthAvailability = (): boolean | null => {
  * result to show, and for a mailbox that is already connected: it must stay manageable.
  */
 export const useMicrosoftCard = (
-  integrations: readonly { type: string; config?: unknown }[]
-): { visible: boolean; canConnect: boolean; busy: boolean } => {
+  integrations: readonly { id: number; type: string; config?: unknown }[]
+): {
+  visible: boolean;
+  canConnect: boolean;
+  busy: boolean;
+  /** Connected just now, but left out of the list of the selected team. */
+  connectedRow: Integration | null;
+} => {
   const canConnect = useMicrosoftOAuthAvailability() === true;
   const underWay = useMicrosoftConnectBusy();
   const busy = underWay || microsoftOAuthService.hasPendingRedirectResult();
-  return { canConnect, busy, visible: canConnect || busy || integrations.some(isMicrosoftSource) };
+  const connectedRow = useMicrosoftConnectedRow(integrations);
+  return {
+    canConnect,
+    busy,
+    connectedRow,
+    visible: canConnect || busy || connectedRow !== null || integrations.some(isMicrosoftSource),
+  };
 };

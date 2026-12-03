@@ -44,6 +44,8 @@ type State = {
   finishFullPage: () => Promise<void>;
   cancel: () => void;
   showReview: (id: number | null) => void;
+  /** It was tried, the person changed something, or the panel was left: it never comes back. */
+  endAutoStart: (id: number) => void;
   rereadConnectedRow: () => Promise<void>;
   takeOutcome: () => MicrosoftOutcome | null;
   reset: () => void;
@@ -77,6 +79,8 @@ const knownIds = async (): Promise<number[] | null> =>
   (await everyMailbox())?.map(({ id }) => id) ?? null;
 
 let running: AbortController | null = null;
+/** The workspace the running flow began in, as far as the app knew. */
+let startedIn: number | null = null;
 
 export const useMicrosoftConnectStore = create<State>((set, get) => {
   /** Begins a flow: refused while one runs; what another workspace left here is dropped. */
@@ -84,6 +88,7 @@ export const useMicrosoftConnectStore = create<State>((set, get) => {
     if (running) return null;
     running = new AbortController();
     const organizationId = currentOrganizationId();
+    startedIn = organizationId;
     set({
       ...(get().organizationId === organizationId ? {} : EMPTY),
       organizationId,
@@ -106,18 +111,23 @@ export const useMicrosoftConnectStore = create<State>((set, get) => {
   ) => {
     const { id, name, email } = result.data;
     const shownName = [email, name].find(Boolean) ?? 'The mailbox';
-    const known = resume.preConnectIds;
-    // Not knowing which mailboxes were here, none is called new: its teams are left as they are.
-    const unsure = request.sourceId === undefined && known === null;
-    const isNew = request.sourceId === undefined && known !== null && !known.includes(id);
+    // An older server does not say whether the mailbox was here: then by the list read before. Not
+    // knowing that either, it is not called new: its teams are left as they are.
+    const here = result.reconnected ?? resume.preConnectIds?.includes(id);
+    const unsure = request.sourceId === undefined && here === undefined;
+    const isNew = request.sourceId === undefined && here === false;
     let teamsSaved = true;
     if (isNew && resume.departmentIds.length > 0) {
-      teamsSaved = await integrationsService
+      // The app chose another workspace meanwhile: the teams belong to the one it began in.
+      const sameWorkspace = startedIn === null || startedIn === currentOrganizationId();
+      teamsSaved =
+        sameWorkspace &&
+        (await integrationsService
         .setSourceDepartments(id, resume.departmentIds, resume.defaultDepartmentId)
         .then(
           () => true,
           () => false
-        );
+        ));
     }
     const row = isNew ? (await everyMailbox())?.find((each) => each.id === id) : undefined;
     const lines = [
@@ -214,6 +224,9 @@ export const useMicrosoftConnectStore = create<State>((set, get) => {
     },
     cancel: () => running?.abort(),
     showReview: (id) => set({ reviewId: id, autoStartId: null }),
+    endAutoStart: (id) => {
+      if (get().autoStartId === id) set({ autoStartId: null });
+    },
     rereadConnectedRow: async () => {
       const held = get().connectedRow;
       if (!held) return;
@@ -235,6 +248,26 @@ export const useMicrosoftConnectStore = create<State>((set, get) => {
   };
 });
 
+/**
+ * With no workspace selected, the app selects the first one by itself when its list arrives. That
+ * is not a switch: what is under way or waits to be shown goes along. Opening a workspace in the
+ * console is a person's choice, and so is every later change.
+ */
+const followFirstSelection = (
+  state: ReturnType<typeof useAuthStore.getState>,
+  prev: ReturnType<typeof useAuthStore.getState>
+): void => {
+  if (prev.selectedOrganizationId !== null || state.selectedOrganizationId === null) return;
+  if (!state.user || state.user.id !== prev.user?.id) return;
+  if (window.location.pathname.startsWith('/console/')) return;
+  const before = prev.user.organizationId ?? null;
+  const { organizationId } = useMicrosoftConnectStore.getState();
+  if (organizationId === before)
+    useMicrosoftConnectStore.setState({ organizationId: state.selectedOrganizationId });
+};
+// Tests may replace the auth store by a plain function.
+(useAuthStore as Partial<typeof useAuthStore>).subscribe?.(followFirstSelection);
+
 /** Something of this workspace is under way or waits to be shown: the card must stay mounted. */
 export const useMicrosoftConnectBusy = (): boolean => {
   const organizationId = useAuthStore(
@@ -245,4 +278,17 @@ export const useMicrosoftConnectBusy = (): boolean => {
       state.organizationId === organizationId &&
       (state.phase !== 'idle' || state.outcome !== null || state.blocked !== null)
   );
+};
+
+/** The mailbox just connected, when the list of the selected team leaves it out. */
+export const useMicrosoftConnectedRow = (
+  integrations: readonly { id: number }[]
+): Integration | null => {
+  const organizationId = useAuthStore(
+    (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
+  );
+  const row = useMicrosoftConnectStore((state) =>
+    state.organizationId === organizationId ? state.connectedRow : null
+  );
+  return row && integrations.some(({ id }) => id === row.id) ? null : row;
 };

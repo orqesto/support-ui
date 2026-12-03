@@ -37,6 +37,8 @@ type Props = {
   onReconnect?: () => void | Promise<void>;
   /** New from this connect: a small mailbox that is not a knowledge base starts by itself. */
   autoStart?: boolean;
+  /** It was tried, the person changed something, or the panel was left: no second chance. */
+  onAutoStartOver?: () => void;
 };
 
 /**
@@ -50,6 +52,7 @@ export const MicrosoftCountReview = ({
   onShowAlert,
   onReconnect,
   autoStart = false,
+  onAutoStartOver,
 }: Props) => {
   const { id, enabled } = integration;
   const isKnowledgeBase = integration.isKnowledgeBase ?? false;
@@ -68,6 +71,24 @@ export const MicrosoftCountReview = ({
   /** The count being followed. Closing the panel stops following it, not the count. */
   const following = useRef<AbortController | null>(null);
   useEffect(() => () => following.current?.abort(), []);
+
+  const autoStartOver = useRef(onAutoStartOver);
+  autoStartOver.current = onAutoStartOver;
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // After a real unmount only: StrictMode mounts again at once.
+      queueMicrotask(() => {
+        if (!mounted.current) autoStartOver.current?.();
+      });
+    };
+  }, []);
+  const cancelAutoStart = () => {
+    setFirstAutomaticCount(false);
+    onAutoStartOver?.();
+  };
 
   const check = async () => {
     const follow = new AbortController();
@@ -109,7 +130,7 @@ export const MicrosoftCountReview = ({
 
   const changeRange = (value: DateRangeValue) => {
     setRange(value);
-    setFirstAutomaticCount(false);
+    cancelAutoStart();
     following.current?.abort(CANCEL_COUNT);
     following.current = null;
     setChecking(false);
@@ -119,7 +140,7 @@ export const MicrosoftCountReview = ({
   const reconnect = async () => {
     if (!onReconnect || reconnecting) return;
     setReconnecting(true);
-    setFirstAutomaticCount(false);
+    cancelAutoStart();
     try {
       await onReconnect();
     } finally {
@@ -180,6 +201,7 @@ export const MicrosoftCountReview = ({
   useEffect(() => {
     if (!autoStart || enabled || !result || autoStarted.current || !qualifies(result)) return;
     autoStarted.current = true;
+    onAutoStartOver?.();
     void startSync();
     // Decided on the count's arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,7 +295,7 @@ export const MicrosoftCountReview = ({
           variant="outline"
           disabled={checking || starting}
           onClick={() => {
-            setFirstAutomaticCount(false);
+            cancelAutoStart();
             void check();
           }}
         >

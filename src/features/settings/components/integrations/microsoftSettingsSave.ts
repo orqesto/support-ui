@@ -3,6 +3,7 @@ import {
   microsoftRange,
 } from '@/features/settings/components/integrations/ImapSyncRangeDialog';
 import { rangeSavedMessage } from '@/features/settings/components/integrations/importRangeSave';
+import { KB_MINING_DEFERRED_LINE } from '@/features/settings/components/integrations/kbRangeCopy';
 import type { AlertState } from '@/features/settings/components/integrations/types';
 import { formatRangeLabel } from '@/components/ui/DateRangePicker';
 import { integrationsService, type Integration } from '@/services/integrations.service';
@@ -15,6 +16,7 @@ type Settings = {
   bulkImportDays?: number;
   bulkImportSince?: string | null;
   markImported?: { enabled: boolean; label?: string };
+  isKnowledgeBase?: boolean;
 };
 
 /**
@@ -27,8 +29,11 @@ export const saveMicrosoftSettings = async (
 ): Promise<AlertState> => {
   const { searchCriteria, maxResults, bulkImportMaxResults, markImported } = settings;
   const { bulkImportDays, bulkImportSince } = settings;
-  const { importRestarted } = await integrationsService.update(source.id, {
+  const isKnowledgeBase = settings.isKnowledgeBase ?? false;
+  const { importRestarted, kbMiningDeferred } = await integrationsService.update(source.id, {
     type: 'email',
+    // Only a change: an unchanged switch must not undo what someone else has set meanwhile.
+    ...(isKnowledgeBase === (source.isKnowledgeBase ?? false) ? {} : { isKnowledgeBase }),
     config: {
       email: {
         searchCriteria,
@@ -49,7 +54,11 @@ export const saveMicrosoftSettings = async (
   return {
     open: true,
     title: 'Saved',
-    description: importRestarted ? `${saved}\n\n${range}` : saved,
-    variant: 'success',
+    description: [
+      saved,
+      ...(importRestarted ? [range] : []),
+      ...(kbMiningDeferred ? [KB_MINING_DEFERRED_LINE] : []),
+    ].join('\n\n'),
+    variant: kbMiningDeferred ? 'warning' : 'success',
   };
 };

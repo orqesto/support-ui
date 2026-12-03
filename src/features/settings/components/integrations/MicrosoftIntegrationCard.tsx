@@ -15,6 +15,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useCreateSourceDepartments } from '@/features/settings/hooks/useCreateSourceDepartments';
 import type { MicrosoftConnectRequest } from '@/features/settings/services/microsoft-oauth.service';
 import {
+  useMicrosoftConnectedRow,
   useMicrosoftConnectStore,
   type MicrosoftPhase,
 } from '@/features/settings/stores/microsoftConnectStore';
@@ -52,14 +53,11 @@ export const MicrosoftIntegrationCard = ({
   const phase = ownFlow ? flow.phase : 'idle';
   const blocked = ownFlow ? flow.blocked : null;
   const reviewId = ownFlow ? flow.reviewId : null;
-  const connectedRow = ownFlow ? flow.connectedRow : null;
+  const connectedRow = useMicrosoftConnectedRow(integrations);
   const { finishFullPage, takeOutcome, rereadConnectedRow, showReview } = flow;
 
   // With a team selected, the list may leave out the mailbox just connected: it is shown anyway.
-  const rows =
-    connectedRow && !integrations.some(({ id }) => id === connectedRow.id)
-      ? [...integrations, connectedRow]
-      : integrations;
+  const rows = connectedRow ? [...integrations, connectedRow] : integrations;
 
   const refresh = async () => {
     await Promise.all([onRefresh(), rereadConnectedRow()]);
@@ -137,7 +135,11 @@ export const MicrosoftIntegrationCard = ({
               onShowAlert={onShowAlert}
               onReconnect={() => signInAgain(integration)}
               renderReview={(review) => (
-                <MicrosoftCountReview integration={integration} {...review} />
+                <MicrosoftCountReview
+                  integration={integration}
+                  {...review}
+                  onAutoStartOver={() => flow.endAutoStart(integration.id)}
+                />
               )}
             />
           ),

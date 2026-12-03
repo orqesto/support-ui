@@ -30,6 +30,7 @@ export const Dialog = ({
   onOpenChange,
   children,
   className,
+  ariaLabel,
   size = 'md',
   blur = 'none',
   dismissOnOverlayClick = true,
@@ -110,6 +111,7 @@ export const Dialog = ({
         ref={contentRef}
         role="dialog"
         aria-modal="true"
+        aria-label={ariaLabel}
         tabIndex={-1}
         data-sheet-on-phone={sheetOnPhone ? 'true' : undefined}
         className={cn(
