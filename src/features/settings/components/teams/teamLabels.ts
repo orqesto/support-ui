@@ -68,7 +68,10 @@ export const aiReadsText = (count: number): string =>
 /** What the page says about the AI; null = nothing to say. */
 export const aiChoiceOffText = (ai: AiChoice | null): string | null => {
   if (ai === null || aiPlacesNewMail(ai)) return null;
-  return ai.waitingMail && ai.aiAvailable
+  if (!ai.aiAvailable) {
+    return 'AI is not available here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
+  }
+  return ai.waitingMail
     ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.'
     : 'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
 };
@@ -109,11 +112,13 @@ export const descriptionOnlyText = (ai: AiChoice | null, live: boolean): string 
   if (ai === null) return DESCRIPTION_ONLY_TEXT;
   const noRules = 'This team has no routing rules.';
   if (aiPlacesNewMail(ai)) {
-    return `${noRules} AI team choice is on${live ? ', so this team starts getting mail' : ''}.`;
+    return `${noRules} AI team choice is on${live ? ', so this team can start getting mail' : ''}.`;
   }
-  return ai.waitingMail && ai.aiAvailable
-    ? `${noRules} AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.`
-    : `${noRules} AI team choice is off here, so this team gets mail only through its rules, or when someone moves it.`;
+  if (ai.waitingMail && ai.aiAvailable) {
+    return `${noRules} AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.`;
+  }
+  const why = ai.aiAvailable ? 'AI team choice is off here' : 'AI is not available here';
+  return `This team has no routing rules and ${why}, so it gets mail only when someone moves it to the team. Add routing rules on its page.`;
 };
 
 /** For a described team that takes mail from no mailbox. */

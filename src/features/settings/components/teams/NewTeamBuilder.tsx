@@ -104,8 +104,16 @@ const createFailedText = (err: unknown, reason: string): string => {
   return status >= 400 && status < 500 ? `${sentence(reason)} Nothing was created.` : reason;
 };
 
+type TeamColor = { id: number; color?: string | null };
+type BuilderProps = {
+  focusName: boolean;
+  /** Teams made here before; the list may not have them yet. */
+  earlier: TeamColor[];
+  onAnother: (made: TeamColor) => void;
+};
+
 /** The first ready-made color that the fewest teams use. */
-const freeColor = (teams: { color?: string | null }[]): string => {
+const freeColor = (teams: TeamColor[]): string => {
   // A team without a color is shown in the first one.
   const taken = teams.map((one) => (one.color ?? PRESET_COLORS[0]).toLowerCase());
   const uses = PRESET_COLORS.map((color) => taken.filter((one) => one === color).length);
@@ -115,8 +123,17 @@ const freeColor = (teams: { color?: string | null }[]): string => {
 /** The New team page; "Add another team" starts it again from empty. */
 export const NewTeamBuilder = () => {
   const [round, setRound] = useState(0);
+  const [earlier, setEarlier] = useState<TeamColor[]>([]);
   return (
-    <TeamBuilder key={round} focusName={round > 0} onAnother={() => setRound((one) => one + 1)} />
+    <TeamBuilder
+      key={round}
+      focusName={round > 0}
+      earlier={earlier}
+      onAnother={(team) => {
+        setEarlier((before) => [...before, team]);
+        setRound((one) => one + 1);
+      }}
+    />
   );
 };
 
@@ -124,7 +141,7 @@ export const NewTeamBuilder = () => {
  * The New team page: name, what it handles, example emails, mailboxes, a preset or blank, and the
  * rules and colour under Advanced. Try an email asks about the fields as they are.
  */
-const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: () => void }) => {
+const TeamBuilder = ({ focusName, earlier, onAnother }: BuilderProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {
@@ -174,7 +191,9 @@ const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: 
     if (focusName) nameRef.current?.focus();
   }, [focusName]);
   const { data: teams = [] } = useDepartments({ includeInactive: true });
-  const color = chosenColor ?? freeColor(teams);
+  const color =
+    chosenColor ??
+    freeColor([...teams, ...earlier.filter((made) => !teams.some((one) => one.id === made.id))]);
 
   const preset = presets.find((one) => presetKey(one) === choice) ?? null;
   const trimmed = name.trim();
@@ -293,7 +312,9 @@ const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: 
   };
 
   /** Fixes what the done screen says (a link that failed has its own error there). */
-  const teamMade = () =>
+  const teamMade = () => {
+    // The color it was made with, whatever the list says later.
+    setChosenColor(color);
     setMade({
       described: describes,
       aiOn,
@@ -301,6 +322,10 @@ const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: 
       allOff: ticked.length > 0 && !live,
       descriptionOnly,
     });
+  };
+
+  /** Linking failed: whether the ticked mailboxes are on no longer matters. */
+  const notLinked = () => setMade((before) => before && { ...before, allOff: false });
 
   const createFromPreset = (chosen: PresetView, moveRoles: boolean) =>
     run(async () => {
@@ -365,6 +390,7 @@ const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: 
         try {
           result = await teamBuilderService.applyItems(team.id, ids);
         } catch (err) {
+          if (!linkAtCreate) notLinked();
           setCreated({ teamId: team.id, result: null, notice: null, warnings: [] });
           setError(
             `${rulesNotAddedText(getApiErrorMessage(err))}${
@@ -378,6 +404,7 @@ const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: 
         try {
           await teamBuilderService.setMailboxes(team.id, ticked);
         } catch (err) {
+          notLinked();
           const reason = getApiErrorMessage(err);
           setError(`${MAILBOXES_NOT_SAVED_TEXT}${reason ? ` ${sentence(reason)}` : ''}`);
         }
@@ -485,7 +512,7 @@ const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: 
         )}
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => navigate(teamPagePath(created.teamId))}>Open the team</Button>
-          <Button variant="outline" onClick={onAnother}>
+          <Button variant="outline" onClick={() => onAnother({ id: created.teamId, color })}>
             Add another team
           </Button>
           <Button variant="outline" onClick={() => navigate(TEAMS_LIST_PATH)}>

@@ -126,7 +126,9 @@ describe('NewTeamBuilder, plain words', () => {
       sourceLinks: [{ messageSourceId: 11 }],
     });
     expect(svc.setMailboxes).not.toHaveBeenCalled();
-    expect(screen.getByText(/AI team choice is on, so this team starts getting mail/)).toBeTruthy();
+    expect(
+      screen.getByText(/AI team choice is on, so this team can start getting mail/)
+    ).toBeTruthy();
   });
 
   it('removing an example keeps the others and moves the keyboard to Add', async () => {
@@ -298,7 +300,7 @@ describe('NewTeamBuilder, plain words', () => {
     await pickPresetAndName();
     fireEvent.click(create());
     expect(
-      await screen.findByText(/AI team choice is on, so this team starts getting mail/)
+      await screen.findByText(/AI team choice is on, so this team can start getting mail/)
     ).toBeTruthy();
     expect(screen.queryByText(/no mail reaches this team/)).toBeNull();
   });
@@ -332,6 +334,8 @@ describe('NewTeamBuilder, plain words', () => {
 
   const RULES_ONLY =
     'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
+  const NO_AI =
+    'AI is not available here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
   const WAITING_ONLY =
     'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.';
   const answer = (aiChoice: object | null, mailboxes: object[] = MAILBOXES) =>
@@ -340,16 +344,18 @@ describe('NewTeamBuilder, plain words', () => {
   it.each([
     [{ atSave: false, waitingMail: false, aiAvailable: true }, RULES_ONLY],
     [{ atSave: false, waitingMail: true, aiAvailable: true }, WAITING_ONLY],
-    [{ atSave: true, waitingMail: false, aiAvailable: false }, RULES_ONLY],
+    [{ atSave: true, waitingMail: false, aiAvailable: false }, NO_AI],
     // With no AI at all nothing looks at waiting mail either.
-    [{ atSave: true, waitingMail: true, aiAvailable: false }, RULES_ONLY],
+    [{ atSave: true, waitingMail: true, aiAvailable: false }, NO_AI],
     [AI_ON, null],
     [null, null],
   ])('AI choice %j says "%s" before any try', async (aiChoice, sentence) => {
     answer(aiChoice);
     renderBuilder();
     await screen.findByLabelText('sales@shop.example');
-    expect(screen.queryByText(/AI team choice for new email/)?.textContent ?? null).toBe(sentence);
+    expect(
+      screen.queryByText(/AI team choice for new email|AI is not available/)?.textContent ?? null
+    ).toBe(sentence);
     expect(svc.tryEmail).not.toHaveBeenCalled();
   });
 

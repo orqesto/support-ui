@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as BuilderService from '../../../services/teamBuilder.service';
 import { PRESET_COLORS } from '../../presetColors';
 import {
   AI_ON,
   EMPTY_APPLY,
+  LINKS,
   MAILBOXES,
   PRESET,
   blankNamed,
@@ -12,6 +13,7 @@ import {
   item,
   newClient,
   openAdvanced,
+  pickPresetAndName,
   renderBuilder,
   type,
 } from './newTeamKit';
@@ -97,13 +99,13 @@ describe('New team: after it is created', () => {
 });
 
 describe('New team: what the done text says about the AI', () => {
-  const STARTS = /starts getting mail/;
+  const STARTS = /can start getting mail/;
   const WHEN_ON = /when that is on/;
   it('on', async () => {
     renderBuilder();
     const done = await makeTeam();
     expect(
-      within(done).getByText(/AI team choice is on, so this team starts getting mail\./)
+      within(done).getByText(/AI team choice is on, so this team can start getting mail\./)
     ).toBeTruthy();
     expect(within(done).queryByText(WHEN_ON)).toBeNull();
   });
@@ -114,7 +116,7 @@ describe('New team: what the done text says about the AI', () => {
     const done = await makeTeam();
     expect(
       within(done).getByText(
-        /AI team choice is off here, so this team gets mail only through its rules, or when someone moves it\./
+        'This team has no routing rules and AI team choice is off here, so it gets mail only when someone moves it to the team. Add routing rules on its page.'
       )
     ).toBeTruthy();
     expect(within(done).queryByText(WHEN_ON)).toBeNull();
@@ -128,6 +130,28 @@ describe('New team: what the done text says about the AI', () => {
     const done = await makeTeam();
     expect(within(done).getByText(/only at mail that waits in Needs Routing/)).toBeTruthy();
     expect(within(done).queryByText(/only through its rules/)).toBeNull();
+  });
+
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+  ])('the AI is not available (atSave %s, waitingMail %s)', async (atSave, waitingMail) => {
+    const aiChoice = { atSave, waitingMail, aiAvailable: false };
+    svc.listMailboxes.mockResolvedValue({ mailboxes: MAILBOXES, aiChoice });
+    renderBuilder();
+    expect(
+      await screen.findByText(
+        'AI is not available here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.'
+      )
+    ).toBeTruthy();
+    const done = await makeTeam();
+    expect(
+      within(done).getByText(
+        'This team has no routing rules and AI is not available here, so it gets mail only when someone moves it to the team. Add routing rules on its page.'
+      )
+    ).toBeTruthy();
+    expect(within(done).queryByText(/is off here|Needs Routing/)).toBeNull();
   });
 
   it('unknown keeps the general sentence', async () => {
@@ -248,5 +272,174 @@ describe('New team: the color', () => {
     fireEvent.click(create());
     await screen.findByTestId('new-team-done');
     expect(colorSent()).toBe('#123456');
+  });
+});
+
+describe('New team: switched-off mailboxes after a failure', () => {
+  const OFF = /Every ticked mailbox is switched off/;
+  const tickOnlyOff = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Untick all mailboxes' }));
+    fireEvent.click(screen.getByLabelText(/old@shop\.example/));
+  };
+  const pickRouting = async () => {
+    openAdvanced();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Pick Rule 1' }));
+  };
+  const makeWithRule = async (description: string) => {
+    svc.listLibrary.mockResolvedValue({
+      items: [item(1, 'routing')],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      countsByFlow: { routing: 1 },
+    });
+    renderBuilder();
+    await blankNamed('Repairs', description);
+    tickOnlyOff();
+    await pickRouting();
+    fireEvent.click(create());
+    return screen.findByTestId('new-team-done');
+  };
+
+  it('says nothing about them when linking failed', async () => {
+    svc.setMailboxes.mockRejectedValue(new Error('no'));
+    const done = await makeWithRule('');
+    expect(within(done).getByText(/its mailboxes could not be linked/)).toBeTruthy();
+    expect(within(done).queryByText(OFF)).toBeNull();
+  });
+
+  it('says nothing about them when the rules failed, so nothing was linked', async () => {
+    svc.applyItems.mockRejectedValue(new Error('no'));
+    const done = await makeWithRule('');
+    expect(within(done).getByText(/Its mailboxes are not linked/)).toBeTruthy();
+    expect(within(done).queryByText(OFF)).toBeNull();
+  });
+
+  it('warns when they were linked and only the rules failed', async () => {
+    svc.applyItems.mockRejectedValue(new Error('no'));
+    const done = await makeWithRule('Repairs and warranty claims');
+    expect(within(done).getByText(/its rules could not be added/)).toBeTruthy();
+    expect(within(done).getByText(OFF)).toBeTruthy();
+  });
+
+  it('warns when they were linked after the rules', async () => {
+    svc.setMailboxes.mockResolvedValue(undefined);
+    expect(within(await makeWithRule('')).getByText(OFF)).toBeTruthy();
+  });
+});
+
+describe('New team: the second team', () => {
+  const another = () => fireEvent.click(screen.getByRole('button', { name: 'Add another team' }));
+  const shownColor = () => {
+    openAdvanced();
+    return screen.getByLabelText('Team color');
+  };
+
+  it.each([
+    ['slow', () => new Promise(() => undefined)],
+    ['failed', () => Promise.reject(new Error('down'))],
+  ])('takes another color while the team list is %s', async (_name, answer) => {
+    dept.getAll.mockImplementation(answer);
+    renderBuilder();
+    await makeTeam();
+    expect(colorSent()).toBe(PRESET_COLORS[0]);
+    another();
+    expect(shownColor()).toHaveValue(PRESET_COLORS[1]);
+  });
+
+  it('also while the refreshed list is on its way, and for a third team', async () => {
+    dept.getAll
+      .mockResolvedValueOnce([team(1, PRESET_COLORS[0])])
+      .mockImplementation(() => new Promise(() => undefined));
+    renderBuilder();
+    await waitFor(() => expect(dept.getAll).toHaveBeenCalled());
+    await makeTeam();
+    another();
+    dept.create.mockResolvedValue({ id: 51, name: 'Repairs' });
+    await makeTeam();
+    another();
+    expect(shownColor()).toHaveValue(PRESET_COLORS[3]);
+  });
+
+  it('counts the created team once when the list has it', async () => {
+    const others = PRESET_COLORS.slice(1).map((color, at) => team(at + 1, color));
+    dept.getAll.mockResolvedValue(others);
+    renderBuilder();
+    await waitFor(() => expect(dept.getAll).toHaveBeenCalled());
+    dept.getAll.mockResolvedValue([...others, team(50, PRESET_COLORS[0])]);
+    await makeTeam();
+    another();
+    const input = shownColor();
+    await waitFor(() => expect(dept.getAll).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(input).toHaveValue(PRESET_COLORS[0]));
+  });
+
+  it('remembers the color the team was made with when the list changes after', async () => {
+    renderBuilder();
+    await waitFor(() => expect(dept.getAll).toHaveBeenCalled());
+    // A colleague's team; ours is not in this answer.
+    dept.getAll.mockResolvedValue([team(1, PRESET_COLORS[0])]);
+    await makeTeam();
+    await waitFor(() => expect(dept.getAll).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    another();
+    expect(shownColor()).toHaveValue(PRESET_COLORS[1]);
+  });
+
+  it('a team from a preset also takes its color', async () => {
+    svc.createFromPreset.mockResolvedValue({
+      team: { id: 50 },
+      apply: EMPTY_APPLY,
+      notice: null,
+      warnings: [],
+    });
+    renderBuilder();
+    await pickPresetAndName();
+    fireEvent.click(create());
+    await screen.findByTestId('new-team-done');
+    another();
+    expect(screen.queryByTestId('chosen-preset')).toBeNull();
+    expect(screen.getByLabelText('What does it handle?')).toHaveValue('');
+    expect(shownColor()).toHaveValue(PRESET_COLORS[1]);
+  });
+
+  it('starts with nothing of the first one, and creates only what it was given', async () => {
+    svc.applyItems.mockRejectedValue(new Error('no'));
+    renderBuilder();
+    await blankNamed('Repairs');
+    fireEvent.click(screen.getByRole('button', { name: /Add an example/ }));
+    type('Example email 1', 'My lamp broke');
+    openAdvanced();
+    fireEvent.change(screen.getByLabelText('Team color'), { target: { value: '#123456' } });
+    fireEvent.click(await screen.findByRole('switch', { name: 'Pick Rule 1' }));
+    const openTry = () => fireEvent.click(screen.getByRole('button', { name: /^Try an email/ }));
+    openTry();
+    type('Subject', 'Lamp');
+    type('Email text', 'It is broken');
+    fireEvent.click(create());
+    await screen.findByText(/its rules could not be added/);
+    another();
+    expect(screen.queryByText(/could not be added/)).toBeNull();
+    expect(screen.queryByLabelText('Example email 1')).toBeNull();
+    expect(screen.queryByText(/rules? picked$/)).toBeNull();
+    openTry();
+    expect(screen.getByLabelText('Subject')).toHaveValue('');
+    expect(screen.getByLabelText('Email text')).toHaveValue('');
+    expect(shownColor()).toHaveValue(PRESET_COLORS[0]);
+    expect(await screen.findByRole('switch', { name: 'Pick Rule 1' })).not.toBeChecked();
+    dept.create.mockResolvedValue({ id: 51, name: 'Billing' });
+    await blankNamed('Billing', 'Invoices and refunds');
+    fireEvent.click(create());
+    await screen.findByTestId('new-team-done');
+    expect(dept.create).toHaveBeenCalledTimes(2);
+    expect(dept.create.mock.calls[1]?.[0]).toEqual({
+      name: 'Billing',
+      color: PRESET_COLORS[0],
+      description: 'Invoices and refunds',
+      sourceLinks: LINKS,
+    });
+    expect(svc.applyItems).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the team' }));
+    expect(await screen.findByText(/settings\/teams\/51/)).toBeTruthy();
   });
 });
