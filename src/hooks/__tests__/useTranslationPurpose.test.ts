@@ -7,15 +7,15 @@ vi.mock('@/lib/api-client', () => ({
 }));
 const { useTranslation } = await import('../useTranslation');
 
-describe('useTranslation.translateText', () => {
-  it('says "read" only when asked to', async () => {
+describe('useTranslation', () => {
+  it('every text and ticket asks for the backup too: the screens show it only to read', async () => {
     post.mockResolvedValue({ data: { data: {} } });
     const { result } = renderHook(() => useTranslation());
     await act(() => result.current.translateText('Hola', 'en'));
-    await act(() => result.current.translateText('Hola', 'en', 'read'));
+    await act(() => result.current.translateTicket(4, 'en'));
     expect(post.mock.calls.map((call) => call[1])).toEqual([
-      { text: 'Hola', targetLanguage: 'en' },
       { text: 'Hola', targetLanguage: 'en', purpose: 'read' },
+      { targetLanguage: 'en', purpose: 'read' },
     ]);
   });
 });

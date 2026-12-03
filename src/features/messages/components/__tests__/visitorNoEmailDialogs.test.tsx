@@ -11,7 +11,8 @@ const getSuggestedAnswer = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/services/message.service', () => ({
   messageService: { getSuggestedAnswer: (...args: unknown[]) => getSuggestedAnswer(...args) },
 }));
-vi.mock('@/hooks/useTranslation', () => ({
+vi.mock('@/hooks/useTranslation', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
   useSupportedLanguages: () => ({
     languages: [{ code: 'en', name: 'English' }],
     fetchLanguages: () => Promise.resolve(),

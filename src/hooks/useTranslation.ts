@@ -27,6 +27,12 @@ type SupportedLanguage = {
   name: string;
 };
 
+/**
+ * Every screen shows an offline translation (the AI declined) only to read, and marked: the callers
+ * below are the only way to translate, and TranslateButton keeps it out of every editor.
+ */
+const READ = { purpose: 'read' } as const;
+
 export const useTranslation = () => {
   const [isTranslating, setIsTranslating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +63,7 @@ export const useTranslation = () => {
     try {
       const response = await apiClient.post<{ success: boolean; data: TranslationResponse }>(
         `/api/translation/tickets/${ticketId}/translate`,
-        { targetLanguage }
+        { targetLanguage, ...READ }
       );
       return response.data.data;
     } catch (err) {
@@ -74,15 +80,14 @@ export const useTranslation = () => {
    * goes into the composer. Same response shape as the two above so TranslateButton can
    * offer the ONE language dropdown on every surface instead of a fixed target.
    */
-  const translateText = async (text: string, targetLanguage: string, purpose?: 'read') => {
+  const translateText = async (text: string, targetLanguage: string) => {
     setIsTranslating(true);
     setError(null);
 
     try {
       const response = await apiClient.post<{ success: boolean; data: TranslationResponse }>(
         '/api/translation/text/translate',
-        // 'read': never put in a reply, so a declined text may be translated offline.
-        purpose ? { text, targetLanguage, purpose } : { text, targetLanguage }
+        { text, targetLanguage, ...READ }
       );
       return response.data.data;
     } catch (err) {

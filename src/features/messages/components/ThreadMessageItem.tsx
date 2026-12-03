@@ -168,6 +168,7 @@ function ThreadMessageItemView({
       <TranslateButton
         key={translateKey}
         messageId={msg.id}
+        readOnly
         onTranslated={(content, _subject, language, mark) => {
           setTranslatedContent(content);
           setOffline(mark);

@@ -213,7 +213,7 @@ describe('the draft card can be translated to read', () => {
     await waitFor(() =>
       expect(screen.getByText('Freitags bis sechs geöffnet.')).toBeInTheDocument()
     );
-    expect(translateText).toHaveBeenCalledWith(ANSWER, 'de', 'read');
+    expect(translateText).toHaveBeenCalledWith(ANSWER, 'de');
     // Choosing a language never inserted the draft.
     expect(onGhostClick).not.toHaveBeenCalled();
     fireEvent.click(card());
