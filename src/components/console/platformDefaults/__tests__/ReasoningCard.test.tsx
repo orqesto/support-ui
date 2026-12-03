@@ -41,6 +41,7 @@ const reasoningWith = (stored: ReasoningInput): PlatformReasoning => ({
   effective: {
     defaultEffort: stored.defaultEffort ?? null,
     effortByFeature: stored.effortByFeature ?? {},
+    builtInEffortByFeature: {},
     headroomTokens:
       stored.headroomTokens !== undefined
         ? { value: stored.headroomTokens, source: 'db' }
@@ -146,6 +147,36 @@ describe('ReasoningCard', () => {
     expect(copy).toContain('to o1-mini or o1-preview');
     expect(copy).toContain('any chat, pro, search, codex or deep-research variant');
     expect(copy).toContain('or on requests that carry tools');
+  });
+
+  it('shows built-in levels: per feature in the editor, counted in the summary, honest when nothing is set', () => {
+    const nothingSet = reasoningWith({});
+    render(
+      <ReasoningCard
+        reasoning={{
+          ...nothingSet,
+          effective: {
+            ...nothingSet.effective,
+            builtInEffortByFeature: { spam_detection: 'low', language_detection: 'minimal' },
+          },
+        }}
+      />
+    );
+    expect(
+      card().getByText(/Nothing is set here\. 2 features still send their built-in level/)
+    ).toBeTruthy();
+    expect(card().queryByText(/no reasoning level is sent with any request/)).toBeNull();
+    openEditor();
+    expect(shown('Spam detection')).toBe('Built-in level (Low)');
+    expect(shown('Language detection')).toBe('Built-in level (Minimal)');
+    // CONTROL: a feature without a built-in level still offers the default level.
+    expect(shown('Translation')).toMatch(/^Default level/);
+  });
+
+  it('CONTROL: with no built-in levels the empty card says nothing is sent', () => {
+    render(<ReasoningCard reasoning={reasoningWith({})} />);
+    expect(card().getByText(/No reasoning level is sent with any request/)).toBeTruthy();
+    expect(card().queryByText('Built-in levels')).toBeNull();
   });
 
   it('opens the editor on the stored values, with readable feature names', () => {
@@ -509,6 +540,21 @@ describe('normalizeReasoning (version skew)', () => {
     ).toBeUndefined();
   });
 
+  it('reads the built-in levels the backend sends', () => {
+    expect(
+      normalizeReasoning({
+        stored: {},
+        effective: {
+          defaultEffort: null,
+          effortByFeature: {},
+          builtInEffortByFeature: { chat_widget: 'low', junk: 3 },
+          headroomTokens: { value: 3000, source: 'default' },
+        },
+        options: OPTIONS,
+      })?.effective.builtInEffortByFeature
+    ).toEqual({ chat_widget: 'low' });
+  });
+
   it('CONTROL: reads the block the backend sends', () => {
     const raw = {
       stored: { defaultEffort: 'low' },
@@ -521,7 +567,8 @@ describe('normalizeReasoning (version skew)', () => {
     };
     expect(normalizeReasoning(raw)).toStrictEqual({
       stored: { defaultEffort: 'low' },
-      effective: raw.effective,
+      // A server that predates built-in levels: none.
+      effective: { ...raw.effective, builtInEffortByFeature: {} },
       options: OPTIONS,
       ignoredFeatures: [],
       ignoredFields: [],

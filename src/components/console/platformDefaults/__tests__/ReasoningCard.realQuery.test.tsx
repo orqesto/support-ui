@@ -25,6 +25,7 @@ const reasoningWith = (stored: ReasoningInput): PlatformReasoning => ({
   effective: {
     defaultEffort: stored.defaultEffort ?? null,
     effortByFeature: stored.effortByFeature ?? {},
+    builtInEffortByFeature: {},
     headroomTokens:
       stored.headroomTokens !== undefined
         ? { value: stored.headroomTokens, source: 'db' }
