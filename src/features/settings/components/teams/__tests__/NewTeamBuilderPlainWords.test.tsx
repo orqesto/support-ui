@@ -126,7 +126,7 @@ describe('NewTeamBuilder, plain words', () => {
       sourceLinks: [{ messageSourceId: 11 }],
     });
     expect(svc.setMailboxes).not.toHaveBeenCalled();
-    expect(screen.getByText(/It gets mail the AI team choice sends to it/)).toBeTruthy();
+    expect(screen.getByText(/AI team choice is on, so this team starts getting mail/)).toBeTruthy();
   });
 
   it('removing an example keeps the others and moves the keyboard to Add', async () => {
@@ -297,7 +297,9 @@ describe('NewTeamBuilder, plain words', () => {
     renderBuilder();
     await pickPresetAndName();
     fireEvent.click(create());
-    expect(await screen.findByText(/It gets mail the AI team choice sends to it/)).toBeTruthy();
+    expect(
+      await screen.findByText(/AI team choice is on, so this team starts getting mail/)
+    ).toBeTruthy();
     expect(screen.queryByText(/no mail reaches this team/)).toBeNull();
   });
 

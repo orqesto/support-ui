@@ -14,12 +14,7 @@ import { labelService, type Label } from '@/services/settings.service';
 import { useDepartments } from '@/hooks/useDepartments';
 import { deriveTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { logger } from '@/lib/logger';
-
-const PRESET_COLORS = [
-  '#6366f1', '#8b5cf6', '#ec4899', '#ef4444',
-  '#f97316', '#eab308', '#22c55e', '#14b8a6',
-  '#3b82f6', '#06b6d4', '#64748b', '#1e293b',
-];
+import { PRESET_COLORS } from './presetColors';
 
 export const LabelsSettings = () => {
   const [labels, setLabels] = useState<Label[]>([]);

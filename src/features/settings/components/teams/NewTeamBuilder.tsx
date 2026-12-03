@@ -9,8 +9,10 @@ import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
 import { Spinner } from '@/components/ui/Spinner';
+import { useDepartments } from '@/hooks/useDepartments';
 import { departmentService } from '@/services/department.service';
 import { getApiErrorMessage, getErrorStatus } from '@/lib/errorMessages';
+import { TEAMS_LIST_PATH } from '@/lib/teamsListPath';
 import {
   RolesHeldError,
   TeamNotReturnedError,
@@ -22,6 +24,7 @@ import {
   type PresetView,
   type WorkspaceLibraryItem,
 } from '../../services/teamBuilder.service';
+import { PRESET_COLORS } from '../presetColors';
 import { ApplyResultSummary } from './ApplyResultSummary';
 import { ExampleEmails } from './ExampleEmails';
 import { LeaveGuard } from './LeaveGuard';
@@ -34,18 +37,19 @@ import { TryEmailPanel } from './TryEmailPanel';
 import {
   aiChoiceOffText,
   aiPlacesNewMail,
+  ALL_SWITCHED_OFF_TEXT,
   cleanExamples,
   cutText,
+  DESCRIPTION_AI_READS,
   DESCRIPTION_MAX,
   DESCRIPTION_MIN_TO_LINK,
-  DESCRIPTION_ONLY_TEXT,
+  descriptionOnlyText,
   NAME_MAX,
   NO_MAILBOX_TEXT,
   TEAM_ROLE_LABELS,
 } from './teamLabels';
 import { teamPagePath } from './teamPaths';
 
-const DEFAULT_COLOR = '#6366f1';
 const BLANK = 'blank';
 /** The backend's new-team notice key (ApplyResultSummary shows its text). */
 const NEW_TEAM_NOTICE = 'rules_only_until_traffic';
@@ -80,7 +84,15 @@ type Created = {
   warnings: string[];
 };
 /** What the done screen says about the team, fixed when it was created. */
-type Made = { described: boolean; aiOn: boolean; hasMailbox: boolean };
+type Made = {
+  described: boolean;
+  aiOn: boolean;
+  hasMailbox: boolean;
+  /** Mailboxes are ticked, and all of them are switched off. */
+  allOff: boolean;
+  /** For a described team without routing rules. */
+  descriptionOnly: string;
+};
 type Held = { heldRoles: HeldRole[]; teamId: number | null };
 
 const refOf = (preset: PresetView): PresetRef => ({ scope: preset.scope, id: preset.id });
@@ -92,11 +104,27 @@ const createFailedText = (err: unknown, reason: string): string => {
   return status >= 400 && status < 500 ? `${sentence(reason)} Nothing was created.` : reason;
 };
 
+/** The first ready-made color that the fewest teams use. */
+const freeColor = (teams: { color?: string | null }[]): string => {
+  // A team without a color is shown in the first one.
+  const taken = teams.map((one) => (one.color ?? PRESET_COLORS[0]).toLowerCase());
+  const uses = PRESET_COLORS.map((color) => taken.filter((one) => one === color).length);
+  return PRESET_COLORS[uses.indexOf(Math.min(...uses))];
+};
+
+/** The New team page; "Add another team" starts it again from empty. */
+export const NewTeamBuilder = () => {
+  const [round, setRound] = useState(0);
+  return (
+    <TeamBuilder key={round} focusName={round > 0} onAnother={() => setRound((one) => one + 1)} />
+  );
+};
+
 /**
  * The New team page: name, what it handles, example emails, mailboxes, a preset or blank, and the
  * rules and colour under Advanced. Try an email asks about the fields as they are.
  */
-export const NewTeamBuilder = () => {
+const TeamBuilder = ({ focusName, onAnother }: { focusName: boolean; onAnother: () => void }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {
@@ -128,7 +156,8 @@ export const NewTeamBuilder = () => {
   const [leftOut, setLeftOut] = useState<number[]>([]);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedSeen, setAdvancedSeen] = useState(false);
-  const [color, setColor] = useState(DEFAULT_COLOR);
+  // null = not chosen by the admin.
+  const [chosenColor, setChosenColor] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [pickedRouting, setPickedRouting] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -140,6 +169,12 @@ export const NewTeamBuilder = () => {
   // A create answered without its team: it probably exists, so a second click must not make another.
   const [maybeCreated, setMaybeCreated] = useState(false);
   const inFlight = useRef(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusName) nameRef.current?.focus();
+  }, [focusName]);
+  const { data: teams = [] } = useDepartments({ includeInactive: true });
+  const color = chosenColor ?? freeColor(teams);
 
   const preset = presets.find((one) => presetKey(one) === choice) ?? null;
   const trimmed = name.trim();
@@ -173,6 +208,8 @@ export const NewTeamBuilder = () => {
     setLeftOut(mailboxData.mailboxes.map((one) => one.id).filter((id) => !starting.includes(id)));
   }, [tickedIds, mailboxData, isFetching, isError, isFetchedAfterMount]);
 
+  const live = mailboxes.some((one) => one.enabled && ticked.includes(one.id));
+  const descriptionOnly = descriptionOnlyText(aiChoice, live);
   const describes = trimmedDescription.length >= DESCRIPTION_MIN_TO_LINK;
   const hasRoutingRules = preset ? (preset.flowCounts.routing ?? 0) > 0 : pickedRouting.size > 0;
   const linkBlocked = ticked.length > 0 && !describes && !hasRoutingRules;
@@ -185,7 +222,7 @@ export const NewTeamBuilder = () => {
       exampleMessages.length > 0 ||
       choice !== BLANK ||
       picked.size > 0 ||
-      color !== DEFAULT_COLOR ||
+      chosenColor !== null ||
       ticksTouched);
 
   /** Why Create cannot be pressed yet, said before the click. */
@@ -256,7 +293,14 @@ export const NewTeamBuilder = () => {
   };
 
   /** Fixes what the done screen says (a link that failed has its own error there). */
-  const teamMade = () => setMade({ described: describes, aiOn, hasMailbox: ticked.length > 0 });
+  const teamMade = () =>
+    setMade({
+      described: describes,
+      aiOn,
+      hasMailbox: ticked.length > 0,
+      allOff: ticked.length > 0 && !live,
+      descriptionOnly,
+    });
 
   const createFromPreset = (chosen: PresetView, moveRoles: boolean) =>
     run(async () => {
@@ -289,7 +333,7 @@ export const NewTeamBuilder = () => {
           notice: res.notice,
           // "No mail reaches this team" is not true of a team the AI can choose by its description.
           warnings: res.warnings.map((warning) =>
-            warning === NO_ROUTING_RULES && describes ? DESCRIPTION_ONLY_TEXT : warning
+            warning === NO_ROUTING_RULES && describes ? descriptionOnly : warning
           ),
         });
       } catch (err) {
@@ -344,7 +388,7 @@ export const NewTeamBuilder = () => {
         teamId: team.id,
         result,
         notice: null,
-        warnings: noRouting ? [describes ? DESCRIPTION_ONLY_TEXT : NO_ROUTING_RULES] : [],
+        warnings: noRouting ? [describes ? descriptionOnly : NO_ROUTING_RULES] : [],
       });
     });
 
@@ -426,7 +470,7 @@ export const NewTeamBuilder = () => {
             there is one, already says what to do; otherwise say the team is empty. */}
         {!created.result && !error && !held && !unreachable && (
           <Alert variant="info" role="status">
-            {described ? DESCRIPTION_ONLY_TEXT : NO_RULES_YET_TEXT}
+            {described ? made.descriptionOnly : NO_RULES_YET_TEXT}
           </Alert>
         )}
         {noMailbox && (
@@ -434,7 +478,20 @@ export const NewTeamBuilder = () => {
             {unreachable ? NO_MAILBOX_TEXT : 'No mailbox is linked, so this team gets no new mail.'}
           </Alert>
         )}
-        <Button onClick={() => navigate(teamPagePath(created.teamId))}>Open the team</Button>
+        {made?.allOff && (
+          <Alert variant="warning" role="status">
+            {ALL_SWITCHED_OFF_TEXT}
+          </Alert>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => navigate(teamPagePath(created.teamId))}>Open the team</Button>
+          <Button variant="outline" onClick={onAnother}>
+            Add another team
+          </Button>
+          <Button variant="outline" onClick={() => navigate(TEAMS_LIST_PATH)}>
+            Back to Teams
+          </Button>
+        </div>
         {heldDialog}
       </div>
     );
@@ -442,7 +499,9 @@ export const NewTeamBuilder = () => {
 
   const summary = preset
     ? `${rulesCount(preset.itemCount)} from ${preset.name}`
-    : `${rulesCount(picked.size)} picked`;
+    : picked.size > 0
+      ? `${rulesCount(picked.size)} picked`
+      : null;
 
   return (
     <LeaveGuard
@@ -460,6 +519,7 @@ export const NewTeamBuilder = () => {
           <Label htmlFor="new-team-name">Team name</Label>
           <LimitedText
             id="new-team-name"
+            inputRef={nameRef}
             value={name}
             max={NAME_MAX}
             counter={false}
@@ -478,6 +538,7 @@ export const NewTeamBuilder = () => {
             rows={3}
             value={description}
             max={DESCRIPTION_MAX}
+            aiReads={DESCRIPTION_AI_READS}
             placeholder="For example: repairs, spare parts and warranty claims"
             onChange={(next) => {
               setDescription(next);
@@ -511,6 +572,7 @@ export const NewTeamBuilder = () => {
         <section className="space-y-2">
           <Select
             label="Start from"
+            hint="Blank is fine. A ready-made team fills in the fields for you."
             value={preset ? choice : BLANK}
             onChange={startFrom}
             options={[
@@ -552,7 +614,7 @@ export const NewTeamBuilder = () => {
             type="color"
             label="Team color"
             value={color}
-            onChange={(event) => setColor(event.target.value)}
+            onChange={(event) => setChosenColor(event.target.value)}
             className="p-1 w-10 h-9"
           />
           {preset ? (
@@ -578,7 +640,7 @@ export const NewTeamBuilder = () => {
         />
 
         <section className="space-y-3">
-          <p className="text-sm">{summary}</p>
+          {summary && <p className="text-sm">{summary}</p>}
           {/* While the roles dialog is open it shows the error itself. */}
           {error && !held && <Alert variant="danger">{error}</Alert>}
           {kept && (

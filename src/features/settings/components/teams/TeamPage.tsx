@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Tabs } from '@/components/ui/Tabs';
 import { useDepartments } from '@/hooks/useDepartments';
 import { getApiErrorMessage } from '@/lib/errorMessages';
+import { TEAMS_LIST_PATH } from '@/lib/teamsListPath';
 import {
   RolesHeldError,
   teamBuilderService,
@@ -38,7 +39,7 @@ type Outcome =
   | { kind: 'saved'; name: string; skipped: SkippedRule[] };
 
 const BackToTeams = () => (
-  <Link to="/settings#teams" className="text-sm text-primary underline">
+  <Link to={TEAMS_LIST_PATH} className="text-sm text-primary underline">
     Back to Teams
   </Link>
 );

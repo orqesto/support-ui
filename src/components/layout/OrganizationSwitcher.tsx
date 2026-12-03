@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { authService } from '@/services/auth.service';
 import { organizationService, type Organization } from '@/services/organization.service';
 import { useAuthStore } from '@/stores/authStore';
+import { isTeamPagePath, TEAMS_LIST_PATH } from '@/lib/teamsListPath';
 import { toast } from '@/lib/toast';
 import { logger } from '@/lib/logger';
 import { getApiErrorMessage } from '@/lib/errorMessages';
@@ -94,7 +95,9 @@ export const OrganizationSwitcher = ({ compact = false }: OrganizationSwitcherPr
     setSelectedOrganization(orgId);
 
     // Clear URL parameters (closes any open message/ticket) and reload
-    const baseUrl = window.location.pathname; // e.g., /threads or /tickets
+    const { pathname } = window.location; // e.g., /threads or /tickets
+    // A team's page is for a team of the workspace just left.
+    const baseUrl = isTeamPagePath(pathname) ? TEAMS_LIST_PATH : pathname;
     window.location.href = baseUrl; // Navigate to base URL without params, triggering reload
   };
 

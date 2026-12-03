@@ -16,6 +16,8 @@ const TeamProbe = () => {
   );
 };
 
+const SettingsProbe = () => <p>settings {useLocation().hash}</p>;
+
 export const PRESET = {
   scope: 'platform',
   id: 3,
@@ -54,6 +56,7 @@ export const renderBuilder = (client = newClient()) =>
       <QueryClientProvider client={client}>
         <Routes>
           <Route path="/settings/teams/new" element={<NewTeamBuilder />} />
+          <Route path="/settings" element={<SettingsProbe />} />
           <Route path="/settings/teams/:teamId" element={<TeamProbe />} />
         </Routes>
       </QueryClientProvider>

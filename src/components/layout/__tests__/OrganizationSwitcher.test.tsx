@@ -121,3 +121,24 @@ describe('OrganizationSwitcher — global admin', () => {
     expect(switchOrganization).not.toHaveBeenCalled();
   });
 });
+
+describe('OrganizationSwitcher — where a switch lands', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    // The other workspace has no such team.
+    ['/settings/teams/5', '/settings#teams'],
+    ['/settings/teams/5/', '/settings#teams'],
+    ['/settings/teams/new', '/settings/teams/new'],
+    ['/threads', '/threads'],
+  ])('from %s to %s', async (pathname, target) => {
+    const location = { pathname, href: '' };
+    vi.stubGlobal('location', location);
+    asMember();
+    render(<OrganizationSwitcher />);
+    fireEvent.click((await screen.findByText('Acme')).closest('button') as HTMLElement);
+    fireEvent.click(await screen.findByText(TWO[1].name));
+    await waitFor(() => expect(location.href).toBe(target));
+    expect(setSelectedOrganization).toHaveBeenCalledWith(TWO[1].id);
+  });
+});
