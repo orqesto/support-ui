@@ -48,6 +48,16 @@ describe('useFilterOptions — what a role may read', () => {
     expect(result.current.sources[0]).toMatchObject({ value: '1', label: 'Inbox' });
   });
 
+  it('a Microsoft mailbox has its own heading; without the field it stays under Email', async () => {
+    getMessageSourceOptions.mockResolvedValueOnce([
+      { id: 3, name: 'Help', type: 'email', active: true, emailProvider: 'microsoft' },
+      { id: 4, name: 'Old', type: 'email', active: true },
+    ] as never);
+    const { result } = renderHook(() => useFilterOptions());
+    await waitFor(() => expect(result.current.sources).toHaveLength(2));
+    expect(result.current.sources.map(({ section }) => section)).toEqual(['Microsoft 365', 'Email']);
+  });
+
   it('without VIEW_LABELS no labels are asked for', async () => {
     perms.viewLabels = false;
     const { result } = renderHook(() => useFilterOptions());

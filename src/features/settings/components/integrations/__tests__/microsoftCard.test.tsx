@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   upsert: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   testImap: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  test: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   count: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   setDepartments: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   getAll: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -31,6 +32,7 @@ vi.mock('@/services/integrations.service', () => ({
     update: mocks.update,
     upsert: mocks.upsert,
     testImapConfig: mocks.testImap,
+    test: mocks.test,
     countImapMessages: mocks.count,
     setSourceDepartments: mocks.setDepartments,
     getAll: mocks.getAll,
@@ -56,6 +58,7 @@ vi.mock('@/features/subscription', () => ({ PlanOverLimitNote: () => null }));
 
 import { EmailIntegrationCard } from '../EmailIntegrationCard';
 import { MicrosoftIntegrationCard } from '../MicrosoftIntegrationCard';
+import { useMicrosoftConnectStore } from '@/features/settings/stores/microsoftConnectStore';
 import { MessageSourcesSettings } from '../../MessageSourcesSettings';
 
 const render = (ui: ReactElement) => rtlRender(<ThemeProvider>{ui}</ThemeProvider>);
@@ -116,8 +119,10 @@ const openAndConnect = () => {
 };
 
 beforeEach(() => {
+  useMicrosoftConnectStore.getState().reset();
   for (const mock of Object.values(mocks)) (mock as ReturnType<typeof vi.fn>).mockReset();
   mocks.pending.mockReturnValue(false);
+  mocks.getAll.mockResolvedValue({ success: true, data: [] });
   mocks.consume.mockResolvedValue(null);
   mocks.getConfig.mockResolvedValue({ available: true });
   mocks.count.mockReturnValue(new Promise(() => undefined));
@@ -185,6 +190,7 @@ describe('connecting a Microsoft 365 mailbox', () => {
   it('a blocked pop-up offers the full page, which carries the teams and the known mailboxes', async () => {
     mocks.connect.mockResolvedValue({ ok: false, kind: 'popup_blocked', text: 'x' });
     mocks.redirect.mockResolvedValue({ ok: true });
+    mocks.getAll.mockResolvedValue({ success: true, data: [imapRow] });
     card({ integrations: [imapRow] as never });
     openAndConnect();
     fireEvent.click(await screen.findByRole('button', { name: 'Continue without a pop-up' }));
@@ -297,6 +303,57 @@ describe('a new mailbox starts like a new Gmail one', () => {
   });
 });
 
+describe('a read that Microsoft refuses', () => {
+  const refused = (status: number, code: string, error: string) =>
+    Object.assign(new Error('masked'), { status, data: { success: false, code, error } });
+  const ENDED = refused(409, 'MICROSOFT_SIGN_IN_AGAIN', 'raw');
+  const cases: Array<[string, Error, RegExp]> = [
+    ['an ended sign-in', ENDED, /sign-in of this mailbox has ended/],
+    ['a short outage', refused(503, 'MICROSOFT_TEMPORARY', 'raw'), /not answering right now/],
+    ['IMAP off', refused(400, 'MICROSOFT_IMAP_OFF', 'raw'), /switch on IMAP/],
+  ];
+  const paused = row({ enabled: false, lastCheckAt: null });
+
+  it.each(cases)('count, %s: own text, sign-in only when it ended', async (_name, error, text) => {
+    mocks.count.mockRejectedValue(error);
+    card({ integrations: [paused] as never });
+    fireEvent.click(screen.getByRole('button', { name: 'Check count and start' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: 'Sign in again' })).toHaveLength(
+      error === ENDED ? 1 : 0
+    );
+  });
+
+  it('count, any other error: no sign-in button', async () => {
+    mocks.count.mockRejectedValue(new Error('odd'));
+    card({ integrations: [paused] as never });
+    fireEvent.click(screen.getByRole('button', { name: 'Check count and start' }));
+    expect(await screen.findByText('odd')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+  });
+
+  it.each(cases)('Poke and the form check, %s: own text', async (_name, error, text) => {
+    mocks.test.mockRejectedValue(error);
+    mocks.testImap.mockRejectedValue(error);
+    const { props } = card({ integrations: [row()] as never });
+    const said = (title: string) =>
+      waitFor(() =>
+        expect(props.onShowAlert).toHaveBeenCalledWith(
+          expect.objectContaining({ title, description: expect.stringMatching(text) as string })
+        )
+      );
+    fireEvent.click(screen.getByRole('button', { name: 'Poke' }));
+    await said('Test Failed');
+    // The server records an ended sign-in on the mailbox: its row must show it.
+    await waitFor(() =>
+      expect(props.onRefresh).toHaveBeenCalledTimes(error === ENDED ? 1 : 0)
+    );
+    fireEvent.click(screen.getByLabelText('Edit this mailbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Check Messages Count' }));
+    await said('Connection Failed');
+  });
+});
+
 describe('a mailbox whose sign-in ended', () => {
   const held = row({ syncHold: { reason: 'auth_failed', retryInMs: 1000, since: 1 } });
 
@@ -329,6 +386,23 @@ describe('a mailbox whose sign-in ended', () => {
   });
 });
 
+it('the full-page start shows that it is under way', async () => {
+  mocks.connect.mockResolvedValue({ ok: false, kind: 'popup_blocked', text: 'x' });
+  mocks.redirect.mockReturnValue(new Promise(() => undefined));
+  card();
+  openAndConnect();
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue without a pop-up' }));
+  expect(await screen.findByText('Opening the Microsoft sign-in page.')).toBeInTheDocument();
+});
+
+it('the range dialog is a dialog that Escape closes', () => {
+  card({ integrations: [row()] as never });
+  fireEvent.click(screen.getByLabelText('Bulk import historical emails'));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Initial Sync Range');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 describe('editing a Microsoft 365 mailbox', () => {
   it('shows the address and the sign-in name, and no IMAP, SMTP or password field', () => {
     card({ integrations: [row()] as never });
@@ -349,14 +423,15 @@ describe('editing a Microsoft 365 mailbox', () => {
     card({ integrations: [{ ...stored, config: { email } }] as never });
     fireEvent.click(screen.getByLabelText('Edit this mailbox'));
     fireEvent.click(screen.getByRole('button', { name: /Update Email/ }));
-    await waitFor(() => expect(mocks.upsert).toHaveBeenCalled());
-    expect(mocks.upsert.mock.calls[0][0]).toEqual({
-      name: 'help@example.com',
-      type: 'email',
-      enabled: true,
-      isKnowledgeBase: false,
-      config: { email: { searchCriteria: 'ALL', maxResults: 500, bulkImportDays: 30 } },
-    });
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(mocks.update.mock.calls[0]).toEqual([
+      5,
+      {
+        type: 'email',
+        config: { email: { searchCriteria: 'ALL', maxResults: 500, bulkImportDays: 30 } },
+      },
+    ]);
   });
 
   it('counts with the stored sign-in, without a password', async () => {
@@ -367,7 +442,7 @@ describe('editing a Microsoft 365 mailbox', () => {
     await waitFor(() =>
       expect(mocks.testImap).toHaveBeenCalledWith({
         searchCriteria: 'ALL',
-        lookbackDays: undefined,
+        lookbackDays: 30,
         integrationId: 5,
       })
     );

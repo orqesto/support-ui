@@ -4,7 +4,14 @@ import { scopedLookup } from '@/lib/scopedLookup';
 import { integrationsService } from '@/services/integrations.service';
 
 /** A mailbox or channel as a picker option (GET /api/integrations/message-sources). */
-export type MessageSourceOption = { id: number; name: string; type: string; active: boolean };
+export type MessageSourceOption = {
+  id: number;
+  name: string;
+  type: string;
+  active: boolean;
+  /** Who an email source is at; absent from an older backend. */
+  emailProvider?: 'microsoft' | null;
+};
 
 /**
  * The workspace's mailboxes and channels for a picker — readable by every role

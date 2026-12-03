@@ -36,7 +36,8 @@ export type MicrosoftConnectResult = MicrosoftConnected | MicrosoftFailure;
 
 /** What the page needs after the full-page sign-in, when all its state is gone. */
 export type MicrosoftResume = {
-  preConnectIds: number[];
+  /** Every mailbox of the workspace before the sign-in; null when it could not be read. */
+  preConnectIds: number[] | null;
   departmentIds: number[];
   defaultDepartmentId?: number;
 };
@@ -77,7 +78,7 @@ const start = async (
   } catch (error) {
     const failure = microsoftFailure(error);
     // Nothing was sent to Microsoft yet, so nothing can be connected already.
-    return failure.kind === 'no_answer' ? fail('failed') : failure;
+    return failure.kind === 'no_answer' || failure.kind === 'unclear' ? fail('failed') : failure;
   }
 };
 
@@ -261,7 +262,7 @@ const consumePendingRedirectResult = async (): Promise<MicrosoftRedirectResult |
         : fail('failed'),
     request,
     resume: {
-      preConnectIds: numbers(saved.preConnectIds),
+      preConnectIds: Array.isArray(saved.preConnectIds) ? numbers(saved.preConnectIds) : null,
       departmentIds: numbers(saved.departmentIds),
       defaultDepartmentId: saved.defaultDepartmentId,
     },
@@ -275,5 +276,6 @@ export const microsoftOAuthService = {
   consumePendingRedirectResult,
   /** Is a full-page sign-in waiting to be finished? Read before consume, which clears it. */
   hasPendingRedirectResult: (): boolean =>
-    sessionStorage.getItem(microsoftHandoff.pendingConfigKey) !== null,
+    sessionStorage.getItem(microsoftHandoff.pendingConfigKey) !== null &&
+    sessionStorage.getItem(microsoftHandoff.payloadKey) !== null,
 };

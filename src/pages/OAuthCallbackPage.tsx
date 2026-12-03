@@ -44,7 +44,7 @@ const returnPath = (): string => {
 export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProvider }) => {
   const microsoft = provider === 'microsoft';
   const handoff = microsoft ? microsoftHandoff : gmailHandoff;
-  // Microsoft only: a refused full-page sign-in, whose tab cannot close itself.
+  // Microsoft only: a full-page sign-in, whose tab does not close itself.
   const [backTo, setBackTo] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<'processing' | 'success' | 'unconfirmed' | 'error'>(
@@ -118,8 +118,11 @@ export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProv
         sessionStorage.setItem(handoff.payloadKey, JSON.stringify({ code, state }));
         setStatus('success');
         const path = returnPath();
+        if (microsoft) setBackTo(path);
         setMessage(
-          path === '/onboarding'
+          microsoft
+            ? 'Signed in at Microsoft. Going back to Odly to connect the mailbox…'
+            : path === '/onboarding'
             ? 'Authorization successful! Returning to setup…'
             : 'Authorization successful! Returning to integrations…'
         );
@@ -215,7 +218,9 @@ export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProv
               </svg>
             </div>
             <p className="mt-4 text-lg font-medium text-muted-foreground">{message}</p>
-            <p className="mt-2 text-sm text-muted-foreground">This window will close automatically.</p>
+            {!backTo && (
+              <p className="mt-2 text-sm text-muted-foreground">This window will close automatically.</p>
+            )}
           </div>
         )}
 

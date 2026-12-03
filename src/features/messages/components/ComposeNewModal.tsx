@@ -18,7 +18,11 @@ import { parseTypedAddresses } from './RecipientFields';
 import RichTextEditor, { type RichTextEditorHandle } from '@/components/shared/LazyRichTextEditor';
 import { messageService } from '@/services/message.service';
 import { integrationsService } from '@/services/integrations.service';
-import { isMicrosoftSource, MICROSOFT_LABEL } from '@/lib/mailSource';
+import { isMicrosoftSource } from '@/lib/mailSource';
+import {
+  fromOptionsOf,
+  type ComposeSource,
+} from '@/features/messages/components/composeFromOptions';
 import { logger } from '@/lib/logger';
 import { isBlankRichText } from '@/lib/stripHtml';
 import { TranslateButton } from '@/components/shared/TranslateButton';
@@ -31,22 +35,6 @@ import { useComposerTemplates } from './composer/useComposerTemplates';
 
 // The addressing rows' names, as in a mail client: small, muted, one column wide.
 const ROW_LABEL = 'w-14 shrink-0 text-xs text-muted-foreground';
-
-type ComposeSource = { id: number; name: string; type: string; addresses?: string[] };
-
-/*
-  From lists each address a source sends from (reply from alias, 2026-12-02): one option per source
-  × address, valued `${id}|${address}`. A source with no readable addresses — or a backend that does
-  not send them — keeps today's single option (its id). The first address is the source's main one:
-  picking it sends no `fromAddress`, exactly as before.
-*/
-const fromOptionsOf = (src: ComposeSource) =>
-  src.addresses && src.addresses.length > 0
-    ? src.addresses.map((address) => ({
-        value: `${src.id}|${address}`,
-        label: `${address} (${src.name})`,
-      }))
-    : [{ value: String(src.id), label: `${src.name} (${src.type})` }];
 
 type Props = {
   open: boolean;
@@ -225,7 +213,8 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
         .map((src) => ({
           id: src.id,
           name: src.name,
-          type: isMicrosoftSource(src) ? MICROSOFT_LABEL : src.type,
+          type: src.type,
+          emailProvider: isMicrosoftSource(src) ? ('microsoft' as const) : null,
         }));
     };
     load()

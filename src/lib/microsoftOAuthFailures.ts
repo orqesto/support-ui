@@ -9,6 +9,8 @@ const FAILURE_TEXT = {
     'You did not give Odly access, so nothing was connected. Start again and accept the request.',
   admin_approval:
     'Your Microsoft 365 administrator must allow Odly first. Ask them to approve it, then start again.',
+  interaction:
+    'Microsoft needs one more step from you, such as a security check. Start again and finish every step.',
   wrong_account:
     'You signed in with a different account. Nothing was changed. Start again and choose the account of this mailbox.',
   limit:
@@ -37,10 +39,12 @@ const FAILURE_TEXT = {
   timed_out: 'The sign-in took too long. Start again.',
   no_answer:
     'The answer took too long. The mailbox may be connected already. Check the list before you try again.',
+  unclear: 'Something went wrong. Check the list of mailboxes before you try again.',
   failed: 'Something went wrong. Nothing was saved. Start again.',
 } as const;
 
 export type MicrosoftFailureKind = keyof typeof FAILURE_TEXT;
+export const MICROSOFT_FAILURE_KINDS = Object.keys(FAILURE_TEXT) as MicrosoftFailureKind[];
 export type MicrosoftFailure = { ok: false; kind: MicrosoftFailureKind; text: string };
 
 export const microsoftFailureText = (kind: string): string =>
@@ -76,7 +80,8 @@ const kindOf = (error: unknown): MicrosoftFailureKind => {
   if (status === 404) return 'not_found';
   // No answer at all, or a proxy that gave up waiting: the server may still have saved it.
   if (status === undefined || status === 502 || status === 504) return 'no_answer';
-  return 'failed';
+  // A server error without a code of ours does not prove that nothing was saved.
+  return status >= 500 ? 'unclear' : 'failed';
 };
 
 /** The failure for a refused request, or for a kind that is already known. */
@@ -101,13 +106,8 @@ export const classifyMicrosoftReturn = (
   description: string
 ): MicrosoftFailureKind => {
   if (USER_DECLINED.test(description)) return 'denied';
-  if (
-    error === 'consent_required' ||
-    error === 'interaction_required' ||
-    ADMIN_WORDS.test(description)
-  ) {
-    return 'admin_approval';
-  }
+  if (error === 'consent_required' || ADMIN_WORDS.test(description)) return 'admin_approval';
+  if (error === 'interaction_required') return 'interaction';
   if (error === 'access_denied') return 'denied';
   if (error === 'temporarily_unavailable' || error === 'server_error') return 'temporary';
   return 'failed';

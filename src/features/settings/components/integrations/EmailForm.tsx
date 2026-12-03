@@ -20,7 +20,11 @@ import {
 } from '@/features/settings/utils/mailboxValidation';
 import type { Department } from '@/services/department.service';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
-import { imapEarliestDay, sinceDay, sinceInstant } from '@/lib/importRange';
+import {
+  MICROSOFT_RANGE_OPTIONS,
+  microsoftRange,
+} from '@/features/settings/components/integrations/ImapSyncRangeDialog';
+import { imapEarliestDay, importRangePatch, sinceDay, sinceInstant } from '@/lib/importRange';
 import { Label } from '@/components/ui/Label';
 
 type EmailConfig = {
@@ -303,15 +307,23 @@ export const EmailForm = ({
                 ariaLabel="Time Range"
                 minDay={imapEarliestDay()}
                 mode="single"
-                presets={lookbackOptions.map((opt) => ({ value: opt.value.toString(), label: opt.label }))}
+                presets={
+                  microsoft
+                    ? MICROSOFT_RANGE_OPTIONS
+                    : lookbackOptions.map((opt) => ({ value: opt.value.toString(), label: opt.label }))
+                }
                 value={
-                  sinceDay(config.bulkImportSince)
+                  microsoft
+                    ? microsoftRange(config)
+                    : sinceDay(config.bulkImportSince)
                     ? { kind: 'since', since: sinceDay(config.bulkImportSince) as string }
                     : { kind: 'preset', value: (config.lookbackDays ?? 30).toString() }
                 }
                 onChange={(next) =>
                   onConfigChange(
-                    next.kind === 'preset'
+                    microsoft
+                      ? { ...config, ...importRangePatch(next) }
+                      : next.kind === 'preset'
                       ? { ...config, lookbackDays: parseInt(next.value), bulkImportSince: null }
                       : { ...config, bulkImportSince: sinceInstant(next.kind === 'since' ? next.since : next.from) }
                   )
@@ -441,7 +453,15 @@ export const EmailForm = ({
 
       {/* Same control as Gmail — see SourceKbToggle. Hidden only when a caller still
           passes defaultKB, which no live caller does since the KB section was merged away. */}
-      {!defaultKB && (
+      {microsoft && (
+        <p className="text-xs text-muted-foreground">
+          {config.isKnowledgeBase
+            ? 'This mailbox is used for the Knowledge Base.'
+            : 'This mailbox is not used for the Knowledge Base.'}{' '}
+          That is chosen when the mailbox is connected and cannot be changed here yet.
+        </p>
+      )}
+      {!defaultKB && !microsoft && (
         <SourceKbToggle
           checked={config.isKnowledgeBase ?? false}
           onChange={(next) => onConfigChange({ ...config, isKnowledgeBase: next })}

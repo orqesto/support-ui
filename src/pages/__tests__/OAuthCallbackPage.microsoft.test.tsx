@@ -80,13 +80,16 @@ describe('the Microsoft callback page', () => {
     });
     expect(sessionStorage.getItem('gmail_oauth_payload')).toBeNull();
     expect(heard).toEqual([]);
+    // Nothing is connected yet, and this is not a window that closes.
+    expect(screen.getByRole('status')).toHaveTextContent(/Going back to Odly to connect/);
+    expect(document.body.textContent).not.toMatch(/successful|close automatically/);
   });
 
   it.each([
     ['error=access_denied&error_description=AADSTS65004%3A+raw+words', /did not give Odly access/],
     ['error=access_denied&error_description=AADSTS90094%3A+raw+words', /administrator must/],
     ['error=consent_required&error_description=raw+words', /administrator must/],
-    ['error=interaction_required', /administrator must/],
+    ['error=interaction_required', /one more step/],
     ['error=access_denied&error_description=AADSTS65001%3A+raw+words', /administrator must/],
   ])('%s: own words, nothing raw on screen, in the address or to the app', async (query, text) => {
     mount(`?${query}&state=s1`);

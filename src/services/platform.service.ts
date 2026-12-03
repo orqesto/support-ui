@@ -370,6 +370,8 @@ export type WorkspaceMailbox = {
   sourceId: number;
   name: string;
   type: string;
+  /** Who an email source is at; absent from an older backend. */
+  emailProvider?: 'microsoft' | null;
   enabled: boolean;
   /** The last COMPLETED check; a failed or skipped poll leaves it ageing. */
   lastCheckAt: string | null;
@@ -437,6 +439,7 @@ const normalizeMailbox = (raw: unknown): WorkspaceMailbox => {
     sourceId: num(mailbox.sourceId),
     name: typeof mailbox.name === 'string' ? mailbox.name : `mailbox ${num(mailbox.sourceId)}`,
     type: typeof mailbox.type === 'string' ? mailbox.type : 'email',
+    emailProvider: mailbox.emailProvider === 'microsoft' ? 'microsoft' : null,
     enabled: mailbox.enabled !== false,
     lastCheckAt: typeof mailbox.lastCheckAt === 'string' ? mailbox.lastCheckAt : null,
     hold: hold && {

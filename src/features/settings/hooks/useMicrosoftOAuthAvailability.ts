@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { microsoftOAuthService } from '@/features/settings/services/microsoft-oauth.service';
+import { useMicrosoftConnectBusy } from '@/features/settings/stores/microsoftConnectStore';
 import { isMicrosoftSource } from '@/lib/mailSource';
 
 /**
@@ -24,13 +25,14 @@ export const useMicrosoftOAuthAvailability = (): boolean | null => {
 };
 
 /**
- * Whether the Microsoft 365 card is shown. Also while a full-page sign-in is being finished (the
- * card finishes it), and for a mailbox that is already connected: it must stay manageable.
+ * Whether the Microsoft 365 card is shown. Also while a sign-in is under way, came back, or has a
+ * result to show, and for a mailbox that is already connected: it must stay manageable.
  */
 export const useMicrosoftCard = (
   integrations: readonly { type: string; config?: unknown }[]
-): { visible: boolean; canConnect: boolean } => {
+): { visible: boolean; canConnect: boolean; busy: boolean } => {
   const canConnect = useMicrosoftOAuthAvailability() === true;
-  const [cameBack] = useState(() => microsoftOAuthService.hasPendingRedirectResult());
-  return { canConnect, visible: canConnect || cameBack || integrations.some(isMicrosoftSource) };
+  const underWay = useMicrosoftConnectBusy();
+  const busy = underWay || microsoftOAuthService.hasPendingRedirectResult();
+  return { canConnect, busy, visible: canConnect || busy || integrations.some(isMicrosoftSource) };
 };

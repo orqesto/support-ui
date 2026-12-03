@@ -27,7 +27,8 @@ import { SourceRowBadges } from '@/features/settings/components/integrations/Sou
 import { SourceRowStrips } from '@/features/settings/components/integrations/SourceRowStrips';
 import type { IntegrationCardProps } from '@/features/settings/components/integrations/types';
 import { Button } from '@/components/ui/Button';
-import { ImapSyncRangeDialog } from '@/features/settings/components/integrations/ImapSyncRangeDialog';
+import { ImapSyncRangeDialog, microsoftRange } from '@/features/settings/components/integrations/ImapSyncRangeDialog';
+import { saveMicrosoftSettings } from '@/features/settings/components/integrations/microsoftSettingsSave';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useCreateSourceDepartments } from '@/features/settings/hooks/useCreateSourceDepartments';
 import { integrationsService, type Integration } from '@/services/integrations.service';
@@ -36,8 +37,9 @@ import {
   KB_MINING_DEFERRED_LINE,
   KB_RANGE_MENU_LABEL,
 } from '@/features/settings/components/integrations/kbRangeCopy';
+import { microsoftReadText, microsoftSignInEnded } from '@/lib/microsoftReadError';
 import { logger } from '@/lib/logger';
-import { countLookbackDays } from '@/lib/importRange';
+import { countLookbackDays, importRangeDays } from '@/lib/importRange';
 import { isMicrosoftSource, microsoftAddresses } from '@/lib/mailSource';
 
 type EmailConfig = {
@@ -76,12 +78,6 @@ const defaultConfig: EmailConfig = {
   lookbackDays: 30,
   bulkImportDays: 0,
   bulkImportMaxResults: 500,
-};
-
-/** What the server keeps for a Microsoft 365 mailbox: a save of its settings must not carry it. */
-const microsoftSettings = (config: Record<string, unknown>): Record<string, unknown> => {
-  const signIn = new Set(['host', 'port', 'user', 'password', 'secure', 'smtp', 'oauth']);
-  return Object.fromEntries(Object.entries(config).filter(([key]) => !signIn.has(key)));
 };
 
 /** The Microsoft 365 card's own parts around the shared list (MicrosoftIntegrationCard). */
@@ -131,7 +127,9 @@ export const EmailIntegrationCard = ({
         }),
     searchCriteria: config.searchCriteria,
     // A Custom since day counts from that day, as the import will read (and keys the result).
-    lookbackDays: countLookbackDays(config),
+    lookbackDays: editedMicrosoft
+      ? importRangeDays(microsoftRange(config))
+      : countLookbackDays(config),
     // Editing an existing source: the form holds the MASKED password it was seeded with,
     // so the backend needs the id to substitute the stored secret before dialling.
     ...(editingId !== null ? { integrationId: editingId } : {}),
@@ -192,9 +190,12 @@ export const EmailIntegrationCard = ({
       onShowAlert({
         open: true,
         title: 'Connection Failed',
-        description: error instanceof Error ? error.message : 'Failed to test IMAP connection',
+        description:
+          microsoftReadText(error) ??
+          (error instanceof Error ? error.message : 'Failed to test IMAP connection'),
         variant: 'error',
       });
+      await rereadWhenEnded(error);
     } finally {
       setCheckingCount(false);
     }
@@ -228,6 +229,14 @@ export const EmailIntegrationCard = ({
   const saveIntegration = async () => {
     setSaving(true);
     try {
+      // Signed in at Microsoft: saved by its id, whatever team the header has selected.
+      if (edited && editedMicrosoft) {
+        const saved = await saveMicrosoftSettings(edited, config);
+        await onRefresh();
+        resetForm();
+        onShowAlert(saved);
+        return;
+      }
       const integrationName =
         editingId !== null && editingName ? editingName : `Email-${config.user}`;
       const { isKnowledgeBase, ...emailConfigOnly } = config;
@@ -245,7 +254,7 @@ export const EmailIntegrationCard = ({
         // An EDIT keeps the row's flag: a paused mailbox stays paused (B-H4). A CREATE is on.
         enabled: isCreate ? true : editingEnabled,
         isKnowledgeBase: isKnowledgeBase ?? false,
-        config: { email: editedMicrosoft ? microsoftSettings(emailConfigOnly) : emailConfigOnly },
+        config: { email: emailConfigOnly },
         ...(isCreate
           ? {
               departmentIds: deptPicker.selectedIds,
@@ -299,6 +308,11 @@ export const EmailIntegrationCard = ({
     }
   };
 
+  /** The server has recorded the ended sign-in on the mailbox: its row must show it. */
+  const rereadWhenEnded = async (error: unknown) => {
+    if (microsoftSignInEnded(error)) await onRefresh().catch(() => undefined);
+  };
+
   const testConnection = async (id: number, name: string) => {
     setTesting(id);
     try {
@@ -323,9 +337,10 @@ export const EmailIntegrationCard = ({
       onShowAlert({
         open: true,
         title: 'Test Failed',
-        description: `Failed to test ${name} connection`,
+        description: microsoftReadText(error) ?? `Failed to test ${name} connection`,
         variant: 'error',
       });
+      await rereadWhenEnded(error);
     } finally {
       setTesting(null);
     }

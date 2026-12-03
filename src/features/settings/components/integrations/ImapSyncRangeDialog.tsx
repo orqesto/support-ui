@@ -7,6 +7,7 @@ import {
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { DateRangePicker, formatRangeLabel, type DateRangeValue } from '@/components/ui/DateRangePicker';
+import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Label } from '@/components/ui/Label';
 import { imapEarliestDay, importRangePatch, importRangeValue } from '@/lib/importRange';
 import { isMicrosoftSource } from '@/lib/mailSource';
@@ -104,8 +105,15 @@ export const ImapSyncRangeDialog = ({
   };
 
   return (
-    <div className="flex fixed inset-0 z-50 justify-center items-center bg-black bg-opacity-50">
-      <div className="p-6 mx-4 w-full max-w-md rounded-lg shadow-xl bg-card">
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !saving) onClose();
+      }}
+      className="mx-4 max-w-md"
+      size="sm"
+    >
+      <DialogContent>
         <h3 className="font-display mb-2 text-lg font-semibold">Initial Sync Range</h3>
         <p className="mb-4 text-sm text-muted-foreground">
           Configure historical import range for <strong>{source.name}</strong>
@@ -141,7 +149,7 @@ export const ImapSyncRangeDialog = ({
             Start Import
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

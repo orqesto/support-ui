@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getAll: vi.fn<() => Promise<unknown>>(),
   getConfig: vi.fn<() => Promise<unknown>>(),
   consume: vi.fn<() => Promise<unknown>>(),
+  connect: vi.fn<() => Promise<unknown>>(),
 }));
 vi.mock('@/services/integrations.service', () => ({
   integrationsService: { getAll: mocks.getAll, countImapMessages: vi.fn(), update: vi.fn() },
@@ -14,7 +15,9 @@ vi.mock('@/features/settings/services/microsoft-oauth.service', () => ({
   microsoftOAuthService: {
     getConfig: mocks.getConfig,
     hasPendingRedirectResult: () =>
-      sessionStorage.getItem('microsoft_oauth_pending_config') !== null,
+      sessionStorage.getItem('microsoft_oauth_pending_config') !== null &&
+      sessionStorage.getItem('microsoft_oauth_payload') !== null,
+    connectWithPopup: mocks.connect,
     consumePendingRedirectResult: mocks.consume,
   },
 }));
@@ -26,6 +29,7 @@ vi.mock('@/features/settings/hooks/useCreateSourceDepartments', () => ({
     departments: [], loading: false, selectedIds: [1], setSelectedIds: vi.fn(), setDefaultId: vi.fn(),
   }),
 }));
+import { useMicrosoftConnectStore } from '@/features/settings';
 import { ChannelsStep } from '../steps/ChannelsStep';
 
 const mailbox = {
@@ -40,6 +44,7 @@ const show = async () => {
 describe('onboarding: Microsoft 365', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    useMicrosoftConnectStore.getState().reset();
     mocks.getAll.mockResolvedValue({ success: true, data: [] });
     mocks.getConfig.mockResolvedValue({ available: true });
     mocks.consume.mockResolvedValue(null);
@@ -75,5 +80,25 @@ describe('onboarding: Microsoft 365', () => {
     await show();
     await waitFor(() => expect(mocks.consume).toHaveBeenCalled());
     expect(await screen.findByText(/No Microsoft 365 accounts connected/)).toBeInTheDocument();
+  });
+
+  it('a left-over sign-in without a code does not show a hidden option', async () => {
+    mocks.getConfig.mockResolvedValue({ available: false });
+    sessionStorage.setItem('microsoft_oauth_pending_config', '{}');
+    await show();
+    expect(screen.queryByText('Microsoft 365')).toBeNull();
+  });
+
+  it('closing the row during the sign-in keeps the result', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    mocks.connect.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await show();
+    const rowButton = await screen.findByRole('button', { name: /^Microsoft 365/ });
+    fireEvent.click(rowButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Microsoft 365' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Microsoft' }));
+    fireEvent.click(rowButton);
+    finish({ ok: false, kind: 'imap_off', text: 'IMAP is off.' });
+    expect(await screen.findByText('IMAP is off.')).toBeInTheDocument();
   });
 });

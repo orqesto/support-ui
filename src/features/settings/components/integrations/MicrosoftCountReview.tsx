@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/Label';
 import { Spinner } from '@/components/ui/Spinner';
 import { apiErrorMessage } from '@/lib/apiError';
 import { imapEarliestDay, importRangeDays, importRangePatch } from '@/lib/importRange';
+import { microsoftReadText, microsoftSignInEnded } from '@/lib/microsoftReadError';
 import { logger } from '@/lib/logger';
 import {
   CANCEL_COUNT,
@@ -56,6 +57,7 @@ export const MicrosoftCountReview = ({
   const [range, setRange] = useState<DateRangeValue>(() => microsoftRange(storedRange(integration)));
   const [result, setResult] = useState<ImapCountResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signInEnded, setSignInEnded] = useState(false);
   const [checking, setChecking] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [progress, setProgress] = useState<CountProgress | null>(null);
@@ -74,6 +76,7 @@ export const MicrosoftCountReview = ({
     setChecking(true);
     setProgress(null);
     setError(null);
+    setSignInEnded(false);
     setResult(null);
     try {
       const counted = await integrationsService.countImapMessages(
@@ -84,7 +87,11 @@ export const MicrosoftCountReview = ({
       if (following.current === follow) setResult(counted);
     } catch (err) {
       if (err instanceof CountPollStopped || following.current !== follow) return;
-      setError(apiErrorMessage(err, 'Could not count the messages in this mailbox'));
+      setError(
+        microsoftReadText(err) ??
+          apiErrorMessage(err, 'Could not count the messages in this mailbox')
+      );
+      setSignInEnded(microsoftSignInEnded(err));
     } finally {
       if (following.current === follow) {
         following.current = null;
@@ -246,9 +253,7 @@ export const MicrosoftCountReview = ({
       {error && (
         <Alert variant="danger" className="p-3 space-y-2">
           <p className="text-sm">{error}</p>
-          {onReconnect && (
-            <>
-              <p className="text-xs">If this happens again, sign in to Microsoft again.</p>
+          {signInEnded && onReconnect && (
               <Button
                 type="button"
                 size="sm"
@@ -258,7 +263,6 @@ export const MicrosoftCountReview = ({
               >
                 Sign in again
               </Button>
-            </>
           )}
         </Alert>
       )}

@@ -24,7 +24,7 @@ const { microsoftOAuthService, MICROSOFT_CALLBACK_TIMEOUT_MS } = await import(
 const { gmailOAuthService } = await import('../gmail-oauth.service');
 const { announceGmailOAuthCode } = await import('../gmailOAuthHandoff');
 const { microsoftHandoff } = await import('@/lib/oauthHandoff');
-const { classifyMicrosoftReturn, microsoftFailure } = await import('@/lib/microsoftOAuthFailures');
+const { classifyMicrosoftReturn, microsoftFailure, MICROSOFT_FAILURE_KINDS } = await import('@/lib/microsoftOAuthFailures');
 
 const AUTH = 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?state=m1';
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -164,7 +164,10 @@ describe('Microsoft sign-in in a pop-up', () => {
     expect(opened.location.href).toBe('');
   });
 
-  it('no code, state or token reaches the log, whatever fails', async () => {
+  it('no code, state or token reaches the log or the console, whatever fails', async () => {
+    const consoles = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined)
+    );
     post.mockImplementation((url: string) =>
       url.endsWith('/authorize')
         ? Promise.resolve({ data: { success: true, data: { authUrl: AUTH } } })
@@ -179,7 +182,8 @@ describe('Microsoft sign-in in a pop-up', () => {
     await flush();
     microsoftHandoff.announceCode('secret-code', 'm1', vi.fn());
     await expect(flow).resolves.toMatchObject({ ok: false, kind: 'no_answer' });
-    expect(JSON.stringify(logged.mock.calls)).not.toContain('secret-code');
+    const said = [logged, ...consoles].map((spy) => JSON.stringify(spy.mock.calls)).join();
+    expect(said).not.toMatch(/secret-code|m1/);
   });
 });
 
@@ -195,7 +199,6 @@ describe('Microsoft sign-in by full-page redirect', () => {
   it('keeps its own keys and finishes once, also when asked twice (StrictMode)', async () => {
     await start();
     expect(sessionStorage.getItem('gmail_oauth_pending_config')).toBeNull();
-    expect(microsoftOAuthService.hasPendingRedirectResult()).toBe(true);
     sessionStorage.setItem('microsoft_oauth_payload', JSON.stringify({ code: 'c', state: 'm1' }));
     const [first, second] = await Promise.all([
       microsoftOAuthService.consumePendingRedirectResult(),
@@ -235,7 +238,8 @@ describe('what each refusal says', () => {
     ['access_denied', 'AADSTS65001: The user or administrator has not consented', 'admin_approval'],
     ['invalid_client', 'AADSTS90094', 'admin_approval'],
     ['consent_required', '', 'admin_approval'],
-    ['interaction_required', '', 'admin_approval'],
+    ['interaction_required', '', 'interaction'],
+    ['interaction_required', 'AADSTS90094', 'admin_approval'],
     ['access_denied', 'Admin approval is required', 'admin_approval'],
     ['temporarily_unavailable', '', 'temporary'],
     ['server_error', '', 'temporary'],
@@ -260,7 +264,9 @@ describe('what each refusal says', () => {
     [400, 'MICROSOFT_NO_MAILBOX', 'no_mailbox', /has no mailbox/],
     [403, 'PERMISSION_DENIED', 'no_permission', /not allowed to connect/],
     [404, undefined, 'not_found', /no longer in this workspace/],
-    [500, undefined, 'failed', /Nothing was saved/],
+    [500, undefined, 'unclear', /Check the list/],
+    [503, undefined, 'unclear', /Check the list/],
+    [400, 'VALIDATION_FAILED', 'failed', /Nothing was saved/],
     [504, undefined, 'no_answer', /took too long/],
     [undefined, undefined, 'no_answer', /took too long/],
   ])('%s %s → %s', (status, code, kind, text) => {
@@ -271,10 +277,33 @@ describe('what each refusal says', () => {
     expect(failure.text).toMatch(text);
   });
 
-  it('every kind has a text of its own', () => {
-    const kinds = ['denied', 'admin_approval', 'wrong_account', 'limit', 'already_connected'];
-    const texts = [...kinds, 'imap_off', 'temporary', 'not_configured', 'expired', 'no_permission'];
-    const all = texts.map((kind) => microsoftFailure(null, kind as never).text);
-    expect(new Set(all).size).toBe(all.length);
+  it('every kind has a text of its own, and only proven ones say nothing was saved', () => {
+    expect(MICROSOFT_FAILURE_KINDS.length).toBeGreaterThanOrEqual(20);
+    const texts = MICROSOFT_FAILURE_KINDS.map((kind) => microsoftFailure(null, kind).text);
+    expect(new Set(texts).size).toBe(texts.length);
+    for (const kind of ['unclear', 'no_answer'] as const)
+      expect(microsoftFailure(null, kind).text).not.toMatch(/nothing was/i);
+  });
+});
+
+describe('a browser without BroadcastChannel', () => {
+  it('announces nothing and does not fail', () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    try {
+      expect(microsoftHandoff.announceCode('c', 's', vi.fn())).toBeNull();
+      expect(() => microsoftHandoff.announceError('s', 'denied')).not.toThrow();
+      expect(() => microsoftHandoff.listen(vi.fn(), vi.fn()).acknowledge('s')).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('a left-over full-page sign-in', () => {
+  it('is not pending until a code came back too', () => {
+    sessionStorage.setItem('microsoft_oauth_pending_config', '{}');
+    expect(microsoftOAuthService.hasPendingRedirectResult()).toBe(false);
+    sessionStorage.setItem('microsoft_oauth_payload', '{}');
+    expect(microsoftOAuthService.hasPendingRedirectResult()).toBe(true);
   });
 });

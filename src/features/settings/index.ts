@@ -76,6 +76,7 @@ export { UserRoutingSkillsCard } from './components/users/UserRoutingSkillsCard'
 export { useAiDraftsOff, useRefreshAiDrafts } from './hooks/useAiDraftsOff';
 export { useGmailOAuthAvailability } from './hooks/useGmailOAuthAvailability';
 export { useMicrosoftCard } from './hooks/useMicrosoftOAuthAvailability';
+export { useMicrosoftConnectStore } from './stores/microsoftConnectStore';
 export { invitationService } from './services/invitation.service';
 export {
   DEFAULT_PLATFORM_THRESHOLDS,

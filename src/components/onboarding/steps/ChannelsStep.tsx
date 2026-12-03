@@ -230,8 +230,11 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
                   aria-hidden
                 />
               </Button>
-              {open && (
-                <div className="border-t border-border bg-muted/20 p-3">{renderCard(key)}</div>
+              {/* Closed during a Microsoft sign-in, its card stays mounted to show the result. */}
+              {(open || (key === 'microsoft' && microsoft.busy)) && (
+                <div hidden={!open} className="border-t border-border bg-muted/20 p-3">
+                  {renderCard(key)}
+                </div>
               )}
             </div>
           );
