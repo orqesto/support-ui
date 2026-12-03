@@ -69,12 +69,15 @@ export type TeamsOffPreview = {
   staysWithTeam: Array<{ key: string; count?: number }>;
 };
 
-/** New team. The slug is derived from the name; the backend derives the ID prefix. */
+/** New team. The backend makes the slug and the ID prefix from the name. */
 export type CreateTeamInput = {
   name: string;
-  slug: string;
   color?: string;
   description?: string;
+  /** Up to 3 example emails for the AI team choice. */
+  exampleMessages?: string[];
+  /** Mailboxes the new team takes mail from. */
+  sourceLinks?: { messageSourceId: number }[];
 };
 
 /** The list response's `teamPlan`: how many teams are on against what the plan allows. */
@@ -301,7 +304,7 @@ export const departmentService = {
   /** Rename or recolour a team. */
   update: async (
     id: number,
-    patch: { name?: string; color?: string; description?: string }
+    patch: { name?: string; color?: string; description?: string; exampleMessages?: string[] }
   ): Promise<Department> => {
     const response = await apiClient.patch<{ success: boolean; data: Department }>(
       `/api/departments/${id}`,

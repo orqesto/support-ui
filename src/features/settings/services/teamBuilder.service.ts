@@ -98,6 +98,54 @@ export type WorkspaceLibraryItem = {
   preview: string | null;
 };
 
+/** A mailbox as the team screens show it. `enabled: false` = its mail is not read now. */
+export type MailboxOption = {
+  id: number;
+  label: string;
+  enabled: boolean;
+  /** Teams that take its mail today. */
+  activeTeams: number;
+};
+
+/** When the AI may choose a team for real mail here. */
+export type AiChoice = { atSave: boolean; waitingMail: boolean; aiAvailable: boolean };
+
+/** A mailbox as one saved team sees it. `autoReplyEnabled`: null = not linked, or not said. */
+export type TeamMailbox = MailboxOption & { linked: boolean; autoReplyEnabled: boolean | null };
+export type TeamMailboxList = { mailboxes: TeamMailbox[]; aiChoice: AiChoice | null };
+
+/** `aiChoice` null = not said. */
+export type MailboxList = { mailboxes: MailboxOption[]; aiChoice: AiChoice | null };
+
+/** A team being written. `teamId` = a saved team being edited. */
+export type TeamDraft = {
+  teamId?: number;
+  name: string;
+  description: string;
+  exampleMessages: string[];
+};
+
+export type TryEmailInput = {
+  messageSourceId: number;
+  subject: string;
+  text: string;
+  draft?: TeamDraft;
+};
+
+/** `team` null = the email would wait in Needs Routing. */
+export type TryEmailResult = {
+  team: { id: number | null; name: string; isDraft: boolean } | null;
+  /** Can be false with a team: a likely one, not a clear match. */
+  sure: boolean;
+  /** `rules` = without AI: also similar mail and the only team of the mailbox. */
+  decidedBy: 'rules' | 'ai' | 'none';
+  aiState: 'used' | 'off' | 'limit' | 'failed' | 'not_needed';
+  /** The switch for choosing by AI when new email arrives (there are others); null = not said. */
+  aiAtSaveOn: boolean | null;
+  /** False: the mailbox has too many teams, so the AI was not offered the draft. */
+  draftOffered: boolean;
+};
+
 export type TeamRuleSummary = {
   flow: string;
   total: number;
@@ -232,6 +280,40 @@ const normaliseRuleRow = (raw: unknown): TeamRuleRow | null => {
   };
 };
 
+const normaliseAiChoice = (raw: unknown): AiChoice | null => {
+  const { atSave, waitingMail, aiAvailable } = objectOf(raw);
+  return typeof atSave === 'boolean' &&
+    typeof waitingMail === 'boolean' &&
+    typeof aiAvailable === 'boolean'
+    ? { atSave, waitingMail, aiAvailable }
+    : null;
+};
+
+const TRY_DECIDED_BY = ['rules', 'ai', 'none'] as const;
+const TRY_AI_STATES = ['used', 'off', 'limit', 'failed', 'not_needed'] as const;
+const oneOf = <T extends string>(values: readonly T[], raw: unknown): T | undefined =>
+  values.find((value) => value === raw);
+
+/** Throws when the answer says nothing usable: a guess would read as "waits in Needs Routing". */
+const normaliseTry = (raw: unknown): TryEmailResult => {
+  const body = objectOf(raw);
+  const decidedBy = oneOf(TRY_DECIDED_BY, body.decidedBy);
+  const aiState = oneOf(TRY_AI_STATES, body.aiState);
+  if (!decidedBy || !aiState) throw new Error('The answer could not be read');
+  const team = objectOf(body.team);
+  return {
+    team:
+      typeof team.name === 'string'
+        ? { id: numberOrNull(team.id), name: team.name, isDraft: team.isDraft === true }
+        : null,
+    sure: body.sure === true,
+    decidedBy,
+    aiState,
+    aiAtSaveOn: typeof body.aiAtSaveOn === 'boolean' ? body.aiAtSaveOn : null,
+    draftOffered: body.draftOffered !== false,
+  };
+};
+
 const notNull = <T>(value: T | null): value is T => value !== null;
 
 /** Only the params that are set, so the request carries no `undefined` keys. */
@@ -250,6 +332,24 @@ const rolesHeldOrSame = (err: unknown): unknown => {
   return err;
 };
 
+/** Throws when the answer has no list: that must not read as "no mailbox". */
+const readMailboxes = (data: unknown) => {
+  const body = objectOf(unwrap(data));
+  if (!Array.isArray(body.mailboxes)) throw new Error('The mailboxes could not be read');
+  const entries = body.mailboxes.flatMap((entry: unknown) => {
+    const raw = objectOf(entry);
+    if (typeof raw.id !== 'number') return [];
+    const option: MailboxOption = {
+      id: raw.id,
+      label: stringOf(raw.address) || stringOf(raw.name),
+      enabled: raw.enabled !== false,
+      activeTeams: numberOf(raw.otherActiveTeams),
+    };
+    return [{ option, raw }];
+  });
+  return { entries, aiChoice: normaliseAiChoice(body.aiTeamChoiceOn) };
+};
+
 export const teamBuilderService = {
   listPresets: async (): Promise<PresetView[]> => {
     const response = await apiClient.get<unknown>('/api/departments/presets');
@@ -259,6 +359,9 @@ export const teamBuilderService = {
   createFromPreset: async (input: {
     preset: PresetRef;
     name: string;
+    description?: string;
+    exampleMessages?: string[];
+    sourceLinks?: { messageSourceId: number }[];
     color?: string;
     moveRoles?: boolean;
   }): Promise<CreateFromPresetResult> => {
@@ -313,6 +416,38 @@ export const teamBuilderService = {
       itemIds,
     });
     return normaliseApply(unwrap(response.data));
+  },
+
+  /** The workspace's email mailboxes, switched-off ones too, and whether the AI chooses teams. */
+  listMailboxes: async (): Promise<MailboxList> => {
+    const response = await apiClient.get<unknown>('/api/departments/mailboxes');
+    const { entries, aiChoice } = readMailboxes(response.data);
+    return { mailboxes: entries.map(({ option }) => option), aiChoice };
+  },
+
+  /** The same list as one saved team sees it: which mailboxes it is linked to. */
+  listTeamMailboxes: async (teamId: number): Promise<TeamMailboxList> => {
+    const response = await apiClient.get<unknown>(`/api/departments/${teamId}/mailboxes`);
+    const { entries, aiChoice } = readMailboxes(response.data);
+    return {
+      mailboxes: entries.map(({ option, raw }) => ({
+        ...option,
+        linked: raw.linked === true,
+        autoReplyEnabled: typeof raw.autoReplyEnabled === 'boolean' ? raw.autoReplyEnabled : null,
+      })),
+      aiChoice,
+    };
+  },
+
+  /** Set exactly which mailboxes the team takes mail from. */
+  setMailboxes: async (teamId: number, messageSourceIds: number[]): Promise<void> => {
+    await apiClient.put(`/api/departments/${teamId}/mailboxes`, { messageSourceIds });
+  },
+
+  /** Which team would take this email. Saves nothing; may cost one AI call. */
+  tryEmail: async (input: TryEmailInput, signal?: AbortSignal): Promise<TryEmailResult> => {
+    const response = await apiClient.post<unknown>('/api/departments/try-email', input, { signal });
+    return normaliseTry(unwrap(response.data));
   },
 
   saveAsPreset: async (

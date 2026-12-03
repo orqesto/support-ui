@@ -21,7 +21,11 @@ const FIRST_FLOW = 'spam';
 /** Flows the library never lists: a capability is a role, the others are not team rules. */
 const NOT_PICKABLE = new Set(['capability', 'kb_detection', 'auto_reply']);
 
-type Props = { selected: Set<number>; onChange: (next: Set<number>) => void };
+type Props = {
+  selected: Set<number>;
+  /** `toggled` is the rule just ticked or unticked. */
+  onChange: (next: Set<number>, toggled: WorkspaceLibraryItem) => void;
+};
 
 const groupItems = (items: WorkspaceLibraryItem[]): [string, WorkspaceLibraryItem[]][] => {
   const groups = new Map<string, WorkspaceLibraryItem[]>();
@@ -83,13 +87,13 @@ export const LibraryPicker = ({ selected, onChange }: Props) => {
   }, [counts, flowIsTab, firstTab]);
 
   const full = selected.size >= MAX_PICKS;
-  const toggle = (id: number, on: boolean) => {
+  const toggle = (entry: WorkspaceLibraryItem, on: boolean) => {
     const next = new Set(selected);
     if (on) {
       if (full) return;
-      next.add(id);
-    } else next.delete(id);
-    onChange(next);
+      next.add(entry.id);
+    } else next.delete(entry.id);
+    onChange(next, entry);
   };
 
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
@@ -162,7 +166,7 @@ export const LibraryPicker = ({ selected, onChange }: Props) => {
                     disabled={full && !selected.has(entry.id)}
                     ariaDescribedBy={full && !selected.has(entry.id) ? CAP_NOTE_ID : undefined}
                     ariaLabel={`Pick ${entry.name}`}
-                    onChange={(next) => toggle(entry.id, next)}
+                    onChange={(next) => toggle(entry, next)}
                   />
                 </li>
               ))}

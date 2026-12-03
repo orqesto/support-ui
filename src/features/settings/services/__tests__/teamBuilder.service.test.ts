@@ -4,12 +4,14 @@ import { apiError } from '@/test/apiError';
 const get = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const post = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const patch = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const put = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const del = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
     get: (...args: unknown[]) => get(...args),
     post: (...args: unknown[]) => post(...args),
     patch: (...args: unknown[]) => patch(...args),
+    put: (...args: unknown[]) => put(...args),
     delete: (...args: unknown[]) => del(...args),
   },
 }));
@@ -24,6 +26,7 @@ beforeEach(() => {
   get.mockReset();
   post.mockReset();
   patch.mockReset();
+  put.mockReset();
   del.mockReset();
 });
 
@@ -265,5 +268,126 @@ describe('the other calls', () => {
       lastMatchedAt: null,
       createdAt: null,
     });
+  });
+});
+
+describe('plain-words calls', () => {
+  it('listMailboxes reads the mailboxes and the AI switches', async () => {
+    const aiTeamChoiceOn = { atSave: false, waitingMail: true, aiAvailable: true };
+    get.mockResolvedValue(
+      ok({
+        mailboxes: [
+          {
+            id: 1,
+            name: 'Sales',
+            address: 'sales@shop.example',
+            enabled: true,
+            otherActiveTeams: 1,
+          },
+          { id: 2, name: 'Old', address: null, enabled: false, otherActiveTeams: 0 },
+          { name: 'no id' },
+        ],
+        aiTeamChoiceOn,
+      })
+    );
+    expect(await teamBuilderService.listMailboxes()).toEqual({
+      mailboxes: [
+        { id: 1, label: 'sales@shop.example', enabled: true, activeTeams: 1 },
+        { id: 2, label: 'Old', enabled: false, activeTeams: 0 },
+      ],
+      aiChoice: aiTeamChoiceOn,
+    });
+    expect(get).toHaveBeenCalledWith('/api/departments/mailboxes');
+  });
+
+  it('listTeamMailboxes adds whether the team is linked and its automatic replies', async () => {
+    get.mockResolvedValue(
+      ok({
+        mailboxes: [
+          {
+            id: 1,
+            name: 'A',
+            address: 'a@shop.example',
+            enabled: false,
+            linked: true,
+            otherActiveTeams: 1,
+            autoReplyEnabled: false,
+          },
+          {
+            id: 2,
+            name: 'B',
+            address: null,
+            enabled: true,
+            linked: false,
+            otherActiveTeams: 0,
+            autoReplyEnabled: null,
+          },
+          { id: 3, name: 'C', address: null, enabled: true },
+        ],
+        aiTeamChoiceOn: { atSave: true, waitingMail: true, aiAvailable: true },
+      })
+    );
+    expect((await teamBuilderService.listTeamMailboxes(5)).mailboxes).toEqual([
+      {
+        id: 1,
+        label: 'a@shop.example',
+        enabled: false,
+        activeTeams: 1,
+        linked: true,
+        autoReplyEnabled: false,
+      },
+      { id: 2, label: 'B', enabled: true, activeTeams: 0, linked: false, autoReplyEnabled: null },
+      { id: 3, label: 'C', enabled: true, activeTeams: 0, linked: false, autoReplyEnabled: null },
+    ]);
+    expect(get).toHaveBeenCalledWith('/api/departments/5/mailboxes');
+    get.mockResolvedValue(ok({}));
+    await expect(teamBuilderService.listTeamMailboxes(5)).rejects.toThrow();
+  });
+
+  it('listMailboxes: switches that cannot be read are null, not "off"; no list throws', async () => {
+    const full = { atSave: false, waitingMail: true, aiAvailable: true };
+    for (const gone of ['atSave', 'waitingMail', 'aiAvailable'] as const) {
+      get.mockResolvedValue(ok({ mailboxes: [], aiTeamChoiceOn: { ...full, [gone]: undefined } }));
+      expect((await teamBuilderService.listMailboxes()).aiChoice).toBeNull();
+    }
+    // An answer without the list must not read as "this workspace has no mailbox".
+    get.mockResolvedValue(ok({}));
+    await expect(teamBuilderService.listMailboxes()).rejects.toThrow();
+  });
+
+  it('setMailboxes puts the ids', async () => {
+    put.mockResolvedValue(ok({ messageSourceIds: [1, 2] }));
+    await teamBuilderService.setMailboxes(7, [1, 2]);
+    expect(put).toHaveBeenCalledWith('/api/departments/7/mailboxes', { messageSourceIds: [1, 2] });
+  });
+
+  const TRY = { messageSourceId: 1, subject: '', text: 'Hello' };
+  const ANSWER = {
+    team: { id: null, name: 'Repairs', isDraft: true },
+    sure: false,
+    decidedBy: 'ai',
+    aiState: 'used',
+    aiAtSaveOn: false,
+    draftOffered: false,
+  };
+
+  it('tryEmail posts the body and reads every field of the answer', async () => {
+    post.mockResolvedValue(ok({ ...ANSWER, reason: 'model words' }));
+    expect(await teamBuilderService.tryEmail(TRY)).toEqual(ANSWER);
+    const { signal } = new AbortController();
+    await teamBuilderService.tryEmail(TRY, signal);
+    expect(post).toHaveBeenLastCalledWith('/api/departments/try-email', TRY, { signal });
+  });
+
+  it('tryEmail: a missing new field reads as "nothing to say"; an unreadable answer throws', async () => {
+    const { aiAtSaveOn: _on, draftOffered: _offered, ...older } = ANSWER;
+    post.mockResolvedValue(ok({ ...older, team: null }));
+    expect(await teamBuilderService.tryEmail(TRY)).toMatchObject({
+      team: null,
+      aiAtSaveOn: null,
+      draftOffered: true,
+    });
+    post.mockResolvedValue(ok({ ...ANSWER, aiState: 'odd' }));
+    await expect(teamBuilderService.tryEmail(TRY)).rejects.toThrow();
   });
 });
