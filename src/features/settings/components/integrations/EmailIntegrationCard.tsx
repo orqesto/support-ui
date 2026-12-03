@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useResultFor } from '@/features/settings/hooks/useResultFor';
 import {
   Mail,
@@ -12,6 +12,7 @@ import {
   AtSign,
   GitCompare,
   MessageCircleReply,
+  PauseCircle,
 } from 'lucide-react';
 import { AckReplyEditor } from '@/features/settings/components/integrations/AckReplyEditor';
 import { EmailForm } from '@/features/settings/components/integrations/EmailForm';
@@ -25,21 +26,19 @@ import { SourceDepartmentEditor } from '@/features/settings/components/integrati
 import { SourceRowBadges } from '@/features/settings/components/integrations/SourceRowBadges';
 import { SourceRowStrips } from '@/features/settings/components/integrations/SourceRowStrips';
 import type { IntegrationCardProps } from '@/features/settings/components/integrations/types';
-import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import { rangeSavedMessage, syncRunningRefusal } from '@/features/settings/components/integrations/importRangeSave';
+import { ImapSyncRangeDialog } from '@/features/settings/components/integrations/ImapSyncRangeDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useCreateSourceDepartments } from '@/features/settings/hooks/useCreateSourceDepartments';
-import { integrationsService } from '@/services/integrations.service';
+import { integrationsService, type Integration } from '@/services/integrations.service';
 import { useKbRangeDialogStore } from '@/features/settings/stores/kbRangeDialogStore';
 import {
   KB_MINING_DEFERRED_LINE,
   KB_RANGE_MENU_LABEL,
 } from '@/features/settings/components/integrations/kbRangeCopy';
 import { logger } from '@/lib/logger';
-import { Label } from '@/components/ui/Label';
-import { DateRangePicker, formatRangeLabel, type DateRangeValue } from '@/components/ui/DateRangePicker';
-import { countLookbackDays, imapEarliestDay, importRangePatch, importRangeValue } from '@/lib/importRange';
+import { countLookbackDays } from '@/lib/importRange';
+import { isMicrosoftSource, microsoftAddresses } from '@/lib/mailSource';
 
 type EmailConfig = {
   host: string;
@@ -79,20 +78,34 @@ const defaultConfig: EmailConfig = {
   bulkImportMaxResults: 500,
 };
 
+/** What the server keeps for a Microsoft 365 mailbox: a save of its settings must not carry it. */
+const microsoftSettings = (config: Record<string, unknown>): Record<string, unknown> => {
+  const signIn = new Set(['host', 'port', 'user', 'password', 'secure', 'smtp', 'oauth']);
+  return Object.fromEntries(Object.entries(config).filter(([key]) => !signIn.has(key)));
+};
 
-const IMPORT_RANGE_OPTIONS = [
-  { value: '7', label: 'Last 7 days' },
-  { value: '30', label: 'Last 30 days' },
-  { value: '90', label: 'Last 90 days' },
-  { value: '0', label: 'All time (may take long)' },
-];
+/** The Microsoft 365 card's own parts around the shared list (MicrosoftIntegrationCard). */
+type MicrosoftParts = {
+  canConnect: boolean;
+  onAdd: () => void;
+  onSignInAgain: (integration: Integration) => void | Promise<void>;
+  onPause: (integration: Integration) => void;
+  rowExtra: (integration: Integration) => ReactNode;
+  panel: ReactNode;
+};
 
 export const EmailIntegrationCard = ({
   integrations,
   onRefresh,
   onShowAlert,
   defaultKB,
-}: IntegrationCardProps) => {
+  provider,
+  microsoft,
+}: IntegrationCardProps & {
+  /** Which email sources to list: by password or signed in at Microsoft. Absent = both. */
+  provider?: 'password' | 'microsoft';
+  microsoft?: MicrosoftParts;
+}) => {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState<number | null>(null);
@@ -103,12 +116,19 @@ export const EmailIntegrationCard = ({
   const [editingEnabled, setEditingEnabled] = useState(true);
   const [editingName, setEditingName] = useState<string | null>(null);
   const [config, setConfig] = useState<EmailConfig>(defaultConfig);
+  const edited = integrations.find((item) => item.id === editingId);
+  const editedMicrosoft = edited ? microsoftAddresses(edited) : null;
   const imapCheckInput = () => ({
+    // Microsoft: the server tests the stored sign-in, so only the criteria are sent.
+    ...(editedMicrosoft
+      ? {}
+      : {
     host: config.host,
     port: config.port,
     user: config.user,
     password: config.password,
     secure: config.secure,
+        }),
     searchCriteria: config.searchCriteria,
     // A Custom since day counts from that day, as the import will read (and keys the result).
     lookbackDays: countLookbackDays(config),
@@ -125,13 +145,7 @@ export const EmailIntegrationCard = ({
     isCurrent: imapCheckIsCurrent,
   } = useResultFor<number | null>(JSON.stringify(imapCheckInput()));
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [editBulkImport, setEditBulkImport] = useState<{
-    id: number;
-    name: string;
-    currentDays: number;
-  } | null>(null);
-  const [importRange, setImportRange] = useState<DateRangeValue>({ kind: 'preset', value: '7' });
-  const [rangeRefusal, setRangeRefusal] = useState<string | null>(null);
+  const [editBulkImport, setEditBulkImport] = useState<Integration | null>(null);
   const [editDepts, setEditDepts] = useState<number | null>(null);
   const [editAliases, setEditAliases] = useState<number | null>(null);
   const [editAckReply, setEditAckReply] = useState<number | null>(null);
@@ -143,6 +157,7 @@ export const EmailIntegrationCard = ({
   const emailIntegrations = integrations.filter(
     (int) =>
       int.type === 'email' &&
+      (provider === undefined || (provider === 'microsoft') === isMicrosoftSource(int)) &&
       (defaultKB === undefined || (int.isKnowledgeBase ?? false) === defaultKB)
   );
 
@@ -182,47 +197,6 @@ export const EmailIntegrationCard = ({
       });
     } finally {
       setCheckingCount(false);
-    }
-  };
-
-  const handleUpdateBulkImportDays = async () => {
-    if (!editBulkImport) return;
-
-    setSaving(true);
-    setRangeRefusal(null);
-    try {
-      const result = await integrationsService.update(editBulkImport.id, {
-        type: 'email',
-        config: {
-          email: importRangePatch(importRange),
-        },
-      });
-
-      await onRefresh();
-      setEditBulkImport(null);
-
-      onShowAlert({
-        open: true,
-        title: 'Sync Range Updated',
-        description: rangeSavedMessage({ importRestarted: result.importRestarted, enabled: integrations.find((item) => item.id === editBulkImport.id)?.enabled, rangeLabel: formatRangeLabel(importRange, IMPORT_RANGE_OPTIONS) }),
-        variant: 'success',
-      });
-    } catch (error) {
-      logger.error('Failed to update sync range:', error);
-      // A poll is running: nothing saved; keep the dialog and its values for a retry.
-      const running = syncRunningRefusal(error);
-      if (running) {
-        setRangeRefusal(running);
-        return;
-      }
-      onShowAlert({
-        open: true,
-        title: 'Update Failed',
-        description: error instanceof Error ? error.message : 'Failed to update sync range',
-        variant: 'error',
-      });
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -271,7 +245,7 @@ export const EmailIntegrationCard = ({
         // An EDIT keeps the row's flag: a paused mailbox stays paused (B-H4). A CREATE is on.
         enabled: isCreate ? true : editingEnabled,
         isKnowledgeBase: isKnowledgeBase ?? false,
-        config: { email: emailConfigOnly },
+        config: { email: editedMicrosoft ? microsoftSettings(emailConfigOnly) : emailConfigOnly },
         ...(isCreate
           ? {
               departmentIds: deptPicker.selectedIds,
@@ -396,24 +370,36 @@ export const EmailIntegrationCard = ({
           <div className="flex justify-between items-center">
             <CardTitle className="flex gap-2 items-center">
               <Mail className="w-5 h-5 text-muted-foreground" />
-              {defaultKB ? 'Email KB Sources (IMAP)' : 'Email Accounts (IMAP)'}
+              {microsoft
+                ? 'Microsoft 365 Accounts'
+                : defaultKB
+                  ? 'Email KB Sources (IMAP)'
+                  : 'Email Accounts (IMAP)'}
             </CardTitle>
-            <Button
-              size="sm"
-              onClick={() => {
-                resetForm();
-                setShowForm(!showForm);
-              }}
-            >
-              <Plus className="mr-1 w-4 h-4" />
-              Add Email
-            </Button>
+            {microsoft?.canConnect !== false && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  resetForm();
+                  if (microsoft) microsoft.onAdd();
+                  else setShowForm(!showForm);
+                }}
+              >
+                <Plus className="mr-1 w-4 h-4" />
+                {microsoft ? 'Add Microsoft 365' : 'Add Email'}
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {emailIntegrations.length > 0 && (
             <div className="space-y-2">
-              {emailIntegrations.map((integration) => (
+              {emailIntegrations.map((integration) => {
+                const signedIn = microsoftAddresses(integration);
+                const emailConfig = (integration.config as { email?: EmailConfig }).email;
+                const onSignInAgain =
+                  microsoft && signedIn ? () => microsoft.onSignInAgain(integration) : undefined;
+                return (
                 <div key={integration.id}>
                   <div className="flex flex-col gap-3 p-3 rounded-lg border sm:flex-row sm:justify-between sm:items-center">
                     <div className="flex flex-1 gap-3 items-center min-w-0">
@@ -423,14 +409,22 @@ export const EmailIntegrationCard = ({
                       <div className="min-w-0">
                         <div className="flex flex-wrap gap-2 items-center">
                           <p className="font-medium break-all">
-                            {(integration.config as { email?: EmailConfig }).email?.user ??
-                              integration.name}
+                            {signedIn?.address ?? emailConfig?.user ?? integration.name}
                           </p>
-                          <SourceRowBadges source={integration} />
+                          <SourceRowBadges
+                            source={integration}
+                            onReconnect={onSignInAgain}
+                            reconnectLabel="Sign in again"
+                          />
                         </div>
                         <p className="text-xs break-all text-muted-foreground">
-                          {(integration.config as { email?: EmailConfig }).email?.host ??
-                            'Not configured'}
+                          {signedIn
+                            ? `Microsoft 365${
+                                signedIn.signInName && signedIn.signInName !== signedIn.address
+                                  ? ` • signs in as ${signedIn.signInName}`
+                                  : ''
+                              }`
+                            : (emailConfig?.host ?? 'Not configured')}
                         </p>
                       </div>
                     </div>
@@ -443,16 +437,7 @@ export const EmailIntegrationCard = ({
                             useKbRangeDialogStore.getState().open(integration.id);
                             return;
                           }
-                          const emailConfig = (integration.config as { email?: EmailConfig }).email;
-                          const currentDays = emailConfig?.bulkImportDays ?? 0;
-                          setRangeRefusal(null);
-                          setEditBulkImport({
-                            id: integration.id,
-                            name: integration.name,
-                            currentDays,
-                          });
-                          // The saved range, not a fixed 7: the dialog shows what is set.
-                          setImportRange(importRangeValue(emailConfig, 7));
+                          setEditBulkImport(integration);
                         }}
                         title={
                           integration.isKnowledgeBase
@@ -495,6 +480,17 @@ export const EmailIntegrationCard = ({
                         <TestTube2 className="w-4 h-4" />
                         Poke
                       </Button>
+                      {microsoft && integration.enabled && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => microsoft.onPause(integration)}
+                          title="Pause syncing"
+                          aria-label="Pause syncing"
+                        >
+                          <PauseCircle className="w-4 h-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"
@@ -549,8 +545,10 @@ export const EmailIntegrationCard = ({
                       </Button>
                     </div>
                   </div>
+                  {microsoft?.rowExtra(integration)}
                   <SourceRowStrips
                     source={integration}
+                    onReconnect={onSignInAgain}
                     onShowAlert={onShowAlert}
                     onRefresh={onRefresh}
                     editing={showForm && editingId === integration.id}
@@ -601,12 +599,16 @@ export const EmailIntegrationCard = ({
                     />
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
+          {microsoft?.panel}
+
           {showForm && (
             <EmailForm
+              microsoft={editedMicrosoft}
               config={config}
               editingId={editingId}
               saving={saving}
@@ -631,7 +633,7 @@ export const EmailIntegrationCard = ({
 
           {emailIntegrations.length === 0 && !showForm && (
             <p className="py-4 text-sm text-center text-muted-foreground">
-              No email accounts configured
+              {microsoft ? 'No Microsoft 365 accounts connected' : 'No email accounts configured'}
             </p>
           )}
         </CardContent>
@@ -666,43 +668,13 @@ export const EmailIntegrationCard = ({
         </div>
       )}
 
-      {/* Initial Sync Range Modal */}
       {editBulkImport && (
-        <div className="flex fixed inset-0 z-50 justify-center items-center bg-black bg-opacity-50">
-          <div className="p-6 mx-4 w-full max-w-md rounded-lg shadow-xl bg-card">
-            <h3 className="font-display mb-2 text-lg font-semibold">Initial Sync Range</h3>
-            <p className="mb-4 text-sm text-muted-foreground">
-              Configure historical import range for <strong>{editBulkImport.name}</strong>
-            </p>
-
-            <div className="mb-4">
-              <Label className="mb-1">Fetch emails from:</Label>
-              <div>
-                <DateRangePicker
-                  ariaLabel="Fetch emails from"
-                  minDay={imapEarliestDay()}
-                  mode="single"
-                  presets={IMPORT_RANGE_OPTIONS}
-                  value={importRange}
-                  onChange={setImportRange}
-                />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                How far back to fetch emails. Mail already imported is kept.
-              </p>
-            </div>
-            {rangeRefusal && <Alert variant="warning" className="mb-4">Not saved: {rangeRefusal}</Alert>}
-
-            <div className="flex gap-3 justify-end">
-              <Button variant="outline" onClick={() => { setEditBulkImport(null); setRangeRefusal(null); }} disabled={saving}>
-                Cancel
-              </Button>
-              <Button onClick={handleUpdateBulkImportDays} isLoading={saving}>
-                Start Import
-              </Button>
-            </div>
-          </div>
-        </div>
+        <ImapSyncRangeDialog
+          source={editBulkImport}
+          onClose={() => setEditBulkImport(null)}
+          onRefresh={onRefresh}
+          onShowAlert={onShowAlert}
+        />
       )}
     </>
   );

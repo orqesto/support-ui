@@ -57,7 +57,7 @@ type Props = {
   onShowAlert: (alert: AlertState) => void;
   /** Called after a successful apply, before the dialog closes (the dialog itself opens the processing panel; this is only for refreshing the card). */
   onApplied?: (applied: KbRangeApplied) => void;
-  /** Google rejected this Gmail mailbox's sign-in: offer the card's reconnect next to the error. */
+  /** The mailbox's Google or Microsoft sign-in was rejected: offer the card's own next to it. */
   onReconnect?: () => void | Promise<void>;
 };
 
@@ -367,14 +367,14 @@ export const KbHistoryRangeDialog = ({
             {error}
           </p>
         )}
-        {error && signInRejected && onReconnect && source.type === 'gmail' && (
+        {error && signInRejected && onReconnect && (
           <Button
             size="sm"
             isLoading={reconnecting}
             disabled={reconnecting}
             onClick={() => void reconnect()}
           >
-            Reconnect Google Account
+            {source.type === 'gmail' ? 'Reconnect Google Account' : 'Sign in again'}
           </Button>
         )}
       </DialogContent>

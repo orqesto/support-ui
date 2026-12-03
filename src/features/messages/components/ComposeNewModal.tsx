@@ -18,6 +18,7 @@ import { parseTypedAddresses } from './RecipientFields';
 import RichTextEditor, { type RichTextEditorHandle } from '@/components/shared/LazyRichTextEditor';
 import { messageService } from '@/services/message.service';
 import { integrationsService } from '@/services/integrations.service';
+import { isMicrosoftSource, MICROSOFT_LABEL } from '@/lib/mailSource';
 import { logger } from '@/lib/logger';
 import { isBlankRichText } from '@/lib/stripHtml';
 import { TranslateButton } from '@/components/shared/TranslateButton';
@@ -221,7 +222,11 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
       }
       return response.data
         .filter((src) => src.enabled && (src.type === 'email' || src.type === 'gmail'))
-        .map(({ id, name, type }) => ({ id, name, type }));
+        .map((src) => ({
+          id: src.id,
+          name: src.name,
+          type: isMicrosoftSource(src) ? MICROSOFT_LABEL : src.type,
+        }));
     };
     load()
       .then((loaded) => {

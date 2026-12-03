@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { logger } from '@/lib/logger';
 import { Button } from '@/components/ui/Button';
+import { classifyMicrosoftReturn, microsoftFailureText } from '@/lib/microsoftOAuthFailures';
 import {
-  announceGmailOAuthCode,
-  announceGmailOAuthError,
-  GMAIL_OAUTH_PAYLOAD_KEY,
-  GMAIL_OAUTH_PENDING_CONFIG_KEY,
-  isPendingRedirect,
+  gmailHandoff,
+  microsoftHandoff,
   oauthErrorText,
-} from '@/features/settings/shell';
+  type OAuthProvider,
+} from '@/lib/oauthHandoff';
 
 /** How long the pop-up waits for the app window to acknowledge the code. */
 const ACK_WAIT_MS = 5000;
@@ -17,13 +16,36 @@ const ACK_WAIT_MS = 5000;
  * No acknowledgement, but the opener got the postMessage: an app tab on the bundle before the
  * acknowledgement and an app tab reloaded while on Google look the same — neither success nor error.
  */
-const NOT_CONFIRMED =
-  'Return to the app. If Gmail does not show as connected there, connect it again.';
-const NOT_RECEIVED =
-  'The app did not receive this authorization (its tab may have been reloaded or closed). ' +
-  'Go back to the app tab and connect Gmail again.';
+const NOT_CONFIRMED = {
+  gmail: 'Return to the app. If Gmail does not show as connected there, connect it again.',
+  microsoft: 'Go back to Odly. If the mailbox is not connected there, connect it again.',
+};
+const NOT_RECEIVED = {
+  gmail:
+    'The app did not receive this authorization (its tab may have been reloaded or closed). ' +
+    'Go back to the app tab and connect Gmail again.',
+  microsoft:
+    'Odly did not get this sign-in. Its tab may have been reloaded or closed. ' +
+    'Go back to the Odly tab and start again.',
+};
+const HANDED_OVER = {
+  gmail: 'Authorization handed to the app. It finishes connecting Gmail there.',
+  microsoft: 'Done here. Odly is connecting the mailbox in its own tab.',
+};
+/** Microsoft: the address was already cleared (a refresh, or the back button). */
+const NO_LONGER_OPEN = 'This sign-in is no longer open. Go back to Odly and start again.';
 
-export const OAuthCallbackPage = () => {
+const returnPath = (): string => {
+  const resumeOnboarding = sessionStorage.getItem('onboarding_resume') !== null;
+  sessionStorage.removeItem('onboarding_resume');
+  return resumeOnboarding ? '/onboarding' : '/settings#integrations';
+};
+
+export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProvider }) => {
+  const microsoft = provider === 'microsoft';
+  const handoff = microsoft ? microsoftHandoff : gmailHandoff;
+  // Microsoft only: a refused full-page sign-in, whose tab cannot close itself.
+  const [backTo, setBackTo] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<'processing' | 'success' | 'unconfirmed' | 'error'>(
     'processing'
@@ -46,30 +68,37 @@ export const OAuthCallbackPage = () => {
     const opener = window.opener as (Window & { closed: boolean }) | null;
     // The opener, while it is still there (Google's pages usually sever it).
     const liveOpener = opener && !opener.closed ? opener : null;
+    // Before anything else: nothing Microsoft put in the address stays there.
+    if (microsoft) history.replaceState(null, '', window.location.pathname);
 
     if (error) {
+      // Microsoft's own description only picks the kind; it goes no further.
+      const shownError = microsoft
+        ? classifyMicrosoftReturn(error, searchParams.get('error_description') ?? '')
+        : error;
+      const fullPage = microsoft && handoff.isPendingRedirect(liveOpener !== null);
       setStatus('error');
       // A pop-up flow's app window is told at once (it would otherwise wait out its timeout).
       if (state) {
-        announceGmailOAuthError(state, error);
-        liveOpener?.postMessage(
-          { type: 'GMAIL_OAUTH_ERROR', state, error },
-          window.location.origin
-        );
+        handoff.announceError(state, shownError);
+        liveOpener?.postMessage(handoff.errorMessage(state, shownError), window.location.origin);
       }
       // Clear redirect-flow state so an aborted/denied attempt can't leak into a
       // later flow (and so a lingering resume flag doesn't misroute the user).
-      sessionStorage.removeItem(GMAIL_OAUTH_PENDING_CONFIG_KEY);
-      sessionStorage.removeItem(GMAIL_OAUTH_PAYLOAD_KEY);
+      sessionStorage.removeItem(handoff.pendingConfigKey);
+      sessionStorage.removeItem(handoff.payloadKey);
+      if (fullPage) setBackTo(returnPath());
       sessionStorage.removeItem('onboarding_resume');
-      setMessage(oauthErrorText(error));
+      setMessage(microsoft ? microsoftFailureText(shownError) : oauthErrorText(error));
       return;
     }
 
     if (!code || !state) {
       setStatus('error');
       setMessage(
-        !code ? 'No authorization code received.' : 'Missing CSRF state from authorization server.'
+        microsoft
+          ? NO_LONGER_OPEN
+          : !code ? 'No authorization code received.' : 'Missing CSRF state from authorization server.'
       );
       return;
     }
@@ -78,25 +107,24 @@ export const OAuthCallbackPage = () => {
     // in browser history, server logs, and Referer headers.
     history.replaceState(null, '', window.location.pathname);
     try {
-      if (isPendingRedirect(liveOpener !== null)) {
+      if (handoff.isPendingRedirect(liveOpener !== null)) {
         // Full-page redirect: THIS tab started the flow (not a marked pop-up, no live opener)
         // — sessionStorage (cleared on tab close, not readable
         // cross-tab by XSS). window.close() is blocked for windows not opened by script, so route
-        // back to the integrations page where the Gmail card picks up the pending result (and
+        // back to the integrations page where the provider's card picks up the pending result (and
         // clears the pending config). When the flow started inside the onboarding wizard (flag
         // set by OnboardingPage), resume the wizard instead of the settings page.
         logger.info('📤 Storing code+state in sessionStorage (redirect flow)');
-        sessionStorage.setItem(GMAIL_OAUTH_PAYLOAD_KEY, JSON.stringify({ code, state }));
+        sessionStorage.setItem(handoff.payloadKey, JSON.stringify({ code, state }));
         setStatus('success');
-        const resumeOnboarding = sessionStorage.getItem('onboarding_resume') !== null;
-        sessionStorage.removeItem('onboarding_resume');
+        const path = returnPath();
         setMessage(
-          resumeOnboarding
+          path === '/onboarding'
             ? 'Authorization successful! Returning to setup…'
             : 'Authorization successful! Returning to integrations…'
         );
         window.setTimeout(() => {
-          window.location.href = resumeOnboarding ? '/onboarding' : '/settings#integrations';
+          window.location.href = path;
         }, 800);
         return;
       }
@@ -108,22 +136,19 @@ export const OAuthCallbackPage = () => {
         logger.info('📤 Sending code+state to parent window via postMessage');
         // targetOrigin is window.location.origin — the OAuth callback route is always served
         // from the same origin as the opener window.
-        liveOpener.postMessage(
-          { type: 'GMAIL_OAUTH_SUCCESS', code, state },
-          window.location.origin
-        );
+        liveOpener.postMessage(handoff.successMessage(code, state), window.location.origin);
       }
       const closeSoon = () => {
         setStatus('success');
         // The app window took the code; the backend's answer shows there, not here.
-        setMessage('Authorization handed to the app. It finishes connecting Gmail there.');
+        setMessage(HANDED_OVER[provider]);
         window.setTimeout(() => window.close(), 1000);
       };
       // Declared before the announce: an acknowledgement may arrive at once.
       const ack: { timer: number | undefined } = { timer: undefined };
       let acked = false;
       let stopAnnouncing: (() => void) | null = null;
-      stopAnnouncing = announceGmailOAuthCode(code, state, () => {
+      stopAnnouncing = handoff.announceCode(code, state, () => {
         if (acked) return;
         acked = true;
         window.clearTimeout(ack.timer);
@@ -137,7 +162,7 @@ export const OAuthCallbackPage = () => {
           closeSoon();
         } else {
           setStatus('error');
-          setMessage(NOT_RECEIVED);
+          setMessage(NOT_RECEIVED[provider]);
         }
         return;
       }
@@ -150,18 +175,21 @@ export const OAuthCallbackPage = () => {
         // it — they look the same. A neutral note, the window stays open, and a late
         // acknowledgement still closes it (the channel keeps listening).
         setStatus('unconfirmed');
-        setMessage(NOT_CONFIRMED);
+        setMessage(NOT_CONFIRMED[provider]);
       }, ACK_WAIT_MS);
     } catch (err) {
       logger.error('Failed to communicate OAuth code:', err);
       setStatus('error');
       setMessage('Failed to save authorization code. Please try again.');
     }
-  }, [searchParams]);
+  }, [searchParams, provider, microsoft, handoff]);
 
   return (
     <div className="flex justify-center items-center min-h-screen bg-muted">
-      <div className="p-8 w-full max-w-md bg-card rounded-lg shadow-lg">
+      <div
+        className="p-8 w-full max-w-md bg-card rounded-lg shadow-lg"
+        role={status === 'error' ? 'alert' : 'status'}
+      >
         {status === 'processing' && (
           <div className="text-center">
             <div className="mx-auto w-16 h-16 rounded-full border-4 border-muted-foreground animate-spin border-t-transparent" />
@@ -219,10 +247,13 @@ export const OAuthCallbackPage = () => {
             </div>
             <p className="mt-4 text-lg font-medium text-destructive">{message}</p>
             <Button
-              onClick={() => window.close()}
+              onClick={() => {
+                if (backTo) window.location.href = backTo;
+                else window.close();
+              }}
               className="px-4 py-2 mt-4 text-sm font-medium text-destructive-foreground bg-destructive rounded-md hover:bg-destructive/90"
             >
-              Close Window
+              {backTo ? 'Back to Odly' : 'Close Window'}
             </Button>
           </div>
         )}

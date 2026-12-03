@@ -599,11 +599,12 @@ export const integrationsService = {
   },
 
   testImapConfig: async (config: {
-    host: string;
-    port: number;
-    user: string;
-    password: string;
-    secure: boolean;
+    host?: string;
+    port?: number;
+    user?: string;
+    password?: string;
+    secure?: boolean;
+    integrationId?: number;
     searchCriteria?: string;
     lookbackDays?: number;
   }): Promise<

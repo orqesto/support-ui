@@ -71,6 +71,8 @@ const lookbackOptions = [
 type EmailFormProps = {
   config: EmailConfig;
   editingId: number | null;
+  /** A Microsoft 365 mailbox: signed in at Microsoft, so no server, password or SMTP fields. */
+  microsoft?: { address: string; signInName: string } | null;
   saving: boolean;
   checkingCount: boolean;
   messageCount: number | null;
@@ -101,6 +103,7 @@ type EmailFormProps = {
 export const EmailForm = ({
   config,
   editingId,
+  microsoft = null,
   saving,
   checkingCount,
   messageCount,
@@ -141,7 +144,8 @@ export const EmailForm = ({
    * as broken as an IMAP one, and replies would fail later instead of here.
    */
   const hasFieldErrors =
-    emailSourceErrors({
+    !microsoft &&
+    (emailSourceErrors({
       host: config.host,
       port: Number.isFinite(config.port) ? config.port : '',
       user: config.user,
@@ -149,7 +153,8 @@ export const EmailForm = ({
     }).length > 0 ||
     hostError(config.smtp?.host ?? '') !== null ||
     portError(config.smtp?.port ?? 587) !== null ||
-    mailboxError(config.smtp?.user ?? '') !== null;
+    mailboxError(config.smtp?.user ?? '') !== null);
+  const incomplete = !microsoft && (!config.host || !config.user || !config.password);
 
   const setSmtpField = (field: Partial<NonNullable<EmailConfig['smtp']>>) => {
     onConfigChange({
@@ -168,6 +173,18 @@ export const EmailForm = ({
   return (
     <div className="p-4 space-y-4 rounded-lg border bg-muted/50">
       <h4 className="font-display font-medium">{editingId ? 'Edit Email Account' : 'Add New Email Account'}</h4>
+      {microsoft && (
+        <div className="text-sm">
+          <p className="font-medium break-all">{microsoft.address}</p>
+          <p className="text-xs break-all text-muted-foreground">
+            Connected with Microsoft 365
+            {microsoft.signInName &&
+              microsoft.signInName !== microsoft.address &&
+              `, signed in as ${microsoft.signInName}`}.
+          </p>
+        </div>
+      )}
+      {!microsoft && (
       <div className="grid grid-cols-2 gap-4">
         <div>
           <Input
@@ -249,6 +266,7 @@ export const EmailForm = ({
           />
         </div>
       </div>
+      )}
 
       {/* Advanced Settings Toggle */}
       <div className="pt-2 border-t">
@@ -341,6 +359,7 @@ export const EmailForm = ({
           </div>
 
           {/* SMTP Configuration for Sending Replies */}
+          {!microsoft && (
           <div className="col-span-2 pt-4 border-t">
             <h5 className="mb-3 text-sm font-semibold">📤 SMTP Settings (For Sending Replies)</h5>
             <p className="mb-2 text-xs text-muted-foreground">
@@ -406,16 +425,19 @@ export const EmailForm = ({
               </div>
             </div>
           </div>
+          )}
         </div>
       )}
 
-      <div className="flex gap-2 items-center">
-        <Toggle
-          checked={config.secure}
-          onChange={(next) => onConfigChange({ ...config, secure: next })}
-          label="Use SSL/TLS"
-        />
-      </div>
+      {!microsoft && (
+        <div className="flex gap-2 items-center">
+          <Toggle
+            checked={config.secure}
+            onChange={(next) => onConfigChange({ ...config, secure: next })}
+            label="Use SSL/TLS"
+          />
+        </div>
+      )}
 
       {/* Same control as Gmail — see SourceKbToggle. Hidden only when a caller still
           passes defaultKB, which no live caller does since the KB section was merged away. */}
@@ -471,7 +493,7 @@ export const EmailForm = ({
           variant="outline"
           onClick={onCheckMessagesCount}
           isLoading={checkingCount}
-          disabled={!config.host || !config.user || !config.password || hasFieldErrors || saving}
+          disabled={incomplete || hasFieldErrors || saving}
         >
           <TestTube2 className="mr-2 w-4 h-4" />
           Check Messages Count
@@ -479,9 +501,7 @@ export const EmailForm = ({
         <Button
           onClick={onSave}
           isLoading={saving}
-          disabled={
-            !config.host || !config.user || !config.password || !deptsValid || hasFieldErrors
-          }
+          disabled={incomplete || !deptsValid || hasFieldErrors}
         >
           <Save className="mr-2 w-4 h-4" />
           {editingId ? 'Update' : 'Save'} Email

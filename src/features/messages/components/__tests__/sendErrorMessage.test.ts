@@ -17,6 +17,12 @@ const WINDOW_CLOSED =
   'WhatsApp only allows free-form replies within 24 hours of the customer’s last message.';
 
 describe('resolveSendFailureMessage', () => {
+  it('shows why a Microsoft 365 mailbox cannot send yet, in the server’s words', () => {
+    const refusal =
+      'Sending from the Microsoft 365 mailbox help@example.com is not available yet, so nothing was sent.';
+    expect(resolveSendFailureMessage(err(refusal, 409))).toBe(refusal);
+  });
+
   it('shows the server’s explanation on a 409', () => {
     expect(resolveSendFailureMessage(err(WINDOW_CLOSED, 409))).toBe(WINDOW_CLOSED);
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   historicalRangeOptions,
   searchQueryOptions,
@@ -531,6 +531,8 @@ export const listRereadDelay = (attempt: number): number =>
 /** …and stop after this many: a list endpoint that is down is not polled for ever. */
 export const LIST_REREAD_MAX_TRIES = 8;
 
+type RowReview = Pick<Props, 'onStarted' | 'onClose' | 'onShowAlert' | 'onReconnect' | 'autoStart'>;
+
 /** The row's slot: a "paused" notice for a source that is not syncing, or the open panel. */
 export const GmailRowCount = ({
   integration,
@@ -541,6 +543,9 @@ export const GmailRowCount = ({
   onShowAlert,
   onReconnect,
   autoStart = false,
+  renderReview = (review) => (
+    <GmailCountReview source={reviewSourceOf(integration)} {...review} />
+  ),
 }: {
   integration: Integration;
   open: boolean;
@@ -550,6 +555,8 @@ export const GmailRowCount = ({
   onShowAlert: (alert: AlertState) => void;
   onReconnect?: () => void | Promise<void>;
   autoStart?: boolean;
+  /** The open panel; Gmail's own unless the card brings another (Microsoft 365). */
+  renderReview?: (review: RowReview) => ReactNode;
 }) => {
   // Started here, but the list was not read back: the row on screen is still the paused one.
   // It must not say "waiting for review" for a mailbox that is syncing; the list is read again
@@ -585,29 +592,26 @@ export const GmailRowCount = ({
   }, [refreshOwed]);
 
   if (open) {
-    return (
-      <GmailCountReview
-        source={reviewSourceOf(integration)}
-        onClose={onClose}
-        // Refresh BEFORE closing: closed on the stale (paused) row, the slot would show "Not
-        // syncing — waiting for review" for a mailbox that has just started, until the list
-        // came back. Had that read failed, the row says the sync started and re-reads the list
-        // (refreshOwed); the failure goes on to startSync, which still reports "Sync started".
-        onStarted={async () => {
-          try {
-            await onRefresh();
-          } catch (err) {
-            setRefreshOwed(true);
-            throw err;
-          } finally {
-            onClose();
-          }
-        }}
-        onShowAlert={onShowAlert}
-        onReconnect={onReconnect}
-        autoStart={autoStart}
-      />
-    );
+    return renderReview({
+      onClose,
+      // Refresh BEFORE closing: closed on the stale (paused) row, the slot would show "Not
+      // syncing — waiting for review" for a mailbox that has just started, until the list
+      // came back. Had that read failed, the row says the sync started and re-reads the list
+      // (refreshOwed); the failure goes on to startSync, which still reports "Sync started".
+      onStarted: async () => {
+        try {
+          await onRefresh();
+        } catch (err) {
+          setRefreshOwed(true);
+          throw err;
+        } finally {
+          onClose();
+        }
+      },
+      onShowAlert,
+      onReconnect,
+      autoStart,
+    });
   }
   if (integration.enabled) return null;
   if (refreshOwed) {

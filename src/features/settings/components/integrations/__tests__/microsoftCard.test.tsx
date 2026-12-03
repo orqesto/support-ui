@@ -1,0 +1,423 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode, type ReactElement } from 'react';
+import { ThemeProvider } from '@/contexts/ThemeContext';
+
+type Fn = (...args: unknown[]) => Promise<unknown>;
+const mocks = vi.hoisted(() => ({
+  connect: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  redirect: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  consume: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  pending: vi.fn<() => boolean>(),
+  getConfig: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  update: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  upsert: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  testImap: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  count: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  setDepartments: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  getAll: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock('@/features/settings/services/microsoft-oauth.service', () => ({
+  microsoftOAuthService: {
+    getConfig: mocks.getConfig,
+    connectWithPopup: mocks.connect,
+    redirectToOAuth: mocks.redirect,
+    consumePendingRedirectResult: mocks.consume,
+    hasPendingRedirectResult: mocks.pending,
+  },
+}));
+vi.mock('@/services/integrations.service', () => ({
+  integrationsService: {
+    update: mocks.update,
+    upsert: mocks.upsert,
+    testImapConfig: mocks.testImap,
+    countImapMessages: mocks.count,
+    setSourceDepartments: mocks.setDepartments,
+    getAll: mocks.getAll,
+  },
+}));
+vi.mock('@/features/settings/hooks/useCreateSourceDepartments', () => ({
+  useCreateSourceDepartments: () => ({
+    departments: [{ id: 1, name: 'Support' }],
+    loading: false,
+    teamsEnabled: true,
+    selectedIds: [1],
+    setSelectedIds: vi.fn(),
+    defaultId: 1,
+    setDefaultId: vi.fn(),
+    assignToNewSource: () => Promise.resolve(true),
+  }),
+}));
+vi.mock('@/features/settings/hooks/useGmailOAuthAvailability', () => ({
+  useGmailOAuthAvailability: () => false,
+}));
+vi.mock('../ConfluenceIntegrationCard', () => ({ ConfluenceIntegrationCard: () => null }));
+vi.mock('@/features/subscription', () => ({ PlanOverLimitNote: () => null }));
+
+import { EmailIntegrationCard } from '../EmailIntegrationCard';
+import { MicrosoftIntegrationCard } from '../MicrosoftIntegrationCard';
+import { MessageSourcesSettings } from '../../MessageSourcesSettings';
+
+const render = (ui: ReactElement) => rtlRender(<ThemeProvider>{ui}</ThemeProvider>);
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 5,
+  name: 'help@example.com',
+  type: 'email' as const,
+  enabled: true,
+  isKnowledgeBase: false,
+  hasCredentials: true,
+  lastCheckAt: '2026-11-01T00:00:00Z',
+  mailboxAddress: 'help@example.com',
+  config: {
+    email: {
+      host: 'outlook.office365.com',
+      port: 993,
+      secure: true,
+      user: 'jane@example.com',
+      searchCriteria: 'ALL',
+      maxResults: 500,
+      bulkImportDays: 30,
+      oauth: { provider: 'microsoft', address: 'help@example.com', refreshToken: '••••••••' },
+    },
+  },
+  ...over,
+});
+const imapRow = {
+  id: 6,
+  name: 'Email-old@example.com',
+  type: 'email' as const,
+  enabled: true,
+  hasCredentials: true,
+  config: {
+    email: { host: 'imap.example.com', port: 993, user: 'old@example.com', password: 'abcd••••', secure: true },
+  },
+};
+const ok = (id = 5) => ({ ok: true, data: { id, name: 'help@example.com', email: 'help@example.com' } });
+const deferred = () => {
+  let resolve: (value: unknown) => void = () => undefined;
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+const card = (over: Partial<Parameters<typeof MicrosoftIntegrationCard>[0]> = {}) => {
+  const props = {
+    integrations: [] as never,
+    canConnect: true,
+    onRefresh: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+    onShowAlert: vi.fn(),
+    ...over,
+  };
+  return { ...render(<MicrosoftIntegrationCard {...props} />), props };
+};
+const openAndConnect = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add Microsoft 365' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Connect with Microsoft' }));
+};
+
+beforeEach(() => {
+  for (const mock of Object.values(mocks)) (mock as ReturnType<typeof vi.fn>).mockReset();
+  mocks.pending.mockReturnValue(false);
+  mocks.consume.mockResolvedValue(null);
+  mocks.getConfig.mockResolvedValue({ available: true });
+  mocks.count.mockReturnValue(new Promise(() => undefined));
+  mocks.update.mockResolvedValue({ success: true });
+  mocks.upsert.mockResolvedValue({ success: true, action: 'updated' });
+  mocks.setDepartments.mockResolvedValue({ success: true });
+});
+
+describe('connecting a Microsoft 365 mailbox', () => {
+  it('asks for a paused mailbox with the chosen range, and never switches a knowledge base off', async () => {
+    mocks.connect.mockResolvedValue(ok());
+    const { props } = card();
+    openAndConnect();
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalled());
+    expect(mocks.connect.mock.calls[0][0]).toEqual({ bulkImportDays: 30, startPaused: true });
+    await waitFor(() =>
+      expect(props.onShowAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Mailbox connected', variant: 'success' })
+      )
+    );
+    expect(mocks.setDepartments).toHaveBeenCalledWith(5, [1], 1);
+  });
+
+  it('a double click starts one sign-in, and waiting is said aloud', async () => {
+    const answer = deferred();
+    mocks.connect.mockReturnValue(answer.promise);
+    card();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Microsoft 365' }));
+    const button = screen.getByRole('button', { name: 'Connect with Microsoft' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(mocks.connect).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/Finish signing in in the Microsoft window/);
+    const options = mocks.connect.mock.calls[0][1] as { onFinishing: () => void; signal: AbortSignal };
+    options.onFinishing();
+    await screen.findByText(/can take up to a minute/);
+    expect(screen.queryByRole('button', { name: 'Cancel sign-in' })).toBeNull();
+    answer.resolve(ok());
+    await waitFor(() => expect(screen.queryByText(/can take up to a minute/)).toBeNull());
+  });
+
+  it('Cancel sign-in stops waiting', () => {
+    mocks.connect.mockReturnValue(new Promise(() => undefined));
+    card();
+    openAndConnect();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel sign-in' }));
+    expect((mocks.connect.mock.calls[0][1] as { signal: AbortSignal }).signal.aborted).toBe(true);
+  });
+
+  it('a failure shows its text; an answer that never came also reads the list again', async () => {
+    mocks.connect.mockResolvedValue({ ok: false, kind: 'imap_off', text: 'IMAP is off.' });
+    const { props } = card();
+    openAndConnect();
+    await waitFor(() =>
+      expect(props.onShowAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'IMAP is off.', variant: 'error' })
+      )
+    );
+    expect(props.onRefresh).not.toHaveBeenCalled();
+    mocks.connect.mockResolvedValue({ ok: false, kind: 'no_answer', text: 'Too long.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Microsoft' }));
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalled());
+  });
+
+  it('a blocked pop-up offers the full page, which carries the teams and the known mailboxes', async () => {
+    mocks.connect.mockResolvedValue({ ok: false, kind: 'popup_blocked', text: 'x' });
+    mocks.redirect.mockResolvedValue({ ok: true });
+    card({ integrations: [imapRow] as never });
+    openAndConnect();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue without a pop-up' }));
+    await waitFor(() => expect(mocks.redirect).toHaveBeenCalled());
+    expect(mocks.redirect.mock.calls[0].slice(0, 2)).toEqual([
+      { bulkImportDays: 30, startPaused: true },
+      { preConnectIds: [6], departmentIds: [1], defaultDepartmentId: 1 },
+    ]);
+  });
+
+  it('back from the full page: finished once under StrictMode, teams applied, count opened', async () => {
+    mocks.pending.mockReturnValue(true);
+    mocks.consume.mockResolvedValueOnce({
+      result: ok(),
+      request: {},
+      resume: { preConnectIds: [], departmentIds: [3], defaultDepartmentId: 3 },
+    });
+    const onShowAlert = vi.fn();
+    render(
+      <StrictMode>
+        <MicrosoftIntegrationCard
+          integrations={[row({ enabled: false, lastCheckAt: null })] as never}
+          canConnect
+          onRefresh={() => Promise.resolve()}
+          onShowAlert={onShowAlert}
+        />
+      </StrictMode>
+    );
+    expect(await screen.findByText('Review before the first sync')).toBeInTheDocument();
+    expect(mocks.setDepartments).toHaveBeenCalledExactlyOnceWith(5, [3], 3);
+    expect(onShowAlert).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('back from the full page, the wait stays on screen until the answer (StrictMode)', async () => {
+  mocks.pending.mockReturnValue(true);
+  mocks.consume.mockReturnValueOnce(new Promise(() => undefined));
+  render(
+    <StrictMode>
+      <MicrosoftIntegrationCard
+        integrations={[]}
+        canConnect
+        onRefresh={() => Promise.resolve()}
+        onShowAlert={vi.fn()}
+      />
+    </StrictMode>
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.getByText(/can take up to a minute/)).toBeInTheDocument();
+  expect(mocks.consume).toHaveBeenCalledTimes(1);
+});
+
+describe('a new mailbox starts like a new Gmail one', () => {
+  const paused = row({ enabled: false, lastCheckAt: null });
+  it('says it waits, counts the chosen range, and starts with it', async () => {
+    mocks.count.mockResolvedValue({
+      count: 1200, inOdly: 0, missing: 1200, unverifiable: 0, capped: false,
+      folders: [], missingSamples: [], windowDays: 30, perRunLimit: 500,
+    });
+    const { props } = card({ integrations: [paused] as never });
+    expect(screen.getByText('Not syncing — waiting for review.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check count and start' }));
+    expect(await screen.findByText(/1,200 messages/)).toBeInTheDocument();
+    expect(mocks.count.mock.calls[0].slice(0, 2)).toEqual([5, { days: 30 }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Start sync' }));
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(5, {
+        type: 'email',
+        enabled: true,
+        config: { email: { bulkImportDays: 30, bulkImportSince: null } },
+      })
+    );
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalled());
+  });
+
+  it('a small new mailbox starts by itself; a knowledge base one never does', async () => {
+    const counted = {
+      count: 10, inOdly: 0, missing: 10, unverifiable: 0, capped: false,
+      folders: [], missingSamples: [], windowDays: 30, perRunLimit: 500,
+    };
+    mocks.count.mockResolvedValue(counted);
+    mocks.connect.mockResolvedValue(ok(9));
+    const fresh = row({ id: 9, enabled: false, lastCheckAt: null });
+    const { rerender, props, unmount } = card();
+    openAndConnect();
+    await waitFor(() => expect(props.onShowAlert).toHaveBeenCalled());
+    rerender(<ThemeProvider><MicrosoftIntegrationCard {...props} integrations={[fresh] as never} /></ThemeProvider>);
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+    unmount();
+    mocks.update.mockClear();
+    const second = card();
+    openAndConnect();
+    await waitFor(() => expect(second.props.onShowAlert).toHaveBeenCalled());
+    second.rerender(
+      <ThemeProvider>
+        <MicrosoftIntegrationCard {...second.props} integrations={[{ ...fresh, isKnowledgeBase: true }] as never} />
+      </ThemeProvider>
+    );
+    expect(await screen.findByText(/10 messages/)).toBeInTheDocument();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('a running mailbox can be paused', async () => {
+    card({ integrations: [row()] as never });
+    fireEvent.click(screen.getByRole('button', { name: 'Pause syncing' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause sync' }));
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(5, { type: 'email', enabled: false })
+    );
+  });
+});
+
+describe('a mailbox whose sign-in ended', () => {
+  const held = row({ syncHold: { reason: 'auth_failed', retryInMs: 1000, since: 1 } });
+
+  it('offers Sign in again, reconnects that source and clears without a reload', async () => {
+    mocks.connect.mockResolvedValue(ok());
+    const { props, rerender } = card({ integrations: [held] as never, canConnect: false });
+    expect(screen.getByText('Not syncing — sign-in rejected')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalled());
+    expect(mocks.connect.mock.calls[0][0]).toEqual({ sourceId: 5 });
+    rerender(<ThemeProvider><MicrosoftIntegrationCard {...props} integrations={[row()] as never} /></ThemeProvider>);
+    expect(screen.queryByText('Not syncing — sign-in rejected')).toBeNull();
+  });
+
+  it('a second mailbox cannot start its sign-in while one is open', () => {
+    mocks.connect.mockReturnValue(new Promise(() => undefined));
+    card({ integrations: [held, { ...held, id: 8 }] as never });
+    for (const button of screen.getAllByRole('button', { name: 'Sign in again' }))
+      fireEvent.click(button);
+    expect(mocks.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('by full page the source id is kept, and the result says signed in again', async () => {
+    mocks.connect.mockResolvedValue({ ok: false, kind: 'popup_blocked', text: 'x' });
+    mocks.redirect.mockResolvedValue({ ok: true });
+    card({ integrations: [held] as never });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue without a pop-up' }));
+    await waitFor(() => expect(mocks.redirect.mock.calls[0][0]).toEqual({ sourceId: 5 }));
+  });
+});
+
+describe('editing a Microsoft 365 mailbox', () => {
+  it('shows the address and the sign-in name, and no IMAP, SMTP or password field', () => {
+    card({ integrations: [row()] as never });
+    expect(screen.getByText('help@example.com')).toBeInTheDocument();
+    expect(screen.getByText(/Microsoft 365 • signs in as jane@example.com/)).toBeInTheDocument();
+    expect(screen.queryByText(/outlook\.office365\.com|IMAP/)).toBeNull();
+    fireEvent.click(screen.getByLabelText('Edit this mailbox'));
+    fireEvent.click(screen.getByRole('button', { name: /Advanced Settings/ }));
+    for (const label of ['IMAP Host', 'Port', 'SMTP Host', 'SMTP Port', 'SMTP Username'])
+      expect(screen.queryByLabelText(label)).toBeNull();
+    expect(screen.queryByText(/Password|SMTP|Use SSL/)).toBeNull();
+    expect(screen.getByText('Email Filter')).toBeInTheDocument();
+  });
+
+  it('a save sends the settings and nothing of the sign-in', async () => {
+    const stored = row();
+    const email = { ...stored.config.email, password: 'left-over', smtp: { host: 'x.example' } };
+    card({ integrations: [{ ...stored, config: { email } }] as never });
+    fireEvent.click(screen.getByLabelText('Edit this mailbox'));
+    fireEvent.click(screen.getByRole('button', { name: /Update Email/ }));
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalled());
+    expect(mocks.upsert.mock.calls[0][0]).toEqual({
+      name: 'help@example.com',
+      type: 'email',
+      enabled: true,
+      isKnowledgeBase: false,
+      config: { email: { searchCriteria: 'ALL', maxResults: 500, bulkImportDays: 30 } },
+    });
+  });
+
+  it('counts with the stored sign-in, without a password', async () => {
+    mocks.testImap.mockResolvedValue({ success: true, data: { message: 'ok' } });
+    card({ integrations: [row()] as never });
+    fireEvent.click(screen.getByLabelText('Edit this mailbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Check Messages Count' }));
+    await waitFor(() =>
+      expect(mocks.testImap).toHaveBeenCalledWith({
+        searchCriteria: 'ALL',
+        lookbackDays: undefined,
+        integrationId: 5,
+      })
+    );
+  });
+
+  it('is in its own card, not among the IMAP ones; a password mailbox keeps its fields', () => {
+    const both = [row(), imapRow] as never;
+    const props = { onRefresh: () => Promise.resolve(), onShowAlert: vi.fn() };
+    const { unmount } = render(
+      <EmailIntegrationCard integrations={both} provider="password" {...props} />
+    );
+    expect(screen.queryByText('help@example.com')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Edit this mailbox'));
+    expect(screen.getByLabelText('IMAP Host')).toBeInTheDocument();
+    unmount();
+    render(<MicrosoftIntegrationCard integrations={both} canConnect {...props} />);
+    expect(screen.queryByText('old@example.com')).toBeNull();
+  });
+});
+
+describe('Settings > message sources', () => {
+  const show = async (config: () => Promise<unknown>, rows: unknown[] = []) => {
+    mocks.getConfig.mockImplementation(config as Fn);
+    mocks.getAll.mockResolvedValue({ success: true, data: rows });
+    const view = render(<MessageSourcesSettings />);
+    await screen.findByText('Channels');
+    await waitFor(() => expect(mocks.getConfig).toHaveBeenCalled());
+    await Promise.resolve();
+    return view;
+  };
+
+  it('offers Microsoft 365 when the server has it, whatever the plan', async () => {
+    await show(() => Promise.resolve({ available: true }));
+    expect(await screen.findByRole('button', { name: 'Add Microsoft 365' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['false', () => Promise.resolve({ available: false })],
+    ['absent', () => Promise.resolve({})],
+    ['an error', () => Promise.reject(new Error('404'))],
+    ['not known yet', () => new Promise(() => undefined)],
+  ])('is hidden when available is %s', async (_name, config) => {
+    await show(config);
+    expect(screen.queryByText(/Microsoft 365/)).toBeNull();
+  });
+
+  it('a connected mailbox stays reachable when the server has it off, without Add', async () => {
+    await show(() => Promise.resolve({ available: false }), [row()]);
+    const heading = await screen.findByText('Microsoft 365 Accounts');
+    expect(within(heading.closest('div') as HTMLElement).queryByRole('button')).toBeNull();
+    expect(screen.getAllByText('help@example.com')).toHaveLength(1);
+  });
+});
