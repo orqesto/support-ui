@@ -25,6 +25,9 @@ type BackendVersion = {
   // Defaults to FALSE, which matters during a deploy: this field does not exist on a BE
   // that has not shipped yet, and the safe reading of "unknown" is "show the catalog".
   selfHostedDeployment: boolean;
+  // HIPAA mode of the server. Only a plain `true` counts: missing (an older BE) or anything else is
+  // off. Billing is off with it (no payment provider may be contacted), so `billingEnabled` is too.
+  hipaaMode: boolean;
 };
 
 /**
@@ -50,16 +53,19 @@ export const useBackendVersion = () =>
           billingEnabled?: boolean;
           bedrockInstanceProfile?: boolean;
           selfHostedDeployment?: boolean;
+          hipaaMode?: unknown;
         };
       }>('/api/health/version');
+      const hipaaMode = res.data.deployment?.hipaaMode === true;
       return {
         version: res.data.version ?? 'unknown',
         gitSha: res.data.gitSha ?? 'dev',
         buildTime: res.data.buildTime ?? 'unknown',
         selfHosted: res.data.deployment?.selfHosted ?? false,
-        billingEnabled: res.data.deployment?.billingEnabled ?? false,
+        billingEnabled: !hipaaMode && (res.data.deployment?.billingEnabled ?? false),
         bedrockInstanceProfile: res.data.deployment?.bedrockInstanceProfile ?? false,
         selfHostedDeployment: res.data.deployment?.selfHostedDeployment ?? false,
+        hipaaMode,
       };
     },
     staleTime: 5 * 60 * 1000,

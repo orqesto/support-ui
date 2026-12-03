@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@/lib/stripeLoader';
 import { Alert } from '@/components/ui/Alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Spinner } from '@/components/ui/Spinner';

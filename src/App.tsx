@@ -16,6 +16,8 @@ import { Button } from './components/ui/Button';
 import { LoadingRing } from './components/ui/LoadingRing';
 import { AppShellRoute } from './components/layout/AppShellRoute';
 import { useBackendVersion } from './hooks/useBackendVersion';
+import { useSettleHipaaMode } from './hooks/useHipaaMode';
+import { isHipaaBlocked } from './lib/hipaa';
 import NotFoundPage from './pages/NotFoundPage';
 import { userService } from './services/user.service';
 import { useAuthStore } from './stores/authStore';
@@ -184,6 +186,7 @@ const AppRoutes = () => {
   // Adopt the server's role → permission table, once, here. Everything that renders from
   // permissions reads it via usePermissions; this is the only place that fetches it.
   useRolePermissionMatrix();
+  useSettleHipaaMode();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
@@ -216,7 +219,7 @@ const AppRoutes = () => {
           // retry arm: a real 401 never logged out, and a 402 was retried four times
           // and then reported as "check your connection".
           const status = (err as { status?: number } | null)?.status;
-          if (status === 401 || status === 403) {
+          if (status === 401 || (status === 403 && !isHipaaBlocked(err))) {
             logout();
           } else if (status === 402) {
             // Subscription inactive. Retrying cannot help — payment state will not

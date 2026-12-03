@@ -8,6 +8,7 @@ import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
+import { announceHipaaBlocked } from '@/lib/hipaaNotice';
 import { logger } from '@/lib/logger';
 import { clearScopedLookupsAfterWrite } from '@/lib/scopedLookup';
 import {
@@ -405,6 +406,10 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
       window.location.href = loginPathFor(window.location);
     }
   }
+
+  // 403 HIPAA_MODE_BLOCKED = the server refused something HIPAA mode switches off. One clear message,
+  // whatever the caller shows; the error goes on with the same words, and the session stays.
+  if (isAxiosError(error)) announceHipaaBlocked(error.response, error.config);
 
   // 402 = subscription inactive/expired (requireActiveSubscription). Surface a
   // global gate overlay explaining why the app is unavailable + how to renew,
