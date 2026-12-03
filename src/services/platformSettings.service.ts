@@ -509,6 +509,8 @@ export const INGESTION_FIELDS = [
   'telegramFloodWaitingLimit',
   /** Seconds a started bot turn may run before it stops holding the bot's intake; the turn goes on (`telegram.turn_limits`, 60-600); each Telegram connection may override it. */
   'telegramTurnHangSeconds',
+  /** Seconds a Telegram bot reply waits for its English rendering, used to check it against its sources; past it the reply counts as unchecked; 1-30. */
+  'telegramEnglishRenderingBudgetSeconds',
   /** Failed attachment downloads retried per mailbox check; 0 = off. */
   'attachmentRefetchPerRun',
   /** Gmail quota units spent per minute, steady state (Google's limit is 15,000). */

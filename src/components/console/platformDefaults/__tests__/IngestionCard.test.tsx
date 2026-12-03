@@ -492,6 +492,97 @@ describe('IngestionCard — Telegram quiet hours, flood and hang limits', () => 
   });
 });
 
+const ENGLISH_COPY = {
+  telegramEnglishRenderingBudgetSeconds: { value: 8, source: 'default' as const, min: 1, max: 30 },
+};
+const englishCopy = () =>
+  screen.getByLabelText('Telegram: time limit for checking a reply against its sources (seconds)');
+
+describe('IngestionCard — Telegram time limit for checking a reply', () => {
+  it('shows the value and its source next to the other Telegram fields', () => {
+    wrap(
+      <IngestionCard
+        ingestion={{
+          ...TURN_LIMITS,
+          telegramEnglishRenderingBudgetSeconds: {
+            ...ENGLISH_COPY.telegramEnglishRenderingBudgetSeconds,
+            value: 12,
+            source: 'db',
+          },
+        }}
+      />
+    );
+    expect(englishCopy()).toHaveValue(12);
+    expect(
+      screen.getByText(/checking its reply against the sources it was written from/)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Console')).toHaveLength(2);
+    expect(save()).toBeInactive();
+  });
+
+  it('saving sends only telegramEnglishRenderingBudgetSeconds', async () => {
+    wrap(<IngestionCard ingestion={{ ...TURN_LIMITS, ...ENGLISH_COPY }} />);
+    fireEvent.change(englishCopy(), { target: { value: '15' } });
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      url: '/api/admin/platform/settings/ingestion',
+      body: { telegramEnglishRenderingBudgetSeconds: 15 },
+    });
+  });
+
+  it('outside 1 to 30, a fraction or blank: the bounds are said and nothing is sent', () => {
+    wrap(<IngestionCard ingestion={ENGLISH_COPY} />);
+    for (const bad of ['0', '31', '2.5', '']) {
+      fireEvent.change(englishCopy(), { target: { value: bad } });
+      expect(screen.getByText('Enter a whole number from 1 to 30.')).toBeInTheDocument();
+      expect(save()).toBeInactive();
+    }
+    // CONTROL: the edges are allowed.
+    for (const edge of ['1', '30']) {
+      fireEvent.change(englishCopy(), { target: { value: edge } });
+      expect(screen.queryByText(/Enter a whole number/)).toBeNull();
+      expect(save()).not.toBeInactive();
+    }
+    expect(puts).toHaveLength(0);
+  });
+
+  it('the bounds come from the server: with 2 to 10 it refuses 1 and 11 and accepts 2 and 10', () => {
+    wrap(
+      <IngestionCard
+        ingestion={{
+          telegramEnglishRenderingBudgetSeconds: { value: 5, source: 'db', min: 2, max: 10 },
+        }}
+      />
+    );
+    for (const bad of ['1', '11']) {
+      fireEvent.change(englishCopy(), { target: { value: bad } });
+      expect(screen.getByText('Enter a whole number from 2 to 10.')).toBeInTheDocument();
+      expect(save()).toBeInactive();
+    }
+    for (const edge of ['2', '10']) {
+      fireEvent.change(englishCopy(), { target: { value: edge } });
+      expect(screen.queryByText(/Enter a whole number/)).toBeNull();
+      expect(save()).not.toBeInactive();
+    }
+    expect(puts).toHaveLength(0);
+  });
+
+  it('an older backend without the field: the Telegram fields still show, this one does not', () => {
+    wrap(<IngestionCard ingestion={TURN_LIMITS} />);
+    expect(hangLimit()).toHaveValue(90);
+    expect(screen.queryByLabelText(/checking a reply against its sources/)).toBeNull();
+  });
+
+  it('normalizeIngestion keeps the field and drops a bare number', () => {
+    expect(normalizeIngestion(ENGLISH_COPY)).toEqual(ENGLISH_COPY);
+    expect(
+      normalizeIngestion({ ...TURN_LIMITS, telegramEnglishRenderingBudgetSeconds: 8 })
+        ?.telegramEnglishRenderingBudgetSeconds
+    ).toBeUndefined();
+  });
+});
+
 describe('IngestionCard — background jobs', () => {
   it('shows the two fields under a Background jobs heading, not under Gmail', () => {
     wrap(<IngestionCard ingestion={{ ...SETTING, ...GMAIL, ...BACKGROUND }} />);
