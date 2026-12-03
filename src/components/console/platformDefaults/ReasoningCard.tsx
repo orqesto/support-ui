@@ -34,6 +34,12 @@ const FEATURE_LABELS: Record<string, string> = {
   landing_assistant: 'Website assistant',
   translation: 'Translation',
   translation_repair: 'Translation repair (re-ask of a bad copy)',
+  translation_retrieval: 'Translation for search (in drafts)',
+  doc_rerank: 'Documentation re-ranking',
+  refusal_check: 'Refusal check',
+  send_gate_check: 'Send check (before an automatic reply)',
+  ask_email_check: 'Email request check',
+  team_choice: 'Team choice',
   telegram_thanks_check: 'Telegram thank-you check',
   answer_check: 'Answer check',
   question_split: 'Question split (per-question search)',
@@ -302,6 +308,12 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
   const storedByFeature = Object.entries(stored.effortByFeature ?? {}).filter(
     ([feature]) => options.features.includes(feature) && !ignored.has(feature)
   );
+  /** Features that send their own built-in level when nothing is set for them here. */
+  const builtIns = effective.builtInEffortByFeature;
+  const builtInCount = options.features.filter((feature) => builtIns[feature]).length;
+  /** The "nothing set for this feature" choice: its built-in level, else the default level. */
+  const unsetPhrase = (feature: string) =>
+    builtIns[feature] ? `Built-in level (${effortLabel(builtIns[feature])})` : defaultLevelPhrase;
 
   /**
    * "High" with a headroom at or below the built-in default: the thinking can use up the limit
@@ -333,6 +345,15 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
           source: 'set here',
         }))
       : [{ label: 'Per-feature levels', value: undefined, placeholder: 'none set' }]),
+    ...(builtInCount > 0
+      ? [
+          {
+            label: 'Built-in levels',
+            value: `${builtInCount} features (see Per feature)`,
+            source: 'built-in default',
+          },
+        ]
+      : []),
     {
       label: 'Reasoning headroom',
       value: `${effective.headroomTokens.value} tokens`,
@@ -348,7 +369,7 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
         description="How much a GPT-5 or o-series model thinks before it answers, per AI feature, and how many extra tokens each of its requests is allowed for that thinking."
         state={card.state}
         summary={summary}
-        emptyNote={`Nothing is set here, so no reasoning level is sent with any request and GPT-5 / o-series requests get the built-in headroom of ${defaultHeadroom} tokens.`}
+        emptyNote={`Nothing is set here. ${builtInCount > 0 ? `${builtInCount} features still send their built-in level (listed under Per feature); every other request sends no reasoning level` : 'No reasoning level is sent with any request'}, and GPT-5 / o-series requests get the built-in headroom of ${defaultHeadroom} tokens.`}
         note={
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">
@@ -356,8 +377,10 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
               later) and o-series models (o1, o3, o3-mini, o4-mini). Nothing is sent to other
               models, including gpt-4o, Claude, DeepSeek and Ollama models; to o1-mini or
               o1-preview; to any chat, pro, search, codex or deep-research variant (for example
-              gpt-5-chat-latest, o3-pro, o3-deep-research); or on requests that carry tools. A level
-              a model does not accept is moved to the nearest one it does.
+              gpt-5-chat-latest, o3-pro, o3-deep-research); or on requests that carry tools, except
+              to gpt-5 and gpt-5-mini, which accept both. A level a model does not accept is moved
+              to the nearest one it does. A feature with a built-in level sends it unless a level is
+              set here for that feature; the default level does not replace it.
             </p>
             <p className="text-xs text-muted-foreground">
               A change applies at once on the server that saves it; the other server processes pick
@@ -419,7 +442,8 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
           <p className="text-sm text-muted-foreground">
             Saving replaces every value on this card: a feature left on the default level, a default
             level left on &quot;{MODEL_DEFAULT}&quot; and an empty headroom are all cleared on the
-            server. &quot;{MODEL_DEFAULT}&quot; sends no level, so the model uses its own.
+            server. &quot;{MODEL_DEFAULT}&quot; sends no level, so the model uses its own; a feature
+            with a built-in level left unset sends that level.
           </p>
 
           <div>
@@ -480,7 +504,7 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
                     id={id}
                     disabled={busy}
                     value={current}
-                    options={[{ value: '', label: defaultLevelPhrase }, ...effortOptions]}
+                    options={[{ value: '', label: unsetPhrase(feature) }, ...effortOptions]}
                     onChange={(value) =>
                       setDraft((prev) => ({
                         ...prev,
@@ -502,7 +526,7 @@ const ReasoningForm = ({ reasoning }: { reasoning: PlatformReasoning }) => {
         variant="danger"
         confirmText="Reset"
         title="Reset reasoning settings?"
-        description={`This clears the default level, every per-feature level and the headroom. No reasoning level will be sent with any request, and the headroom goes back to the built-in ${defaultHeadroom} tokens.`}
+        description={`This clears the default level, every per-feature level and the headroom. ${builtInCount > 0 ? `Only the built-in levels of ${builtInCount} features will be sent` : 'No reasoning level will be sent with any request'}, and the headroom goes back to the built-in ${defaultHeadroom} tokens.`}
       />
     </>
   );

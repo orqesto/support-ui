@@ -262,6 +262,11 @@ export type PlatformReasoning = {
     /** null ⇒ no reasoning_effort is sent; the model uses its own default. */
     defaultEffort: string | null;
     effortByFeature: Record<string, string>;
+    /**
+     * The level a feature sends when nothing is set here FOR IT — it wins over the default level
+     * (backend order: per-feature > built-in > default). Empty from a server that predates it.
+     */
+    builtInEffortByFeature: Record<string, string>;
     headroomTokens: { value: number; source: 'db' | 'default' };
   };
   options: {
@@ -410,6 +415,7 @@ export const normalizeReasoning = (raw: unknown): PlatformReasoning | undefined 
       defaultEffort:
         typeof effectiveRaw.defaultEffort === 'string' ? effectiveRaw.defaultEffort : null,
       effortByFeature: stringMap(effectiveRaw.effortByFeature),
+      builtInEffortByFeature: stringMap(effectiveRaw.builtInEffortByFeature),
       // Derived from `stored` when the effective copy is missing, the same rule the server uses:
       // a stored number is the value, otherwise the built-in default.
       headroomTokens: isFiniteNumber(headroomRaw.value)

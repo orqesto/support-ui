@@ -37,6 +37,13 @@ const SERVED_FEATURES = [
   'contradiction_detection',
   'rule_seed_enrichment',
   'other',
+  // 2026-12-03: served by aiFeatureAudience.ts, shown raw until then.
+  'translation_retrieval',
+  'doc_rerank',
+  'refusal_check',
+  'send_gate_check',
+  'ask_email_check',
+  'team_choice',
 ];
 
 describe('ReasoningCard feature names', () => {
