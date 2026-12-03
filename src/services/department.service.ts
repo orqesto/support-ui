@@ -366,14 +366,17 @@ export const departmentService = {
 
   /**
    * The plan's team limit (`maxDepartments`) from GET /api/subscriptions/current; undefined
-   * when it cannot be read. 1 = the plan includes one team, so teams cannot be switched on.
+   * when it cannot be read, and during a trial: a trial has no team limit, while the plan
+   * underneath (Free) says 1. The server still decides when teams are switched on.
+   * 1 = the plan includes one team, so teams cannot be switched on.
    */
   getPlanTeamLimit: async (): Promise<number | undefined> => {
     try {
       const response = await apiClient.get<unknown>('/api/subscriptions/current');
-      const plan = unwrap(response.data).plan as
-        | { limits?: { maxDepartments?: unknown } }
-        | undefined;
+      const body = unwrap(response.data);
+      const subscription = body.subscription as { status?: unknown } | undefined;
+      if (subscription?.status === 'trialing') return undefined;
+      const plan = body.plan as { limits?: { maxDepartments?: unknown } } | undefined;
       const value = plan?.limits?.maxDepartments;
       return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
     } catch {
