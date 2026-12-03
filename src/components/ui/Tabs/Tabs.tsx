@@ -51,7 +51,7 @@ export const Tabs = <T extends string = string>({
   if (variant === 'simple') {
     return (
       <div className="space-y-4">
-        <div className="flex gap-1 border-b">
+        <div className="flex flex-wrap gap-1 border-b">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
