@@ -1,3 +1,5 @@
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import DOMPurify from 'dompurify';
@@ -57,6 +59,13 @@ export function ThreadBubble({
   // to every other request never reaches the backend — which answered 400 to every remote
   // image in every HTML mail because of it. Same source the interceptor reads.
   const selectedOrganizationId = useAuthStore((state) => state.selectedOrganizationId);
+  const hipaaMode = useHipaaMode();
+  // HIPAA mode: remote pictures (and remote CSS pictures) are not loaded; the bubble says so.
+  const remotePicturesOff =
+    hipaaMode &&
+    !!html &&
+    (/<img\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
+      /url\s*\(\s*["']?\s*https?:/i.test(html));
   const [showQuote, setShowQuote] = useState(quoteExpanded);
   // Content can be null (e.g. an attachment-only message or a body that failed to
   // extract) — coerce to '' so the regex/split helpers below don't throw.
@@ -68,7 +77,13 @@ export function ThreadBubble({
   // left to read the geometry from. Order matters, and only in this direction.
   const original =
     html && eventId !== undefined
-      ? proxyRemoteImages(liftImageDimensions(html), eventId, API_BASE_URL, selectedOrganizationId)
+      ? proxyRemoteImages(
+          liftImageDimensions(html),
+          eventId,
+          API_BASE_URL,
+          selectedOrganizationId,
+          hipaaMode
+        )
       : null;
   const safeContent = original ?? content ?? '';
   // Require a *real* HTML tag — a closing tag (</p>) or a known structural/void
@@ -348,6 +363,11 @@ export function ThreadBubble({
   const body = (
     <>
       {render(main)}
+      {remotePicturesOff && (
+        <p className="mt-1 text-xs text-muted-foreground" role="note">
+          Pictures from other servers are not shown. {HIPAA_OFF_TEXT}
+        </p>
+      )}
       {quote && (
         <Button
           variant="ghost"

@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import type { ZendeskCounts, ZendeskRunStatus } from '@/features/settings/services/zendeskImport.service';
 
 /**
@@ -120,7 +121,9 @@ export const attachmentsStoppedText = (
   const again = 'Copy attachments again to continue: files already copied are skipped.';
   switch (reason) {
     case 'storage_full':
-      return `Copying attachments stopped: the workspace's storage is full. Free some room or upgrade your plan, then ${again.charAt(0).toLowerCase()}${again.slice(1)}`;
+      return withoutUpgrade(
+        `Copying attachments stopped: the workspace's storage is full. Free some room or upgrade your plan, then ${again.charAt(0).toLowerCase()}${again.slice(1)}`
+      );
     case 'stopped':
       return `Copying attachments stopped before it finished${message ? ` (${message})` : ''}. ${again}`;
     case 'failed':

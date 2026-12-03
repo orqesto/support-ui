@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle, UserPlus, UserRoundPlus } from 'lucide-react';
 import { CreateUserModal, invitationService, InviteUserModal } from '@/features/settings';
@@ -139,7 +140,9 @@ export const InviteTeamStep = ({
       {atLimit && (
         <p className="flex items-center gap-2 rounded-md border border-border bg-muted/30 p-3 text-sm text-warning">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          You&apos;ve reached your plan&apos;s user limit. Upgrade your plan to add more seats.
+          {withoutUpgrade(
+            "You've reached your plan's user limit. Upgrade your plan to add more seats."
+          )}
         </p>
       )}
 

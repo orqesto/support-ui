@@ -291,7 +291,9 @@ export function proxyRemoteImages(
   html: string,
   eventId: number,
   apiBaseUrl: string,
-  organizationId?: number | null
+  organizationId?: number | null,
+  /** HIPAA mode: the server refuses remote pictures, so they are never asked for. cid: stays. */
+  blockRemote = false
 ): string {
   // ⛔ The workspace has to be IN THE URL. A browser loads these `<img>` urls itself, with no
   // axios interceptor, so `X-Organization-Context` — the only carrier a global admin's org
@@ -307,7 +309,9 @@ export function proxyRemoteImages(
   // same template string until the 2026-09-19 audit. A one-character drift between them would
   // not fail loudly — it would remove every image from every email, silently, everywhere.
   const base = imageProxyBase({ eventId, apiBaseUrl, organizationId });
-  return html.replace(
+  // CSS pictures go through the same endpoint (emailCss.ts): not asked for either.
+  const source = blockRemote ? html.replace(/url\s*\([^)]*https?:[^)]*\)/gi, 'none') : html;
+  return source.replace(
     /(<img\b[^>]*?\bsrc\s*=\s*)("([^"]*)"|'([^']*)'|([^\s>]+))/gi,
     (whole, prefix: string, _q: string, dq?: string, sq?: string, bare?: string) => {
       const src = (dq ?? sq ?? bare ?? '').trim();
@@ -327,6 +331,8 @@ export function proxyRemoteImages(
         return `${prefix}"${inline}"`;
       }
 
+      // HIPAA mode: no src we serve, so the sanitizer removes the picture.
+      if (blockRemote) return `${prefix}""`;
       if (!/^https?:\/\//i.test(src)) return whole;
       const proxied = `${base}?src=${encodeURIComponent(decodeHtmlEntities(src))}`;
       return `${prefix}"${proxied}"`;

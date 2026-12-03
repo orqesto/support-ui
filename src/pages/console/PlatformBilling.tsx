@@ -1,3 +1,4 @@
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { PlatformPlans } from '@/components/console/PlatformPlans';
@@ -50,7 +51,7 @@ export const PlatformBilling = () => {
         </div>
       </Alert>
       <PlatformPlans />
-      <StripePriceMapping />
+      {backendVersion?.hipaaMode ? <HipaaOffNote what="Stripe prices" /> : <StripePriceMapping />}
     </div>
   );
 };

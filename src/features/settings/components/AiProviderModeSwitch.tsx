@@ -1,3 +1,4 @@
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { Bot, Check, KeyRound } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ChoiceCard } from '@/components/ui/ChoiceCard';
@@ -35,6 +36,8 @@ type Props = {
   /** Disables the cards while a switch request is in flight. */
   saving: boolean;
   onSelect: (mode: AiMode) => void;
+  /** HIPAA mode: our AI is off; the workspace can only leave it. */
+  managedOff?: boolean;
   /**
    * Free only: the one-time starter allowance on our AI (absent on paid plans and on an older
    * backend). With some left, "Use our AI" can be switched (back) on — Free stays on our AI after
@@ -77,6 +80,7 @@ export const AiProviderModeSwitch = ({
   starter,
   isFree = false,
   allowanceUsed = false,
+  managedOff = false,
 }: Props) => {
   const starterUsed = (starter?.exhausted === true || allowanceUsed) && mode !== 'managed';
   return (
@@ -89,7 +93,9 @@ export const AiProviderModeSwitch = ({
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {managedAvailable && starterUsed ? (
+        {managedOff ? (
+          <HipaaOffNote what="Use our AI" />
+        ) : managedAvailable && starterUsed ? (
           <div aria-disabled className="rounded-lg" data-testid="managed-ai-starter-used">
             <Card className="h-full border-dashed opacity-70">
               <CardContent className="space-y-2 p-5">

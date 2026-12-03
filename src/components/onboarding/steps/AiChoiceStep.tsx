@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { Bot, Check, KeyRound } from 'lucide-react';
 import { AIProvidersSettings } from '@/features/settings';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -25,14 +27,18 @@ type Props = {
  * provider setup inline so the client configures a key here in the wizard (same
  * AIProvidersSettings shown in Settings → Integrations).
  */
-export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
+export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => {
+  const hipaaMode = useHipaaMode();
+  return (
   <div className="space-y-4">
     <p className="text-sm text-muted-foreground">
       Choose how AI features (analysis, suggested answers, auto-replies) get their model access.
       You can change this later in Settings.
     </p>
     <div className="grid gap-4 sm:grid-cols-2">
-      {managedAvailable ? (
+      {hipaaMode ? (
+        <HipaaOffNote what="Use our AI" />
+      ) : managedAvailable ? (
         <ChoiceCard selected={value === 'managed'} onSelect={() => onChoose('managed')}>
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-ai" />
@@ -76,7 +82,7 @@ export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
         </p>
       </ChoiceCard>
     </div>
-    {value === 'managed' && managedAvailable && (
+    {value === 'managed' && managedAvailable && !hipaaMode && (
       <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4">
         <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">
@@ -96,3 +102,4 @@ export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
     )}
   </div>
 );
+};

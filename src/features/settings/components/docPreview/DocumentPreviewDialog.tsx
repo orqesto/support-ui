@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, FileText, Globe } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
@@ -275,7 +276,8 @@ export const DocumentPreviewDialog = ({ doc, loadChunks, loadFormatted, focusChu
   const teamsEnabled = useTeamsEnabled();
   const { data: departments } = useDepartments();
   const confluence = isConfluence(doc);
-  const pageUrl = confluence ? sourcePageUrl(doc) : null;
+  const hipaaMode = useHipaaMode();
+  const pageUrl = confluence && !hipaaMode ? sourcePageUrl(doc) : null;
   const lastSynced = useSourceLastSynced(doc);
   const listPath = pathParts(doc.sourcePath);
   const sourcePath = listPath.length > 0 ? listPath : detailPath;
@@ -302,7 +304,8 @@ export const DocumentPreviewDialog = ({ doc, loadChunks, loadFormatted, focusChu
           logger.error('Failed to load documentation content:', error);
           if (!cancelled) setContent({ status: 'error' });
         });
-    if (confluence && loadFormatted) {
+    // HIPAA mode: the formatted page is read from Confluence; our stored text is shown instead.
+    if (confluence && loadFormatted && !hipaaMode) {
       loadFormatted(doc.id)
         .then((formatted) => {
           if (cancelled) return;
@@ -334,7 +337,7 @@ export const DocumentPreviewDialog = ({ doc, loadChunks, loadFormatted, focusChu
     return () => {
       cancelled = true;
     };
-  }, [doc.id, doc.documentType, doc.chunkingStrategy, attempt, loadChunks, loadFormatted, confluence, focusChunkIndex, focusChunkId]);
+  }, [doc.id, doc.documentType, doc.chunkingStrategy, attempt, loadChunks, loadFormatted, confluence, hipaaMode, focusChunkIndex, focusChunkId]);
 
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
   const departmentIds = doc.departmentIds ?? [];

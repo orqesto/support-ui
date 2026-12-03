@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import type { ReactNode } from 'react';
 import {
   GitBranch,
@@ -51,6 +53,16 @@ export const sectionTitle = (text: string) => (
   </h4>
 );
 
+/** The Jira key: a link, or plain text in HIPAA mode (Jira is off). */
+export const JiraKey = ({ ticket }: { ticket: Ticket }) => {
+  const hipaaMode = useHipaaMode();
+  return ticket.externalUrl && !hipaaMode ? (
+    <ExternalLink href={ticket.externalUrl}>{ticket.externalId}</ExternalLink>
+  ) : (
+    ticket.externalId
+  );
+};
+
 /** Managed in Jira (and where), or not yet with a way to push it. */
 export const JiraSection = ({
   ticket,
@@ -60,41 +72,48 @@ export const JiraSection = ({
   ticket: Ticket;
   onPushToJira?: () => void;
   isPushingToJira?: boolean;
-}) => (
-  <section className="grid gap-3 px-[18px] py-4">
-    {sectionTitle('Jira')}
-    <Card
-      variant="ghost"
-      padding="none"
-      className="flex gap-[9px] items-center px-3 py-2.5 rounded-[9px] bg-muted text-[12.5px] leading-[1.45] text-muted-foreground"
-    >
-      {ticket.externalId ? (
-        <>
-          <Lock className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            <b className="text-foreground">Managed in Jira</b> as{' '}
-            {ticket.externalUrl ? (
-              <ExternalLink href={ticket.externalUrl}>{ticket.externalId}</ExternalLink>
-            ) : (
-              ticket.externalId
+}) => {
+  const hipaaMode = useHipaaMode();
+  return (
+    <section className="grid gap-3 px-[18px] py-4">
+      {sectionTitle('Jira')}
+      <Card
+        variant="ghost"
+        padding="none"
+        className="flex gap-[9px] items-center px-3 py-2.5 rounded-[9px] bg-muted text-[12.5px] leading-[1.45] text-muted-foreground"
+      >
+        {ticket.externalId ? (
+          <>
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              <b className="text-foreground">Managed in Jira</b> as{' '}
+              <JiraKey ticket={ticket} />
+              .{' '}
+              {hipaaMode
+                ? HIPAA_OFF_TEXT
+                : 'Title, status, priority and category change there and sync here.'}
+            </span>
+          </>
+        ) : (
+          <>
+            <Send className="w-3.5 h-3.5 shrink-0" />
+            <span className="flex-1">Not in Jira.</span>
+            {onPushToJira && !hipaaMode && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onPushToJira}
+                isLoading={isPushingToJira}
+              >
+                Push to Jira
+              </Button>
             )}
-            . Title, status, priority and category change there and sync here.
-          </span>
-        </>
-      ) : (
-        <>
-          <Send className="w-3.5 h-3.5 shrink-0" />
-          <span className="flex-1">Not in Jira.</span>
-          {onPushToJira && (
-            <Button size="sm" variant="outline" onClick={onPushToJira} isLoading={isPushingToJira}>
-              Push to Jira
-            </Button>
-          )}
-        </>
-      )}
-    </Card>
-  </section>
-);
+          </>
+        )}
+      </Card>
+    </section>
+  );
+};
 
 /** The ticket's ⋯ menu in the sheet / full-page bar. An action without a handler is not offered. */
 export const TicketMoreMenu = ({

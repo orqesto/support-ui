@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useCreateTicketUnsentDraft } from './useCreateTicketUnsentDraft';
 import { Sparkles } from 'lucide-react';
@@ -82,7 +83,9 @@ export const CreateTicketPage = () => {
   const [creatingCategory, setCreatingCategory] = useState(false);
   // Only offer "Sync to Jira" when the org actually has a Jira integration
   // connected — otherwise the toggle is a dead end.
-  const [hasJira, setHasJira] = useState(false);
+  const [savedJira, setHasJira] = useState(false);
+  const hipaaMode = useHipaaMode();
+  const hasJira = savedJira && !hipaaMode;
 
   const [formData, setFormData] = useState({
     title: '',

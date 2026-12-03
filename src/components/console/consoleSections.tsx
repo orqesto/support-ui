@@ -5,6 +5,7 @@ import {
   Users,
   UsersRound,
   KeyRound,
+  ShieldAlert,
   ShieldCheck,
   ScrollText,
   Settings,
@@ -139,6 +140,9 @@ const PlatformFeatureFlags = lazy(() =>
 const PlatformAlertsSlack = lazy(() =>
   import('@/components/console/PlatformAlertsSlack').then((mod) => ({ default: mod.PlatformAlertsSlack }))
 );
+const PlatformHipaa = lazy(() =>
+  import('@/pages/console/PlatformHipaa').then((mod) => ({ default: mod.PlatformHipaa }))
+);
 const PlatformAudit = lazy(() =>
   import('@/pages/console/PlatformAudit').then((mod) => ({ default: mod.PlatformAudit }))
 );
@@ -222,6 +226,15 @@ export const PLATFORM_SECTIONS: ConsoleSection[] = [
   // own databases that stopped answering. Next to System because it is an operator's page.
   { id: 'databases', label: 'Databases', icon: Database, path: 'databases', element: PlatformDatabases },
   { id: 'defaults', label: 'Platform Defaults', icon: SlidersHorizontal, path: 'defaults', element: PlatformDefaults },
+  // Read only: HIPAA mode is a server setting, so there is nothing to change here.
+  {
+    id: 'hipaa',
+    label: 'HIPAA mode',
+    icon: ShieldAlert,
+    path: 'hipaa',
+    element: PlatformHipaa,
+    visible: (ctx) => ctx.isGlobalAdmin,
+  },
   // Next to Platform Defaults on purpose: both answer "why is the product behaving
   // this way for this tenant", one through settings and one through flags.
   { id: 'feature-flags', label: 'Feature Flags', icon: ToggleLeft, path: 'feature-flags', element: PlatformFeatureFlags },

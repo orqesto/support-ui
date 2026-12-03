@@ -1,3 +1,5 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
+
 /**
  * Centralized user-facing error copy. Replaces ~28 hand-rolled
  * "Failed to X. Please try again." strings with category-specific messages
@@ -249,6 +251,11 @@ const PLAN_LIMIT_KEEPS: Record<'team' | 'user' | 'channel', string> = {
  * With no server sentence, ours.
  */
 export const planLimitText = (err: unknown): string | undefined => {
+  const text = planLimitSentence(err);
+  return text === undefined ? undefined : withoutUpgrade(text);
+};
+
+const planLimitSentence = (err: unknown): string | undefined => {
   const body = getErrorBody(err);
   const server = body?.error ?? body?.message;
   const serverText = typeof server === 'string' && server.trim() ? server.trim() : undefined;

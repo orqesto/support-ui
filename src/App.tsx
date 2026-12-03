@@ -16,7 +16,6 @@ import { Button } from './components/ui/Button';
 import { LoadingRing } from './components/ui/LoadingRing';
 import { AppShellRoute } from './components/layout/AppShellRoute';
 import { useBackendVersion } from './hooks/useBackendVersion';
-import { useSettleHipaaMode } from './hooks/useHipaaMode';
 import { isHipaaBlocked } from './lib/hipaa';
 import NotFoundPage from './pages/NotFoundPage';
 import { userService } from './services/user.service';
@@ -186,7 +185,6 @@ const AppRoutes = () => {
   // Adopt the server's role → permission table, once, here. Everything that renders from
   // permissions reads it via usePermissions; this is the only place that fetches it.
   useRolePermissionMatrix();
-  useSettleHipaaMode();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);

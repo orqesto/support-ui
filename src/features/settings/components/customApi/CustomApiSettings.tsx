@@ -27,6 +27,8 @@ import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 interface Props {
   /** Whether this viewer may create or delete a VENDOR (D40: org_admin, not merely moderator). */
   canManageVendors: boolean;
+  /** HIPAA mode: nothing can be added or changed, only switched off or removed. */
+  hipaaOff?: boolean;
   onAddVendor?: () => void;
   onOpenVendor?: (connection: CustomApiConnection) => void;
   /**
@@ -86,6 +88,7 @@ const lookupState = (
 
 export const CustomApiSettings = ({
   canManageVendors,
+  hipaaOff = false,
   onAddVendor,
   onOpenVendor,
   onAddLookup,
@@ -155,6 +158,16 @@ export const CustomApiSettings = ({
     }
   };
 
+  const switchOff = async (connection: CustomApiConnection) => {
+    setError(null);
+    try {
+      await customApiService.update(connection.id, { enabled: false });
+      await load();
+    } catch (err) {
+      setError(getApiErrorMessage(err) ?? 'Could not switch that off.');
+    }
+  };
+
   if (loading) return <Spinner />;
 
   return (
@@ -167,7 +180,7 @@ export const CustomApiSettings = ({
             without leaving Odly.
           </p>
         </div>
-        {canManageVendors && (
+        {canManageVendors && !hipaaOff && (
           <Button size="sm" onClick={onAddVendor}>
             Connect a system
           </Button>
@@ -190,7 +203,7 @@ export const CustomApiSettings = ({
             When a customer asks “where is my order?”, an agent has to go and look it up somewhere
             else. Connect that system here and the answer appears in the thread.
           </p>
-          {canManageVendors ? (
+          {hipaaOff ? null : canManageVendors ? (
             <Button size="sm" onClick={onAddVendor}>
               Connect a system
             </Button>
@@ -246,6 +259,16 @@ export const CustomApiSettings = ({
             {onOpenVendor && (
               <Button size="sm" variant="outline" onClick={() => onOpenVendor(connection)}>
                 {canManageVendors ? 'Manage' : 'View lookups'}
+              </Button>
+            )}
+            {hipaaOff && canManageVendors && connection.enabled && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={inFlight !== null}
+                onClick={() => void switchOff(connection)}
+              >
+                Switch off
               </Button>
             )}
             {/*
@@ -307,7 +330,7 @@ export const CustomApiSettings = ({
                     </div>
                     <span className="flex items-center gap-2">
                       <Badge variant={state.variant}>{state.label}</Badge>
-                      {onEditLookup && (
+                      {onEditLookup && !hipaaOff && (
                         <Button
                           size="sm"
                           variant="ghost"

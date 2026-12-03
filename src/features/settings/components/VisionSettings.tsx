@@ -1,3 +1,4 @@
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -61,7 +62,11 @@ export const VisionSettings = ({ managed = false }: { managed?: boolean } = {}) 
           organizationService.getVisionConfig(),
           managed ? Promise.resolve(null) : aiService.getProviders(),
         ]);
-        const enabledProviders = providers?.data.enabled ?? [];
+        // HIPAA mode refuses the model list of every provider but Bedrock.
+        const { hipaaMode } = useHipaaModeStore.getState();
+        const enabledProviders = (providers?.data.enabled ?? []).filter(
+          (name) => !hipaaMode || name === 'bedrock'
+        );
         const lists = await Promise.all(
           enabledProviders.map((providerName) =>
             aiService

@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { fmtMoney } from '@/lib/money';
 import {
   aiNotConfiguredText,
@@ -290,8 +291,12 @@ export const aiRefusalText = (err: unknown, isAdmin: boolean): string | undefine
       return isAdmin ? ADMIN_NOT_VERIFIED_ADMIN_TEXT : ADMIN_NOT_VERIFIED_AGENT_TEXT;
     case 'AI_NOT_IN_PLAN':
       return isAdmin
-        ? (serverText ?? 'AI is not included in your plan. Upgrade, or connect your own AI key.')
-        : 'AI is not included in your plan. Ask your admin to upgrade or connect your own AI key.';
+        ? withoutUpgrade(
+            serverText ?? 'AI is not included in your plan. Upgrade, or connect your own AI key.'
+          )
+        : withoutUpgrade(
+            'AI is not included in your plan. Ask your admin to upgrade or connect your own AI key.'
+          );
     default:
       // AI_BUDGET_PAUSED, AI_PAUSED, the old AI_USAGE_LIMIT_EXCEEDED: the server's budget sentence
       // can offer buying ("Buying more messages or upgrading adds to it"), so agents get this one.

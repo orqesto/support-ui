@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { logger } from '@/lib/logger';
@@ -25,6 +27,7 @@ const NOT_RECEIVED =
 
 export const OAuthCallbackPage = () => {
   const [searchParams] = useSearchParams();
+  const hipaaMode = useHipaaMode();
   const [status, setStatus] = useState<'processing' | 'success' | 'unconfirmed' | 'error'>(
     'processing'
   );
@@ -37,6 +40,13 @@ export const OAuthCallbackPage = () => {
   const dispatchedRef = useRef(false);
 
   useEffect(() => {
+    if (hipaaMode) {
+      sessionStorage.removeItem(GMAIL_OAUTH_PENDING_CONFIG_KEY);
+      sessionStorage.removeItem(GMAIL_OAUTH_PAYLOAD_KEY);
+      setStatus('error');
+      setMessage(HIPAA_OFF_TEXT);
+      return;
+    }
     if (dispatchedRef.current) return;
     dispatchedRef.current = true;
 

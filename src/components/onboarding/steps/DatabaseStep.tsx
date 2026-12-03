@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { useEffect } from 'react';
 import { Check, Cloud, Database } from 'lucide-react';
 import { DatabaseConfigCard } from '@/features/settings';
@@ -39,6 +41,7 @@ export const DatabaseStep = ({
     if (value === undefined && current?.mode === 'own') onChoose('own');
   }, [current?.mode, onChoose, value]);
 
+  const hipaaMode = useHipaaMode();
   const ownConnected = current?.mode === 'own';
 
   return (
@@ -70,6 +73,7 @@ export const DatabaseStep = ({
         <ChoiceCard
           selected={value === 'own'}
           onSelect={() => onChoose('own')}
+          disabled={hipaaMode}
           data-testid="database-choice-own"
         >
           <div className="flex items-center gap-2">
@@ -83,6 +87,8 @@ export const DatabaseStep = ({
           </p>
         </ChoiceCard>
       </div>
+
+      {hipaaMode && <HipaaOffNote what="Bring your own Postgres" />}
 
       {choiceError && (
         <p role="alert" className="text-sm text-destructive" data-testid="database-choice-error">

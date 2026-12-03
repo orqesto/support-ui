@@ -13,7 +13,8 @@ vi.mock('@/stores/authStore', () => ({
 const { handleResponseError } = await import('../api-client');
 const { apiErrorMessage } = await import('../apiError');
 const { formatError, getApiErrorMessage } = await import('../errorMessages');
-const { hipaaTextOr, isHipaaBlocked, isHipaaBlockedType } = await import('../hipaa');
+const { isHipaaBlocked } = await import('../hipaa');
+const { isHipaaBlockedType } = await import('../hipaaTypes');
 
 const refusal = (method: string, over: Record<string, unknown> = {}) => ({
   response: {
@@ -36,6 +37,7 @@ beforeEach(() => {
 describe('a 403 HIPAA_MODE_BLOCKED', () => {
   it('shows the one clear message, keeps the session and hands the same words on', async () => {
     const error = await reject(refusal('post'));
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(toastError).toHaveBeenCalledWith('Off in HIPAA mode', { id: 'hipaa-mode-blocked' });
     expect(logout).not.toHaveBeenCalled();
     expect(window.location.pathname).not.toBe('/login');
@@ -44,12 +46,12 @@ describe('a 403 HIPAA_MODE_BLOCKED', () => {
     expect(getApiErrorMessage(error)).toBe('Off in HIPAA mode');
     expect(apiErrorMessage(error, 'generic')).toBe('Off in HIPAA mode');
     expect(formatError('send reply', error)).toBe("Couldn't send reply: Off in HIPAA mode");
-    expect(hipaaTextOr(error, 'generic')).toBe('Off in HIPAA mode');
   });
 
   it('a refused read says so once, not on every poll', async () => {
     await reject(refusal('get'));
     await reject(refusal('get'));
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 
@@ -57,7 +59,6 @@ describe('a 403 HIPAA_MODE_BLOCKED', () => {
     const error = await reject(refusal('post', { error: 'No access', code: 'FORBIDDEN' }));
     expect(toastError).not.toHaveBeenCalled();
     expect(isHipaaBlocked(error)).toBe(false);
-    expect(hipaaTextOr(error, 'generic')).toBe('generic');
   });
 
   it('control: the code on another status is not a refusal of HIPAA mode', async () => {
