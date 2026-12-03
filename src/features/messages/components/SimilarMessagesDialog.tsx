@@ -4,7 +4,24 @@
 /* eslint-disable max-lines */
 import { useState, useEffect, type KeyboardEvent, type MouseEvent } from 'react';
 import { documentationHref } from '@/lib/documentationLink';
-import { BookOpen, Check, ChevronDown, ChevronUp, Clock, ExternalLink, FileText, Globe, Languages, Loader2, MessageCircle, Quote, Search, Sparkles, TrendingUp, User } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  FileText,
+  Globe,
+  Languages,
+  Loader2,
+  MessageCircle,
+  Quote,
+  Search,
+  Sparkles,
+  TrendingUp,
+  User,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
@@ -20,9 +37,13 @@ import {
 import { formatDate } from '@/lib/utils';
 import { Spinner } from '@/components/ui/Spinner';
 import { messageService } from '@/services/message.service';
-import { useSupportedLanguages } from '@/hooks/useTranslation';
+import { useSupportedLanguages, useTranslation } from '@/hooks/useTranslation';
 import { Select } from '@/components/ui/Select';
-import { apiClient } from '@/lib/api-client';
+import { offlineMarkOf } from '@/lib/offlineTranslation';
+import {
+  OfflineTranslationDialog,
+  type OfflineTranslationShown,
+} from '@/components/shared/OfflineTranslationDialog';
 import { toast } from '@/lib/toast';
 import { isAiDraftsOffError, AI_DRAFTS_OFF_MESSAGE } from '@/lib/errorMessages';
 import { useAiRefusalText } from '@/features/subscription/shell';
@@ -128,7 +149,8 @@ export const SimilarMessagesDialog = ({
   // The backend refused the answer (written for an earlier email): inserted only on a second click.
   const [askStale, setAskStale] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState<string>('en');
-  const [isTranslating, setIsTranslating] = useState(false);
+  const { translateText, isTranslating } = useTranslation();
+  const [toRead, setToRead] = useState<OfflineTranslationShown | null>(null);
   const { languages, fetchLanguages } = useSupportedLanguages();
 
   useEffect(() => {
@@ -224,35 +246,25 @@ export const SimilarMessagesDialog = ({
   const handleTranslateAiResponse = async () => {
     if (!aiResponse || !selectedLanguage) return;
 
-    setIsTranslating(true);
     try {
-      const response = await apiClient.post<{
-        success: boolean;
-        data: { translated: { content: string } };
-      }>('/api/translation/text/translate', {
-        text: aiResponse,
-        targetLanguage: selectedLanguage,
-      });
-
-      if (response.data.success) {
-        setTranslatedAiResponse(response.data.data.translated.content);
-        setTranslatedLanguageName(
-          languages?.find((lang) => lang.code === selectedLanguage)?.name ?? selectedLanguage
-        );
-        // Every translation leaves the original selected: the customer's language is what is sent
-        // unless the agent chooses otherwise.
-        setUseTranslatedVersion(false);
-      }
+      const { translated } = await translateText(aiResponse, selectedLanguage);
+      const mark = offlineMarkOf(translated);
+      // Never one of the versions that can be used as the reply.
+      if (mark) return setToRead({ text: translated.content, mark });
+      setTranslatedAiResponse(translated.content);
+      setTranslatedLanguageName(
+        languages?.find((lang) => lang.code === selectedLanguage)?.name ?? selectedLanguage
+      );
+      // Every translation leaves the original selected: the customer's language is what is sent
+      // unless the agent chooses otherwise.
+      setUseTranslatedVersion(false);
     } catch (error) {
       logger.error('Translation failed:', error);
       toast.error(
         isAiDraftsOffError(error)
           ? AI_DRAFTS_OFF_MESSAGE
-          : (refusalText(error) ??
-              (error instanceof Error ? error.message : 'Translation failed'))
+          : (refusalText(error) ?? (error instanceof Error ? error.message : 'Translation failed'))
       );
-    } finally {
-      setIsTranslating(false);
     }
   };
 
@@ -642,9 +654,7 @@ export const SimilarMessagesDialog = ({
                     <div className="flex justify-between items-center mb-2">
                       <p
                         className={`text-xs font-medium ${
-                          msg.source === 'documentation'
-                            ? 'text-primary'
-                            : 'text-success'
+                          msg.source === 'documentation' ? 'text-primary' : 'text-success'
                         }`}
                       >
                         {msg.source === 'documentation' ? 'From Documentation:' : 'Support Answer:'}
@@ -689,9 +699,7 @@ export const SimilarMessagesDialog = ({
                             : msg.directReply
                         }
                         className={`text-sm ${
-                          msg.source === 'documentation'
-                            ? 'text-primary'
-                            : 'text-success'
+                          msg.source === 'documentation' ? 'text-primary' : 'text-success'
                         }`}
                       />
                     </div>
@@ -705,10 +713,9 @@ export const SimilarMessagesDialog = ({
                           <FileText className="w-3 h-3" />
                           {msg.parentDocId ? (
                             <Link
-                              to={documentationHref(
-                                msg.parentDocId,
-                                { chunkIndex: msg.references?.[0]?.chunkIndex ?? msg.chunkIndex }
-                              )}
+                              to={documentationHref(msg.parentDocId, {
+                                chunkIndex: msg.references?.[0]?.chunkIndex ?? msg.chunkIndex,
+                              })}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="font-medium underline transition-colors hover:text-primary"
@@ -771,7 +778,6 @@ export const SimilarMessagesDialog = ({
                       )
                     )}
                   </div>
-
                 </div>
               ))}
             </div>
@@ -790,6 +796,7 @@ export const SimilarMessagesDialog = ({
             onCancel={() => setAskStale(false)}
           />
         )}
+        <OfflineTranslationDialog shown={toRead} onClose={() => setToRead(null)} />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {canUseAiResponse ? 'Cancel' : 'Close'}

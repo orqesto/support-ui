@@ -48,6 +48,7 @@ import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { Permission } from '@/types/roles';
 import type { Ticket, TicketStatus, TicketPriority, Message, Category } from '@/types';
 import { logger } from '@/lib/logger';
+import { offlineWarning, type OfflineMark } from '@/lib/offlineTranslation';
 import { allowedStatusOptions } from '@/lib/ticketStatus';
 import { TicketRef } from '@/features/tickets/components/TicketRef';
 import { useSeededState } from '@/lib/seededState';
@@ -122,6 +123,7 @@ export const TicketDetail = ({
   const [localTitle, setLocalTitle] = useState(ticket.title);
   const [localDescription, setLocalDescription] = useState(ticket.description ?? '');
   const [translatedDescription, setTranslatedDescription] = useState<string | null>(null);
+  const [descriptionOffline, setDescriptionOffline] = useState<OfflineMark>();
   const [moveDeptOpen, setMoveDeptOpen] = useState(false);
   // Teams off: one team, so there is nowhere to move a ticket.
   const teamsEnabled = useTeamsEnabled();
@@ -581,8 +583,15 @@ export const TicketDetail = ({
                 )}
                 <TranslateButton
                   ticketId={ticket.id}
-                  onTranslated={(content) => setTranslatedDescription(content)}
-                  onCleared={() => setTranslatedDescription(null)}
+                  readOnly
+                  onTranslated={(content, _title, _language, mark) => {
+                    setTranslatedDescription(content);
+                    setDescriptionOffline(mark);
+                  }}
+                  onCleared={() => {
+                    setTranslatedDescription(null);
+                    setDescriptionOffline(undefined);
+                  }}
                 />
               </div>
               {editingDescription ? (
@@ -617,7 +626,16 @@ export const TicketDetail = ({
                 </div>
               ) : (
                 <>
-                  {descriptionHtml ? (
+                  {descriptionOffline && (
+                    <p role="note" className="px-3.5 pt-1 m-0 text-xs font-semibold text-warning">
+                      {offlineWarning(descriptionOffline)}
+                    </p>
+                  )}
+                  {descriptionOffline ? (
+                    <p className="px-3.5 pt-1 pb-3 m-0 whitespace-pre-line break-words [overflow-wrap:anywhere] text-[13.5px] leading-relaxed text-foreground">
+                      {translatedDescription}
+                    </p>
+                  ) : descriptionHtml ? (
                     <div
                       className={`px-3.5 pt-1 pb-3 max-w-none break-words [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap prose prose-sm text-[13.5px] leading-relaxed text-foreground ${
                         longDescription && !descriptionOpen
@@ -631,7 +649,7 @@ export const TicketDetail = ({
                       No description.
                     </p>
                   )}
-                  {longDescription && (
+                  {longDescription && !descriptionOffline && (
                     <Button
                       variant="ghost"
                       size="sm"

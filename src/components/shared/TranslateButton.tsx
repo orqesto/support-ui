@@ -9,6 +9,10 @@ import { toast } from '@/lib/toast';
 import { isAiDraftsOffError, AI_DRAFTS_OFF_MESSAGE } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
 import { offlineMarkOf, type OfflineMark } from '@/lib/offlineTranslation';
+import {
+  OfflineTranslationDialog,
+  type OfflineTranslationShown,
+} from '@/components/shared/OfflineTranslationDialog';
 import { useAiRefusalText } from '@/features/subscription/shell';
 import { useIsWorkspaceAdmin } from '@/hooks/useIsWorkspaceAdmin';
 
@@ -29,7 +33,11 @@ type TranslateButtonProps = {
     language?: string,
     offline?: OfflineMark
   ) => void;
-  /** The result is only read, never put in a reply: a declined text may be translated offline. */
+  /**
+   * The result is only read, never put in a reply or editor, and the host shows the mark: it gets
+   * an offline translation too. Without it (the safe default) one is shown in a dialog instead and
+   * `onTranslated` is not called.
+   */
   readOnly?: boolean;
   onCleared?: () => void;
   /**
@@ -46,12 +54,6 @@ type TranslateButtonProps = {
   tooltip?: string;
   /** Held shut by the host (e.g. while an AI draft is replacing the text). */
   disabled?: boolean;
-};
-
-/** The fourth argument only when there is a mark. */
-const offlineArgs = (translated: Parameters<typeof offlineMarkOf>[0]): OfflineMark[] => {
-  const mark = offlineMarkOf(translated);
-  return mark ? [mark] : [];
 };
 
 export const TranslateButton = ({
@@ -72,6 +74,7 @@ export const TranslateButton = ({
 }: TranslateButtonProps) => {
   const [selectedLanguage, setSelectedLanguage] = useState('');
   const [hasTranslation, setHasTranslation] = useState(false);
+  const [toRead, setToRead] = useState<OfflineTranslationShown | null>(null);
 
   const { translateMessage, translateTicket, translateText, isTranslating } = useTranslation();
   const { languages, fetchLanguages } = useSupportedLanguages();
@@ -83,17 +86,18 @@ export const TranslateButton = ({
   const handleSelect = async (language: string) => {
     setSelectedLanguage(language);
     try {
+      let content = '';
+      let subject: string | undefined;
+      let mark: OfflineMark | undefined;
       if (messageId) {
-        const result = await translateMessage(messageId, language);
-        onTranslated(
-          result.translated.content,
-          result.translated.subject,
-          language,
-          ...offlineArgs(result.translated)
-        );
+        const { translated } = await translateMessage(messageId, language);
+        ({ content, subject } = translated);
+        mark = offlineMarkOf(translated);
       } else if (ticketId) {
-        const result = await translateTicket(ticketId, language);
-        onTranslated(result.translated.description ?? '', result.translated.title, language);
+        const { translated } = await translateTicket(ticketId, language);
+        content = translated.description ?? '';
+        subject = translated.title;
+        mark = offlineMarkOf(translated);
       } else if (getText || text !== undefined) {
         const source = getText?.() ?? text ?? '';
         // An empty editor: nothing to translate, and the endpoint would 400.
@@ -101,16 +105,18 @@ export const TranslateButton = ({
           setSelectedLanguage('');
           return;
         }
-        const result = readOnly
-          ? await translateText(source, language, 'read')
-          : await translateText(source, language);
-        onTranslated(
-          result.translated.content,
-          undefined,
-          language,
-          ...offlineArgs(result.translated)
-        );
+        const { translated } = await translateText(source, language);
+        content = translated.content;
+        mark = offlineMarkOf(translated);
       }
+      // The small translator can get a meaning wrong: never into text that may be sent.
+      if (mark && !readOnly) {
+        setToRead({ text: content, mark });
+        setSelectedLanguage('');
+        return;
+      }
+      if (mark) onTranslated(content, subject, language, mark);
+      else onTranslated(content, subject, language);
       // Replaced in place: there is no "translated state" to show or clear, and the picker must
       // allow the same language again after the agent edits the text.
       if (clearable) setHasTranslation(true);
@@ -221,6 +227,7 @@ export const TranslateButton = ({
           <X className="w-2.5 h-2.5" />
         </Button>
       )}
+      <OfflineTranslationDialog shown={toRead} onClose={() => setToRead(null)} />
     </div>
   );
 };

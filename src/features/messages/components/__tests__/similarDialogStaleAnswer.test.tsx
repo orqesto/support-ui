@@ -20,7 +20,8 @@ const translate = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/api-client', () => ({
   apiClient: { post: (...args: unknown[]) => translate(...args) },
 }));
-vi.mock('@/hooks/useTranslation', () => ({
+vi.mock('@/hooks/useTranslation', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
   useSupportedLanguages: () => ({
     languages: [{ code: 'en', name: 'English' }],
     fetchLanguages: () => Promise.resolve(),

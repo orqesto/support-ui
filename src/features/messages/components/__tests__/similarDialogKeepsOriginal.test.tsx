@@ -20,7 +20,8 @@ const translate = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/api-client', () => ({
   apiClient: { post: (...args: unknown[]) => translate(...args) },
 }));
-vi.mock('@/hooks/useTranslation', () => ({
+vi.mock('@/hooks/useTranslation', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
   useSupportedLanguages: () => ({
     languages: [{ code: 'en', name: 'English' }],
     fetchLanguages: () => Promise.resolve(),
@@ -124,6 +125,7 @@ describe('SimilarMessagesDialog — the original reply survives a translation', 
     expect(translate).toHaveBeenLastCalledWith('/api/translation/text/translate', {
       text: ORIGINAL,
       targetLanguage: 'en',
+      purpose: 'read',
     });
     expect(screen.getByRole('radio', { name: /use original response/i })).toBeChecked();
   });
@@ -148,5 +150,26 @@ describe('SimilarMessagesDialog — the original reply survives a translation', 
     await screen.findByText(ORIGINAL);
     await use(/^Use AI Response$/);
     expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('a backup translation is shown to read and is never a version to use', async () => {
+    translate.mockResolvedValue({
+      data: {
+        success: true,
+        data: { translated: { content: ENGLISH, engine: 'offline', factsKept: true } },
+      },
+    });
+    const onSelectAnswer = renderDialog();
+    await screen.findByText(ORIGINAL);
+    await translateNow(ENGLISH);
+
+    expect(screen.getByRole('note').textContent).toContain('the AI declined this text');
+    expect(screen.queryByRole('radio', { name: /use translated response/i })).toBeNull();
+    const closers = screen.getAllByRole('button', { name: 'Close' });
+    fireEvent.click(closers[closers.length - 1]);
+    await waitFor(() => expect(screen.queryByText(ENGLISH)).toBeNull());
+
+    await use(/^Use AI Response$/);
+    expect(onSelectAnswer).toHaveBeenCalledWith(ORIGINAL, 'ai-generated');
   });
 });

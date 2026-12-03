@@ -166,6 +166,54 @@ describe('TranslateButton', () => {
     await waitFor(() =>
       expect(onTranslated).toHaveBeenCalledWith('Hello', undefined, 'de', { factsKept: false })
     );
-    expect(translateText).toHaveBeenCalledWith('Hola', 'de', 'read');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    ['an editor', { getText: () => 'Hola' }],
+    ['a text', { text: 'Hola' }],
+  ])(
+    '%s that may be sent: the backup is shown to read and never handed over',
+    async (_n, source) => {
+      const taken = vi.fn();
+      translateText.mockResolvedValue({
+        translated: { content: 'Hello 5 mg', language: 'de', engine: 'offline', factsKept: true },
+      } as Translated);
+      render(<TranslateButton {...source} clearable={false} onTranslated={taken} />);
+      await pick('German');
+      expect((await screen.findByRole('dialog')).textContent).toContain('Hello 5 mg');
+      expect(screen.getByRole('note').textContent).toContain('the AI declined this text');
+      expect(taken).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(taken).not.toHaveBeenCalled();
+    }
+  );
+
+  it('a read-only ticket gets its mark', async () => {
+    const taken = vi.fn();
+    translateTicket.mockResolvedValue({
+      translated: {
+        title: 'T',
+        description: 'Hello',
+        language: 'de',
+        engine: 'offline',
+        factsKept: true,
+      },
+    } as unknown as Translated);
+    render(<TranslateButton ticketId={4} readOnly onTranslated={taken} />);
+    await pick('German');
+    await waitFor(() =>
+      expect(taken).toHaveBeenCalledWith('Hello', 'T', 'de', { factsKept: true })
+    );
+  });
+
+  it('CONTROL: a normal translation goes into the editor, with no dialog', async () => {
+    const taken = vi.fn();
+    translateText.mockResolvedValue({ translated: { content: 'Hallo', language: 'de' } });
+    render(<TranslateButton getText={() => 'Hola'} clearable={false} onTranslated={taken} />);
+    await pick('German');
+    await waitFor(() => expect(taken).toHaveBeenCalledWith('Hallo', undefined, 'de'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

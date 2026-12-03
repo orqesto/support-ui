@@ -13,7 +13,8 @@ const getSuggestedAnswer = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/services/message.service', () => ({
   messageService: { getSuggestedAnswer: (...args: unknown[]) => getSuggestedAnswer(...args) },
 }));
-vi.mock('@/hooks/useTranslation', () => ({
+vi.mock('@/hooks/useTranslation', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
   useSupportedLanguages: () => ({ languages: [], fetchLanguages: () => Promise.resolve() }),
 }));
 // The AI card's language picker needs the app's ThemeProvider; it plays no part in these tests.
@@ -91,7 +92,9 @@ describe('SimilarMessagesDialog — every no-draft reason has its own text', () 
     ).toBeInTheDocument();
     expect(screen.queryByText(/No reply was drafted for this message\./i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/reset your password/i).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Use (AI|Original|Translated) Response/i })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Use (AI|Original|Translated) Response/i })
+    ).toBeNull();
   });
 
   it('a draft rejected as poorly grounded says the KB did not cover it, not "no reply was drafted"', async () => {

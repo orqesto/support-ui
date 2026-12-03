@@ -16,7 +16,8 @@ vi.mock('@/services/message.service', () => ({
   },
 }));
 vi.mock('@/lib/api-client', () => ({ apiClient: { post: vi.fn() } }));
-vi.mock('@/hooks/useTranslation', () => ({
+vi.mock('@/hooks/useTranslation', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
   useSupportedLanguages: () => ({
     languages: [{ code: 'en', name: 'English' }],
     fetchLanguages: () => Promise.resolve(),
