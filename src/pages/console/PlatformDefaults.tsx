@@ -1,3 +1,5 @@
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { Button } from '@/components/ui/Button';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ManagedAiDefaultsCard } from '@/components/console/platformDefaults/ManagedAiDefaultsCard';
@@ -27,6 +29,7 @@ import { usePlatformSettings } from '@/hooks/usePlatformSettings';
  * DB → env → const on the BE; the source badges show which layer is in effect.
  */
 export const PlatformDefaults = () => {
+  const hipaaMode = useHipaaMode();
   const query = usePlatformSettings();
 
   return (
@@ -49,6 +52,12 @@ export const PlatformDefaults = () => {
         </Alert>
       ) : (
         <div className="space-y-6">
+          {hipaaMode && (
+            <HipaaOffNote
+              what="Odly AI"
+              detail="New keys and models cannot be saved. A saved key can still be removed."
+            />
+          )}
           <ManagedAiDefaultsCard ai={query.data.ai} secrets={query.data.secrets} />
           <DefaultStorageCard storage={query.data.storage} />
           <ReasoningCard reasoning={query.data.reasoning} />

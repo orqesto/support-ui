@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle } from 'lucide-react';
@@ -107,7 +108,10 @@ export const OnboardingWizard = () => {
   const [rawStep, setRawStep] = useState<StepNumber>(persisted?.currentStep ?? 1);
   const index = resumeIndex(steps, rawStep);
   const currentId: StepId | undefined = steps[index];
-  const [aiChoice, setAiChoice] = useState<'managed' | 'byo' | undefined>(persisted?.aiChoice);
+  const hipaaMode = useHipaaMode();
+  const [pickedAi, setAiChoice] = useState<'managed' | 'byo' | undefined>(persisted?.aiChoice);
+  // HIPAA mode: our AI is off, so an earlier pick of it does not count.
+  const aiChoice = hipaaMode && pickedAi === 'managed' ? undefined : pickedAi;
   const [dbChoice, setDbChoice] = useState<'managed' | 'own' | undefined>(persisted?.dbChoice);
   // The BE's refusal of the managed database (402 MANAGED_DB_NOT_ENTITLED), shown in the step.
   const [dbChoiceError, setDbChoiceError] = useState<string | null>(null);

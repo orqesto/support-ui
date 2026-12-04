@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { toast } from 'sonner';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
@@ -32,7 +33,9 @@ export const FreeAllowanceLines = ({ view }: { view: FreeAllowanceView | undefin
     <div className="flex flex-col gap-1 text-sm" data-testid="free-allowance">
       {view.paused && (
         <p className="font-medium text-destructive" data-testid="free-allowance-paused">
-          AI is paused: the free AI allowance for new mail is used. Add your own AI key or upgrade.
+          {withoutUpgrade(
+            'AI is paused: the free AI allowance for new mail is used. Add your own AI key or upgrade.'
+          )}
         </p>
       )}
       {view.kbPaused && (

@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Download,
@@ -59,6 +61,7 @@ export const TicketComments = ({
   onCountChange,
   onHoldReasonCleared,
 }: TicketCommentsProps) => {
+  const hipaaMode = useHipaaMode();
   // From the last read of this ticket (seededState): a tab switch draws the comments at once.
   const [comments, setComments, commentsSeeded] = useSeededState<Comment[]>(
     ['ticket', ticketId, 'comments'],
@@ -160,7 +163,7 @@ export const TicketComments = ({
 
     // Polling fallback for Jira-linked tickets (in case webhooks fail)
     let pollInterval: ReturnType<typeof setInterval> | null = null;
-    if (hasJiraLink) {
+    if (hasJiraLink && !hipaaMode) {
       pollInterval = setInterval(() => {
         void commentsService
           .syncFromJira(ticketId)
@@ -179,7 +182,7 @@ export const TicketComments = ({
         clearInterval(pollInterval);
       }
     };
-  }, [ticketId, hasJiraLink, fetchComments]);
+  }, [ticketId, hasJiraLink, hipaaMode, fetchComments]);
 
   const handleAddComment = async () => {
     if (!newComment.trim()) {
@@ -364,7 +367,10 @@ export const TicketComments = ({
 
   return (
     <div className="space-y-3">
-      {hasJiraLink && (
+      {hasJiraLink && hipaaMode && (
+        <p className="text-xs text-muted-foreground">Jira: {HIPAA_OFF_TEXT}</p>
+      )}
+      {hasJiraLink && !hipaaMode && (
         <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
           <Button
             size="sm"
@@ -630,7 +636,11 @@ export const TicketComments = ({
           />
           <span className="flex-1" />
           {!isInternal && hasJiraLink && (
-            <span className="text-xs text-muted-foreground">Also posted to Jira</span>
+            <span className="text-xs text-muted-foreground">
+              {hipaaMode
+                ? `Saved here, not posted to Jira. ${HIPAA_OFF_TEXT}`
+                : 'Also posted to Jira'}
+            </span>
           )}
           <Button
             onClick={() => void handleAddComment()}

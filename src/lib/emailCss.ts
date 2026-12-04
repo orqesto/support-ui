@@ -296,11 +296,26 @@ export function rewriteCssUrls(value: string, proxyBase: string): string | null 
 }
 
 /**
+ * HIPAA mode: each `url()` becomes `none`, so the rest of the declaration (a background colour) stays.
+ * What could still name a picture after that drops the whole declaration: an unclosed `url(`, the
+ * functions that take a plain string, and a backslash (the browser would resolve it once more).
+ */
+const blockCssUrls = (value: string): string | null => {
+  const rest = value.replace(/url\s*\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, 'none');
+  return /\\|(?:url|src|cross-fade|image(?:-set)?)\s*\(/i.test(rest) ? null : rest;
+};
+
+/**
  * The filter itself: take a sender's `style` attribute, return the declarations we are prepared
  * to render. An empty string means nothing survived, and the caller should remove the attribute
  * rather than leave `style=""` behind.
  */
-export function filterDeclarations(style: string, proxyBase: string): string {
+export function filterDeclarations(
+  style: string,
+  proxyBase: string,
+  /** HIPAA mode: no picture is asked for, not even through our proxy. */
+  blockUrls = false
+): string {
   const kept: string[] = [];
   for (const declaration of splitDeclarations(normalizeCssText(style))) {
     const colon = declaration.indexOf(':');
@@ -319,7 +334,7 @@ export function filterDeclarations(style: string, proxyBase: string): string {
     if (value.length === 0) continue;
     if (property === 'display' && !CSS_ALLOWED_DISPLAY_VALUES.has(value.toLowerCase())) continue;
 
-    const resolved = rewriteCssUrls(value, proxyBase);
+    const resolved = blockUrls ? blockCssUrls(value) : rewriteCssUrls(value, proxyBase);
     if (resolved === null || resolved.trim().length === 0) continue;
     kept.push(`${property}: ${resolved}`);
   }

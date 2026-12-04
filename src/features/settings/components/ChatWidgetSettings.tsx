@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, Code, Trash2, Edit, Power, Globe, Palette, MessageSquare, Copy, Check } from 'lucide-react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
 import { chatWidgetService, type ChatWidget } from '@/features/settings/services/chatWidget.service';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -17,6 +19,7 @@ import { useAiDraftsOff } from '@/features/settings/hooks/useAiDraftsOff';
 
 export const ChatWidgetSettings = () => {
   const [widgets, setWidgets] = useState<ChatWidget[]>([]);
+  const hipaaMode = useHipaaMode();
   const { off: aiDraftsOff } = useAiDraftsOff();
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -180,11 +183,15 @@ export const ChatWidgetSettings = () => {
               : 'Embeddable AI-powered chat widgets for your website'}
           </p>
         </div>
-        <Button onClick={() => setShowCreateModal(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Create Widget
-        </Button>
+        {!hipaaMode && (
+          <Button onClick={() => setShowCreateModal(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Create Widget
+          </Button>
+        )}
       </div>
+
+      {hipaaMode && <HipaaOffNote />}
 
       {widgets.length === 0 ? (
         <Card className="p-12 text-center">
@@ -193,10 +200,12 @@ export const ChatWidgetSettings = () => {
           <p className="mt-2 text-sm text-muted-foreground">
             Create your first chat widget to embed on your website
           </p>
-          <Button className="mt-4" onClick={() => setShowCreateModal(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create Widget
-          </Button>
+          {!hipaaMode && (
+            <Button className="mt-4" onClick={() => setShowCreateModal(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create Widget
+            </Button>
+          )}
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -237,17 +246,19 @@ export const ChatWidgetSettings = () => {
                     <span className="capitalize">{widget.position.replace('-', ' ')}</span>
                   </div>
                 </div>
-                <Button
-                  aria-label="Enable or pause this widget"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleToggle(widget)}
-                  title={widget.enabled ? 'Disable' : 'Enable'}
-                >
-                  <Power
-                    className={`h-4 w-4 ${widget.enabled ? 'text-success' : 'text-faint-foreground'}`}
-                  />
-                </Button>
+                {(!hipaaMode || widget.enabled) && (
+                  <Button
+                    aria-label="Enable or pause this widget"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleToggle(widget)}
+                    title={widget.enabled ? 'Disable' : 'Enable'}
+                  >
+                    <Power
+                      className={`h-4 w-4 ${widget.enabled ? 'text-success' : 'text-faint-foreground'}`}
+                    />
+                  </Button>
+                )}
               </div>
 
               <div className="mt-4 space-y-2">
@@ -279,7 +290,7 @@ export const ChatWidgetSettings = () => {
               </div>
 
               {/* Only on a backend that has the switch (it sends the field). */}
-              {widget.aiAnswersEnabled !== undefined && (
+              {!hipaaMode && widget.aiAnswersEnabled !== undefined && (
                 <div className="mt-4 flex gap-3 justify-between items-start">
                   <div>
                     <p className="text-sm font-medium">
@@ -296,23 +307,25 @@ export const ChatWidgetSettings = () => {
                 </div>
               )}
 
-              <div className="mt-4 flex items-center gap-2 rounded bg-muted p-2">
-                <Code className="h-4 w-4 text-muted-foreground" />
-                <code className="flex-1 truncate text-xs font-mono">{widget.widgetKey}</code>
-                <Button
-                  aria-label="Copy widget key"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleCopyKey(widget)}
-                  title="Copy widget key"
-                >
-                  {copiedId === widget.id ? (
-                    <Check className="h-4 w-4 text-success" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
+              {!hipaaMode && (
+                <div className="mt-4 flex items-center gap-2 rounded bg-muted p-2">
+                  <Code className="h-4 w-4 text-muted-foreground" />
+                  <code className="flex-1 truncate text-xs font-mono">{widget.widgetKey}</code>
+                  <Button
+                    aria-label="Copy widget key"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleCopyKey(widget)}
+                    title="Copy widget key"
+                  >
+                    {copiedId === widget.id ? (
+                      <Check className="h-4 w-4 text-success" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              )}
 
               <div className="mt-4 flex gap-2">
                 <Button
@@ -324,24 +337,28 @@ export const ChatWidgetSettings = () => {
                   <MessageSquare className="mr-2 h-4 w-4" />
                   Chats
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => setEmbedCodeWidget(widget)}
-                >
-                  <Code className="mr-2 h-4 w-4" />
-                  Embed Code
-                </Button>
-                <Button
-                  aria-label="Edit widget"
-                  title="Edit widget"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEditingWidget(widget)}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
+                {!hipaaMode && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setEmbedCodeWidget(widget)}
+                  >
+                    <Code className="mr-2 h-4 w-4" />
+                    Embed Code
+                  </Button>
+                )}
+                {!hipaaMode && (
+                  <Button
+                    aria-label="Edit widget"
+                    title="Edit widget"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingWidget(widget)}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                )}
                 <Button
                   aria-label="Delete widget"
                   title="Delete widget"

@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -25,6 +27,7 @@ type Loaded =
 export const CustomApiLookupPage = () => {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
+  const hipaaMode = useHipaaMode();
   const canManage = hasPermission(Permission.MANAGE_INTEGRATIONS);
   const params = useParams<{ connectionId: string; lookupId: string }>();
   const connectionId = Number(params.connectionId);
@@ -52,7 +55,7 @@ export const CustomApiLookupPage = () => {
   }, [urlLookupId, lookupParam]);
 
   useEffect(() => {
-    if (!canManage) return;
+    if (!canManage || hipaaMode) return;
     let cancelled = false;
     const load = async () => {
       if (!Number.isInteger(connectionId) || connectionId <= 0) {
@@ -99,7 +102,7 @@ export const CustomApiLookupPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [canManage, connectionId, lookupParam]);
+  }, [canManage, hipaaMode, connectionId, lookupParam]);
 
   const back = () => navigate(CUSTOM_APIS_SETTINGS_PATH);
 
@@ -111,7 +114,9 @@ export const CustomApiLookupPage = () => {
           Custom APIs
         </Button>
 
-        {!canManage ? (
+        {hipaaMode ? (
+          <HipaaOffNote what="Custom APIs" />
+        ) : !canManage ? (
           <Alert variant="warning">
             <AlertDescription>
               You need permission to manage integrations to edit lookups. Ask a workspace admin.

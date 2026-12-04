@@ -1,3 +1,5 @@
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrainCog, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -77,6 +79,7 @@ type AIConfigSettingsProps = {
 const DEFAULT_AI_SECTION: AISection = 'prompts';
 
 export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
+  const hipaaMode = useHipaaMode();
   const { isOrgAdmin, hasAnyPermission, hasPermission } = usePermissions();
   const { data: backendVersion } = useBackendVersion();
   // When no billing provider is configured, plans are assigned by an admin, not
@@ -207,7 +210,11 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
         {active === 'automatic-actions' && <KbAutoActionsPanel />}
         {active === 'documentation' && (
           <div className="space-y-6">
-            <ConfluenceCatalogSection refreshSignal={kbVersion} onKbChange={bumpKb} />
+            {hipaaMode ? (
+              <HipaaOffNote what="Confluence" detail="Pages already added stay readable." />
+            ) : (
+              <ConfluenceCatalogSection refreshSignal={kbVersion} onKbChange={bumpKb} />
+            )}
             <DocumentationSettings refreshSignal={kbVersion} onKbChange={bumpKb} />
           </div>
         )}

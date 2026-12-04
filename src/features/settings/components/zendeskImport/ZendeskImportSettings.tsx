@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { FileUp, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ZendeskImportPreview } from './ZendeskImportPreview';
@@ -56,6 +58,7 @@ const formatDate = (iso: string | null): string =>
  * the attachments. Every step runs on the server; this screen only starts them and polls.
  */
 export const ZendeskImportSettings = () => {
+  const hipaaMode = useHipaaMode();
   const [run, setRun] = useState<ZendeskRun | null>(null);
   /** Every run the server lists, newest first (the current one included). */
   const [runs, setRuns] = useState<ZendeskRun[]>([]);
@@ -225,7 +228,8 @@ export const ZendeskImportSettings = () => {
           <p className="text-muted-foreground" data-testid="zendesk-imported-as-threads">
             {ZENDESK_AS_THREADS}
           </p>
-          {canStartNew && !upload && (
+          {hipaaMode && <HipaaOffNote />}
+          {!hipaaMode && canStartNew && !upload && (
             <>
               <input
                 ref={fileInput}
@@ -328,14 +332,15 @@ export const ZendeskImportSettings = () => {
               </Alert>
             )}
             {run.status === 'failed' && run.error && <Alert variant="danger">{run.error}</Alert>}
-            {run.preview &&
+            {!hipaaMode &&
+              run.preview &&
               (run.status === 'previewed' ||
                 run.status === 'failed' ||
                 run.status === 'cancelled') && (
                 <ZendeskImportPreview run={run} onRunChange={setRun} onAct={act} />
               )}
             {run.report && !busy && run.status !== 'previewed' && (
-              <ZendeskImportReport run={run} onAct={act} />
+              <ZendeskImportReport run={run} onAct={act} readOnly={hipaaMode} />
             )}
           </CardContent>
         </Card>

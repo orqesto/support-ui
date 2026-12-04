@@ -1,3 +1,4 @@
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { PlatformPlans } from '@/components/console/PlatformPlans';
@@ -6,6 +7,7 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleLoading } from '@/components/console/ConsoleLoading';
 import { Alert } from '@/components/ui/Alert';
 import { useBackendVersion } from '@/hooks/useBackendVersion';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 
 /**
  * Platform console → Plans & Pricing. The plan CATALOG + Stripe wiring, NOT per-workspace
@@ -24,6 +26,7 @@ import { useBackendVersion } from '@/hooks/useBackendVersion';
  */
 export const PlatformBilling = () => {
   const { data: backendVersion, isLoading } = useBackendVersion();
+  const hipaaMode = useHipaaMode();
 
   if (isLoading) return <ConsoleLoading />;
   if (backendVersion?.selfHostedDeployment) return <Navigate to="/console/platform" replace />;
@@ -50,7 +53,7 @@ export const PlatformBilling = () => {
         </div>
       </Alert>
       <PlatformPlans />
-      <StripePriceMapping />
+      {hipaaMode ? <HipaaOffNote what="Stripe prices" /> : <StripePriceMapping />}
     </div>
   );
 };

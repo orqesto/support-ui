@@ -4,8 +4,9 @@ import { formatError } from './errorMessages';
 /**
  * `position` moves one toast off its usual corner — for a notice about something that sits in
  * that corner (the open-tabs row's ▾ menu is top right, under the default stack).
+ * `id` shows one toast instead of a stack of the same.
  */
-type ToastOptions = Pick<ExternalToast, 'description' | 'duration' | 'position'>;
+type ToastOptions = Pick<ExternalToast, 'description' | 'duration' | 'position' | 'id'>;
 
 /**
  * Centralized toast wrapper. Pages/components import from `@/lib/toast`

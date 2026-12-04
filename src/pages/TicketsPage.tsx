@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { KeepTabOnInput, OpenTabsRow } from '@/components/shared/openTabs';
 import { MessagesSquare, RefreshCw, Send } from 'lucide-react';
@@ -81,7 +82,10 @@ export const TicketsPage = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [ticketToDelete, setTicketToDelete] = useState<TicketType | null>(null);
-  const [jiraIntegrations, setJiraIntegrations] = useState<JiraIntegration[]>([]);
+  const [savedJira, setJiraIntegrations] = useState<JiraIntegration[]>([]);
+  // HIPAA mode: Jira is off, so no screen offers to push or sync.
+  const hipaaMode = useHipaaMode();
+  const jiraIntegrations = useMemo(() => (hipaaMode ? [] : savedJira), [hipaaMode, savedJira]);
   const [selectedJiraId, setSelectedJiraId] = useState<number | undefined>(undefined);
 
   // Alert dialog state
@@ -373,7 +377,8 @@ export const TicketsPage = () => {
 
   const filterKeys = buildTicketFilterKeys({
     ...filterSources,
-    jiraOn: jiraIntegrations.length > 0,
+    // Filtering reads saved tickets only, so it stays in HIPAA mode.
+    jiraOn: savedJira.length > 0,
   });
 
   const closeTicket = () => {

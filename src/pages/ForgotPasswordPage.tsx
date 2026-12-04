@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Turnstile, isTurnstileConfigured } from '@/components/common/Turnstile';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { authService } from '@/services/auth.service';
 
 export const ForgotPasswordPage = () => {
@@ -12,6 +13,8 @@ export const ForgotPasswordPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  // Re-renders when the server's answer arrives: isTurnstileConfigured reads it.
+  useHipaaMode();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   // Pre-fill email from login page if provided

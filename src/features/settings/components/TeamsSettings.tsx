@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { useEffect, useState } from 'react';
 import { Users } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -288,12 +289,12 @@ export const TeamsSettings = () => {
                 </p>
                 {!teamsEnabled && !planAllowsTeams && (
                   <p className="mt-1 text-xs text-warning" data-testid="teams-plan-limit">
-                    Your plan includes one team. Upgrade to use teams.
+                    {withoutUpgrade('Your plan includes one team. Upgrade to use teams.')}
                   </p>
                 )}
                 {!teamPlanNoticeOn && overTeamLimitText(planTeamLimit, activeTeams.length) && (
                   <p className="mt-1 text-xs text-warning" data-testid="teams-over-limit">
-                    {overTeamLimitText(planTeamLimit, activeTeams.length)}
+                    {withoutUpgrade(overTeamLimitText(planTeamLimit, activeTeams.length) ?? '')}
                   </p>
                 )}
               </div>

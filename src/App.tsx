@@ -16,6 +16,7 @@ import { Button } from './components/ui/Button';
 import { LoadingRing } from './components/ui/LoadingRing';
 import { AppShellRoute } from './components/layout/AppShellRoute';
 import { useBackendVersion } from './hooks/useBackendVersion';
+import { isHipaaBlocked } from './lib/hipaa';
 import NotFoundPage from './pages/NotFoundPage';
 import { userService } from './services/user.service';
 import { useAuthStore } from './stores/authStore';
@@ -216,7 +217,7 @@ const AppRoutes = () => {
           // retry arm: a real 401 never logged out, and a 402 was retried four times
           // and then reported as "check your connection".
           const status = (err as { status?: number } | null)?.status;
-          if (status === 401 || status === 403) {
+          if (status === 401 || (status === 403 && !isHipaaBlocked(err))) {
             logout();
           } else if (status === 402) {
             // Subscription inactive. Retrying cannot help — payment state will not

@@ -8,6 +8,8 @@ import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
+import { HIPAA_OFF_TEXT, isHipaaBlocked } from '@/lib/hipaa';
+import { toast } from '@/lib/toast';
 import { logger } from '@/lib/logger';
 import { clearScopedLookupsAfterWrite } from '@/lib/scopedLookup';
 import {
@@ -334,6 +336,12 @@ export const renewIfExpired = async (
 
 apiClient.interceptors.request.use(renewIfExpired);
 
+type MaybeRead = { method?: string; readOnly?: boolean };
+/** axios itself writes `config.method` in small letters. */
+const isRead = ({ method = 'get', readOnly }: MaybeRead = {}): boolean | undefined =>
+  method === 'get' || readOnly;
+let nextReadNotice = 0;
+
 /**
  * Response error handler. Exported so tests can drive the REAL transformation
  * instead of hand-mirroring it: everything downstream depends on the fact that a
@@ -358,7 +366,7 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     const waitMs = rateLimitRetryAfterMs(error.response.data);
     if (
       original &&
-      ((original.method ?? 'get').toLowerCase() === 'get' || original.readOnly === true) &&
+      isRead(original) &&
       !original._rateLimitRetry &&
       waitMs !== null
     ) {
@@ -403,6 +411,19 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
       useAuthStore.getState().logout();
       sessionStorage.clear();
       window.location.href = loginPathFor(window.location);
+    }
+  }
+
+  // 403 HIPAA_MODE_BLOCKED = the server refused something HIPAA mode switches off. One clear message,
+  // whatever the caller shows; the error goes on with the same words, and the session stays.
+  // A read is asked again by every poll: its message comes at most once a minute. An action always says so.
+  if (isHipaaBlocked(error)) {
+    if (
+      !isRead((error as { config?: MaybeRead }).config) ||
+      // Due: the next one is a minute from now.
+      (Date.now() >= nextReadNotice && (nextReadNotice = Date.now() + 60_000))
+    ) {
+      toast.error(HIPAA_OFF_TEXT, { id: HIPAA_OFF_TEXT });
     }
   }
 

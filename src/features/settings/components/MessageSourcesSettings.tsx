@@ -5,8 +5,10 @@ import { GmailIntegrationCard } from '@/features/settings/components/integration
 import { SlackIntegrationCard } from '@/features/settings/components/integrations/SlackIntegrationCard';
 import { TelegramIntegrationCard } from '@/features/settings/components/integrations/TelegramIntegrationCard';
 import { WhatsAppIntegrationCard } from '@/features/settings/components/integrations/WhatsAppIntegrationCard';
+import { HipaaOffConnections } from '@/features/settings/components/HipaaOffConnections';
 import type { AlertState } from '@/features/settings/components/integrations/types';
 import { useGmailOAuthAvailability } from '@/features/settings/hooks/useGmailOAuthAvailability';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { integrationsService, type Integration } from '@/services/integrations.service';
 import { logger } from '@/lib/logger';
@@ -18,6 +20,7 @@ export const MessageSourcesSettings = () => {
   // Gmail OAuth is Enterprise-only pre-CASA — hide its cards for regular clients (who use
   // IMAP). null until known; only hide on an explicit false. The BE 403 is the real gate.
   const gmailAvailable = useGmailOAuthAvailability();
+  const hipaaMode = useHipaaMode();
   const [alertDialog, setAlertDialog] = useState<AlertState>({
     open: false,
     title: '',
@@ -49,6 +52,16 @@ export const MessageSourcesSettings = () => {
       logger.error('Failed to fetch integrations:', error);
     });
   }, [fetchIntegrations]);
+
+  // HIPAA mode: a list of what is saved, with Switch off and Delete, in place of the card.
+  const off = (type: Integration['type'], title: string) => (
+    <HipaaOffConnections
+      title={title}
+      integrations={integrations.filter((integration) => integration.type === type)}
+      onRefresh={fetchIntegrations}
+      onShowAlert={setAlertDialog}
+    />
+  );
 
   if (loading) {
     return <div className="py-12 text-center">Loading message sources...</div>;
@@ -92,7 +105,8 @@ export const MessageSourcesSettings = () => {
           onShowAlert={setAlertDialog}
         />
 
-        {gmailAvailable !== false && (
+        {hipaaMode && off('gmail', 'Gmail')}
+        {!hipaaMode && gmailAvailable !== false && (
           <GmailIntegrationCard
             integrations={integrations}
             onRefresh={fetchIntegrations}
@@ -100,23 +114,35 @@ export const MessageSourcesSettings = () => {
           />
         )}
 
-        <TelegramIntegrationCard
-          integrations={integrations}
-          onRefresh={fetchIntegrations}
-          onShowAlert={setAlertDialog}
-        />
+        {hipaaMode ? (
+          off('telegram', 'Telegram')
+        ) : (
+          <TelegramIntegrationCard
+            integrations={integrations}
+            onRefresh={fetchIntegrations}
+            onShowAlert={setAlertDialog}
+          />
+        )}
 
-        <SlackIntegrationCard
-          integrations={integrations}
-          onRefresh={fetchIntegrations}
-          onShowAlert={setAlertDialog}
-        />
+        {hipaaMode ? (
+          off('slack', 'Slack')
+        ) : (
+          <SlackIntegrationCard
+            integrations={integrations}
+            onRefresh={fetchIntegrations}
+            onShowAlert={setAlertDialog}
+          />
+        )}
 
-        <WhatsAppIntegrationCard
-          integrations={integrations}
-          onRefresh={fetchIntegrations}
-          onShowAlert={setAlertDialog}
-        />
+        {hipaaMode ? (
+          off('whatsapp', 'WhatsApp')
+        ) : (
+          <WhatsAppIntegrationCard
+            integrations={integrations}
+            onRefresh={fetchIntegrations}
+            onShowAlert={setAlertDialog}
+          />
+        )}
       </div>
 
       {/* Spaces — document sources, not channels. Notion/Google Docs and uploads join here. */}
@@ -129,11 +155,15 @@ export const MessageSourcesSettings = () => {
           </p>
         </div>
 
-        <ConfluenceIntegrationCard
-          integrations={integrations}
-          onRefresh={fetchIntegrations}
-          onShowAlert={setAlertDialog}
-        />
+        {hipaaMode ? (
+          off('confluence', 'Confluence')
+        ) : (
+          <ConfluenceIntegrationCard
+            integrations={integrations}
+            onRefresh={fetchIntegrations}
+            onShowAlert={setAlertDialog}
+          />
+        )}
       </div>
 
       <AlertDialog

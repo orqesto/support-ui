@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { useQuery } from '@tanstack/react-query';
 import { subscriptionService } from '@/services/subscription.service';
 import { useAuthStore } from '@/stores/authStore';
@@ -49,7 +50,7 @@ export const PlanOverLimitNote = ({ kind }: { kind: Kind }) => {
   if (!text) return null;
   return (
     <p className="text-sm text-warning" data-testid={`over-limit-${kind}`}>
-      {text}
+      {withoutUpgrade(text)}
     </p>
   );
 };

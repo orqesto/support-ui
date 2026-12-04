@@ -10,7 +10,8 @@
  * LoginPage passes `captchaToken ?? undefined` and never blocks, which is exactly
  * why login worked and this did not.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -84,5 +85,19 @@ describe('ForgotPasswordPage', () => {
 
     // The assertion that matters: a malformed address must not reach the API.
     await waitFor(() => expect(forgotPassword).not.toHaveBeenCalled());
+  });
+});
+
+describe('HIPAA mode answered after the page opened', () => {
+  afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
+  it.each([true, false])('mode %s: the button waits for the bot check only when off', (on) => {
+    turnstileConfigured = true;
+    renderPage();
+    const submit = () => screen.getByRole('button', { name: /Send reset link/i });
+    expect(submit()).toBeInactive();
+    turnstileConfigured = !on;
+    act(() => useHipaaModeStore.setState({ hipaaMode: on, settled: true }));
+    if (on) expect(submit()).not.toBeInactive();
+    else expect(submit()).toBeInactive();
   });
 });

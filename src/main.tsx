@@ -6,6 +6,7 @@ import { evictQueriesOnIdentityChange, queryClient } from '@/lib/queryClient';
 import './index.css';
 import './styles/tiptap.css';
 import App from './App.tsx';
+import { HipaaModeReader } from './hooks/useHipaaMode';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { startSessionRenewal } from './lib/sessionRenewal';
 import { installStaleChunkReload } from './lib/lazyWithReload';
@@ -41,6 +42,7 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <HipaaModeReader />
       <ThemeProvider>
         <App />
       </ThemeProvider>

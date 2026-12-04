@@ -1,3 +1,4 @@
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import type { PlatformSettings, SecretStatus } from '@/services/platformSettings.service';
@@ -321,5 +322,15 @@ describe('PlatformDefaults on a backend without reasoning settings', () => {
     render(<PlatformDefaults />);
     expect(screen.getByText('Managed AI Defaults')).toBeInTheDocument();
     expect(screen.getByText(/not available on this server/i)).toBeInTheDocument();
+  });
+});
+
+describe('HIPAA mode', () => {
+  afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
+  it.each([true, false])('mode %s: the note about our AI', (on) => {
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    render(<PlatformDefaults />);
+    expect(screen.queryByText('Odly AI: Off in HIPAA mode') !== null).toBe(on);
+    expect(screen.getByText('Managed AI Defaults')).toBeInTheDocument();
   });
 });

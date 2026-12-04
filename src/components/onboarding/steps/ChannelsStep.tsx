@@ -1,3 +1,6 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote, isHipaaBlockedType } from '@/components/shared/HipaaOffNote';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useCallback, useEffect, useState } from 'react';
 import { AtSign, Check, ChevronDown, Hash, Mail, MessageCircle, Send } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -124,11 +127,13 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
 
   // Gmail OAuth is Enterprise-only pre-CASA — drop it from onboarding for regular clients
   // (who use IMAP). null until known; only hide on an explicit false.
+  const hipaaMode = useHipaaMode();
   const gmailAvailable = useGmailOAuthAvailability();
   const visibleChannels =
     gmailAvailable === false ? CHANNELS.filter((channel) => channel.key !== 'gmail') : CHANNELS;
 
   const renderCard = (key: ChannelKey) => {
+    if (hipaaMode && isHipaaBlockedType(key)) return <HipaaOffNote />;
     switch (key) {
       // No `defaultKB` on either mailbox card — the same way Settings mounts them.
       // `defaultKB={false}` made the card's own list filter to `isKnowledgeBase === false`, so
@@ -184,7 +189,9 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
                 <Icon className="h-5 w-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-foreground">{label}</div>
-                  <div className="truncate text-sm text-muted-foreground">{description}</div>
+                  <div className="truncate text-sm text-muted-foreground">
+                    {hipaaMode && isHipaaBlockedType(key) ? HIPAA_OFF_TEXT : description}
+                  </div>
                 </div>
                 {count > notSyncing && (
                   <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
