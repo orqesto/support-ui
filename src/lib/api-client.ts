@@ -6,11 +6,19 @@ import axios, {
 import { EVERY_TEAM_HEADER } from './everyTeamHeader';
 import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
+import { checkFirstWrite } from './wakeCheck';
+import {
+  clearUnsentDraftsOfWorkspace,
+  forgetDraftsOfRevokedLogin,
+  signedInSince,
+} from './unsentDrafts';
+import { holdWhileIdle, identifyHeldReads, shareAfterWake } from './idleGate';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
 import { logger } from '@/lib/logger';
 import { clearScopedLookupsAfterWrite } from '@/lib/scopedLookup';
 import {
+  adoptSessionRenewedSince,
   isAccessTokenExpired,
   noteSessionIssued,
   noteSessionRenewed,
@@ -65,13 +73,13 @@ const MAY_FOLD =
   /\/api\/(labels\/messages\/\d+|messages\/\d+\/(tickets|merges|participants|kb-references))$/;
 const browserTransport = axios.getAdapter(axios.defaults.adapter);
 let foldingTransport: Promise<AxiosAdapter> | null = null;
-apiClient.defaults.adapter = (config) => {
+apiClient.defaults.adapter = shareAfterWake((config) => {
   if (!MAY_FOLD.test(config.url ?? '')) return browserTransport(config);
   foldingTransport ??= import('./threadContextBatch').then((mod) =>
     mod.withThreadContextBatching(browserTransport)
   );
   return foldingTransport.then((transport) => transport(config));
-};
+});
 
 /**
  * Request-context interceptor (exported for unit testing — see api-client.scope.test.ts).
@@ -146,9 +154,8 @@ export const applyRequestContext = (
 };
 
 // Request interceptor to add auth token and organization/alliance context
-apiClient.interceptors.request.use(
-  applyRequestContext,
-  (error: unknown) => Promise.reject(error instanceof Error ? error : new Error(String(error)))
+apiClient.interceptors.request.use(applyRequestContext, (error: unknown) =>
+  Promise.reject(error instanceof Error ? error : new Error(String(error)))
 );
 
 /** A request we have already retried once after refreshing. Marked so it can never loop. */
@@ -214,9 +221,21 @@ let refreshInFlight: Promise<void> | null = null;
 let refreshRefused: { until: number; error: Error } | null = null;
 const REFRESH_REFUSED_DEFAULT_WAIT_MS = 60_000;
 const REFRESH_REFUSED_MAX_WAIT_MS = 60_000;
+const REFRESH_FAILED_MAX_WAIT_MS = 30_000;
+let failuresInARow = 0;
 
 export const isRateLimited = (err: unknown): boolean =>
   (err as { response?: { status?: number } } | undefined)?.response?.status === 429;
+
+/**
+ * Does a failed renewal mean the session is over? Only when the server SAID so (a 4xx other than
+ * "slow down"). No answer and a 5xx say nothing about the session: signing out for them would end
+ * a good session because the network or the database was a moment late.
+ */
+export const endsSession = (err: unknown): boolean => {
+  const status = (err as { response?: { status?: number } } | undefined)?.response?.status;
+  return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
+};
 
 const refusedWaitMs = (err: unknown): number => {
   const seconds = Number(
@@ -235,32 +254,133 @@ export const refreshRetryInMs = (): number =>
 /** Test seam: forget a refusal, so one test's cool-down cannot leak into the next. */
 export const resetRefreshRefusal = (): void => {
   refreshRefused = null;
+  failuresInARow = 0;
+};
+
+const errorCodeOf = (data: unknown): unknown =>
+  (data as { code?: unknown } | null | undefined)?.code;
+
+/** The session was revoked or the person lost access: the server's word, from any 401 or renewal. */
+const REVOKED = 'AUTH_SESSION_REVOKED';
+const isRevoked = (err: unknown): boolean =>
+  errorCodeOf((err as { response?: { data?: unknown } } | undefined)?.response?.data) === REVOKED;
+
+const RENEWAL_LOCK = 'session-renewal';
+/** A renewal in another tab that hangs must not hold this tab's for ever. */
+const RENEWAL_LOCK_WAIT_MS = 10_000;
+
+/**
+ * One renewal at a time across this browser's TABS (they share the cookies). A tab that waited
+ * while another renewed takes that renewal instead of making a second one. Without the Web Locks
+ * API the server's 409 still covers two tabs renewing in the same moment.
+ */
+const renewOncePerBrowser = async (): Promise<void> => {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return requestRefresh();
+  const askedAt = Date.now();
+  let mine = false;
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), RENEWAL_LOCK_WAIT_MS);
+  try {
+    await locks.request(RENEWAL_LOCK, { signal: giveUp.signal }, async () => {
+      mine = true;
+      clearTimeout(timer);
+      if (!adoptSessionRenewedSince(askedAt)) await requestRefresh();
+    });
+  } catch (err) {
+    if (mine) throw err;
+    // Never got the lock: renew anyway, as before locks.
+    if (!adoptSessionRenewedSince(askedAt)) await requestRefresh();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** A renewal that hangs must end: other tabs wait for it (RENEWAL_LOCK). */
+const RENEWAL_TIMEOUT_MS = 30_000;
+
+/**
+ * Between the tries after a 409 that left no login here. The server answers 409 for a minute after
+ * a renewal, then gives a lost one out once more; the waits together are longer than that.
+ */
+const LOST_RENEWAL_WAITS_MS = [2_000, 10_000, 20_000, 31_000, 5_000];
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks the server, with whatever cookies there are. A 401 is the only "no". */
+const isLoggedIn = async (): Promise<boolean> => {
+  try {
+    await axios.get(`${API_BASE_URL}/api/users/me`, {
+      withCredentials: true,
+      timeout: RENEWAL_TIMEOUT_MS,
+    });
+    return true;
+  } catch (err) {
+    const status = (err as { response?: { status?: number } } | undefined)?.response?.status;
+    // Revoked is an answer, not a missing cookie: no point waiting for the minute to pass.
+    if (isRevoked(err)) throw err;
+    if (status === 401) return false;
+    // It answered something else (402, 403): the login is fine. No answer or a 5xx: not known.
+    if (status !== undefined && status < 500) return true;
+    throw err;
+  }
+};
+
+const postRefresh = async (): Promise<void> => {
+  // A bare axios call, not `apiClient` — going through the instance would re-enter this same
+  // interceptor on failure and recurse.
+  const response = await axios.post<{ data?: { expiresIn?: string } }>(
+    `${API_BASE_URL}/api/auth/refresh`,
+    {},
+    { withCredentials: true, timeout: RENEWAL_TIMEOUT_MS }
+  );
+  // The server states the lifetime of the token it just minted: the renewal scheduler runs ahead of
+  // it, and it is the only source that is right on every deployment.
+  noteSessionRenewed(response.data?.data?.expiresIn);
+};
+
+/**
+ * 409: renewed moments ago. If the answer of that renewal was LOST (the page was reloaded, the tab
+ * closed, the laptop slept), this browser has no login although the session is alive. So the 409 is
+ * believed only once a request works; until then renewal is tried again, past the server's window.
+ * Only when that fails too is the session over.
+ */
+const settleAlreadyRenewed = async (): Promise<void> => {
+  for (const waitMs of [...LOST_RENEWAL_WAITS_MS, null]) {
+    if (await isLoggedIn()) {
+      // Fresh cookies we did not mint: the schedule must move too. No lifetime to learn.
+      noteSessionRenewed();
+      return;
+    }
+    if (waitMs === null) break;
+    if (waitMs === LOST_RENEWAL_WAITS_MS[1]) sayRestoring();
+    await wait(waitMs);
+    try {
+      await postRefresh();
+      return;
+    } catch (err) {
+      if ((err as { response?: { status?: number } } | undefined)?.response?.status !== 409)
+        throw err;
+    }
+  }
+  throw Object.assign(new Error('Session could not be renewed'), { response: { status: 401 } });
+};
+
+const sayRestoring = (): void => {
+  void import('@/lib/toast').then(({ toast }) =>
+    toast.info('Restoring your sign-in. This can take up to a minute.')
+  );
 };
 
 const requestRefresh = async (): Promise<void> => {
   try {
-    // A bare axios call, not `apiClient` — going through the instance would re-enter this same
-    // interceptor on failure and recurse.
-    const response = await axios.post<{ data?: { expiresIn?: string } }>(
-      `${API_BASE_URL}/api/auth/refresh`,
-      {},
-      { withCredentials: true }
-    );
-    // The server states the lifetime of the token it just minted. Reporting it is what lets the
-    // renewal scheduler run AHEAD of expiry instead of waiting for something to hit a 401 —
-    // and it is the only source that is right on every deployment, since ACCESS_TOKEN_TTL is
-    // an operator's choice.
-    noteSessionRenewed(response.data?.data?.expiresIn);
+    await postRefresh();
   } catch (err) {
     const status = (err as { response?: { status?: number } } | undefined)?.response?.status;
-    // 409 is NOT a failure. It means another TAB rotated the token moments ago and has already
-    // set the new cookie pair on this browser — cookies are shared, so we hold the fresh session
-    // too and simply need to retry. Treating 409 as terminal is exactly how a multi-tab user
-    // gets signed out for having two tabs open.
+    // 409 is NOT a failure: the token was renewed moments ago. Usually by another TAB, whose
+    // answer set the new cookies for this one too — but not always, see settleAlreadyRenewed.
     if (status === 409) {
-      // The cookies ARE fresh, we just did not mint them, so the schedule must move too. No
-      // lifetime to learn: the winning tab holds that response.
-      noteSessionRenewed();
+      await settleAlreadyRenewed();
       return;
     }
     throw err instanceof Error ? err : new Error(String(err));
@@ -277,13 +397,26 @@ export const ensureFreshSession = (): Promise<void> => {
   if (refreshRefused && Date.now() < refreshRefused.until) {
     return Promise.reject(refreshRefused.error);
   }
-  refreshInFlight ??= requestRefresh()
+  const askedAt = Date.now();
+  refreshInFlight ??= renewOncePerBrowser()
     .then(() => {
       refreshRefused = null;
+      failuresInARow = 0;
     })
     .catch((err: unknown) => {
+      // Here, so every renewal learns it: a request's 401, the socket, the clock, a waiting tab. The
+      // person is signed out here too: on the clock's path nothing else would, and they would type
+      // on into a screen that saves nothing.
+      if (isRevoked(err) && forgetDraftsOfRevokedLogin(askedAt)) signOutHere();
       const error = err instanceof Error ? err : new Error(String(err));
       if (isRateLimited(err)) refreshRefused = { until: Date.now() + refusedWaitMs(err), error };
+      // No answer or a 5xx: a growing pause, so a server that is down is not asked per request.
+      else if (!endsSession(err)) {
+        // The first failure may be one lost packet: the request's own 401 tries again at once.
+        failuresInARow += 1;
+        const pause = Math.min(1_000 * 2 ** (failuresInARow - 1), REFRESH_FAILED_MAX_WAIT_MS);
+        if (failuresInARow > 1) refreshRefused = { until: Date.now() + pause, error };
+      }
       throw error;
     })
     .finally(() => {
@@ -333,6 +466,30 @@ export const renewIfExpired = async (
 };
 
 apiClient.interceptors.request.use(renewIfExpired);
+identifyHeldReads(() => useAuthStore.getState().user?.id ?? null);
+apiClient.interceptors.request.use(checkFirstWrite);
+// Added last, so it runs first: a read held while the tab is idle gets its headers and a fresh
+// session when it goes out, not when it was asked for.
+apiClient.interceptors.request.use(holdWhileIdle);
+
+const AUTH_PAGES = new Set(['/login', '/signup', '/forgot-password', '/reset-password']);
+
+/** The session is over: to the sign-in page, keeping what was typed (unless already removed). */
+const signOutHere = (): void => {
+  if (AUTH_PAGES.has(window.location.pathname)) return;
+  useAuthStore.getState().logout({ keepDrafts: true });
+  sessionStorage.clear();
+  window.location.href = loginPathFor(window.location);
+};
+
+/** The server says the person is no longer a member of a workspace: their drafts there go. */
+const forgetDraftsOfLostWorkspace = (data: unknown, config: RetriableConfig | undefined): void => {
+  if (errorCodeOf(data) !== 'ORG_MEMBERSHIP_REQUIRED') return;
+  const { user, selectedOrganizationId } = useAuthStore.getState();
+  const named = Number(config?.headers?.['X-Organization-Context']);
+  const workspaceId = Number.isFinite(named) && named > 0 ? named : selectedOrganizationId;
+  if (user && workspaceId) clearUnsentDraftsOfWorkspace(user.id, workspaceId);
+};
 
 /**
  * Response error handler. Exported so tests can drive the REAL transformation
@@ -368,14 +525,13 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     }
   }
 
+  if (isAxiosError(error) && error.response?.status === 403)
+    forgetDraftsOfLostWorkspace(error.response.data, error.config);
+
   if (isAxiosError(error) && error.response?.status === 401) {
     // Only redirect to login if not already there
     const currentPath = window.location.pathname;
-    const isOnAuthPage =
-      currentPath === '/login' ||
-      currentPath === '/signup' ||
-      currentPath === '/forgot-password' ||
-      currentPath === '/reset-password';
+    const isOnAuthPage = AUTH_PAGES.has(currentPath);
 
     // Before this, EVERY 401 was terminal: sign the user out and send them to /login. That was
     // survivable while the access token lasted seven days. It is not survivable now that it
@@ -385,6 +541,8 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     //
     // So a 401 is now a QUESTION ("is this session actually over?") and only the refresh
     // endpoint answers it.
+    const revoked = errorCodeOf(error.response.data) === REVOKED;
+    const askedAt = Date.now();
     const original = error.config;
     if (original && !isOnAuthPage && !original._sessionRetry && isRefreshable(original.url)) {
       original._sessionRetry = true;
@@ -392,17 +550,22 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
         await ensureFreshSession();
         return await apiClient.request(original);
       } catch (refreshError) {
-        // Refused for RATE, not for the session: stay signed in and fail this one request with
-        // the server's own words. The next renewal after the wait succeeds.
-        if (isRateLimited(refreshError)) return handleResponseError(refreshError);
+        // Refused for RATE, or the server could not answer (it may be waking its database, or the
+        // network is not back after a sleep): stay signed in and fail this one request. The next
+        // renewal succeeds.
+        if (!endsSession(refreshError)) return handleResponseError(refreshError);
         // The session really is over. Fall through to the sign-out below.
       }
     }
 
-    if (!isOnAuthPage) {
-      useAuthStore.getState().logout();
-      sessionStorage.clear();
-      window.location.href = loginPathFor(window.location);
+    // Someone signed in on this browser while this was out: the answer is about the old login, so
+    // only this request fails; the next one carries the new cookies.
+    if (!isOnAuthPage && !signedInSince(askedAt)) {
+      // The session ran out; the person did not sign out. What they typed stays in this browser
+      // for them for 24 hours (nobody else is shown it: authStore.login). Unless the server said
+      // the session was REVOKED (here, or in the renewal's own answer: ensureFreshSession).
+      if (revoked) forgetDraftsOfRevokedLogin(askedAt);
+      signOutHere();
     }
   }
 
@@ -437,11 +600,17 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
   // suspended — BYODB §3.6). Record it so the banner can say which, instead of every screen
   // reporting a generic "temporarily unavailable".
   if (isAxiosError(error) && error.response?.status === 503) {
-    const data = error.response.data as { error?: string; message?: string; code?: unknown } | undefined;
+    const data = error.response.data as
+      | { error?: string; message?: string; code?: unknown }
+      | undefined;
     if (isDatabasePauseCode(data?.code)) {
       useDatabaseStatusStore
         .getState()
-        .setPaused(data.code, data?.error ?? data?.message ?? null, useAuthStore.getState().selectedOrganizationId);
+        .setPaused(
+          data.code,
+          data?.error ?? data?.message ?? null,
+          useAuthStore.getState().selectedOrganizationId
+        );
     }
   }
 
@@ -449,15 +618,12 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
   if (isAxiosError(error) && error.response?.data) {
     const errorData = error.response.data as { error?: string; message?: string };
     const baseError = error as { message?: string };
-    const rawMessage =
-      errorData.error ?? errorData.message ?? baseError.message ?? 'Unknown error';
+    const rawMessage = errorData.error ?? errorData.message ?? baseError.message ?? 'Unknown error';
     const status = error.response.status ?? 0;
 
     // 5xx errors hide internal details; client errors pass through user-facing messages
     const errorMessage =
-      status >= 500
-        ? 'A server error occurred. Please try again later.'
-        : rawMessage;
+      status >= 500 ? 'A server error occurred. Please try again later.' : rawMessage;
 
     // Name the rejected field ON THE MESSAGE. 37 catch blocks in this app render
     // `err instanceof Error ? err.message : fallback` — SecretField's inline rejection, the

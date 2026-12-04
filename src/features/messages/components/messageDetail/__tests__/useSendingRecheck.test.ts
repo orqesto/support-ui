@@ -2,6 +2,7 @@
  * Review of #999 (H2): the backend announces a reply before the channel answers and says nothing on
  * success, so a reply shown as "Sending…" is re-read on a bounded schedule until it has its state.
  */
+import { startUserIdleWatch, stopUserIdleWatch } from '@/lib/userIdle';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { MessageEvent } from '@/types';
@@ -110,5 +111,17 @@ describe('useSendingRecheck', () => {
     renderHook(() => useSendingRecheck([ev({ sendState: 'sending' })], recheck));
     vi.advanceTimersByTime(3_000);
     expect(recheck).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('useSendingRecheck — an idle tab', () => {
+  it('reads nothing while idle', () => {
+    startUserIdleWatch();
+    vi.advanceTimersByTime(11 * 60_000);
+    const recheck = vi.fn();
+    renderHook(() => useSendingRecheck([ev({ sendState: 'sending' })], recheck));
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(recheck).not.toHaveBeenCalled();
+    stopUserIdleWatch();
   });
 });

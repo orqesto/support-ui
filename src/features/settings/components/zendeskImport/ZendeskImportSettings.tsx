@@ -1,5 +1,6 @@
 import { FileUp, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { ZendeskImportPreview } from './ZendeskImportPreview';
 import { ZendeskImportReport } from './ZendeskImportReport';
 import {
@@ -73,11 +74,11 @@ export const ZendeskImportSettings = () => {
   /** False once the screen is gone: an upload stopped by leaving it says nothing and loads nothing. */
   const mounted = useRef(true);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (options?: { duringIdle: true }) => {
     try {
       // Newest first. The newest run is the one being worked on, even an abandoned upload — it
       // must stay reachable so it can be deleted; an earlier import's report stays visible below.
-      const listed = await zendeskImportService.list();
+      const listed = await zendeskImportService.list(options);
       setRuns(listed);
       setRun(listed[0] ?? null);
       setPollProblem(null);
@@ -96,25 +97,27 @@ export const ZendeskImportSettings = () => {
 
   const runId = run?.id;
   const busy = run ? isBusy(run.status) : false;
-  useEffect(() => {
-    if (!runId || !busy || pollProblem) return undefined;
-    const timer = window.setInterval(() => {
-      zendeskImportService
-        .get(runId)
-        .then(setRun)
-        .catch((error: unknown) => {
-          // A blip is retried on the next tick; a run that is gone is not. (A 401 never gets
-          // here: the api-client renews the session and retries, or signs the user out.)
-          if (apiErrorStatus(error) === 404) {
-            window.clearInterval(timer);
-            setPollProblem(
-              'This import is no longer there — it may have been deleted in another window. Reload the page to see the current state.'
-            );
-          }
-        });
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [runId, busy, pollProblem]);
+  const followRun = useCallback(() => {
+    if (!runId) return;
+    zendeskImportService
+      .get(runId, { duringIdle: true })
+      .then(setRun)
+      .catch((error: unknown) => {
+        // A blip is retried on the next tick; a run that is gone is not. (A 401 never gets
+        // here: the api-client renews the session and retries, or signs the user out.)
+        if (apiErrorStatus(error) === 404) {
+          setPollProblem(
+            'This import is no longer there — it may have been deleted in another window. Reload the page to see the current state.'
+          );
+        }
+      });
+  }, [runId]);
+  // The import is work: followed in a hidden or idle tab too (an hour at most).
+  useVisiblePolling(followRun, Boolean(runId) && busy && !pollProblem, POLL_MS, {
+    immediate: false,
+    whenHidden: true,
+    work: true,
+  });
 
   useEffect(() => {
     mounted.current = true;
@@ -148,7 +151,8 @@ export const ZendeskImportSettings = () => {
       );
       setRun(await zendeskImportService.complete(created.id));
       // The list too: which earlier import is shown below depends on it.
-      if (mounted.current) await load();
+      // An upload longer than the idle time ends in an idle tab.
+      if (mounted.current) await load({ duringIdle: true });
     } catch (error) {
       // Leaving the screen stops the upload: nothing to say, and nothing left to update.
       if (!mounted.current) return;

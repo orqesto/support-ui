@@ -1,3 +1,4 @@
+import { isUserIdle, onUserIdleChange } from '@/lib/userIdle';
 import { useCallback, useEffect, useRef } from 'react';
 
 /**
@@ -32,20 +33,23 @@ export const useCoalescedRefresh = (
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
-   * A window closed while the tab was hidden: nobody could see the refresh, so it waits for the
-   * tab to come back and then runs ONCE — however many windows closed meanwhile. A background tab
+   * A window closed while the tab was hidden or idle: nobody could see the refresh, so it waits for the
+   * person to come back and then runs ONCE — however many windows closed meanwhile. A background tab
    * on a busy workspace otherwise paid the full re-read (the board's lanes and counts) every window,
    * for every agent who left one open.
    */
   const pendingWhileHiddenRef = useRef(false);
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState !== 'visible' || !pendingWhileHiddenRef.current) return;
+      if (document.visibilityState !== 'visible' || isUserIdle()) return;
+      if (!pendingWhileHiddenRef.current) return;
       pendingWhileHiddenRef.current = false;
       refreshRef.current();
     };
     document.addEventListener('visibilitychange', onVisible);
+    const stopIdle = onUserIdleChange(onVisible);
     return () => {
+      stopIdle();
       document.removeEventListener('visibilitychange', onVisible);
       if (timerRef.current !== null) clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -56,7 +60,7 @@ export const useCoalescedRefresh = (
     if (timerRef.current !== null) return;
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' || isUserIdle()) {
         pendingWhileHiddenRef.current = true;
         return;
       }

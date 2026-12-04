@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { usePermissions } from '@/hooks/usePermissions';
 import { apiErrorMessage } from '@/lib/apiError';
 import { retentionNotice } from '@/lib/databaseRetention';
@@ -169,11 +170,8 @@ export const DatabaseConfigCard = ({
   // (staging, 2026-11-04 BYODB acceptance run; the console showed it done).
   const moveStatus = display?.move?.status;
   const moveInFlight = moveStatus !== undefined && MOVE_IN_FLIGHT.includes(moveStatus);
-  useEffect(() => {
-    if (!moveInFlight) return;
-    const timer = setInterval(() => void load(true), MOVE_REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [moveInFlight, load]);
+  const refreshMove = useCallback(() => void load(true), [load]);
+  useVisiblePolling(refreshMove, moveInFlight, MOVE_REFRESH_MS, { immediate: false });
 
   const handleTest = async () => {
     setTesting(true);

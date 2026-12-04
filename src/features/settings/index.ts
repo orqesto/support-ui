@@ -51,7 +51,7 @@ export {
   kbFullHoldLine,
   retryOwedWithheldLine,
   runStoppedLine,
-} from './components/integrations/kbRangeCopy';
+} from './components/integrations/kbRunCopy';
 export { formatRetry, HOLD_LABEL, holdSeverity } from './components/integrations/syncHold';
 export type { AlertState } from './components/integrations/types';
 export { CreateOrganizationModal } from './components/modals/CreateOrganizationModal';

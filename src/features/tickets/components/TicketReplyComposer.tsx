@@ -60,19 +60,19 @@ export const useTicketReplies = (ticketId: number) => {
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (following?: true) => {
     const mine = ++seq.current;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     try {
-      const next = await ticketRepliesService.repliesOfTicket(ticketId);
+      const next = await ticketRepliesService.repliesOfTicket(ticketId, following);
       if (mine !== seq.current) return;
       setData(next);
       setFailed(false);
       const sending =
         !next.unavailable &&
         next.replies.some((reply) => reply.deliveries.some((row) => isInFlight(row.outcome)));
-      if (sending) timer.current = setTimeout(() => void refresh(), POLL_MS);
+      if (sending) timer.current = setTimeout(() => void refresh(true), POLL_MS);
     } catch (err) {
       if (mine !== seq.current) return;
       logger.error('Failed to read the ticket’s replies', err);

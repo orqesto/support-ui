@@ -17,6 +17,12 @@
  *     tabs open — the exact bug the backend's 409 exists to prevent.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import {
+  readUnsentDraft,
+  resetUnsentDraftPruneForTests,
+  unsentDraftKey,
+  writeUnsentDraft,
+} from '@/lib/unsentDrafts';
 import axios, { type AxiosResponse } from 'axios';
 import {
   apiClient,
@@ -26,7 +32,7 @@ import {
   refreshRetryInMs,
   resetRefreshRefusal,
 } from '@/lib/api-client';
-import { afterRefusedRenewal } from '@/lib/socketManager';
+import { afterRefusedRenewal, endSessionAndRedirect } from '@/lib/socketManager';
 import { useAuthStore } from '@/stores/authStore';
 import {
   clearSessionClock,
@@ -98,13 +104,17 @@ describe('a 401 is a question, not a verdict', () => {
     // Not an optimisation. Ten rotations of one refresh token in the same instant is textbook
     // reuse, and the backend answers reuse by revoking the whole family — so without
     // single-flight, an expired token would log the user out rather than renew them.
-    const refresh = vi.spyOn(axios, 'post').mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ data: {} }), 5))
-    );
+    const refresh = vi
+      .spyOn(axios, 'post')
+      .mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve({ data: {} }), 5))
+      );
     vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
 
     await Promise.all(
-      Array.from({ length: 10 }, (_, index) => handleResponseError(failure(401, `/api/thing/${index}`)))
+      Array.from({ length: 10 }, (_, index) =>
+        handleResponseError(failure(401, `/api/thing/${index}`))
+      )
     );
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -123,6 +133,7 @@ describe('a 401 is a question, not a verdict', () => {
 
   it('treats 409 as "another tab already refreshed", not as a failure', async () => {
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: {} });
     vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
     const logout = vi.spyOn(useAuthStore.getState(), 'logout');
 
@@ -191,6 +202,7 @@ describe('a 401 is a question, not a verdict', () => {
     // The other tab holds that response; our cookies are just as fresh, so the schedule has to
     // advance or this tab keeps its old, already-passed due time.
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: {} });
     const renewed = vi.fn();
     const stop = onSessionRenewed(renewed);
 
@@ -360,5 +372,245 @@ describe('a renewal refused for rate (429) is not the end of the session', () =>
     expect(afterRefusedRenewal(rejection(401), { retry, endSession })).toBe('ended');
     expect(endSession).toHaveBeenCalledTimes(1);
     expect(retry).not.toHaveBeenCalled();
+  });
+});
+
+describe('a 409 whose renewal answer was lost (reload, tab closed, laptop asleep)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    resetRefreshRefusal();
+  });
+  const failedRequest = () => handleResponseError(failure(401, '/api/messages/threads'));
+
+  it('no login here: waits past the server’s minute, renews, and stays signed in', async () => {
+    const from = Date.now();
+    const refresh = vi
+      .spyOn(axios, 'post')
+      .mockImplementation(() =>
+        Date.now() - from < 60_000
+          ? Promise.reject(rejection(409))
+          : Promise.resolve({ data: { data: { expiresIn: '15m' } } })
+      );
+    vi.spyOn(axios, 'get').mockRejectedValue(rejection(401));
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    const renewed = vi.fn();
+    const stop = onSessionRenewed(renewed);
+    const answer = failedRequest();
+    await vi.advanceTimersByTimeAsync(50_000);
+    // Not believed: no fresh token is noted while there is none.
+    expect(renewed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await expect(answer).resolves.toEqual({ data: 'ok' });
+    stop();
+    expect(logout).not.toHaveBeenCalled();
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it('another tab’s new login arrives during the wait: taken at the next look', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValueOnce(rejection(401)).mockResolvedValue({ data: {} });
+    const renewal = ensureFreshSession();
+    await vi.advanceTimersByTimeAsync(2_100);
+    await expect(renewal).resolves.toBeUndefined();
+  });
+
+  it('never a login, past every wait: only then signed out', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValue(rejection(401));
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    const answer = failedRequest().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(logout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await answer;
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('the login check got no answer: not signed out', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValue(new Error('Network Error'));
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    await failedRequest().catch(() => undefined);
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('a server that is down is asked less and less, at most every 30 s', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(rejection(503));
+    for (let second = 0; second < 60; second++) {
+      await ensureFreshSession().catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(refreshRetryInMs()).toBeLessThanOrEqual(30_000);
+  });
+
+  it('a renewal that hangs is given up', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
+    await ensureFreshSession();
+    expect(refresh.mock.calls[0][2]).toMatchObject({ timeout: 30_000 });
+  });
+});
+
+describe('the drafts when the session ends', () => {
+  const draft = unsentDraftKey(1, 7, 'thread:5') as string;
+  beforeEach(() => writeUnsentDraft(draft, 'typed'));
+  // A revoked login blocks writes until the next sign-in; tests after these start signed in.
+  afterEach(() => {
+    localStorage.removeItem('odly:unsent-draft-login-revoked:v1');
+    localStorage.removeItem('odly:unsent-draft-signed-in:v1');
+    resetUnsentDraftPruneForTests();
+    vi.useRealTimers();
+  });
+  const endedBy = (code: string) => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
+    const failed = failure(401, '/api/messages/threads') as { response: { data: unknown } };
+    failed.response.data = { success: false, code, error: 'x' };
+    return handleResponseError(failed).catch(() => undefined);
+  };
+
+  it('expired: kept (for 24 hours)', async () => {
+    await endedBy('AUTH_TOKEN_EXPIRED');
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('revoked (password change, signed out everywhere, account removed): removed', async () => {
+    await endedBy('AUTH_SESSION_REVOKED');
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  const revokedAnswer = () =>
+    Object.assign(rejection(401), {
+      response: { status: 401, data: { success: false, code: 'AUTH_SESSION_REVOKED' } },
+    });
+  const plainRequest401 = () => handleResponseError(failure(401, '/api/messages/threads'));
+
+  it('the RENEWAL says revoked (the request only said expired): removed', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBeNull();
+    expect(assignedHref).toBe('/login?next=%2Fthreads');
+  });
+
+  it('control: the renewal answers a plain 401 (expired, unknown): kept', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('control: the request said revoked but the renewal works: kept, nobody signed out', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
+    const failed = failure(401, '/api/messages/threads', {
+      success: false,
+      code: 'AUTH_SESSION_REVOKED',
+    });
+    await expect(handleResponseError(failed)).resolves.toEqual({ data: 'ok' });
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('a second tab: the mark another tab left refuses its writes, and its own 401 brings nothing back', async () => {
+    // What the first tab leaves in the storage both tabs share; nothing in this tab's memory.
+    localStorage.setItem('odly:unsent-draft-login-revoked:v1', String(Date.now()));
+    writeUnsentDraft(draft, 'typed after, in this tab'); // its editor's last keystrokes
+    expect(readUnsentDraft(draft)).toBe('typed'); // the older copy: the first tab removes it
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('the first tab leaves that mark for the others', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    expect(localStorage.getItem('odly:unsent-draft-login-revoked:v1')).not.toBeNull();
+  });
+
+  it('the mark cannot be stored: this tab still refuses writes', async () => {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new Error('QuotaExceededError');
+    });
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    blocked.mockRestore();
+    expect(localStorage.getItem('odly:unsent-draft-login-revoked:v1')).toBeNull();
+    writeUnsentDraft(draft, 'typed after');
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the clock’s renewal says revoked: the person is signed out, not left typing into nothing', async () => {
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    expect(logout).toHaveBeenCalled();
+    expect(assignedHref).toBe('/login?next=%2Fthreads');
+  });
+
+  it('THE RACE: a stale renewal answers revoked after someone signed in again: nothing touched', async () => {
+    let answer: (error: unknown) => void = () => undefined;
+    vi.spyOn(axios, 'post').mockReturnValue(
+      new Promise((_resolve, reject) => {
+        answer = reject;
+      })
+    );
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    const stale = plainRequest401().catch(() => undefined);
+    await Promise.resolve();
+    vi.setSystemTime(Date.now() + 1_000);
+    // Another tab signs in while the old cookie's renewal is out.
+    useAuthStore.getState().login(null, { id: 1, email: 'a@example.com' } as never);
+    logout.mockClear();
+    answer(revokedAnswer());
+    await stale;
+    expect(localStorage.getItem('odly:unsent-draft-login-revoked:v1')).toBeNull();
+    expect(readUnsentDraft(draft)).toBe('typed');
+    writeUnsentDraft(draft, 'still saved');
+    expect(readUnsentDraft(draft)).toBe('still saved');
+    expect(logout).not.toHaveBeenCalled();
+    expect(assignedHref).toBeNull();
+  });
+
+  it('the 409 path: a login check that says revoked ends it at once, drafts removed', async () => {
+    vi.useFakeTimers();
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValue(revokedAnswer());
+    const answer = plainRequest401().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(100);
+    await answer;
+    vi.useRealTimers();
+    expect(refresh).toHaveBeenCalledTimes(1); // no minute of retries
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the 409 path: a later renewal that says revoked, drafts removed', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(axios, 'post')
+      .mockRejectedValueOnce(rejection(409))
+      .mockRejectedValue(revokedAnswer());
+    vi.spyOn(axios, 'get').mockRejectedValue(rejection(401));
+    const answer = plainRequest401().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(3_000);
+    await answer;
+    vi.useRealTimers();
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the sign-in screen after it: nothing shown; the next sign-in writes drafts again', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBeNull();
+    useAuthStore.getState().login(null, { id: 1, email: 'a@example.com' } as never);
+    writeUnsentDraft(draft, 'new words');
+    expect(readUnsentDraft(draft)).toBe('new words');
+  });
+
+  it('the socket ends the session: kept, and counted from now', () => {
+    endSessionAndRedirect();
+    expect(readUnsentDraft(draft)).toBe('typed');
+    expect(localStorage.getItem('odly:unsent-draft-login-ended:v1')).not.toBeNull();
   });
 });

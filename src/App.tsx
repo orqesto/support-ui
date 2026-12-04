@@ -216,7 +216,11 @@ const AppRoutes = () => {
           // retry arm: a real 401 never logged out, and a 402 was retried four times
           // and then reported as "check your connection".
           const status = (err as { status?: number } | null)?.status;
-          if (status === 401 || status === 403) {
+          if (status === 401) {
+            // Expired: what was typed stays 24 hours for the same person.
+            logout({ keepDrafts: true });
+          } else if (status === 403) {
+            // Refused: access was removed, so the drafts go too.
             logout();
           } else if (status === 402) {
             // Subscription inactive. Retrying cannot help — payment state will not

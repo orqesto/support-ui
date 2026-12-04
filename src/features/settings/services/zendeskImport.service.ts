@@ -113,11 +113,11 @@ export const PART_BYTES = 8 * 1024 * 1024;
 export const PART_TIMEOUT_MS = 5 * 60_000;
 
 export const zendeskImportService = {
-  list: async (): Promise<ZendeskRun[]> =>
-    unwrap(await apiClient.get<ApiResponse<ZendeskRun[]>>(BASE)).map(normalizeRun),
+  list: async (options?: { duringIdle?: boolean }): Promise<ZendeskRun[]> =>
+    unwrap(await apiClient.get<ApiResponse<ZendeskRun[]>>(BASE, options)).map(normalizeRun),
 
-  get: async (runId: number): Promise<ZendeskRun> =>
-    normalizeRun(unwrap(await apiClient.get<ApiResponse<ZendeskRun>>(`${BASE}/${runId}`))),
+  get: async (runId: number, options?: { duringIdle?: boolean }): Promise<ZendeskRun> =>
+    normalizeRun(unwrap(await apiClient.get<ApiResponse<ZendeskRun>>(`${BASE}/${runId}`, options))),
 
   create: async (file: { name: string; size: number }): Promise<ZendeskRun> =>
     normalizeRun(

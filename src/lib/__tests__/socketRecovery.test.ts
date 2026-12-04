@@ -47,8 +47,8 @@ vi.mock('socket.io-client', () => ({
 let renewal: () => Promise<void> = () => Promise.resolve();
 vi.mock('@/lib/api-client', () => ({
   ensureFreshSession: () => renewal(),
-  isRateLimited: (err: unknown) =>
-    (err as { response?: { status?: number } } | undefined)?.response?.status === 429,
+  endsSession: (err: unknown) =>
+    (err as { response?: { status?: number } } | undefined)?.response?.status === 401,
   refreshRetryInMs: () => 30_000,
 }));
 
@@ -180,5 +180,40 @@ describe('the WebSocket handshake refused for an expired token', () => {
     expect(renewed).toBe(true);
     expect(assignedHref).toBeNull();
     expect(second.connect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an idle tab', () => {
+  const goIdle = async () => {
+    const idle = await import('@/lib/userIdle');
+    idle.startUserIdleWatch();
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    return idle;
+  };
+
+  it('handshake refused: no renewal until the first input, then one, and it reconnects', async () => {
+    const renew = vi.fn(() => Promise.resolve());
+    renewal = renew;
+    manager.getSocket();
+    const [socket] = created;
+    const idle = await goIdle();
+    socket.fire('connect_error', expiredHandshake());
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(renew).not.toHaveBeenCalled();
+    expect(assignedHref).toBeNull();
+    window.dispatchEvent(new Event('keydown'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    idle.stopUserIdleWatch();
+  });
+
+  it('no answer to the renewal keeps the person signed in', async () => {
+    renewal = () => Promise.reject(new Error('Network Error'));
+    manager.getSocket();
+    created[0].fire('connect_error', expiredHandshake());
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(assignedHref).toBeNull();
+    expect(created[0].connect).toHaveBeenCalled();
   });
 });

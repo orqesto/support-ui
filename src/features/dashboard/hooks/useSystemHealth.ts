@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useEmailProcessing } from '@/hooks/useEmailProcessing';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { logger } from '@/lib/logger';
 import { healthService, type HealthResponse } from '@/features/dashboard/services/health.service';
 
@@ -42,16 +43,9 @@ export const useSystemHealth = (pollInterval = 10000): SystemHealth => {
     });
   }, [fetchHealth]);
 
-  // Poll for updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchHealth().catch((error) => {
-        logger.error('Failed to fetch health:', error);
-      });
-    }, pollInterval);
-
-    return () => clearInterval(interval);
-  }, [fetchHealth, pollInterval]);
+  // Poll for updates (not while the tab is hidden or idle)
+  const tick = useCallback(() => void fetchHealth(), [fetchHealth]);
+  useVisiblePolling(tick, true, pollInterval, { immediate: false });
 
   return {
     health,

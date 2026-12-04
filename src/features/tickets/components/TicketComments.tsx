@@ -41,6 +41,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { logger } from '@/lib/logger';
 import { toast } from '@/lib/toast';
 import { isBlankRichText } from '@/lib/stripHtml';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { useUnsentDraft } from '@/hooks/useUnsentDraft';
 import { RestoredDraftNotice } from '@/components/shared/RestoredDraftNotice';
 import { useSeededState } from '@/lib/seededState';
@@ -158,28 +159,24 @@ export const TicketComments = ({
     subscribeToEvent('comment:deleted', handleCommentEvent);
     subscribeToEvent('ticket:comments:updated', handleCommentEvent);
 
-    // Polling fallback for Jira-linked tickets (in case webhooks fail)
-    let pollInterval: ReturnType<typeof setInterval> | null = null;
-    if (hasJiraLink) {
-      pollInterval = setInterval(() => {
-        void commentsService
-          .syncFromJira(ticketId)
-          .then(() => fetchComments())
-          .catch((error: unknown) => logger.error('Background sync failed:', error));
-      }, 60000); // Poll every 60 seconds
-    }
-
     return () => {
       unsubscribeFromEvent('comment:created', handleCommentEvent);
       unsubscribeFromEvent('comment:updated', handleCommentEvent);
       unsubscribeFromEvent('comment:deleted', handleCommentEvent);
       unsubscribeFromEvent('ticket:comments:updated', handleCommentEvent);
       releaseSocket();
-      if (pollInterval) {
-        clearInterval(pollInterval);
-      }
     };
-  }, [ticketId, hasJiraLink, fetchComments]);
+  }, [ticketId, fetchComments]);
+
+  // Polling fallback for Jira-linked tickets (in case webhooks fail): every 60 s, not while the tab
+  // is hidden or idle.
+  const syncComments = useCallback(() => {
+    void commentsService
+      .syncFromJira(ticketId)
+      .then(() => fetchComments())
+      .catch((error: unknown) => logger.error('Background sync failed:', error));
+  }, [ticketId, fetchComments]);
+  useVisiblePolling(syncComments, hasJiraLink, 60_000, { immediate: false });
 
   const handleAddComment = async () => {
     if (!newComment.trim()) {

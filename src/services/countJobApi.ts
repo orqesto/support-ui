@@ -134,7 +134,9 @@ export const runCountJob = async <T>({
       delay = COUNT_POLL_MS;
       let polled: { data: { data: CountJob } };
       try {
-        polled = await apiClient.get<{ success: boolean; data: CountJob }>(jobUrl);
+        polled = await apiClient.get<{ success: boolean; data: CountJob }>(jobUrl, {
+          duringIdle: true, // the person waits for this count; it ends by itself
+        });
       } catch (error) {
         // Stopped while the poll was in flight: a failed poll is not news to anyone.
         if (signal?.aborted) throw new CountPollStopped();

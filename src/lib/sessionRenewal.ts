@@ -27,7 +27,9 @@ import {
   getAccessTtlMs,
   noteSessionIssued,
   onSessionRenewed,
+  SESSION_ISSUED_KEY,
 } from '@/lib/sessionClock';
+import { isUserIdle, onUserIdleChange } from '@/lib/userIdle';
 import { useAuthStore } from '@/stores/authStore';
 
 /** Renew this long before expiry, so a slow round-trip still lands inside the old token. */
@@ -44,6 +46,8 @@ const JITTER = 0.1;
 let timer: ReturnType<typeof setTimeout> | null = null;
 /** When the current timer is meant to fire — used to catch up after a tab was suspended. */
 let dueAt: number | null = null;
+/** The issue time the current timer was computed from. */
+let scheduledFrom: number | null = null;
 let started = false;
 let teardown: (() => void)[] = [];
 
@@ -55,6 +59,14 @@ const cancel = (): void => {
 
 const renewNow = (): void => {
   cancel();
+  // Nobody uses this tab: no renewal ahead of time. The first input schedules it again (below), and
+  // a token that died meanwhile is renewed then, before the first request.
+  if (isUserIdle()) return;
+  // Another tab renewed since this was scheduled: its cookies are ours too.
+  if (getAccessIssuedAt() !== scheduledFrom) {
+    schedule();
+    return;
+  }
   void ensureFreshSession()
     .then(() => {
       // `noteSessionRenewed` fires from the api-client, which reschedules us. Nothing to do.
@@ -74,14 +86,15 @@ const renewNow = (): void => {
  */
 const schedule = (): void => {
   cancel();
-  if (!useAuthStore.getState().isAuthenticated) return;
+  if (!useAuthStore.getState().isAuthenticated || isUserIdle()) return;
 
   const ttl = getAccessTtlMs();
   const jittered = SKEW_MS * (1 + (Math.random() * 2 - 1) * JITTER);
   // Age the schedule from when the token was ISSUED, not from now. After a reload those are
   // minutes apart, and the difference is the whole point: a page refreshed at minute fourteen
   // of a fifteen-minute token must renew in one minute, not in fifteen.
-  const expiresAt = (getAccessIssuedAt() ?? Date.now()) + ttl;
+  scheduledFrom = getAccessIssuedAt();
+  const expiresAt = (scheduledFrom ?? Date.now()) + ttl;
   const target = expiresAt - jittered;
   const overdue = target <= Date.now();
 
@@ -101,7 +114,7 @@ const schedule = (): void => {
  */
 const onVisibilityChange = (): void => {
   if (document.visibilityState !== 'visible') return;
-  if (!useAuthStore.getState().isAuthenticated) return;
+  if (!useAuthStore.getState().isAuthenticated || isUserIdle()) return;
   if (dueAt !== null && Date.now() >= dueAt) renewNow();
 };
 
@@ -130,6 +143,16 @@ export const startSessionRenewal = (): void => {
       }
     }),
   ];
+
+  // Idle: no early renewal. Back: renew now if it is overdue, otherwise at its time.
+  teardown.push(onUserIdleChange((idle) => (idle ? cancel() : schedule())));
+
+  // Another tab renewed the shared cookies: move this tab's renewal to the new token's end.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SESSION_ISSUED_KEY && event.newValue !== null) schedule();
+  };
+  window.addEventListener('storage', onStorage);
+  teardown.push(() => window.removeEventListener('storage', onStorage));
 
   document.addEventListener('visibilitychange', onVisibilityChange);
   teardown.push(() => document.removeEventListener('visibilitychange', onVisibilityChange));

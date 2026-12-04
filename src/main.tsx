@@ -2,13 +2,15 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import DOMPurify from 'dompurify';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { evictQueriesOnIdentityChange, queryClient } from '@/lib/queryClient';
+import { evictQueriesOnIdentityChange, pauseQueriesWhileIdle, queryClient } from '@/lib/queryClient';
 import './index.css';
 import './styles/tiptap.css';
 import App from './App.tsx';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { startUserIdleWatch } from './lib/userIdle';
 import { startSessionRenewal } from './lib/sessionRenewal';
 import { installStaleChunkReload } from './lib/lazyWithReload';
+import { pruneUnsentDraftsOnce } from './lib/unsentDrafts';
 
 // Force rel="noopener noreferrer" and target="_blank" on every anchor tag sanitized by DOMPurify.
 // Guard prevents duplicate registration on HMR reloads.
@@ -21,6 +23,13 @@ if (!DOMPurify.isSupported || !(DOMPurify as { _anchorHookRegistered?: boolean }
     }
   });
 }
+
+// Unsent drafts past their time go before anything can show them (lib/unsentDrafts).
+pruneUnsentDraftsOnce();
+
+// Nobody touches this tab for 10 minutes: it stops asking the server anything.
+startUserIdleWatch();
+pauseQueriesWhileIdle();
 
 // Renew the access token on a timer rather than letting a background poller discover its
 // death with a 401. Started before render so a tab restored into an authenticated session

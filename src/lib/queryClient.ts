@@ -1,4 +1,5 @@
-import { QueryClient } from '@tanstack/react-query';
+import { focusManager, QueryClient } from '@tanstack/react-query';
+import { onUserIdleChange } from '@/lib/userIdle';
 import { useAuthStore } from '@/stores/authStore';
 
 /**
@@ -52,3 +53,25 @@ export const evictQueriesOnIdentityChange = (client: QueryClient = queryClient):
   });
   return typeof unsubscribe === 'function' ? unsubscribe : () => undefined;
 };
+
+/**
+ * While the tab is idle react-query counts as "not focused": its `refetchInterval` polls and its
+ * retries stop. On return each polled query that is out of date is read once.
+ */
+export const pauseQueriesWhileIdle = (client: QueryClient = queryClient): (() => void) =>
+  onUserIdleChange((idle) => {
+    if (idle) {
+      focusManager.setFocused(false);
+      return;
+    }
+    // `undefined`: back to react-query's own rule (is the page visible).
+    focusManager.setFocused(undefined);
+    void client.refetchQueries(
+      {
+        type: 'active',
+        predicate: (query) =>
+          query.isStale() && query.observers.some((observer) => observer.options.refetchInterval),
+      },
+      { cancelRefetch: false }
+    );
+  });

@@ -11,6 +11,7 @@ import { Select, type Option } from '@/components/ui/Select';
 import { Spinner } from '@/components/ui/Spinner';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { JobActivityCard } from '@/components/console/maintenance/JobActivityCard';
 import { GlobalAdminMembershipsCard } from '@/components/console/maintenance/GlobalAdminMembershipsCard';
 import { SearchDiagnosticsCard } from '@/components/console/maintenance/SearchDiagnosticsCard';
 import { SyncCheckpointsCard } from '@/components/console/maintenance/SyncCheckpointsCard';
@@ -546,6 +547,8 @@ export const PlatformMaintenance = () => {
           })}
         </CardContent>
       </Card>
+
+      <JobActivityCard />
 
       <Card>
         <CardHeader>

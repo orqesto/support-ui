@@ -20,6 +20,7 @@ import {
   unsubscribeFromEvent,
 } from '@/lib/socketManager';
 import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { isUserIdle, onUserIdleChange } from '@/lib/userIdle';
 import { useAuthStore } from '@/stores/authStore';
 import { presenceClient, rateRetryDelay } from './presenceClient';
 import { usePresenceSummaryStore, type SummaryChange } from './presenceSummaryStore';
@@ -49,7 +50,13 @@ export const usePresenceSummary = (): void => {
       connectTimer = null;
     };
 
+    /** Idle: asked once on return, not now. */
+    let owed = false;
     const snapshot = async () => {
+      if (isUserIdle()) {
+        owed = true;
+        return;
+      }
       const gen = generation;
       const ack = await presenceClient.snapshot();
       if (gen !== generation) return;
@@ -115,8 +122,14 @@ export const usePresenceSummary = (): void => {
     subscribeToEvent('disconnect', onDisconnect);
     subscribeToEvent('connect', onConnect);
     subscribeToEvent(SOCKET_RECONNECTED_EVENT, onReconnected);
+    const stopIdle = onUserIdleChange((idle) => {
+      if (idle || !owed) return;
+      owed = false;
+      resnapshot();
+    });
     void snapshot();
     return () => {
+      stopIdle();
       unsubscribeFromEvent('presence:summary', onSummary);
       unsubscribeFromEvent('disconnect', onDisconnect);
       unsubscribeFromEvent('connect', onConnect);

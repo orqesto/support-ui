@@ -1,3 +1,4 @@
+import { startUserIdleWatch, stopUserIdleWatch } from '@/lib/userIdle';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useAuthStore } from '@/stores/authStore';
@@ -239,5 +240,23 @@ describe('usePresenceSummary', () => {
     view.unmount();
     expect(fake.handlers.get('presence:summary')?.size ?? 0).toBe(0);
     expect(store().available).toBe(false);
+  });
+});
+
+describe('an idle tab', () => {
+  it('asks for no snapshot after a reconnect until the first input', async () => {
+    startUserIdleWatch();
+    renderHook(() => usePresenceSummary());
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(11 * 60_000));
+    fake.emitWithAck.mockClear();
+    act(() => fire('disconnect'));
+    act(() => fire(SOCKET_RECONNECTED_EVENT));
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(fake.emitWithAck).not.toHaveBeenCalled();
+    act(() => void window.dispatchEvent(new Event('keydown')));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(fake.emitWithAck).toHaveBeenCalledTimes(1);
+    stopUserIdleWatch();
   });
 });

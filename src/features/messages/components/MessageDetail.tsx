@@ -28,6 +28,7 @@ import { isBlankRichText } from '@/lib/stripHtml';
 import { readSendAction, type SendAction } from './ComposerSendButton';
 import { holdsUnsentNote } from './messageDetail/detailConstants';
 import type { MessageDetailProps } from './messageDetail/types';
+import { useThreadWakeCheck } from './messageDetail/useThreadWakeCheck';
 import { useThreadEvents } from './messageDetail/useThreadEvents';
 import { useComposerText } from './messageDetail/useComposerText';
 import { useThreadUnsentDraft } from './messageDetail/useThreadUnsentDraft';
@@ -84,6 +85,7 @@ export function MessageDetail({
   const fullPage = isFullPageProp ?? !onClose;
   // ── Thread state ───────────────────────────────────────────────────────────
   const thread = useThreadEvents(message, onRefresh, onStatusChanged);
+  const wakeCheckDialog = useThreadWakeCheck(message, thread);
   const {
     threadRefreshKey,
     setThreadRefreshKey,
@@ -799,6 +801,7 @@ export function MessageDetail({
         {/* The file viewer — over the thread, which stays mounted and where it was. */}
         {threadFileViewer.viewer}
         {writingGuard.dialog}
+        {wakeCheckDialog}
       </div>
     </WritingGuardContext.Provider>
   );
