@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ThreadBubble } from '../ThreadBubble';
+import { imageProxyBase, sanitizeEmailHtml } from '@/lib/emailHtml';
+import { proxyRemoteImages } from '../messageDetailConstants';
 import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 
 const MAIL =
@@ -126,5 +128,21 @@ describe('pictures in mail', () => {
     expect(root.querySelectorAll('img')).toHaveLength(2);
     expect(root.innerHTML).toContain('image?src=https%3A%2F%2Fc.example%2Fa.png');
     expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe.each([true, false])('each layer alone, remote pictures blocked: %s', (blockRemote) => {
+  const api = 'https://api.example';
+  const proxied = (key: string) =>
+    `<img src="${imageProxyBase({ eventId: 7, apiBaseUrl: api })}?${key}=x">`;
+  it('the address rewrite never writes a remote picture address', () => {
+    const html = '<img src="https://c.example/a.png">';
+    expect(proxyRemoteImages(html, 7, api, null, blockRemote) === html).toBe(blockRemote);
+  });
+  it('the cleaner keeps only pictures the mail carried, even at our own address', () => {
+    const clean = (html: string) =>
+      sanitizeEmailHtml(html, { eventId: 7, apiBaseUrl: api, blockRemote });
+    expect(clean(proxied('cid'))).toContain('<img');
+    expect(clean(proxied('src')).includes('<img')).toBe(!blockRemote);
   });
 });
