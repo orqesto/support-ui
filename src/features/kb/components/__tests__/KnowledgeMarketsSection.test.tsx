@@ -15,6 +15,7 @@ vi.mock('@/services/message/messageCompose.api', () => ({
   messageComposeApi: { getReceivedAddresses: api.received },
 }));
 
+import { chooseOption, listOptions } from '@/test/chooseOption';
 import { KnowledgeMarketsSection } from '../KnowledgeMarketsSection';
 
 const STORE_A = { integrationId: 5, folderId: 'fa' };
@@ -52,15 +53,20 @@ describe('KnowledgeMarketsSection', () => {
     expect(screen.getByLabelText('Help pages for b@shop.example')).toBeTruthy();
     expect(screen.queryByLabelText('Help pages for customer@elsewhere.example')).toBeNull();
     expect(screen.getByLabelText('Default help pages')).toBeTruthy();
-    expect(screen.getAllByText('Store STORE_A (35 pages)').length).toBeGreaterThan(0);
+    expect(await listOptions(screen.getByLabelText('Default help pages'))).toEqual([
+      'All folders',
+      'Store STORE_A (35 pages)',
+      'Store STORE_B (35 pages)',
+    ]);
   });
 
   it('saves exactly the chosen links and default', async () => {
     render(<KnowledgeMarketsSection />);
-    fireEvent.change(await screen.findByLabelText('Help pages for b@shop.example'), {
-      target: { value: '5:fb' },
-    });
-    fireEvent.change(screen.getByLabelText('Default help pages'), { target: { value: '5:fa' } });
+    await chooseOption(
+      await screen.findByLabelText('Help pages for b@shop.example'),
+      'Store STORE_B (35 pages)'
+    );
+    await chooseOption(screen.getByLabelText('Default help pages'), 'Store STORE_A (35 pages)');
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(api.save).toHaveBeenCalledWith({

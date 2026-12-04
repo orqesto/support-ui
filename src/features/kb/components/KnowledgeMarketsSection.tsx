@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Select, type Option } from '@/components/ui/Select';
+import { getApiErrorMessage } from '@/lib/errorMessages';
 import { useUiFlags } from '@/hooks/useUiFlags';
 import { messageComposeApi } from '@/services/message/messageCompose.api';
 import {
@@ -44,7 +46,9 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
         );
         setDefaultKey(keyOf(markets.defaultFolder));
       })
-      .catch(() => live && setError('Could not load help pages per address.'));
+      .catch((err: unknown) => {
+        if (live) setError(getApiErrorMessage(err) ?? 'Could not load help pages per address.');
+      });
     return () => {
       live = false;
     };
@@ -75,22 +79,22 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
         defaultFolder: refOf(defaultKey),
       });
       setData(saved);
-    } catch {
-      setError('Could not save. Check that every chosen folder is still in the knowledge base.');
+    } catch (err) {
+      setError(
+        getApiErrorMessage(err) ??
+          'Could not save. Check that every chosen folder is still in the knowledge base.'
+      );
     } finally {
       setSaving(false);
     }
   };
-  const options = (none: string) => (
-    <>
-      <option value="">{none}</option>
-      {data.folders.map((folder) => (
-        <option key={keyOf(folder)} value={keyOf(folder)}>
-          {folder.title ?? folder.folderId} ({folder.pages} pages)
-        </option>
-      ))}
-    </>
-  );
+  const options = (none: string): Option[] => [
+    { value: '', label: none },
+    ...data.folders.map((folder) => ({
+      value: keyOf(folder),
+      label: `${folder.title ?? folder.folderId} (${folder.pages} pages)`,
+    })),
+  ];
   const anyLink = Object.values(links).some(Boolean);
 
   return (
@@ -118,26 +122,26 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
                 )}
               </td>
               <td className="py-1">
-                <select
+                <Select
                   aria-label={`Help pages for ${address}`}
+                  size="sm"
+                  options={options('(default)')}
                   value={links[address] ?? ''}
-                  onChange={(event) => setLinks({ ...links, [address]: event.target.value })}
-                >
-                  {options('(default)')}
-                </select>
+                  onChange={(next) => setLinks({ ...links, [address]: next })}
+                />
               </td>
             </tr>
           ))}
           <tr>
             <td className="py-1 pr-4">Any other address / chat</td>
             <td className="py-1">
-              <select
+              <Select
                 aria-label="Default help pages"
+                size="sm"
+                options={options('All folders')}
                 value={defaultKey}
-                onChange={(event) => setDefaultKey(event.target.value)}
-              >
-                {options('All folders')}
-              </select>
+                onChange={setDefaultKey}
+              />
             </td>
           </tr>
         </tbody>
