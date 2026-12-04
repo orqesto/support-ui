@@ -16,7 +16,7 @@ vi.mock('@/components/shared/TranslateButton', () => ({ TranslateButton: () => n
 afterEach(cleanup);
 
 const EXCHANGE =
-  'smtp;550 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP. For more information please go to http://go.microsoft.com/fwlink/?LinkId=526653 AS(7230) [DB9PR05MB8123.eurprd05.prod.outlook.com 2026-12-03T14:02:11.402Z 08DE31A7F2C4B9D1]';
+  'smtp;550 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP. For more information please go to http://help.mail.example.com/fwlink/?LinkId=526653 AS(7230) [DB9PR05MB8123.eurprd05.prod.outlook.com 2026-12-03T14:02:11.402Z 08DE31A7F2C4B9D1]';
 const returned = (over: Record<string, unknown> = {}) => ({
   noticeMessageId: 'ndr-1@example.com',
   recipients: ['customer@example.com'],
@@ -44,7 +44,7 @@ describe('a returned reply says why', () => {
       'Returned by the receiving server: 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP.'
     );
     expect(status()).toHaveTextContent(/cannot help/);
-    for (const raw of ['smtp;', '550 5.7', 'http', 'outlook.com', 'AS(7230)', '08DE31A7', 'For more information'])
+    for (const raw of ['smtp;', '550 5.7', 'http', 'example.com', 'outlook.com', 'AS(7230)', '08DE31A7', 'For more information'])
       expect(status().textContent).not.toContain(raw);
   });
 
@@ -105,6 +105,7 @@ describe('returnedMailText', () => {
     [{ status: null, reason: 'smtp;550 User unknown' }, 'Returned by the receiving server: User unknown.'],
     [{ status: '<b>5</b>', reason: 42 }, 'Returned by the receiving server.'],
     [{ status: '5.1.1', reason: 'smtp; 550 #5.1.1 Recipient\r\nnot found' }, 'Returned by the receiving server: 5.1.1 Recipient not found.'],
+    [{ status: null, reason: 'smtp;550 Host 10.1.2.3 refused. Try later' }, 'Returned by the receiving server: Host 10.1.2.3 refused. Try later.'],
     [{ status: null, reason: 'Mailbox full!' }, 'Returned by the receiving server: Mailbox full!'],
     [{ status: null, reason: 'Mailbox full?' }, 'Returned by the receiving server: Mailbox full?'],
   ])('%j', (value, text) => {

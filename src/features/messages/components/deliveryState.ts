@@ -327,7 +327,8 @@ export const returnedMailText = (event: Pick<MessageEvent, 'metadata'>): string 
     .replace(/^\d{3}[\s-]+/, '')
     .replace(/^#?\d\.\d{1,3}\.\d{1,3}\s*/, '');
   const plain: string[] = [];
-  for (const sentence of words.split(/(?<=[.!?])\s+/)) {
+  // No lookbehind (older Safari cannot build one): a sentence ends at . ! ? and a space.
+  for (const sentence of words.replace(/([.!?]) /g, '$1\n').split('\n')) {
     if (/https?:|www\.|\[|for more information/i.test(sentence)) break;
     plain.push(sentence);
   }
