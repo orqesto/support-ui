@@ -13,7 +13,7 @@ beforeEach(() => {
 afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
 
 const open = async (channel: string, on: boolean) => {
-  useHipaaModeStore.getState().settle(on);
+  useHipaaModeStore.setState({ hipaaMode: on, settled: true });
   renderDetail({ channel } as Partial<Message>);
   await waitFor(() => expect(svc.message.getThreadMessages).toHaveBeenCalled());
 };

@@ -15,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe.each([true, false])('HIPAA mode %s', (on) => {
-  beforeEach(() => useHipaaModeStore.getState().settle(on));
+  beforeEach(() => useHipaaModeStore.setState({ hipaaMode: on, settled: true }));
   it('Gmail sign-in from any button', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     const popup = await gmailOAuthService.connectWithPopup({} as never);

@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe.each([true, false])('HIPAA mode %s', (on) => {
-  beforeEach(() => useHipaaModeStore.getState().settle(on));
+  beforeEach(() => useHipaaModeStore.setState({ hipaaMode: on, settled: true }));
   it('Jira on a ticket', () => {
     const linked = { externalId: 'DEMO-1', externalUrl: 'https://jira.example/DEMO-1' } as never;
     show(<JiraKey ticket={linked} />);

@@ -12,7 +12,7 @@ afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false })
 
 describe.each([true, false])('Zendesk import, HIPAA mode %s', (on) => {
   it('offers an upload only when the mode is off', async () => {
-    useHipaaModeStore.getState().settle(on);
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
     const { container } = render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>

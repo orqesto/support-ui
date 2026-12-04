@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe.each([true, false])('HIPAA mode %s', (on) => {
-  beforeEach(() => useHipaaModeStore.getState().settle(on));
+  beforeEach(() => useHipaaModeStore.setState({ hipaaMode: on, settled: true }));
   it('custom API lookups', () => {
     useAuthStore.setState({ selectedOrganizationId: 1 });
     const { result } = renderHook(

@@ -13,7 +13,7 @@ afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false })
 
 describe('pictures in mail', () => {
   it('on: remote pictures are not asked for, a note says so, and cid pictures stay', () => {
-    useHipaaModeStore.getState().settle(true);
+    useHipaaModeStore.setState({ hipaaMode: true, settled: true });
     const root = show();
     expect(root.innerHTML).not.toContain('c.example');
     expect(root.querySelectorAll('img')).toHaveLength(1);
@@ -22,7 +22,7 @@ describe('pictures in mail', () => {
     expect(screen.getByText('Hello')).toBeInTheDocument();
   });
   it('on: a mail with no remote picture has no note', () => {
-    useHipaaModeStore.getState().settle(true);
+    useHipaaModeStore.setState({ hipaaMode: true, settled: true });
     show('<p>Hello <img src="cid:logo1"></p>');
     expect(screen.queryByRole('note')).toBeNull();
   });

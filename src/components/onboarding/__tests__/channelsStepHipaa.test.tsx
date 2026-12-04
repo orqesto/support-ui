@@ -14,7 +14,7 @@ afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false })
 
 describe('onboarding: channels', () => {
   it.each([true, false])('HIPAA mode %s', async (on) => {
-    useHipaaModeStore.getState().settle(on);
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
     render(
       <ThemeProvider>
         <ChannelsStep onConnectedChange={vi.fn()} />

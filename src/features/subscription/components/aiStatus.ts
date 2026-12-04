@@ -1,4 +1,3 @@
-import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { logger } from '@/lib/logger';
 import { aiService } from '@/services/ai.service';
 import {
@@ -49,10 +48,7 @@ export const loadAiKeyState = async (): Promise<{ ownKey: boolean; ourAiOff: boo
  * who cannot open the Subscription page (`canOpenSubscription` false) cannot buy or upgrade, so the
  * sentence asks an admin instead of offering it.
  */
-export const customerPauseText = (reason: string | null, canOpenSubscription = true): string =>
-  withoutUpgrade(pauseText(reason, canOpenSubscription));
-
-const pauseText = (reason: string | null, canOpenSubscription: boolean): string => {
+export const customerPauseText = (reason: string | null, canOpenSubscription = true): string => {
   switch (reason) {
     case 'not_in_plan':
       return canOpenSubscription

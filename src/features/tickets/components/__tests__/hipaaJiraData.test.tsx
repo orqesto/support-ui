@@ -40,7 +40,7 @@ describe.each([true, false])('Jira data on a ticket, HIPAA mode %s', (on) => {
   beforeEach(() => {
     get.mockClear();
     toastError.mockClear();
-    useHipaaModeStore.getState().settle(on);
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
   });
   it('comments: sync is offered only when the mode is off', async () => {
     render(<TicketComments ticketId={5} hasJiraLink />);

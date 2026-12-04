@@ -107,7 +107,7 @@ const show = (element: ReactElement) =>
       <MemoryRouter>{element}</MemoryRouter>
     </QueryClientProvider>
   ).container;
-const hipaa = (on: boolean) => useHipaaModeStore.getState().settle(on);
+const hipaa = (on: boolean) => useHipaaModeStore.setState({ hipaaMode: on, settled: true });
 
 beforeEach(() => {
   vi.clearAllMocks();

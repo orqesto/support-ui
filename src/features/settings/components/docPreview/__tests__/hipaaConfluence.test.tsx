@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe.each([true, false])('HIPAA mode %s', (on) => {
-  beforeEach(() => useHipaaModeStore.getState().settle(on));
+  beforeEach(() => useHipaaModeStore.setState({ hipaaMode: on, settled: true }));
   it('a Confluence page in the knowledge base stays readable', async () => {
     const loadFormatted = vi.fn(() =>
       Promise.resolve({ contentMarkdown: 'Formatted text', sourcePath: null })

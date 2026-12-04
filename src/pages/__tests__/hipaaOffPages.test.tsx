@@ -20,7 +20,7 @@ const { CustomApiTemplatePage } = await import('../CustomApiTemplatePage');
 const { AiChoiceStep } = await import('@/components/onboarding/steps/AiChoiceStep');
 
 const OFF = /Off in HIPAA mode/;
-const hipaa = (on: boolean) => useHipaaModeStore.getState().settle(on);
+const hipaa = (on: boolean) => useHipaaModeStore.setState({ hipaaMode: on, settled: true });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const show = (element: ReactElement, path = '/') =>
   render(

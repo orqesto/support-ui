@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe.each([true, false])('HIPAA mode %s', (on) => {
-  beforeEach(() => useHipaaModeStore.getState().settle(on));
+  beforeEach(() => useHipaaModeStore.setState({ hipaaMode: on, settled: true }));
   it('AI paused banner', () => {
     const ai = { paused: true, reason: 'free_allowance_used', message: 'Used up' } as never;
     show(<AiPausedBanner ai={ai} isAdmin />);

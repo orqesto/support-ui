@@ -34,9 +34,8 @@ export const AiPausedBanner = ({
   canOpenSubscription?: boolean;
   isAdmin?: boolean;
 }) => {
-  const hipaaMode = useHipaaMode();
   // HIPAA mode: billing is off, so there is nothing to pay for and no pause to lift by paying.
-  if (hipaaMode) return null;
+  if (useHipaaMode()) return null;
   if (isStarterPaused(ai)) {
     return (
       <div

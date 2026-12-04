@@ -14,7 +14,7 @@ const { handleResponseError } = await import('../api-client');
 const { apiErrorMessage } = await import('../apiError');
 const { formatError, getApiErrorMessage } = await import('../errorMessages');
 const { isHipaaBlocked } = await import('../hipaa');
-const { isHipaaBlockedType } = await import('../hipaaTypes');
+const { isHipaaBlockedType } = await import('@/components/shared/HipaaOffNote');
 
 const refusal = (method: string, over: Record<string, unknown> = {}) => ({
   response: {
@@ -37,8 +37,7 @@ beforeEach(() => {
 describe('a 403 HIPAA_MODE_BLOCKED', () => {
   it('shows the one clear message, keeps the session and hands the same words on', async () => {
     const error = await reject(refusal('post'));
-    await vi.waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(toastError).toHaveBeenCalledWith('Off in HIPAA mode', { id: 'hipaa-mode-blocked' });
+    expect(toastError).toHaveBeenCalledWith('Off in HIPAA mode', { id: 'hipaa' });
     expect(logout).not.toHaveBeenCalled();
     expect(window.location.pathname).not.toBe('/login');
     expect(error?.message).toBe('Off in HIPAA mode');
@@ -48,11 +47,11 @@ describe('a 403 HIPAA_MODE_BLOCKED', () => {
     expect(formatError('send reply', error)).toBe("Couldn't send reply: Off in HIPAA mode");
   });
 
-  it('a refused read says so once, not on every poll', async () => {
+  it('many refused calls share one message (one id), not a pile of them', async () => {
     await reject(refusal('get'));
     await reject(refusal('get'));
-    await vi.waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(toastError.mock.calls.length).toBeGreaterThan(0);
+    for (const call of toastError.mock.calls) expect(call[1]).toEqual({ id: 'hipaa' });
   });
 
   it('control: another 403 keeps its own words and shows no message', async () => {
@@ -62,13 +61,18 @@ describe('a 403 HIPAA_MODE_BLOCKED', () => {
   });
 
   it('control: the code on another status is not a refusal of HIPAA mode', async () => {
-    await reject({ ...refusal('post'), response: { status: 500, data: refusal('post').response.data } });
+    await reject({
+      ...refusal('post'),
+      response: { status: 500, data: refusal('post').response.data },
+    });
     expect(toastError).not.toHaveBeenCalled();
   });
 
   it('names the blocked connection types, and mail is not one of them', () => {
     const blocked = ['slack', 'telegram', 'whatsapp', 'gmail', 'jira', 'confluence', 'Gmail'];
     expect(blocked.every((type) => isHipaaBlockedType(type))).toBe(true);
-    expect(['email', 'bedrock', '', null, undefined].some((type) => isHipaaBlockedType(type))).toBe(false);
+    expect(['email', 'bedrock', '', null, undefined].some((type) => isHipaaBlockedType(type))).toBe(
+      false
+    );
   });
 });

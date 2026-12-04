@@ -15,7 +15,7 @@ beforeEach(() => {
 const setUp = async () => {
   const { useHipaaModeStore } = await import('@/stores/hipaaModeStore');
   const loader = await import('../stripeLoader');
-  return { settle: (on: boolean) => useHipaaModeStore.getState().settle(on), loader };
+  return { settle: (on: boolean) => useHipaaModeStore.setState({ hipaaMode: on, settled: true }), loader };
 };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 

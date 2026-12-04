@@ -56,15 +56,16 @@ export const useBackendVersion = () =>
           hipaaMode?: unknown;
         };
       }>('/api/health/version');
-      const hipaaMode = res.data.deployment?.hipaaMode === true;
+      const deployment = res.data.deployment ?? {};
+      const hipaaMode = deployment.hipaaMode === true;
       return {
         version: res.data.version ?? 'unknown',
         gitSha: res.data.gitSha ?? 'dev',
         buildTime: res.data.buildTime ?? 'unknown',
-        selfHosted: res.data.deployment?.selfHosted ?? false,
-        billingEnabled: !hipaaMode && (res.data.deployment?.billingEnabled ?? false),
-        bedrockInstanceProfile: res.data.deployment?.bedrockInstanceProfile ?? false,
-        selfHostedDeployment: res.data.deployment?.selfHostedDeployment ?? false,
+        selfHosted: deployment.selfHosted ?? false,
+        billingEnabled: !hipaaMode && (deployment.billingEnabled ?? false),
+        bedrockInstanceProfile: deployment.bedrockInstanceProfile ?? false,
+        selfHostedDeployment: deployment.selfHostedDeployment ?? false,
         hipaaMode,
       };
     },

@@ -5,12 +5,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const get = vi.fn();
 vi.mock('@/lib/api-client', () => ({ apiClient: { get: (url: string) => get(url) as unknown } }));
 
-const { useHipaaMode, useSettleHipaaMode } = await import('../useHipaaMode');
+const { useHipaaMode, HipaaModeReader } = await import('../useHipaaMode');
 const { useBackendVersion } = await import('../useBackendVersion');
 const { useHipaaModeStore } = await import('@/stores/hipaaModeStore');
 
 const Probe = () => {
-  useSettleHipaaMode();
   const version = useBackendVersion();
   const on = useHipaaMode();
   return (
@@ -22,6 +21,7 @@ const Probe = () => {
 const renderProbe = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } })}>
+      <HipaaModeReader />
       <Probe />
     </QueryClientProvider>
   );

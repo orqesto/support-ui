@@ -16,7 +16,7 @@ const getPackage = () => {
   return stripePackage;
 };
 
-const preload = (state: { settled: boolean; hipaaMode: boolean }): void => {
+const preload = (state: { settled?: boolean; hipaaMode: boolean }): void => {
   // A failed download is met again, and reported, by the dialog that needs it.
   if (state.settled && !state.hipaaMode) getPackage().catch(() => undefined);
 };

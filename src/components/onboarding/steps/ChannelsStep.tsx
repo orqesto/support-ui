@@ -1,7 +1,6 @@
 import { useHipaaMode } from '@/hooks/useHipaaMode';
-import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
+import { HipaaOffNote, isHipaaBlockedType } from '@/components/shared/HipaaOffNote';
 import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
-import { isHipaaBlockedType } from '@/lib/hipaaTypes';
 import { useCallback, useEffect, useState } from 'react';
 import { AtSign, Check, ChevronDown, Hash, Mail, MessageCircle, Send } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';

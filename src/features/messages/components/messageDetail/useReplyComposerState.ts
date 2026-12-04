@@ -1,6 +1,6 @@
 import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
-import { isHipaaBlockedType } from '@/lib/hipaaTypes';
+import { isHipaaBlockedType } from '@/components/shared/HipaaOffNote';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { messageService, type ReplyAssignIntent } from '@/services/message.service';
 import type { Message } from '@/types';

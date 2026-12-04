@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutUpgrade } from '../withoutUpgrade';
-import { dropUpgrade } from '../withoutUpgradeRules';
 import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 
 const SENTENCES: [string, string][] = [
@@ -28,13 +27,11 @@ const SENTENCES: [string, string][] = [
   ['It is used up. Ask an admin to buy more messages or upgrade.', 'It is used up.'],
   ['It is used up. Buying more messages or upgrading adds to it.', 'It is used up.'],
 ];
-afterEach(() =>
-  useHipaaModeStore.setState({ hipaaMode: false, settled: false, dropUpgrade: undefined })
-);
+afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
 
 describe('offers to pay', () => {
   it.each(SENTENCES)('on: "%s"', (text, expected) => {
-    useHipaaModeStore.setState({ hipaaMode: true, settled: true, dropUpgrade });
+    useHipaaModeStore.setState({ hipaaMode: true, settled: true });
     expect(withoutUpgrade(text)).toBe(expected);
   });
   it.each(SENTENCES)('off: "%s" is unchanged', (text) => {

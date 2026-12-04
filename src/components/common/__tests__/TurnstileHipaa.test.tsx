@@ -20,12 +20,12 @@ describe('the bot check', () => {
     expect(html()).toBe('');
   });
   it('off: the widget, exactly as before', () => {
-    useHipaaModeStore.getState().settle(false);
+    useHipaaModeStore.setState({ hipaaMode: false, settled: true });
     expect(html()).toBe('<div data-testid="widget">site-key</div>');
     expect(isTurnstileConfigured()).toBe(true);
   });
   it('on: no widget and no token asked for', () => {
-    useHipaaModeStore.getState().settle(true);
+    useHipaaModeStore.setState({ hipaaMode: true, settled: true });
     expect(html()).toBe('');
     expect(isTurnstileConfigured()).toBe(false);
   });

@@ -140,9 +140,7 @@ const PlatformFeatureFlags = lazy(() =>
 const PlatformAlertsSlack = lazy(() =>
   import('@/components/console/PlatformAlertsSlack').then((mod) => ({ default: mod.PlatformAlertsSlack }))
 );
-const PlatformHipaa = lazy(() =>
-  import('@/pages/console/PlatformHipaa').then((mod) => ({ default: mod.PlatformHipaa }))
-);
+const PlatformHipaa = lazy(() => import('@/pages/console/PlatformHipaa'));
 const PlatformAudit = lazy(() =>
   import('@/pages/console/PlatformAudit').then((mod) => ({ default: mod.PlatformAudit }))
 );
@@ -171,6 +169,8 @@ const PlatformEmailTemplates = lazy(() =>
  * Platform (global-admin) console sections — same shell, platform scope. Paths are
  * relative to `/console/platform`. Every section mounts its real page as of P2.
  */
+const globalAdminOnly = (ctx: ConsoleScopeCtx): boolean => ctx.isGlobalAdmin;
+
 export const PLATFORM_SECTIONS: ConsoleSection[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, path: '', index: true, element: PlatformOverview },
   { id: 'alliances', label: 'Organisations', icon: Network, path: 'organisations', element: PlatformAlliances },
@@ -218,7 +218,7 @@ export const PLATFORM_SECTIONS: ConsoleSection[] = [
     icon: BellRing,
     path: 'alerts',
     element: PlatformAlertsSlack,
-    visible: (ctx) => ctx.isGlobalAdmin,
+    visible: globalAdminOnly,
   },
   // Background jobs (on/off, last run) and one-off repairs (Check → Apply), 2026-10-20.
   { id: 'maintenance', label: 'Maintenance', icon: Wrench, path: 'maintenance', element: PlatformMaintenance },
@@ -233,7 +233,7 @@ export const PLATFORM_SECTIONS: ConsoleSection[] = [
     icon: ShieldAlert,
     path: 'hipaa',
     element: PlatformHipaa,
-    visible: (ctx) => ctx.isGlobalAdmin,
+    visible: globalAdminOnly,
   },
   // Next to Platform Defaults on purpose: both answer "why is the product behaving
   // this way for this tenant", one through settings and one through flags.

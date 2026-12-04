@@ -6,7 +6,7 @@ import { evictQueriesOnIdentityChange, queryClient } from '@/lib/queryClient';
 import './index.css';
 import './styles/tiptap.css';
 import App from './App.tsx';
-import { useSettleHipaaMode } from './hooks/useHipaaMode';
+import { HipaaModeReader } from './hooks/useHipaaMode';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { startSessionRenewal } from './lib/sessionRenewal';
 import { installStaleChunkReload } from './lib/lazyWithReload';
@@ -33,12 +33,6 @@ installStaleChunkReload();
 
 // The cache is emptied when the signed-in user or the selected workspace changes (E-H3).
 evictQueriesOnIdentityChange(queryClient);
-
-// Reads the server's HIPAA mode once, for every screen.
-const HipaaModeReader = () => {
-  useSettleHipaaMode();
-  return null;
-};
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

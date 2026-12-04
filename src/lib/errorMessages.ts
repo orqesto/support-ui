@@ -250,10 +250,8 @@ const PLAN_LIMIT_KEEPS: Record<'team' | 'user' | 'channel', string> = {
  * names the plan and the numbers, so it is kept, and what decision 3 promises is added after it.
  * With no server sentence, ours.
  */
-export const planLimitText = (err: unknown): string | undefined => {
-  const text = planLimitSentence(err);
-  return text === undefined ? undefined : withoutUpgrade(text);
-};
+export const planLimitText = (err: unknown): string | undefined =>
+  withoutUpgrade(planLimitSentence(err));
 
 const planLimitSentence = (err: unknown): string | undefined => {
   const body = getErrorBody(err);

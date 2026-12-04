@@ -8,7 +8,8 @@ import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
-import { isHipaaBlocked } from '@/lib/hipaa';
+import { HIPAA_OFF_TEXT, isHipaaBlocked } from '@/lib/hipaa';
+import { toast } from '@/lib/toast';
 import { logger } from '@/lib/logger';
 import { clearScopedLookupsAfterWrite } from '@/lib/scopedLookup';
 import {
@@ -409,10 +410,8 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
 
   // 403 HIPAA_MODE_BLOCKED = the server refused something HIPAA mode switches off. One clear message,
   // whatever the caller shows; the error goes on with the same words, and the session stays.
-  if (isAxiosError(error) && isHipaaBlocked(error.response)) {
-    const { config } = error;
-    void import('@/lib/hipaaNotice').then((notice) => notice.announceHipaaBlocked(config)).catch(() => undefined);
-  }
+  // The id keeps it one message, however many calls are refused.
+  if (isHipaaBlocked(error)) toast.error(HIPAA_OFF_TEXT, { id: 'hipaa' });
 
   // 402 = subscription inactive/expired (requireActiveSubscription). Surface a
   // global gate overlay explaining why the app is unavailable + how to renew,

@@ -27,7 +27,7 @@ afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false })
 
 describe.each([true, false])('own database, HIPAA mode %s', (on) => {
   it('is offered only when the mode is off', async () => {
-    useHipaaModeStore.getState().settle(on);
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
     render(<DatabaseConfigCard />);
     await screen.findByText(/managed database/);
     expect(screen.queryByRole('button', { name: /bring your own postgres/i }) === null).toBe(on);

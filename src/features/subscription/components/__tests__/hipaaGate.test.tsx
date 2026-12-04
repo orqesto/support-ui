@@ -12,7 +12,7 @@ afterEach(() => {
 
 describe.each([true, false])('billing lock screen, HIPAA mode %s', (on) => {
   it('covers the app only when the mode is off', () => {
-    useHipaaModeStore.getState().settle(on);
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
     useSubscriptionGateStore.setState({ gated: true, message: 'Ended' });
     render(
       <MemoryRouter>

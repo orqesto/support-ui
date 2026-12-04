@@ -52,7 +52,7 @@ const Lines = ({ items, empty }: { items: string[]; empty: string }) =>
  * Platform console: HIPAA mode, read only. The mode, the approved addresses and the regions are
  * server settings (owner decision), so this page shows them and changes nothing.
  */
-export const PlatformHipaa = () => {
+const PlatformHipaa = () => {
   const { data, error, isLoading } = useQuery({
     queryKey: ['platform-hipaa'],
     queryFn: platformHipaaService.get,
@@ -113,3 +113,5 @@ export const PlatformHipaa = () => {
     </div>
   );
 };
+
+export default PlatformHipaa;
