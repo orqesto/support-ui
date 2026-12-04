@@ -58,7 +58,8 @@ export const useBackendVersion = () =>
       const hipaaMode = deployment.hipaaMode === true;
       // Only a plain `true` counts: missing (an older BE) or anything else is off. Billing is off with
       // it (no payment provider may be contacted), so `billingEnabled` is too. Stored here: the answer counts even when its query was dropped meanwhile (useHipaaMode.ts).
-      useHipaaModeStore.setState({ hipaaMode });
+      // Once on it stays on until the page is loaded again: an answer without it proves nothing.
+      if (hipaaMode) useHipaaModeStore.setState({ hipaaMode });
       return {
         // A field an older backend does not send is missing here, which reads as false.
         ...deployment,

@@ -150,6 +150,23 @@ describe('HIPAA mode from the version answer', () => {
       expect(state()).toEqual({ hipaaMode: true, settled: true });
     });
 
+    it.each([
+      ['off', false],
+      ['nothing about it', undefined],
+    ])(
+      'on stays on until the page is loaded again, also when a later answer says %s',
+      async (_name, later) => {
+        const queryClient = client();
+        mount(queryClient);
+        await wait();
+        await reply(true);
+        act(() => queryClient.clear());
+        await wait();
+        await reply(later);
+        expect(state()).toEqual({ hipaaMode: true, settled: true });
+      }
+    );
+
     it('again and again: one call each, no loop, and none after it is gone', async () => {
       const queryClient = client();
       const { unmount } = mount(queryClient);
