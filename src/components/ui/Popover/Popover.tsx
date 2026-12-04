@@ -137,9 +137,11 @@ export const Popover = ({
   });
   const onPanelKey = (event: React.KeyboardEvent) => {
     onEscapeInside(event);
-    if (event.key !== 'Tab' || !panelRef.current || !inModal()) return;
+    const panel = panelRef.current;
+    // Only a key pressed in the panel: React also brings here those of portals drawn from it.
+    if (event.key !== 'Tab' || !panel?.contains(event.target as Node) || !inModal()) return;
     event.stopPropagation();
-    const items = focusableIn(panelRef.current);
+    const items = focusableIn(panel);
     const [from, to] = event.shiftKey ? [items[0], items.at(-1)] : [items.at(-1), items[0]];
     if (document.activeElement !== from) return;
     event.preventDefault();

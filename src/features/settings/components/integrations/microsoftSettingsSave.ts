@@ -25,7 +25,9 @@ type Settings = {
  */
 export const saveMicrosoftSettings = async (
   source: Integration,
-  settings: Settings
+  settings: Settings,
+  /** The switch when the form was opened: the list may have been read again since. */
+  kbWhenOpened: boolean
 ): Promise<AlertState> => {
   const { searchCriteria, maxResults, bulkImportMaxResults, markImported } = settings;
   const { bulkImportDays, bulkImportSince } = settings;
@@ -33,7 +35,7 @@ export const saveMicrosoftSettings = async (
   const { importRestarted, kbMiningDeferred } = await integrationsService.update(source.id, {
     type: 'email',
     // Only a change: an unchanged switch must not undo what someone else has set meanwhile.
-    ...(isKnowledgeBase === (source.isKnowledgeBase ?? false) ? {} : { isKnowledgeBase }),
+    ...(isKnowledgeBase === kbWhenOpened ? {} : { isKnowledgeBase }),
     config: {
       email: {
         searchCriteria,

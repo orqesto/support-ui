@@ -229,6 +229,40 @@ describe('the Knowledge Base switch of a connected Microsoft mailbox', () => {
     expect(alert.description).toMatch(/settings were saved.*nothing is mined yet/s);
   });
 
+  // The list is read again while the form is open (someone else switched it meanwhile).
+  const reread = (view: ReturnType<typeof card>, isKnowledgeBase: boolean) =>
+    view.rerender(
+      <ThemeProvider>
+        <MicrosoftIntegrationCard
+          integrations={[mailbox({ isKnowledgeBase })] as never}
+          canConnect
+          onRefresh={() => Promise.resolve()}
+          onShowAlert={view.onShowAlert}
+        />
+      </ThemeProvider>
+    );
+
+  it.each([true, false])('untouched while the list changed (%s when opened): no change sent', async (on) => {
+    const view = edit(on);
+    reread(view, !on);
+    const { body } = await save(view.onShowAlert);
+    expect(body).not.toHaveProperty('isKnowledgeBase');
+  });
+
+  it('switched on and off again: no change sent', async () => {
+    const view = edit(false);
+    reread(view, true);
+    switchOn();
+    fireEvent.click(kb());
+    const { body } = await save(view.onShowAlert);
+    expect(body).not.toHaveProperty('isKnowledgeBase');
+  });
+
+  it('the save button reads as on every mailbox form', () => {
+    edit(false);
+    expect(screen.getByRole('button', { name: 'Update Email' })).toBeInTheDocument();
+  });
+
   it('off', async () => {
     const { onShowAlert } = edit(true);
     fireEvent.click(kb());

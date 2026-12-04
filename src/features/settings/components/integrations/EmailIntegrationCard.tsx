@@ -111,6 +111,7 @@ export const EmailIntegrationCard = ({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingEnabled, setEditingEnabled] = useState(true);
   const [editingName, setEditingName] = useState<string | null>(null);
+  const [kbWhenOpened, setKbWhenOpened] = useState(false);
   const [config, setConfig] = useState<EmailConfig>(defaultConfig);
   const edited = integrations.find((item) => item.id === editingId);
   const editedMicrosoft = edited ? microsoftAddresses(edited) : null;
@@ -221,6 +222,7 @@ export const EmailIntegrationCard = ({
     setEditingId(id);
     setEditingName(currentName);
     setEditingEnabled(isEnabled);
+    setKbWhenOpened(isKB);
     const emailConfig = (currentConfig as { email?: EmailConfig }).email ?? currentConfig;
     setConfig({ ...(emailConfig as EmailConfig), isKnowledgeBase: isKB });
     setShowForm(true);
@@ -231,7 +233,7 @@ export const EmailIntegrationCard = ({
     try {
       // Signed in at Microsoft: saved by its id, whatever team the header has selected.
       if (edited && editedMicrosoft) {
-        const saved = await saveMicrosoftSettings(edited, config);
+        const saved = await saveMicrosoftSettings(edited, config, kbWhenOpened);
         await onRefresh();
         resetForm();
         onShowAlert(saved);
