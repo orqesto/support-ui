@@ -152,7 +152,9 @@ vi.mock('@/features/settings/components/docPreview/LinkedDocumentPreview', () =>
     </output>
   ),
 }));
-vi.mock('@/hooks/useUiFlags', () => ({ useUiFlags: () => ({ isSurfaceVisibleToMe: () => true }) }));
+vi.mock('@/hooks/useUiFlags', () => ({
+  useUiFlags: () => ({ isSurfaceVisibleToMe: () => true, isSurfaceEnabled: () => false }),
+}));
 vi.mock('@/features/kb/hooks/useAutoActionsAvailable', () => ({
   useAutoActionsAvailable: () => true,
   resetAutoActionsAvailability: () => undefined,

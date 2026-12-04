@@ -6,6 +6,7 @@
  * features use. Files inside the feature import each other directly, never through this index.
  */
 export { ConfluenceCatalogSection } from './components/ConfluenceCatalogSection';
+export { KnowledgeMarketsSection } from './components/KnowledgeMarketsSection';
 export { KBDeleteDialog } from './components/KBDeleteDialog';
 export { KBEntryCard } from './components/KBEntryCard';
 export { KBEntryDetail } from './components/KBEntryDetail';
