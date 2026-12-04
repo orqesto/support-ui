@@ -10,6 +10,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { startUserIdleWatch } from './lib/userIdle';
 import { startSessionRenewal } from './lib/sessionRenewal';
 import { installStaleChunkReload } from './lib/lazyWithReload';
+import { pruneUnsentDraftsOnce } from './lib/unsentDrafts';
 
 // Force rel="noopener noreferrer" and target="_blank" on every anchor tag sanitized by DOMPurify.
 // Guard prevents duplicate registration on HMR reloads.
@@ -22,6 +23,9 @@ if (!DOMPurify.isSupported || !(DOMPurify as { _anchorHookRegistered?: boolean }
     }
   });
 }
+
+// Unsent drafts past their time go before anything can show them (lib/unsentDrafts).
+pruneUnsentDraftsOnce();
 
 // Nobody touches this tab for 10 minutes: it stops asking the server anything.
 startUserIdleWatch();

@@ -6,10 +6,19 @@
   written on. Keyed by user + workspace + the place it was written (thread, ticket, …), so it never
   shows for another person or in another workspace; sign-out removes all of them (shared computers)
   and an entry older than a week is dropped when read.
+
+  When a login ends without a sign-out (it expired), the drafts are kept for 24 hours, so the person
+  finds them the next morning (owner, 2026-12-04). They are removed earlier at sign-out, when someone
+  else signs in, and when the server says access was removed or refused.
 */
+import { getAccessIssuedAt, getAccessTtlMs } from './sessionClock';
 
 const PREFIX = 'odly:unsent-draft:v1:';
 export const UNSENT_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** How long drafts are kept after a login ended without a sign-out. */
+export const KEPT_AFTER_LOGIN_MS = 24 * 60 * 60 * 1000;
+/** When the login ended. Not under PREFIX: it is not a draft. */
+const LOGIN_ENDED_KEY = 'odly:unsent-draft-login-ended:v1';
 // A pasted page of HTML is fine; a runaway entry must not eat the origin's ~5 MB quota.
 const MAX_STORED_CHARS = 500_000;
 
@@ -109,12 +118,73 @@ export const clearAllUnsentDrafts = (): void => {
   generation += 1;
   sending.clear();
   ownKeys().forEach(removeUnsentDraft);
+  removeUnsentDraft(LOGIN_ENDED_KEY);
 };
 
-/** Someone signed in: unsent text another person left in this browser is removed. */
-export const clearUnsentDraftsOfOthers = (userId: number): void => {
+const loginEndedAt = (): number | null => {
+  try {
+    const value = Number(storage()?.getItem(LOGIN_ENDED_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Drafts kept after a login ended are removed once 24 hours have passed since it ended. */
+export const sweepKeptUnsentDrafts = (now = Date.now()): void => {
+  const endedAt = loginEndedAt();
+  if (endedAt !== null && now - endedAt > KEPT_AFTER_LOGIN_MS) clearAllUnsentDrafts();
+};
+
+const newestSave = (): number => {
+  let newest = 0;
+  for (const key of ownKeys()) {
+    try {
+      const savedAt = (JSON.parse(storage()?.getItem(key) ?? '') as { savedAt?: unknown })?.savedAt;
+      if (typeof savedAt === 'number' && savedAt > newest) newest = savedAt;
+    } catch {
+      /* not readable: says nothing about when */
+    }
+  }
+  return newest;
+};
+
+/**
+ * The login ended, and nobody signed out: the drafts stay for 24 hours from its end. The app often
+ * learns this late (a tab closed on Friday, opened on Monday), so the end is the last moment the
+ * login was seen working here: the end of the last access token, or the last draft saved, whichever
+ * is later, and never later than now.
+ */
+export const noteLoginEnded = (now = Date.now()): void => {
+  if (loginEndedAt() === null) {
+    const issuedAt = getAccessIssuedAt();
+    const tokenEnd = issuedAt === null ? 0 : issuedAt + getAccessTtlMs();
+    const lastSeen = Math.max(tokenEnd, newestSave()) || now;
+    try {
+      storage()?.setItem(LOGIN_ENDED_KEY, String(Math.min(lastSeen, now)));
+    } catch {
+      // Storage blocked: there are no drafts either.
+    }
+  }
+  sweepKeptUnsentDrafts(now);
+};
+
+/**
+ * Someone signed in. Another person's unsent text is removed. The same person gets theirs back,
+ * unless the 24 hours after their last login had already passed.
+ */
+export const clearUnsentDraftsOfOthers = (userId: number, now = Date.now()): void => {
+  sweepKeptUnsentDrafts(now);
+  removeUnsentDraft(LOGIN_ENDED_KEY);
   ownKeys()
     .filter((key) => !key.startsWith(`${PREFIX}${userId}:`))
+    .forEach(removeUnsentDraft);
+};
+
+/** The server says this person is no longer a member of the workspace: its drafts go. */
+export const clearUnsentDraftsOfWorkspace = (userId: number, workspaceId: number): void => {
+  ownKeys()
+    .filter((key) => key.startsWith(`${PREFIX}${userId}:${workspaceId}:`))
     .forEach(removeUnsentDraft);
 };
 
@@ -157,10 +227,11 @@ export const pruneUnsentDrafts = (now = Date.now()): void => {
 };
 
 let prunedThisLoad = false;
-/** Once per page load: the first editor that opens sweeps the week-old entries. */
+/** Once per page load, at app start (and by the first editor, for safety): old drafts go. */
 export const pruneUnsentDraftsOnce = (): void => {
   if (prunedThisLoad) return;
   prunedThisLoad = true;
+  sweepKeptUnsentDrafts();
   pruneUnsentDrafts();
 };
 

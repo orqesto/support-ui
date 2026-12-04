@@ -238,8 +238,11 @@ describe.each([
   }, 120_000);
 });
 
-it('a profile read refused at a reload (401, 403) ends the login and keeps the drafts', async () => {
-  for (const status of [401, 403]) {
+it('a profile read refused at a reload: 401 (expired) keeps the drafts, 403 (refused) does not', async () => {
+  for (const [status, kept] of [
+    [401, [{ keepDrafts: true }]],
+    [403, []],
+  ] as const) {
     const { useAuthStore } = await import('@/stores/authStore');
     const real = useAuthStore.getState().logout;
     const logout = vi.fn();
@@ -249,7 +252,7 @@ it('a profile read refused at a reload (401, 403) ends the login and keeps the d
       .mockRejectedValue(Object.assign(new Error('refused'), { status }));
     useAuthStore.setState({ logout, isAuthenticated: true, user: { id: 1 } as never });
     await mountAt('/dashboard');
-    expect(logout).toHaveBeenCalledWith({ keepDrafts: true });
+    expect(logout.mock.calls[0]).toEqual(kept);
     cleanup();
     read.mockRestore();
     useAuthStore.setState({ logout: real });

@@ -7,6 +7,7 @@ import { EVERY_TEAM_HEADER } from './everyTeamHeader';
 import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { checkFirstWrite } from './wakeCheck';
+import { clearUnsentDraftsOfWorkspace } from './unsentDrafts';
 import { holdWhileIdle, identifyHeldReads, shareAfterWake } from './idleGate';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
@@ -458,6 +459,18 @@ apiClient.interceptors.request.use(holdWhileIdle);
  * failure with a body arrives as a fresh `Error` carrying `status`/`data` and no
  * `.response`, and a hand-written fixture cannot fail when that changes.
  */
+const errorCodeOf = (data: unknown): unknown =>
+  (data as { code?: unknown } | null | undefined)?.code;
+
+/** The server says the person is no longer a member of a workspace: their drafts there go. */
+const forgetDraftsOfLostWorkspace = (data: unknown, config: RetriableConfig | undefined): void => {
+  if (errorCodeOf(data) !== 'ORG_MEMBERSHIP_REQUIRED') return;
+  const { user, selectedOrganizationId } = useAuthStore.getState();
+  const named = Number(config?.headers?.['X-Organization-Context']);
+  const workspaceId = Number.isFinite(named) && named > 0 ? named : selectedOrganizationId;
+  if (user && workspaceId) clearUnsentDraftsOfWorkspace(user.id, workspaceId);
+};
+
 export const handleResponseError = async (error: unknown): Promise<unknown> => {
   // Type guard for axios error
   const isAxiosError = (
@@ -486,6 +499,9 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     }
   }
 
+  if (isAxiosError(error) && error.response?.status === 403)
+    forgetDraftsOfLostWorkspace(error.response.data, error.config);
+
   if (isAxiosError(error) && error.response?.status === 401) {
     // Only redirect to login if not already there
     const currentPath = window.location.pathname;
@@ -503,6 +519,7 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     //
     // So a 401 is now a QUESTION ("is this session actually over?") and only the refresh
     // endpoint answers it.
+    const revoked = errorCodeOf(error.response.data) === 'AUTH_SESSION_REVOKED';
     const original = error.config;
     if (original && !isOnAuthPage && !original._sessionRetry && isRefreshable(original.url)) {
       original._sessionRetry = true;
@@ -520,8 +537,9 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
 
     if (!isOnAuthPage) {
       // The session ran out; the person did not sign out. What they typed stays in this browser
-      // for them (nobody else is shown it: authStore.login).
-      useAuthStore.getState().logout({ keepDrafts: true });
+      // for them for 24 hours (nobody else is shown it: authStore.login). Unless the server said
+      // the session was REVOKED (password change, sign-out everywhere, account removed).
+      useAuthStore.getState().logout({ keepDrafts: !revoked });
       sessionStorage.clear();
       window.location.href = loginPathFor(window.location);
     }

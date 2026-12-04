@@ -17,6 +17,7 @@
  *     tabs open — the exact bug the backend's 409 exists to prevent.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { readUnsentDraft, unsentDraftKey, writeUnsentDraft } from '@/lib/unsentDrafts';
 import axios, { type AxiosResponse } from 'axios';
 import {
   apiClient,
@@ -26,7 +27,7 @@ import {
   refreshRetryInMs,
   resetRefreshRefusal,
 } from '@/lib/api-client';
-import { afterRefusedRenewal } from '@/lib/socketManager';
+import { afterRefusedRenewal, endSessionAndRedirect } from '@/lib/socketManager';
 import { useAuthStore } from '@/stores/authStore';
 import {
   clearSessionClock,
@@ -447,5 +448,32 @@ describe('a 409 whose renewal answer was lost (reload, tab closed, laptop asleep
     const refresh = vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
     await ensureFreshSession();
     expect(refresh.mock.calls[0][2]).toMatchObject({ timeout: 30_000 });
+  });
+});
+
+describe('the drafts when the session ends', () => {
+  const draft = unsentDraftKey(1, 7, 'thread:5') as string;
+  beforeEach(() => writeUnsentDraft(draft, 'typed'));
+  const endedBy = (code: string) => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
+    const failed = failure(401, '/api/messages/threads') as { response: { data: unknown } };
+    failed.response.data = { success: false, code, error: 'x' };
+    return handleResponseError(failed).catch(() => undefined);
+  };
+
+  it('expired: kept (for 24 hours)', async () => {
+    await endedBy('AUTH_TOKEN_EXPIRED');
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('revoked (password change, signed out everywhere, account removed): removed', async () => {
+    await endedBy('AUTH_SESSION_REVOKED');
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the socket ends the session: kept, and counted from now', () => {
+    endSessionAndRedirect();
+    expect(readUnsentDraft(draft)).toBe('typed');
+    expect(localStorage.getItem('odly:unsent-draft-login-ended:v1')).not.toBeNull();
   });
 });

@@ -6,7 +6,11 @@ import { clearLookupCache } from '@/lib/lookupResultCache';
 import type { User } from '@/types';
 import { logoutClearsProcessingPanels } from '@/stores/processingPanelStore';
 import { forgetRememberedSearches } from '@/lib/searchMemory';
-import { clearAllUnsentDrafts, clearUnsentDraftsOfOthers } from '@/lib/unsentDrafts';
+import {
+  clearAllUnsentDrafts,
+  clearUnsentDraftsOfOthers,
+  noteLoginEnded,
+} from '@/lib/unsentDrafts';
 import { forgetAllOpenTabs } from '@/lib/openTabsStorage';
 import { clearSessionCaches } from '@/lib/sessionCaches';
 import { pinTabWorkspace, readTabWorkspace, writeTabWorkspace } from '@/lib/tabWorkspace';
@@ -19,7 +23,7 @@ type AuthState = {
   isAuthenticated: boolean;
   selectedOrganizationId: number | null;
   login: (token: string | null, user: User) => void;
-  /** `keepDrafts`: the session ran out, the person did not sign out — their unsent text stays. */
+  /** `keepDrafts`: the session ran out, the person did not sign out: their text stays 24 hours. */
   logout: (options?: { keepDrafts?: boolean }) => void;
   setSelectedOrganization: (organizationId: number) => void;
   setUser: (user: User) => void;
@@ -57,7 +61,9 @@ export const useAuthStore = create<AuthState>()(
         // A searched address must not come back for the next person on this tab.
         forgetRememberedSearches();
         // Unsent editor text kept in this browser is the previous person's words.
-        if (options?.keepDrafts !== true) clearAllUnsentDrafts();
+        // Kept for 24 hours when the login ran out (lib/unsentDrafts).
+        if (options?.keepDrafts === true) noteLoginEnded();
+        else clearAllUnsentDrafts();
         // The open-tabs row names the previous person's threads and tickets.
         forgetAllOpenTabs();
         // What the thread and ticket panes last read (seededState, thumbnails).

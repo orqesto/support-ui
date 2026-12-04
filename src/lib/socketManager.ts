@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { loginPathFor } from '@/lib/postLoginRedirect';
+import { noteLoginEnded } from '@/lib/unsentDrafts';
 import { API_BASE_URL } from './config';
 import { endsSession, ensureFreshSession, refreshRetryInMs } from '@/lib/api-client';
 import { logger } from '@/lib/logger';
@@ -88,8 +89,9 @@ export const endSessionAndRedirect = () => {
   // This sign-out skips authStore.logout: what it clears for the next person must go here too —
   // remembered searches and the processing panels' closed runs/problems (round-6 review).
   forgetRememberedSearches();
-  // The session ran out; nobody signed out. What was typed stays for the same person (and is
-  // removed when someone else signs in: authStore.login).
+  // The session ran out; nobody signed out. What was typed stays 24 hours for the same person
+  // (and is removed when someone else signs in: authStore.login).
+  noteLoginEnded();
   forgetAllOpenTabs();
   logoutClearsProcessingPanels();
   writeTabWorkspace(null);
