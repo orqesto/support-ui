@@ -140,7 +140,7 @@ const PlatformFeatureFlags = lazy(() =>
 const PlatformAlertsSlack = lazy(() =>
   import('@/components/console/PlatformAlertsSlack').then((mod) => ({ default: mod.PlatformAlertsSlack }))
 );
-const PlatformHipaa = lazy(() => import('@/pages/console/PlatformHipaa'));
+const PlatformHipaa = lazy(() => import('@/pages/console/Hipaa'));
 const PlatformAudit = lazy(() =>
   import('@/pages/console/PlatformAudit').then((mod) => ({ default: mod.PlatformAudit }))
 );

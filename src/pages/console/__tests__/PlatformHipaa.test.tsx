@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const get = vi.fn<(url: string) => Promise<unknown>>();
 vi.mock('@/lib/api-client', () => ({ apiClient: { get: (url: string) => get(url) } }));
-const { default: PlatformHipaa } = await import('../PlatformHipaa');
+const { default: PlatformHipaa } = await import('../Hipaa');
 const { PLATFORM_SECTIONS } = await import('@/components/console/consoleSections');
 
 const answer = (data: unknown) => get.mockResolvedValue({ data: { success: true, data } });

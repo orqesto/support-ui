@@ -418,10 +418,11 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
   // whatever the caller shows; the error goes on with the same words, and the session stays.
   // A read is asked again by every poll: its message comes at most once a minute. An action always says so.
   if (isHipaaBlocked(error)) {
-    const read = isRead((error as { config?: MaybeRead }).config);
-    const now = Date.now();
-    if (!read || now >= nextReadNotice) {
-      if (read) nextReadNotice = now + 60_000;
+    if (
+      !isRead((error as { config?: MaybeRead }).config) ||
+      // Due: the next one is a minute from now.
+      (Date.now() >= nextReadNotice && (nextReadNotice = Date.now() + 60_000))
+    ) {
       toast.error(HIPAA_OFF_TEXT, { id: HIPAA_OFF_TEXT });
     }
   }
