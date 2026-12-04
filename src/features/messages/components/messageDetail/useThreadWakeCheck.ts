@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useWakeCheck } from '@/hooks/useWakeCheck';
+import { useWakeCheck } from '@/components/shared/useWakeCheck';
 import { isOutgoingEvent } from '@/lib/messageHelpers';
 import { messageService } from '@/services/message.service';
 import type { Message } from '@/types';
@@ -11,11 +11,7 @@ import type { useThreadEvents } from './useThreadEvents';
 const HARMLESS =
   /^\/(read|notes|kb-|compose-reply|suggested-answer|analyze|reprocess|check-contradiction|contradiction)/;
 
-export const concernsThread = (
-  id: number,
-  path: string,
-  data: unknown
-): boolean => {
+export const concernsThread = (id: number, path: string, data: unknown): boolean => {
   const own = `/api/messages/${id}`;
   if (path === own) return true;
   if (path.startsWith(`${own}/`)) return !HARMLESS.test(path.slice(own.length));

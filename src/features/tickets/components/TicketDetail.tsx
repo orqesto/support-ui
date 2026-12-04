@@ -6,6 +6,7 @@ import {
   useIsPhone,
   usePresenceWatch,
   VIEWER_ONLY_REPORTER,
+  useWritingGuard,
 } from '@/features/messages';
 import { useTicketGuards } from './useTicketGuards';
 import { DEFAULT_TICKET_WATCH_CAP, presenceWatchIds } from './presenceWatchIds';
@@ -141,8 +142,7 @@ export const TicketDetail = ({
   const presence = usePresenceWatch(watched.ids, VIEWER_ONLY_REPORTER);
   // Resolve / close / assign / move ask first while a colleague writes a reply on any linked
   // thread (spec §5.5) — the viewers are the union across the watched threads.
-  const writingGuard = useTicketGuards(presence.viewers, ticket, onRefresh);
-  const guard = writingGuard.confirmIfWriting;
+  const guards = useTicketGuards(useWritingGuard(presence.viewers), ticket, onRefresh);
   const serverWatchCap = presence.settings?.ticketWatchCap;
   useEffect(() => {
     if (serverWatchCap && serverWatchCap > 0) setWatchCap(serverWatchCap);
@@ -305,8 +305,8 @@ export const TicketDetail = ({
                       setLocalStatus(val as TicketStatus);
                       void handleFieldUpdate('status', val);
                     };
-                    if (val === 'resolved') guard('resolve', apply);
-                    else if (val === 'closed') guard('close', apply);
+                    if (val === 'resolved') guards.confirmIfWriting('resolve', apply);
+                    else if (val === 'closed') guards.confirmIfWriting('close', apply);
                     else apply();
                   }}
                   // Only offer transitions the backend allows from the current status
@@ -374,7 +374,7 @@ export const TicketDetail = ({
               currentAssigneeId={ticket.assigneeId}
               departmentId={ticket.departmentId ?? null}
               onAssign={onRefresh}
-              beforeChange={(run) => guard('assign', run)}
+              beforeChange={(run) => guards.confirmIfWriting('assign', run)}
             />
           )}
           {/* Teams off: one team, nothing to show or move to (as staging's Teams switch). */}
@@ -388,7 +388,7 @@ export const TicketDetail = ({
                     variant="ghost"
                     size="sm"
                     className="h-auto p-0 px-[3px] text-xs font-medium text-primary hover:bg-transparent hover:underline"
-                    onClick={() => guard('move', () => setMoveDeptOpen(true))}
+                    onClick={() => guards.confirmIfWriting('move', () => setMoveDeptOpen(true))}
                   >
                     Move
                   </Button>
@@ -446,7 +446,7 @@ export const TicketDetail = ({
         copyIdOf={ticket.reference ? ticket : undefined}
         onMove={
           hasManageTickets && teamsEnabled
-            ? () => guard('move', () => setMoveDeptOpen(true))
+            ? () => guards.confirmIfWriting('move', () => setMoveDeptOpen(true))
             : undefined
         }
         onPushToJira={jiraOn && !ticket.externalId ? onPushToJira : undefined}
@@ -665,7 +665,7 @@ export const TicketDetail = ({
 
             <TicketPanelTabs
               ticketId={ticket.id}
-              beforeResolve={(run) => guard('resolve', run)}
+              beforeResolve={(run) => guards.confirmIfWriting('resolve', run)}
               hasJiraLink={!!ticket.externalId}
               linkedMessages={linkedMessages}
               loadingMessages={loadingMessages}
@@ -682,7 +682,7 @@ export const TicketDetail = ({
         )}
       </div>
 
-      {writingGuard.dialog}
+      {guards.dialog}
       <MoveDepartmentDialog
         isOpen={moveDeptOpen}
         onClose={() => setMoveDeptOpen(false)}

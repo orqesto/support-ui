@@ -1,5 +1,5 @@
-import { useWritingGuard } from '@/features/messages';
-import { useWakeCheck } from '@/hooks/useWakeCheck';
+import type { ReactNode } from 'react';
+import { useWakeCheck } from '@/components/shared/useWakeCheck';
 import { ticketService } from '@/features/tickets/services/ticket.service';
 import type { Ticket } from '@/types';
 
@@ -16,12 +16,11 @@ export const concernsTicket = (id: number, path: string): boolean => {
  * The open ticket's two questions: a colleague is writing a reply (useWritingGuard), and the ticket
  * changed while this tab was idle (lib/wakeCheck: it is read again at the first input).
  */
-export const useTicketGuards = (
-  viewers: Parameters<typeof useWritingGuard>[0],
+export const useTicketGuards = <Guard extends { dialog: ReactNode }>(
+  writing: Guard,
   ticket: Ticket,
   onRefresh: (() => void | Promise<void>) | undefined
-): ReturnType<typeof useWritingGuard> => {
-  const writing = useWritingGuard(viewers);
+): Guard => {
   const wakeDialog = useWakeCheck({
     concerns: (path) => concernsTicket(ticket.id, path),
     check: async () => {
