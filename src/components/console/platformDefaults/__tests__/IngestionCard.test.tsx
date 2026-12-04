@@ -610,3 +610,31 @@ describe('IngestionCard — background jobs', () => {
     expect(normalizeIngestion(BACKGROUND)).toEqual(BACKGROUND);
   });
 });
+
+describe('full check of background jobs', () => {
+  const backstopWindowMinutes = { value: 60, source: 'default' as const, min: 15, max: 360 };
+  const input = () => screen.getByLabelText(/Full check of background jobs/);
+
+  it('is read from the answer, shown, and saved alone', async () => {
+    const read = normalizeIngestion({ ...SETTING, backstopWindowMinutes });
+    expect(read?.backstopWindowMinutes).toEqual(backstopWindowMinutes);
+    wrap(<IngestionCard ingestion={read ?? undefined} />);
+    expect(input()).toHaveValue(60);
+    fireEvent.change(input(), { target: { value: '120' } });
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].body).toEqual({ backstopWindowMinutes: 120 });
+  });
+
+  it.each(['14', '361', '15.5', ''])('%s is refused before it is sent', (value) => {
+    wrap(<IngestionCard ingestion={{ ...SETTING, backstopWindowMinutes }} />);
+    fireEvent.change(input(), { target: { value } });
+    fireEvent.click(save());
+    expect(puts).toHaveLength(0);
+  });
+
+  it('an older server without it: no field', () => {
+    wrap(<IngestionCard ingestion={SETTING} />);
+    expect(screen.queryByLabelText(/Full check of background jobs/)).toBeNull();
+  });
+});

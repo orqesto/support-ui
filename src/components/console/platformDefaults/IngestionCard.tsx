@@ -150,6 +150,11 @@ const BACKGROUND_FIELDS: FieldDef[] = [
     label: 'Full bell re-check (minutes)',
     hint: 'Between these checks, notification bells are re-checked only for threads and tickets that changed. This is how often every bell is re-checked anyway, to catch a change nothing reported.',
   },
+  {
+    key: 'backstopWindowMinutes',
+    label: 'Full check of background jobs (minutes)',
+    hint: 'Background jobs normally run only when something changed. Once in this time each one looks anyway, to catch a change nothing reported. Longer lets an unused database sleep longer; shorter finds a missed change sooner.',
+  },
 ];
 /** Google's own per-minute limit for one mailbox; paced + burst must stay below it. */
 const GMAIL_UNIT_LIMIT = 15000;

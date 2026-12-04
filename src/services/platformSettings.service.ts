@@ -527,8 +527,9 @@ export const INGESTION_FIELDS = [
   'pollMailboxesAtOnce',
   /** Workspaces the SLA monitor and the stuck-reply check go through at once (`maintenance.background`, 1-4). */
   'backgroundWorkspacesAtOnce',
-  /** Minutes between full bell re-checks (`maintenance.background`, 5-120). */
+  /** Minutes between full bell re-checks (`maintenance.background`, 5-120) and full job checks (`maintenance.backstop_window`, 15-360). */
   'bellFullPassMinutes',
+  'backstopWindowMinutes',
 ] as const;
 
 /**
@@ -548,12 +549,8 @@ export const normalizeIngestion = (raw: unknown): IngestionSettings | undefined 
 /** `ingestion.fairOrder` as `{ value: boolean, source }`, or undefined on an older backend. */
 export const normalizeFairOrder = (raw: unknown): FairOrderSetting | undefined => {
   if (!isRecord(raw) || typeof raw.value !== 'boolean') return undefined;
-  return {
-    value: raw.value,
-    source: FIELD_SOURCES.includes(raw.source as FieldSource)
-      ? (raw.source as FieldSource)
-      : 'default',
-  };
+  const source = FIELD_SOURCES.find((known) => known === raw.source);
+  return { value: raw.value, source: source ?? 'default' };
 };
 
 /** Both fields as whole numbers with whole bounds, or undefined ("this backend lacks it"). */
