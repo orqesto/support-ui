@@ -40,7 +40,8 @@ export interface JobActivityReport {
   jobs: JobActivityRow[];
   unscopedWrites: {
     countingSince: number | null;
-    writers: Array<{ writer: string; marks: number }>;
+    /** null: could not be read. */
+    writers: Array<{ writer: string; marks: number }> | null;
     total: number | null;
     truncated: boolean;
   } | null;
@@ -143,7 +144,7 @@ export const normaliseJobActivity = (raw: unknown): JobActivityReport => {
           const writer = str(row.writer);
           const marks = num(row.marks);
           return writer === null || marks === null ? null : { writer, marks };
-        }) ?? [],
+        }),
       total: num(writes.total),
       truncated: writes.truncated === true,
     },

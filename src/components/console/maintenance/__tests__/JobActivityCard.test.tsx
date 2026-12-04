@@ -195,3 +195,18 @@ describe('JobActivityCard', () => {
     expect(await screen.findByText(/could not be read/)).toBeInTheDocument();
   });
 });
+
+describe('an unreadable list of writers', () => {
+  it('is "not known", not "none"', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        data: report({
+          unscopedWrites: { countingSince: 1, writers: null, total: null, truncated: false },
+        }),
+      },
+    });
+    mount();
+    expect(await screen.findByTestId('cause-writes')).toHaveTextContent('not known');
+    expect(screen.getByTestId('cause-writes')).not.toHaveTextContent('None counted');
+  });
+});

@@ -137,7 +137,7 @@ const Causes = ({ report }: { report: JobActivityReport }) => {
       <div>
         <dt className="font-medium text-foreground">Writes that named no workspace</dt>
         <dd className="text-muted-foreground" data-testid="cause-writes">
-          {unscopedWrites === null
+          {unscopedWrites === null || unscopedWrites.writers === null
             ? NOT_KNOWN
             : unscopedWrites.writers.length === 0
               ? `None counted (since ${time(unscopedWrites.countingSince, NOT_KNOWN)}).`

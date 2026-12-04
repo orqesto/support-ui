@@ -237,3 +237,21 @@ describe.each([
     await advance(10_000);
   }, 120_000);
 });
+
+it('a profile read refused at a reload (401, 403) ends the login and keeps the drafts', async () => {
+  for (const status of [401, 403]) {
+    const { useAuthStore } = await import('@/stores/authStore');
+    const real = useAuthStore.getState().logout;
+    const logout = vi.fn();
+    const { userService } = await import('@/services/user.service');
+    const read = vi
+      .spyOn(userService, 'getCurrentUser')
+      .mockRejectedValue(Object.assign(new Error('refused'), { status }));
+    useAuthStore.setState({ logout, isAuthenticated: true, user: { id: 1 } as never });
+    await mountAt('/dashboard');
+    expect(logout).toHaveBeenCalledWith({ keepDrafts: true });
+    cleanup();
+    read.mockRestore();
+    useAuthStore.setState({ logout: real });
+  }
+});

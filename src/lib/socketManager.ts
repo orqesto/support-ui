@@ -3,7 +3,7 @@ import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { endsSession, ensureFreshSession, refreshRetryInMs } from '@/lib/api-client';
 import { logger } from '@/lib/logger';
-import { isUserIdle, whenUserActive } from '@/lib/userIdle';
+import { onUserIdleChange, isUserIdle, whenUserActive } from '@/lib/userIdle';
 import { writeTabWorkspace } from '@/lib/tabWorkspace';
 import { forgetRememberedSearches } from '@/lib/searchMemory';
 import { forgetAllOpenTabs } from '@/lib/openTabsStorage';
@@ -112,6 +112,26 @@ const attachBroadcastWrapper = (event: string) => {
   socket.on(event, wrapper);
 };
 
+const RETRY_MAX_MS = 5_000;
+const IDLE_RETRY_MAX_MS = 60_000;
+
+/** While the server is down an idle tab tries once a minute, and at once when the person is back. */
+const slowRetriesWhileIdle = (made: Socket): void => {
+  const pace = (idle: boolean) =>
+    made.io?.reconnectionDelayMax?.(idle ? IDLE_RETRY_MAX_MS : RETRY_MAX_MS);
+  pace(isUserIdle());
+  onUserIdleChange((idle) => {
+    if (socket !== made) return;
+    pace(idle);
+    // `active`: it is trying. A socket we closed ourselves stays closed. `connect()` alone would
+    // leave a pending retry where it is, up to a minute away.
+    if (!idle && made.active && !made.connected) {
+      made.disconnect();
+      made.connect();
+    }
+  });
+};
+
 export const getSocket = (): Socket => {
   // Clear any pending disconnect
   if (disconnectTimeout) {
@@ -128,6 +148,8 @@ export const getSocket = (): Socket => {
       reconnectionDelay: 1000,
       reconnectionAttempts: Infinity,
     });
+
+    slowRetriesWhileIdle(socket);
 
     // Re-attach any event listeners that survived a socket reset
     for (const event of eventListeners.keys()) {
@@ -235,11 +257,14 @@ export const afterRefusedRenewal = (
   if (!endsSession(err)) {
     logger.info('⏳ Session renewal not possible now — reconnecting the WebSocket after the wait');
     cancelSocketRecovery();
-    recoveryTimer = setTimeout(() => {
-      recoveryTimer = null;
-      if (isUserIdle()) void whenUserActive().then(actions.retry);
-      else actions.retry();
-    }, Math.max(refreshRetryInMs(), 5_000));
+    recoveryTimer = setTimeout(
+      () => {
+        recoveryTimer = null;
+        if (isUserIdle()) void whenUserActive().then(actions.retry);
+        else actions.retry();
+      },
+      Math.max(refreshRetryInMs(), 5_000)
+    );
     return 'retry';
   }
   actions.endSession();
@@ -249,7 +274,9 @@ export const afterRefusedRenewal = (
 // Subscribe to events (with automatic deduplication)
 export const subscribeToEvent = (event: string, callback: EventCallback) => {
   if (!socket) {
-    logger.warn(`subscribeToEvent called for '${event}' but socket is not yet acquired — call getSocket() first`);
+    logger.warn(
+      `subscribeToEvent called for '${event}' but socket is not yet acquired — call getSocket() first`
+    );
     return;
   }
 

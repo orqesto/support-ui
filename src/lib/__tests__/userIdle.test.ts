@@ -147,3 +147,22 @@ describe('who waits', () => {
     expect(after).toHaveBeenCalledWith(true);
   });
 });
+
+describe('an embedded frame', () => {
+  it('a press inside it counts; leaving the window with no frame focused does not', () => {
+    vi.advanceTimersByTime(USER_IDLE_AFTER_MS + 1_000);
+    fire('blur');
+    vi.advanceTimersByTime(1);
+    expect(userIdleSnapshot()).toBe(true);
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    frame.focus();
+    expect(document.activeElement).toBe(frame);
+    fire('blur');
+    vi.advanceTimersByTime(1);
+    expect(userIdleSnapshot()).toBe(false);
+    vi.advanceTimersByTime(USER_IDLE_AFTER_MS + 1_000);
+    expect(userIdleSnapshot()).toBe(true);
+    frame.remove();
+  });
+});

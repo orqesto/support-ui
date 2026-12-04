@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api-client';
+import { isUserIdle, whenUserActive } from '@/lib/userIdle';
 import { useAuthStore } from '@/stores/authStore';
 
 /**
@@ -27,18 +28,21 @@ export const clientErrorService = {
   report: (crash: ClientErrorReport): boolean => {
     const { isAuthenticated, user } = useAuthStore.getState();
     if (!isAuthenticated || !user) return false;
-    apiClient
-      .post('/api/client-errors', {
-        message: clip(crash.message || 'Unknown error', MAX_MESSAGE),
-        stack: clip(crash.stack, MAX_STACK),
-        componentStack: clip(crash.componentStack, MAX_STACK),
-        // Path only; the server drops anything after ? or # as well.
-        path: window.location.pathname,
-        release: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : undefined,
-      })
-      .catch(() => {
-        // Reporting is best effort: an older server without the route answers 404.
-      });
+    const body = {
+      message: clip(crash.message || 'Unknown error', MAX_MESSAGE),
+      stack: clip(crash.stack, MAX_STACK),
+      componentStack: clip(crash.componentStack, MAX_STACK),
+      // Path only; the server drops anything after ? or # as well.
+      path: window.location.pathname,
+      release: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : undefined,
+    };
+    // A crash in a tab nobody uses is reported when the person is back.
+    (isUserIdle()
+      ? whenUserActive().then(() => apiClient.post('/api/client-errors', body))
+      : apiClient.post('/api/client-errors', body)
+    ).catch(() => {
+      // Reporting is best effort: an older server without the route answers 404.
+    });
     return true;
   },
 };

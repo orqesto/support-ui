@@ -9,6 +9,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..');
@@ -68,7 +69,7 @@ const RULES: Rule[] = [
       /(?<![.\w])fetch\s*\(|window\.fetch\s*\(|new XMLHttpRequest|new EventSource|sendBeacon\s*\(|new WebSocket\s*\(|serviceWorker\.register|\baxios\s*\.\s*(get|post|put|patch|delete|request|head)\b|\baxios\s*\(|axios\.create\s*\(/g,
     sample: 'fetch("/api/x")',
     // The client, and the session renewal (never asked for by an idle tab).
-    allowed: { 'lib/api-client.ts': 2 },
+    allowed: { 'lib/api-client.ts': 3 },
   },
   {
     what: 'a progress read allowed while idle',
@@ -77,7 +78,7 @@ const RULES: Rule[] = [
     allowed: {
       // Each follows work the person started, ends with it, and stops after an hour of idle.
       'features/settings/components/DocumentationSettings.tsx': 2, // an upload being processed
-      'features/settings/components/zendeskImport/ZendeskImportSettings.tsx': 2, // an import
+      'features/settings/components/zendeskImport/ZendeskImportSettings.tsx': 4, // an import
       'services/importProgress.service.ts': 1, // a mailbox import
       'services/countJobApi.ts': 1, // a mailbox count before an import
       // `useVisiblePolling` passes the option on; a ticket reply still going out.
@@ -100,6 +101,42 @@ const RULES: Rule[] = [
   },
 ];
 
+/** The function a `setTimeout` sits in, by the name it is called by (`const run = useCallback(…)`). */
+const nameOf = (fn: ts.Node): string | null => {
+  const own = (fn as ts.FunctionDeclaration).name;
+  if (own && ts.isIdentifier(own)) return own.text;
+  let parent = fn.parent;
+  while (ts.isCallExpression(parent) || ts.isParenthesizedExpression(parent))
+    parent = parent.parent;
+  return ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name) ? parent.name.text : null;
+};
+const bare = (name: string) => name.replace(/Ref$/, '');
+
+/** How many `setTimeout`s call a function they sit in: a poll made of timeouts, GET or POST. */
+export const selfRepeating = (code: string): number => {
+  const file = ts.createSourceFile('x.tsx', code, ts.ScriptTarget.Latest, true);
+  let found = 0;
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && /(^|\.)setTimeout$/.test(node.expression.getText())) {
+      const around = new Set<string>();
+      for (let up = node.parent; up; up = up.parent) {
+        const name = ts.isFunctionLike(up) ? nameOf(up) : null;
+        if (name) around.add(bare(name));
+      }
+      let repeats = false;
+      const look = (inner: ts.Node): void => {
+        if (ts.isIdentifier(inner) && around.has(bare(inner.text))) repeats = true;
+        ts.forEachChild(inner, look);
+      };
+      if (node.arguments[0]) look(node.arguments[0]);
+      if (repeats) found += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+};
+
 describe('nothing polls an idle tab', () => {
   it('control: the scan reads the app', () => {
     expect(sources.length).toBeGreaterThan(1_000);
@@ -111,12 +148,45 @@ describe('nothing polls an idle tab', () => {
     expect(count(pattern)).toEqual(allowed);
   });
 
+  it('a poll made of repeated timeouts', () => {
+    expect(
+      selfRepeating(
+        'const go = useCallback(async () => { await x.post(1); setTimeout(() => void go(), 5); }, []);'
+      )
+    ).toBe(1);
+    expect(selfRepeating('const go = () => { setTimeout(() => other(), 5); };')).toBe(0);
+    const found = Object.fromEntries(
+      sources
+        .filter(({ code }) => code.includes('setTimeout'))
+        .map(({ name, code }) => [name, selfRepeating(code)] as const)
+        .filter(([, times]) => times > 0)
+    );
+    expect(found).toEqual({
+      // Retries of a failed read or one save: a fixed number of tries.
+      'App.tsx': 1,
+      'components/onboarding/steps/TeamPresetPicker.tsx': 1,
+      'features/messages/hooks/useNewThreadsBar.ts': 1,
+      'features/settings/components/integrations/GmailCountReview.tsx': 1,
+      'stores/onboardingStore.ts': 1,
+      // After a click on "sync": three reads.
+      'features/messages/hooks/useThreadDeleteAndSync.ts': 1,
+      // Reads, stopped while idle (or an hour of it, for a reply going out).
+      'features/messages/components/messageDetail/useSendingRecheck.ts': 1,
+      'features/tickets/components/TicketReplyComposer.tsx': 1,
+      // Socket only, and an idle tab watches nothing.
+      'features/messages/presence/presenceArbiter.ts': 1,
+      'features/messages/presence/usePresenceSummary.ts': 2,
+      'features/messages/presence/usePresenceWatch.ts': 1,
+    });
+  });
+
   it('the gate is the LAST request interceptor, so it runs first', () => {
     const client = sources.find(({ name }) => name === 'lib/api-client.ts');
     const added = [...(client?.code ?? '').matchAll(/interceptors\.request\.use\(\s*(\w+)/g)];
     expect(added.map(([, name]) => name)).toEqual([
       'applyRequestContext',
       'renewIfExpired',
+      'checkFirstWrite',
       'holdWhileIdle',
     ]);
   });

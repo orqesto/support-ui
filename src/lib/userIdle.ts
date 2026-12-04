@@ -160,6 +160,13 @@ export const startUserIdleWatch = (): void => {
   listen(window, 'focus', (event) => {
     if (!(event.target instanceof Node)) noteUserInput();
   });
+  // A press inside an embedded frame (a PDF, a preview) is not heard here; the focus moving into it
+  // is. `blur` comes before the focus has moved, so it is read a moment later.
+  listen(window, 'blur', () => {
+    setTimeout(() => {
+      if (document.activeElement instanceof HTMLIFrameElement) noteUserInput();
+    }, 0);
+  });
   listen(document, 'visibilitychange', () => {
     if (document.visibilityState === 'visible') noteUserInput();
   });
