@@ -3,6 +3,7 @@ import type { AlertState } from '@/features/settings/components/integrations/typ
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { microsoftReadText } from '@/lib/microsoftReadError';
 import { apiErrorMessage } from '@/lib/apiError';
 import { CountPollStopped, countProgressText, type CountProgress } from '@/services/countJobApi';
 import {
@@ -279,9 +280,11 @@ export const ImapCompareReview = ({
   sourceId,
   onClose,
   onShowAlert,
+  onRefused,
 }: {
   sourceId: number;
   onClose: () => void;
+  onRefused?: (error: unknown) => Promise<void>;
   onShowAlert: (alert: AlertState) => void;
 }) => {
   const [result, setResult] = useState<ImapCountResult | null>(null);
@@ -311,9 +314,11 @@ export const ImapCompareReview = ({
       onShowAlert({
         open: true,
         title: 'Could not compare with Odly',
-        description: apiErrorMessage(err, 'Failed to compare this mailbox with Odly'),
+        description:
+          microsoftReadText(err) ?? apiErrorMessage(err, 'Failed to compare this mailbox with Odly'),
         variant: 'error',
       });
+      await onRefused?.(err);
     } finally {
       setRunning(false);
     }

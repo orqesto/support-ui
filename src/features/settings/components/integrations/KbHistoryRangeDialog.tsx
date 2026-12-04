@@ -16,6 +16,7 @@ import {
   countProgressText,
   type CountProgress,
 } from '@/services/countJobApi';
+import { microsoftReadText, microsoftSignInEnded } from '@/lib/microsoftReadError';
 import { usePermissions } from '@/hooks/usePermissions';
 import { integrationsService } from '@/services/integrations.service';
 import type { KbRangeApplied, KbRangeDryRun, KbRangePolicy } from '@/services/kbRangeTypes';
@@ -57,9 +58,14 @@ type Props = {
   onShowAlert: (alert: AlertState) => void;
   /** Called after a successful apply, before the dialog closes (the dialog itself opens the processing panel; this is only for refreshing the card). */
   onApplied?: (applied: KbRangeApplied) => void;
-  /** Google rejected this Gmail mailbox's sign-in: offer the card's reconnect next to the error. */
+  /** The mailbox's Google or Microsoft sign-in was rejected: offer the card's own next to it. */
   onReconnect?: () => void | Promise<void>;
 };
+
+/** Here and not in kbRangeCopy: every page loads that file. */
+const failureText = (failure: unknown): string => microsoftReadText(failure) ?? errorText(failure);
+const signInNeeded = (failure: unknown): boolean =>
+  isSignInRejected(failure) || microsoftSignInEnded(failure);
 
 const STILL_COUNTING_MS = 30_000;
 /** 0 days is "all time": the widest range. */
@@ -122,7 +128,7 @@ export const KbHistoryRangeDialog = ({
   /** One place sets the message and whether Reconnect is the fix; null clears both. */
   const setFailure = (failure: string | null, cause?: unknown) => {
     setError(failure);
-    setSignInRejected(failure !== null && isSignInRejected(cause));
+    setSignInRejected(failure !== null && signInNeeded(cause));
   };
   /** Bumped by every selection change and on unmount: an older response compares and is dropped. */
   const generation = useRef(0);
@@ -156,7 +162,7 @@ export const KbHistoryRangeDialog = ({
         setDays(defaultDays(loaded, choicesOf(loaded)));
       })
       .catch((failure: unknown) => {
-        if (!cancelled) setFailure(errorText(failure), failure);
+        if (!cancelled) setFailure(failureText(failure), failure);
       });
     return () => {
       cancelled = true;
@@ -217,7 +223,7 @@ export const KbHistoryRangeDialog = ({
       if (mounted.current && generation.current === mine) setResult(answer);
     } catch (failure) {
       if (failure instanceof CountPollStopped) return;
-      if (mounted.current && generation.current === mine) setFailure(errorText(failure), failure);
+      if (mounted.current && generation.current === mine) setFailure(failureText(failure), failure);
     } finally {
       // Only the count still followed may clear the state: a cancelled one already did, and a
       // newer count may be running by now.
@@ -264,7 +270,7 @@ export const KbHistoryRangeDialog = ({
       onClose();
     } catch (failure) {
       logger.error('Failed to change the KB history range:', failure);
-      if (mounted.current) setFailure(errorText(failure), failure);
+      if (mounted.current) setFailure(failureText(failure), failure);
     } finally {
       if (mounted.current) setApplying(false);
     }
@@ -367,14 +373,14 @@ export const KbHistoryRangeDialog = ({
             {error}
           </p>
         )}
-        {error && signInRejected && onReconnect && source.type === 'gmail' && (
+        {error && signInRejected && onReconnect && (
           <Button
             size="sm"
             isLoading={reconnecting}
             disabled={reconnecting}
             onClick={() => void reconnect()}
           >
-            Reconnect Google Account
+            {source.type === 'gmail' ? 'Reconnect Google Account' : 'Sign in again'}
           </Button>
         )}
       </DialogContent>

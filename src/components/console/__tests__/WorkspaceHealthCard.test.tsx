@@ -104,4 +104,16 @@ describe('WorkspaceHealthCard', () => {
     render(<WorkspaceHealthCard />);
     expect(screen.getByText('Mailboxes unreadable')).toBeInTheDocument();
   });
+
+  it.each([
+    ['microsoft', 'Microsoft 365'],
+    [null, 'IMAP'],
+  ] as const)('emailProvider %s reads %s', (emailProvider, label) => {
+    const data = report();
+    data.workspaces[1].mailboxes[0] = { ...data.workspaces[1].mailboxes[0], emailProvider };
+    hookResult = { isLoading: false, isError: false, data, refetch: vi.fn() };
+    render(<WorkspaceHealthCard />);
+    fireEvent.click(screen.getAllByRole('button', { name: /details/i })[0]);
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
 });

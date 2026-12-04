@@ -8,6 +8,8 @@ export type DialogProps = VariantProps<typeof dialogContentVariants> &
     onOpenChange: (open: boolean) => void;
     children: ReactNode;
     className?: string;
+    /** Its accessible name. */
+    ariaLabel?: string;
     /**
      * Whether clicking the backdrop dismisses the dialog. Default true.
      *

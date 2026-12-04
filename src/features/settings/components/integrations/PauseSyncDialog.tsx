@@ -1,5 +1,5 @@
 /**
- * Pause a syncing Gmail mailbox — the other half of "Start sync" (GmailCountReview).
+ * Pause a syncing Gmail or Microsoft 365 mailbox — the other half of "Start sync" (GmailCountReview).
  *
  * The app could start a mailbox but not stop one: pausing took an API call by hand (staging,
  * 2026-10-30). Pausing sends exactly what Start sync sends, with `enabled: false`; the card then
@@ -12,7 +12,7 @@ import { apiErrorMessage } from '@/lib/apiError';
 import { integrationsService } from '@/services/integrations.service';
 import type { IntegrationCardProps } from '@/features/settings/components/integrations/types';
 
-export type PauseTarget = { id: number; name: string };
+export type PauseTarget = { id: number; name: string; type?: 'gmail' | 'email' };
 
 export const PauseSyncDialog = ({
   target,
@@ -28,7 +28,7 @@ export const PauseSyncDialog = ({
   const pause = async (source: PauseTarget) => {
     onClose();
     try {
-      await integrationsService.update(source.id, { type: 'gmail', enabled: false });
+      await integrationsService.update(source.id, { type: source.type ?? 'gmail', enabled: false });
       await onPaused();
       onShowAlert({
         open: true,

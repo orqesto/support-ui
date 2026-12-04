@@ -287,6 +287,10 @@ const AppRoutes = () => {
         element={isAuthenticated ? <Navigate to="/dashboard" /> : <ResetPasswordPage />}
       />
       <Route path="/oauth/gmail/callback" element={<OAuthCallbackPage />} />
+      <Route
+        path="/oauth/microsoft/callback"
+        element={<OAuthCallbackPage provider="microsoft" />}
+      />
       {/* SSO handoff landing — PUBLIC (user is mid-auth; reads JWT from the
           scrubbed URL fragment). Must NOT sit behind PrivateRoute. */}
       <Route path="/sso/callback" element={<SsoCallbackPage />} />

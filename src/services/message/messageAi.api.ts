@@ -175,12 +175,20 @@ export const messageAiApi = {
     id: number;
     name: string;
     type: string;
+    /** Who an email source is at; absent from an older backend. */
+    emailProvider?: 'microsoft' | null;
     /** The source's own addresses, main first; [] when unreadable; absent from an older backend. */
     addresses?: string[];
   }> | null> => {
     try {
       const response = await apiClient.get<
-        ApiResponse<Array<{ id: number; name: string; type: string; addresses?: unknown }>>
+        ApiResponse<Array<{
+            id: number;
+            name: string;
+            type: string;
+            emailProvider?: 'microsoft' | null;
+            addresses?: unknown;
+          }>>
       >('/api/messages/compose/sources');
       if (!Array.isArray(response.data.data)) return [];
       return response.data.data.map(({ addresses, ...source }) =>

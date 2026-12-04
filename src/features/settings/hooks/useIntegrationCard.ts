@@ -2,6 +2,7 @@ import { apiErrorMessage } from '@/lib/apiError';
 import { useState, useCallback } from 'react';
 import { integrationsService } from '@/services/integrations.service';
 import { logger } from '@/lib/logger';
+import { microsoftReadText } from '@/lib/microsoftReadError';
 import type { AlertState } from '@/types/alert';
 
 type UseIntegrationCardOptions<T> = {
@@ -209,7 +210,7 @@ export const useIntegrationCard = <T extends Record<string, unknown>>({
         onShowAlert({
           open: true,
           title: 'Test Failed',
-          description: `Failed to test ${name} connection`,
+          description: microsoftReadText(error) ?? `Failed to test ${name} connection`,
           variant: 'error',
         });
       } finally {

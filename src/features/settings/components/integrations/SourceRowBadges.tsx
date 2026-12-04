@@ -37,14 +37,16 @@ import { Tooltip } from '@/components/ui/Tooltip';
 export const SourceRowBadges = ({
   source,
   onReconnect,
+  reconnectLabel = 'Reconnect',
 }: {
   source: {
     departmentId?: number | null;
     isKnowledgeBase?: boolean;
     markImportedWarning?: MarkImportedWarning | null;
   } & WithSyncHold;
-  /** Gmail only: a hold for a rejected sign-in offers the card's "Reconnect Google Account". */
+  /** Gmail and Microsoft: a hold for a rejected sign-in offers the card's own sign-in. */
   onReconnect?: () => void | Promise<void>;
+  reconnectLabel?: string;
 }) => (
   <>
     {typeof source.departmentId === 'number' && (
@@ -59,7 +61,7 @@ export const SourceRowBadges = ({
       </Tooltip>
     ) : null}
     {source.syncHold?.reason === 'auth_failed' && onReconnect ? (
-      <ReconnectButton onReconnect={onReconnect} />
+      <ReconnectButton onReconnect={onReconnect} label={reconnectLabel} />
     ) : null}
     {source.markImportedWarning ? (
       <Tooltip content={describeMarkImportedWarning(source.markImportedWarning)}>
@@ -71,8 +73,14 @@ export const SourceRowBadges = ({
   </>
 );
 
-/** Disabled while the Google popup is open, so a double click cannot open two. */
-const ReconnectButton = ({ onReconnect }: { onReconnect: () => void | Promise<void> }) => {
+/** Disabled while the sign-in popup is open, so a double click cannot open two. */
+const ReconnectButton = ({
+  onReconnect,
+  label,
+}: {
+  onReconnect: () => void | Promise<void>;
+  label: string;
+}) => {
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -86,7 +94,7 @@ const ReconnectButton = ({ onReconnect }: { onReconnect: () => void | Promise<vo
         void Promise.resolve(onReconnect()).finally(() => setBusy(false));
       }}
     >
-      Reconnect
+      {label}
     </Button>
   );
 };

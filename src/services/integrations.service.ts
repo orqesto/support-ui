@@ -599,11 +599,12 @@ export const integrationsService = {
   },
 
   testImapConfig: async (config: {
-    host: string;
-    port: number;
-    user: string;
-    password: string;
-    secure: boolean;
+    host?: string;
+    port?: number;
+    user?: string;
+    password?: string;
+    secure?: boolean;
+    integrationId?: number;
     searchCriteria?: string;
     lookbackDays?: number;
   }): Promise<
@@ -664,12 +665,16 @@ export const integrationsService = {
       name: string;
       enabled: boolean;
       config: Record<string, unknown>;
+      isKnowledgeBase: boolean;
     }>
-  ): Promise<ApiResponse<Integration> & { importRestarted: boolean }> => {
+  ): Promise<
+    ApiResponse<Integration> & { importRestarted: boolean; kbMiningDeferred?: 'plan_inactive' }
+  > => {
     const response = await apiClient.patch<{
       success: boolean;
       data: Integration;
       importRestarted?: unknown;
+      kbMiningDeferred?: 'plan_inactive';
     }>(`/api/integrations/${id}`, data);
     return {
       success: response.data.success,
@@ -677,6 +682,7 @@ export const integrationsService = {
       // A mailbox whose import start moved earlier restarts its import. Absent on an older
       // backend, and read strictly: only `true` means an import was started.
       importRestarted: response.data.importRestarted === true,
+      kbMiningDeferred: response.data.kbMiningDeferred,
     };
   },
 

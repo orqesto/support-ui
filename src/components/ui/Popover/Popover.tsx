@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { focusableIn } from '@/hooks/useModalLayer';
 import { cn } from '@/lib/utils';
 
 /** Gap kept between the panel and either edge of the visible page. */
@@ -126,6 +127,27 @@ export const Popover = ({
     return () => document.removeEventListener('mousedown', onPointerDown);
   }, [open, onOpenChange]);
 
+  // Inside a modal, the panel (drawn at the end of <body>) is outside the modal's own Tab trap. It
+  // keeps the keyboard itself: Tab goes round in it, and a control that went away (a click on
+  // "Custom…" draws the calendar in its place) hands the focus to the panel's first one.
+  const inModal = () => !!rootRef.current?.closest('[aria-modal="true"]');
+  useEffect(() => {
+    if (open && placed && panelRef.current && document.activeElement === document.body && inModal())
+      focusableIn(panelRef.current)[0]?.focus({ preventScroll: true });
+  });
+  const onPanelKey = (event: React.KeyboardEvent) => {
+    onEscapeInside(event);
+    const panel = panelRef.current;
+    // Only a key pressed in the panel: React also brings here those of portals drawn from it.
+    if (event.key !== 'Tab' || !panel?.contains(event.target as Node) || !inModal()) return;
+    event.stopPropagation();
+    const items = focusableIn(panel);
+    const [from, to] = event.shiftKey ? [items[0], items.at(-1)] : [items.at(-1), items[0]];
+    if (document.activeElement !== from) return;
+    event.preventDefault();
+    to?.focus();
+  };
+
   const onEscapeInside = (event: React.KeyboardEvent) => {
     if (!open || event.key !== 'Escape' || event.nativeEvent.cancelBubble) return;
     event.preventDefault();
@@ -143,7 +165,7 @@ export const Popover = ({
             ref={panelRef}
             role="dialog"
             aria-label={ariaLabel}
-            onKeyDown={onEscapeInside}
+            onKeyDown={onPanelKey}
             style={{
               position: 'absolute',
               top: pos?.top ?? 0,

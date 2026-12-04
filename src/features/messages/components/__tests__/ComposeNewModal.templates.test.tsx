@@ -252,6 +252,31 @@ describe('Compose new — a placeholder the server cannot fill', () => {
   });
 });
 
+it('a Microsoft 365 mailbox that cannot send yet: the reason is shown, and what was written stays', async () => {
+  const reason =
+    'Sending from the Microsoft 365 mailbox Support is not available yet, so nothing was sent.';
+  svc.composeNew.mockRejectedValue(
+    await handleResponseError(
+      new AxiosError('Request failed with status code 409', 'ERR_BAD_REQUEST', undefined, null, {
+        status: 409,
+        statusText: 'Conflict',
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: { success: false, error: reason },
+      })
+    ).catch((err: unknown) => err)
+  );
+  await renderModal();
+  type('To', 'someone@example.com');
+  type('Subject', 'Hello');
+  type('Message', '<p>Dear all,</p>');
+  fireEvent.click(screen.getByRole('button', { name: /^send$/i }));
+  expect(await screen.findByText(reason)).toBeInTheDocument();
+  expect(editor().value).toBe('<p>Dear all,</p>');
+  expect(screen.getByLabelText('To')).toHaveValue('someone@example.com');
+  expect(screen.getByRole('button', { name: /^send$/i })).not.toBeInactive();
+});
+
 describe('Compose new — Send waits for a template’s files (review 1.1.330 F1)', () => {
   const pendingDownload = () => {
     let release: (file: File) => void = () => undefined;

@@ -27,7 +27,13 @@ import { getInitials } from '@/lib/initials';
 import type { Attachment } from './MessageAttachments';
 import { ReceivedAtAddresses } from './ReceivedAtAddresses';
 import { DeliveryStatus } from './DeliveryStatus';
-import { deliveryStateOf, isSendPermanent, NOT_RETRYABLE } from './deliveryState';
+import {
+  deliveryStateOf,
+  isSendPermanent,
+  isUndelivered,
+  NOT_RETRYABLE,
+  returnedMailText,
+} from './deliveryState';
 import { autoSentMark } from './autoSentMark';
 
 type Props = {
@@ -287,7 +293,14 @@ function ThreadMessageItemView({
                   ? () => onResend(msg)
                   : undefined
               }
-              note={isSendPermanent(msg) ? NOT_RETRYABLE : undefined}
+              note={
+                [
+                  isUndelivered(deliveryStateOf(msg)) ? returnedMailText(msg) : null,
+                  isSendPermanent(msg) ? NOT_RETRYABLE : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               resending={resending}
               resendLabel={`Resend the reply “${previewText(msg.content).slice(0, 60)}”`}
             />

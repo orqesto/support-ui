@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { ConfluenceIntegrationCard } from '@/features/settings/components/integrations/ConfluenceIntegrationCard';
 import { EmailIntegrationCard } from '@/features/settings/components/integrations/EmailIntegrationCard';
 import { GmailIntegrationCard } from '@/features/settings/components/integrations/GmailIntegrationCard';
+import { MicrosoftIntegrationCard } from '@/features/settings/components/integrations/MicrosoftIntegrationCard';
 import { SlackIntegrationCard } from '@/features/settings/components/integrations/SlackIntegrationCard';
 import { TelegramIntegrationCard } from '@/features/settings/components/integrations/TelegramIntegrationCard';
 import { WhatsAppIntegrationCard } from '@/features/settings/components/integrations/WhatsAppIntegrationCard';
 import type { AlertState } from '@/features/settings/components/integrations/types';
 import { useGmailOAuthAvailability } from '@/features/settings/hooks/useGmailOAuthAvailability';
+import { useMicrosoftCard } from '@/features/settings/hooks/useMicrosoftOAuthAvailability';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { integrationsService, type Integration } from '@/services/integrations.service';
 import { logger } from '@/lib/logger';
@@ -18,6 +20,7 @@ export const MessageSourcesSettings = () => {
   // Gmail OAuth is Enterprise-only pre-CASA — hide its cards for regular clients (who use
   // IMAP). null until known; only hide on an explicit false. The BE 403 is the real gate.
   const gmailAvailable = useGmailOAuthAvailability();
+  const microsoft = useMicrosoftCard(integrations);
   const [alertDialog, setAlertDialog] = useState<AlertState>({
     open: false,
     title: '',
@@ -87,6 +90,7 @@ export const MessageSourcesSettings = () => {
         </div>
 
         <EmailIntegrationCard
+          provider="password"
           integrations={integrations}
           onRefresh={fetchIntegrations}
           onShowAlert={setAlertDialog}
@@ -95,6 +99,15 @@ export const MessageSourcesSettings = () => {
         {gmailAvailable !== false && (
           <GmailIntegrationCard
             integrations={integrations}
+            onRefresh={fetchIntegrations}
+            onShowAlert={setAlertDialog}
+          />
+        )}
+
+        {microsoft.visible && (
+          <MicrosoftIntegrationCard
+            integrations={integrations}
+            canConnect={microsoft.canConnect}
             onRefresh={fetchIntegrations}
             onShowAlert={setAlertDialog}
           />

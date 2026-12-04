@@ -4,6 +4,7 @@ import { AckReplyEditor } from '@/features/settings/components/integrations/AckR
 import type { AlertState } from '@/features/settings/components/integrations/types';
 import { Button } from '@/components/ui/Button';
 import { logger } from '@/lib/logger';
+import { mailSourceLabel } from '@/lib/mailSource';
 import { integrationsService, type Integration } from '@/services/integrations.service';
 
 /**
@@ -102,7 +103,7 @@ export const AckReplyPerSourceList = ({ onShowAlert }: Props) => {
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">{source.name}</div>
                       <div className="text-xs truncate text-muted-foreground">
-                        {source.type === 'gmail' ? 'Gmail' : 'Email (SMTP/IMAP)'}
+                        {mailSourceLabel(source)}
                       </div>
                     </div>
                   </div>

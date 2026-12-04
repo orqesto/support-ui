@@ -14,6 +14,7 @@ import { getMessageSourceOptions } from '@/features/messages/services/messageSou
 import { labelService, type Label } from '@/services/settings.service';
 import { ReceivedAtOptionsError, describeReceivedAt } from '@/services/receivedAtOption';
 import { messageService } from '@/services/message.service';
+import { MICROSOFT_LABEL } from '@/lib/mailSource';
 import { logger } from '@/lib/logger';
 import { safeCssColor } from '@/lib/utils';
 import { Permission } from '@/types/roles';
@@ -84,7 +85,8 @@ export const useFilterOptions = (): DynamicOptions => {
             .map((row) => ({
               value: String(row.id),
               label: row.name,
-              section: CHANNEL_SECTION[row.type],
+              section:
+                row.emailProvider === 'microsoft' ? MICROSOFT_LABEL : CHANNEL_SECTION[row.type],
             }))
         );
       })

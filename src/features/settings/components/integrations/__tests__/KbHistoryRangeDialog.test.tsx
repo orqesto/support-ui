@@ -806,6 +806,21 @@ describe('Google rejected the stored sign-in (MAILBOX_SIGN_IN)', () => {
     expect(calls.filter(isPolicy)).toHaveLength(2);
   });
 
+  it.each([
+    [409, 'MICROSOFT_SIGN_IN_AGAIN', /sign-in of this mailbox has ended/, true],
+    [503, 'MICROSOFT_TEMPORARY', /not answering right now/, false],
+    [400, 'MICROSOFT_IMAP_OFF', /switch on IMAP/, false],
+  ] as const)('Microsoft %s %s: own text', async (status, code, text, canSignIn) => {
+    handler = () => Promise.reject(err(status, code as never, 'raw'));
+    const onReconnect = vi.fn();
+    mountWithReconnect('email', onReconnect);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    const buttons = screen.queryAllByRole('button', { name: 'Sign in again' });
+    expect(buttons).toHaveLength(canSignIn ? 1 : 0);
+    if (canSignIn) fireEvent.click(buttons[0]);
+    expect(onReconnect).toHaveBeenCalledTimes(canSignIn ? 1 : 0);
+  });
+
   it('CONTROL: an IMAP mailbox (fixed by its credentials, not Google) gets no Google button', async () => {
     handler = signInRejected;
     mountWithReconnect('email', vi.fn());

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AtSign, Check, ChevronDown, Hash, Mail, MessageCircle, Send } from 'lucide-react';
+import { AtSign, Building2, Check, ChevronDown, Hash, Mail, MessageCircle, Send } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { isConnectedChannel } from '@/components/onboarding/connectedChannel';
-import { EmailIntegrationCard, GmailIntegrationCard, SlackIntegrationCard, TelegramIntegrationCard, WhatsAppIntegrationCard, type AlertState } from '@/features/settings';
+import { EmailIntegrationCard, GmailIntegrationCard, MicrosoftIntegrationCard, SlackIntegrationCard, TelegramIntegrationCard, WhatsAppIntegrationCard, type AlertState } from '@/features/settings';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { GMAIL_OAUTH_PENDING_CONFIG_KEY, useGmailOAuthAvailability } from '@/features/settings';
+import { GMAIL_OAUTH_PENDING_CONFIG_KEY, useGmailOAuthAvailability, useMicrosoftCard } from '@/features/settings';
 import { integrationsService, type Integration } from '@/services/integrations.service';
+import { isMicrosoftSource } from '@/lib/mailSource';
+import { microsoftHandoff } from '@/lib/oauthHandoff';
 import { pausedSourceState } from '@/lib/pausedSourceState';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
@@ -17,7 +19,7 @@ type Props = {
   onConnectedChange: (connected: boolean) => void;
 };
 
-type ChannelKey = 'gmail' | 'email' | 'telegram' | 'slack' | 'whatsapp';
+type ChannelKey = 'gmail' | 'microsoft' | 'email' | 'telegram' | 'slack' | 'whatsapp';
 
 const CHANNELS: {
   key: ChannelKey;
@@ -26,6 +28,12 @@ const CHANNELS: {
   icon: LucideIcon;
 }[] = [
   { key: 'gmail', label: 'Gmail', description: 'Connect a Google inbox with OAuth', icon: Mail },
+  {
+    key: 'microsoft',
+    label: 'Microsoft 365',
+    description: 'Connect a Microsoft 365 mailbox',
+    icon: Building2,
+  },
   { key: 'email', label: 'Email (IMAP)', description: 'Any mailbox via IMAP/SMTP', icon: AtSign },
   {
     key: 'telegram',
@@ -42,6 +50,22 @@ const CHANNELS: {
   },
 ];
 
+/** A Microsoft 365 mailbox is a source of type `email`, with a row of its own here. */
+const channelOf = (item: Integration): string => (isMicrosoftSource(item) ? 'microsoft' : item.type);
+
+/**
+ * The row to open on a return from a blocked-popup sign-in: its card must be mounted to finish it.
+ * Microsoft by the code that came back (a left-over config says nothing), Gmail as ever.
+ */
+const returningChannel = (): ChannelKey | null => {
+  if (typeof window === 'undefined') return null;
+  const held = (key: string) => Boolean(window.sessionStorage.getItem(key));
+  if (held(microsoftHandoff.pendingConfigKey) && held(microsoftHandoff.payloadKey)) {
+    return 'microsoft';
+  }
+  return held(GMAIL_OAUTH_PENDING_CONFIG_KEY) ? 'gmail' : null;
+};
+
 /**
  * Step 4 — connect message channels. A light chooser: one compact row per channel
  * with its connected count; expanding a row reveals that channel's existing
@@ -51,14 +75,7 @@ const CHANNELS: {
 export const ChannelsStep = ({ onConnectedChange }: Props) => {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [loading, setLoading] = useState(true);
-  // Start with the Gmail row open when returning from a blocked-popup OAuth
-  // redirect — the card must be mounted for its effect to consume the pending
-  // result. (The redirect lands back on this step via `onboarding_resume`.)
-  const [openKey, setOpenKey] = useState<ChannelKey | null>(() =>
-    typeof window !== 'undefined' && window.sessionStorage.getItem(GMAIL_OAUTH_PENDING_CONFIG_KEY)
-      ? 'gmail'
-      : null
-  );
+  const [openKey, setOpenKey] = useState<ChannelKey | null>(returningChannel);
   const [alertDialog, setAlertDialog] = useState<AlertState>({
     open: false,
     title: '',
@@ -101,19 +118,27 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
     fetchIntegrations().catch(() => undefined);
   }, [fetchIntegrations]);
 
+  const microsoft = useMicrosoftCard(integrations);
+  const { connectedRow } = microsoft;
+  const rows = connectedRow ? [...integrations, connectedRow] : integrations;
+  // After every read of the list, which says "not connected" while it leaves this one out.
+  useEffect(() => {
+    if (connectedRow) onConnectedChange(true);
+  }, [connectedRow, integrations, onConnectedChange]);
+
   // Counts every mailbox on the channel, KB-marked or not — see the note in
   // fetchIntegrations. A row that says "Not connected" above a mailbox the user just added
   // is worse than no count at all.
-  const countFor = (key: ChannelKey) => integrations.filter((item) => item.type === key).length;
+  const countFor = (key: ChannelKey) => rows.filter((item) => channelOf(item) === key).length;
   // A just-connected Gmail mailbox is saved paused until its message count is reviewed. A
   // green "1 connected" over it said the opposite of the truth: nothing was syncing. Only that
   // mailbox has a review to open; a switched-off IMAP box, bot or Slack source is just not
   // syncing. The live ones are still counted beside it.
   const notSyncingFor = (key: ChannelKey) =>
-    integrations.filter((item) => item.type === key && !item.enabled).length;
+    rows.filter((item) => channelOf(item) === key && !item.enabled).length;
   const awaitingReviewFor = (key: ChannelKey) =>
-    integrations.filter(
-      (item) => item.type === key && pausedSourceState(item) === 'awaiting_review'
+    rows.filter(
+      (item) => channelOf(item) === key && pausedSourceState(item) === 'awaiting_review'
     ).length;
 
   const cardProps = {
@@ -125,8 +150,10 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
   // Gmail OAuth is Enterprise-only pre-CASA — drop it from onboarding for regular clients
   // (who use IMAP). null until known; only hide on an explicit false.
   const gmailAvailable = useGmailOAuthAvailability();
-  const visibleChannels =
-    gmailAvailable === false ? CHANNELS.filter((channel) => channel.key !== 'gmail') : CHANNELS;
+  const visibleChannels = CHANNELS.filter(
+    ({ key }) =>
+      (key !== 'gmail' || gmailAvailable !== false) && (key !== 'microsoft' || microsoft.visible)
+  );
 
   const renderCard = (key: ChannelKey) => {
     switch (key) {
@@ -141,7 +168,9 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
       case 'gmail':
         return <GmailIntegrationCard {...cardProps} />;
       case 'email':
-        return <EmailIntegrationCard {...cardProps} />;
+        return <EmailIntegrationCard {...cardProps} provider="password" />;
+      case 'microsoft':
+        return <MicrosoftIntegrationCard {...cardProps} canConnect={microsoft.canConnect} />;
       case 'telegram':
         return <TelegramIntegrationCard {...cardProps} />;
       case 'slack':
@@ -208,8 +237,11 @@ export const ChannelsStep = ({ onConnectedChange }: Props) => {
                   aria-hidden
                 />
               </Button>
-              {open && (
-                <div className="border-t border-border bg-muted/20 p-3">{renderCard(key)}</div>
+              {/* Closed during a Microsoft sign-in, its card stays mounted to show the result. */}
+              {(open || (key === 'microsoft' && microsoft.busy)) && (
+                <div hidden={!open} className="border-t border-border bg-muted/20 p-3">
+                  {renderCard(key)}
+                </div>
               )}
             </div>
           );

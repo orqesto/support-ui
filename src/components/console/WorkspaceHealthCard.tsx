@@ -1,3 +1,4 @@
+import { MICROSOFT_LABEL } from '@/lib/mailSource';
 import { useState } from 'react';
 import { Users } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
@@ -108,7 +109,11 @@ const WorkspaceDetail = ({ row }: { row: WorkspaceHealthRow }) => (
                 <div className="flex flex-wrap gap-2 items-center">
                   <span className="font-medium">{mailbox.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {mailbox.type === 'gmail' ? 'Gmail' : 'IMAP'}
+                    {mailbox.type === 'gmail'
+                      ? 'Gmail'
+                      : mailbox.emailProvider === 'microsoft'
+                        ? MICROSOFT_LABEL
+                        : 'IMAP'}
                   </span>
                   {state.tone === 'default' ? (
                     <span className="text-muted-foreground">{state.label}</span>

@@ -36,6 +36,20 @@ describe('platformService.getWorkspaceHealth', () => {
 });
 
 describe('normalizeWorkspaceHealth', () => {
+  it('reads who an email source is at; anything else is null', () => {
+    const mailboxes = ['microsoft', null, 'other', undefined].map((emailProvider, sourceId) => ({
+      sourceId,
+      emailProvider,
+    }));
+    const report = normalizeWorkspaceHealth({ workspaces: [{ organizationId: 1, mailboxes }] });
+    expect(report.workspaces[0].mailboxes.map(({ emailProvider }) => emailProvider)).toEqual([
+      'microsoft',
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it('tolerates missing arrays, counts and an unknown hold reason without throwing', () => {
     const report = normalizeWorkspaceHealth({
       workspaces: [

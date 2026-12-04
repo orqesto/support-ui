@@ -42,6 +42,7 @@ export { TeamNotFound, TeamPage } from './components/teams/TeamPage';
 export { TEAM_NEW_ROUTE, TEAM_PAGE_ROUTE, teamPagePath } from './components/teams/teamPaths';
 export { EmailIntegrationCard } from './components/integrations/EmailIntegrationCard';
 export { GmailIntegrationCard } from './components/integrations/GmailIntegrationCard';
+export { MicrosoftIntegrationCard } from './components/integrations/MicrosoftIntegrationCard';
 export { SlackIntegrationCard } from './components/integrations/SlackIntegrationCard';
 export { TelegramIntegrationCard } from './components/integrations/TelegramIntegrationCard';
 export { WhatsAppIntegrationCard } from './components/integrations/WhatsAppIntegrationCard';
@@ -74,6 +75,8 @@ export { UserDepartmentsField } from './components/users/UserDepartmentsField';
 export { UserRoutingSkillsCard } from './components/users/UserRoutingSkillsCard';
 export { useAiDraftsOff, useRefreshAiDrafts } from './hooks/useAiDraftsOff';
 export { useGmailOAuthAvailability } from './hooks/useGmailOAuthAvailability';
+export { useMicrosoftCard } from './hooks/useMicrosoftOAuthAvailability';
+export { useMicrosoftConnectStore } from './stores/microsoftConnectStore';
 export { invitationService } from './services/invitation.service';
 export {
   DEFAULT_PLATFORM_THRESHOLDS,
