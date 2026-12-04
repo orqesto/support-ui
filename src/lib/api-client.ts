@@ -344,8 +344,8 @@ apiClient.interceptors.request.use(renewIfExpired);
  */
 type MaybeRead = { method?: string; readOnly?: boolean };
 /** axios itself writes `config.method` in small letters. */
-const isRead = ({ method = 'get', readOnly }: MaybeRead = {}): boolean =>
-  readOnly || method === 'get';
+const isRead = ({ method = 'get', readOnly }: MaybeRead = {}): boolean | undefined =>
+  method === 'get' || readOnly;
 let nextReadNotice = 0;
 
 export const handleResponseError = async (error: unknown): Promise<unknown> => {
