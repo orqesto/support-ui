@@ -19,6 +19,17 @@ export const UNSENT_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const KEPT_AFTER_LOGIN_MS = 24 * 60 * 60 * 1000;
 /** When the login ended. Not under PREFIX: it is not a draft. */
 const LOGIN_ENDED_KEY = 'odly:unsent-draft-login-ended:v1';
+/** The server said the login was revoked: no tab keeps or writes drafts until the next sign-in. */
+const LOGIN_REVOKED_KEY = 'odly:unsent-draft-login-revoked:v1';
+
+const loginRevoked = (): boolean => {
+  try {
+    const store = storage();
+    return store !== null && store.getItem(LOGIN_REVOKED_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
 // A pasted page of HTML is fine; a runaway entry must not eat the origin's ~5 MB quota.
 const MAX_STORED_CHARS = 500_000;
 
@@ -71,6 +82,8 @@ export function readUnsentDraft<T>(key: string, now = Date.now()): T | null {
 }
 
 export function writeUnsentDraft<T>(key: string, data: T, now = Date.now()): void {
+  // A tab still open after another learnt of the revocation must not write the words back.
+  if (loginRevoked()) return;
   try {
     const raw = JSON.stringify({ savedAt: now, data } satisfies StoredDraft<T>);
     // Too big to keep: drop the older copy too, so an outdated version never comes back.
@@ -176,9 +189,23 @@ export const noteLoginEnded = (now = Date.now()): void => {
 export const clearUnsentDraftsOfOthers = (userId: number, now = Date.now()): void => {
   sweepKeptUnsentDrafts(now);
   removeUnsentDraft(LOGIN_ENDED_KEY);
+  removeUnsentDraft(LOGIN_REVOKED_KEY);
   ownKeys()
     .filter((key) => !key.startsWith(`${PREFIX}${userId}:`))
     .forEach(removeUnsentDraft);
+};
+
+/**
+ * The server said the login was revoked (sign-out elsewhere, password change, account disabled or
+ * removed): every draft goes, and every tab of this browser follows until someone signs in.
+ */
+export const forgetDraftsOfRevokedLogin = (now = Date.now()): void => {
+  clearAllUnsentDrafts();
+  try {
+    storage()?.setItem(LOGIN_REVOKED_KEY, String(now));
+  } catch {
+    // Storage blocked: there are no drafts either.
+  }
 };
 
 /** The server says this person is no longer a member of the workspace: its drafts go. */

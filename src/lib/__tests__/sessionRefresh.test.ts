@@ -454,6 +454,8 @@ describe('a 409 whose renewal answer was lost (reload, tab closed, laptop asleep
 describe('the drafts when the session ends', () => {
   const draft = unsentDraftKey(1, 7, 'thread:5') as string;
   beforeEach(() => writeUnsentDraft(draft, 'typed'));
+  // A revoked login blocks writes until the next sign-in; tests after these start signed in.
+  afterEach(() => localStorage.removeItem('odly:unsent-draft-login-revoked:v1'));
   const endedBy = (code: string) => {
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
     const failed = failure(401, '/api/messages/threads') as { response: { data: unknown } };
@@ -469,6 +471,81 @@ describe('the drafts when the session ends', () => {
   it('revoked (password change, signed out everywhere, account removed): removed', async () => {
     await endedBy('AUTH_SESSION_REVOKED');
     expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  const revokedAnswer = () =>
+    Object.assign(rejection(401), {
+      response: { status: 401, data: { success: false, code: 'AUTH_SESSION_REVOKED' } },
+    });
+  const plainRequest401 = () => handleResponseError(failure(401, '/api/messages/threads'));
+
+  it('the RENEWAL says revoked (the request only said expired): removed', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBeNull();
+    expect(assignedHref).toBe('/login?next=%2Fthreads');
+  });
+
+  it('control: the renewal answers a plain 401 (expired, unknown): kept', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('control: the request said revoked but the renewal works: kept, nobody signed out', async () => {
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
+    const failed = failure(401, '/api/messages/threads', {
+      success: false,
+      code: 'AUTH_SESSION_REVOKED',
+    });
+    await expect(handleResponseError(failed)).resolves.toEqual({ data: 'ok' });
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('a second tab that waited on the renewal: its own renewal only sees a 401, still removed', async () => {
+    // The first tab's renewal learnt it (here); the second's runs after the cookies were cleared.
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    writeUnsentDraft(draft, 'typed after, in the other tab'); // its editor's last keystrokes
+    expect(readUnsentDraft(draft)).toBeNull();
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the 409 path: a login check that says revoked ends it at once, drafts removed', async () => {
+    vi.useFakeTimers();
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValue(revokedAnswer());
+    const answer = plainRequest401().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(100);
+    await answer;
+    vi.useRealTimers();
+    expect(refresh).toHaveBeenCalledTimes(1); // no minute of retries
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the 409 path: a later renewal that says revoked, drafts removed', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(axios, 'post')
+      .mockRejectedValueOnce(rejection(409))
+      .mockRejectedValue(revokedAnswer());
+    vi.spyOn(axios, 'get').mockRejectedValue(rejection(401));
+    const answer = plainRequest401().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(3_000);
+    await answer;
+    vi.useRealTimers();
+    expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the sign-in screen after it: nothing shown; the next sign-in writes drafts again', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBeNull();
+    useAuthStore.getState().login(null, { id: 1, email: 'a@example.com' } as never);
+    writeUnsentDraft(draft, 'new words');
+    expect(readUnsentDraft(draft)).toBe('new words');
   });
 
   it('the socket ends the session: kept, and counted from now', () => {

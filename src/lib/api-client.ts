@@ -7,7 +7,7 @@ import { EVERY_TEAM_HEADER } from './everyTeamHeader';
 import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { checkFirstWrite } from './wakeCheck';
-import { clearUnsentDraftsOfWorkspace } from './unsentDrafts';
+import { clearUnsentDraftsOfWorkspace, forgetDraftsOfRevokedLogin } from './unsentDrafts';
 import { holdWhileIdle, identifyHeldReads, shareAfterWake } from './idleGate';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
@@ -253,6 +253,14 @@ export const resetRefreshRefusal = (): void => {
   failuresInARow = 0;
 };
 
+const errorCodeOf = (data: unknown): unknown =>
+  (data as { code?: unknown } | null | undefined)?.code;
+
+/** The session was revoked or the person lost access: the server's word, from any 401 or renewal. */
+const REVOKED = 'AUTH_SESSION_REVOKED';
+const isRevoked = (err: unknown): boolean =>
+  errorCodeOf((err as { response?: { data?: unknown } } | undefined)?.response?.data) === REVOKED;
+
 const RENEWAL_LOCK = 'session-renewal';
 /** A renewal in another tab that hangs must not hold this tab's for ever. */
 const RENEWAL_LOCK_WAIT_MS = 10_000;
@@ -305,6 +313,8 @@ const isLoggedIn = async (): Promise<boolean> => {
     return true;
   } catch (err) {
     const status = (err as { response?: { status?: number } } | undefined)?.response?.status;
+    // Revoked is an answer, not a missing cookie: no point waiting for the minute to pass.
+    if (isRevoked(err)) throw err;
     if (status === 401) return false;
     // It answered something else (402, 403): the login is fine. No answer or a 5xx: not known.
     if (status !== undefined && status < 500) return true;
@@ -389,6 +399,8 @@ export const ensureFreshSession = (): Promise<void> => {
       failuresInARow = 0;
     })
     .catch((err: unknown) => {
+      // Here, so every renewal learns it: a request's 401, the socket, the clock, a waiting tab.
+      if (isRevoked(err)) forgetDraftsOfRevokedLogin();
       const error = err instanceof Error ? err : new Error(String(err));
       if (isRateLimited(err)) refreshRefused = { until: Date.now() + refusedWaitMs(err), error };
       // No answer or a 5xx: a growing pause, so a server that is down is not asked per request.
@@ -453,15 +465,6 @@ apiClient.interceptors.request.use(checkFirstWrite);
 // session when it goes out, not when it was asked for.
 apiClient.interceptors.request.use(holdWhileIdle);
 
-/**
- * Response error handler. Exported so tests can drive the REAL transformation
- * instead of hand-mirroring it: everything downstream depends on the fact that a
- * failure with a body arrives as a fresh `Error` carrying `status`/`data` and no
- * `.response`, and a hand-written fixture cannot fail when that changes.
- */
-const errorCodeOf = (data: unknown): unknown =>
-  (data as { code?: unknown } | null | undefined)?.code;
-
 /** The server says the person is no longer a member of a workspace: their drafts there go. */
 const forgetDraftsOfLostWorkspace = (data: unknown, config: RetriableConfig | undefined): void => {
   if (errorCodeOf(data) !== 'ORG_MEMBERSHIP_REQUIRED') return;
@@ -471,6 +474,12 @@ const forgetDraftsOfLostWorkspace = (data: unknown, config: RetriableConfig | un
   if (user && workspaceId) clearUnsentDraftsOfWorkspace(user.id, workspaceId);
 };
 
+/**
+ * Response error handler. Exported so tests can drive the REAL transformation
+ * instead of hand-mirroring it: everything downstream depends on the fact that a
+ * failure with a body arrives as a fresh `Error` carrying `status`/`data` and no
+ * `.response`, and a hand-written fixture cannot fail when that changes.
+ */
 export const handleResponseError = async (error: unknown): Promise<unknown> => {
   // Type guard for axios error
   const isAxiosError = (
@@ -519,7 +528,7 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     //
     // So a 401 is now a QUESTION ("is this session actually over?") and only the refresh
     // endpoint answers it.
-    const revoked = errorCodeOf(error.response.data) === 'AUTH_SESSION_REVOKED';
+    const revoked = errorCodeOf(error.response.data) === REVOKED;
     const original = error.config;
     if (original && !isOnAuthPage && !original._sessionRetry && isRefreshable(original.url)) {
       original._sessionRetry = true;
@@ -538,8 +547,9 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     if (!isOnAuthPage) {
       // The session ran out; the person did not sign out. What they typed stays in this browser
       // for them for 24 hours (nobody else is shown it: authStore.login). Unless the server said
-      // the session was REVOKED (password change, sign-out everywhere, account removed).
-      useAuthStore.getState().logout({ keepDrafts: !revoked });
+      // the session was REVOKED (here, or in the renewal's own answer: ensureFreshSession).
+      if (revoked) forgetDraftsOfRevokedLogin();
+      useAuthStore.getState().logout({ keepDrafts: true });
       sessionStorage.clear();
       window.location.href = loginPathFor(window.location);
     }
