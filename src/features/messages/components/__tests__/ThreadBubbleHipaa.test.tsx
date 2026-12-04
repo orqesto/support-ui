@@ -44,7 +44,8 @@ describe('pictures in mail', () => {
       ],
     ])('%s', (html, text) => {
       useHipaaModeStore.setState({ hipaaMode: on, settled: true });
-      const root = show(html);
+      // A copy: the note is taken out of it, and React still owns the real one.
+      const root = show(html).cloneNode(true) as HTMLElement;
       root.querySelector('[role="note"]')?.remove();
       expect(root.textContent).toBe(text);
     });
@@ -100,7 +101,8 @@ describe('pictures in mail', () => {
     ];
     it.each(FORMS)('on: %s is not asked for, and the text stays', (_name, html) => {
       useHipaaModeStore.setState({ hipaaMode: true, settled: true });
-      const root = show(html);
+      // A copy: the note is taken out of it, and React still owns the real one.
+      const root = show(html).cloneNode(true) as HTMLElement;
       root.querySelector('[role="note"]')?.remove();
       expect(root.innerHTML).not.toContain('c.example');
       expect(root.innerHTML).not.toContain('image?src=');
