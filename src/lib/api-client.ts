@@ -342,6 +342,12 @@ apiClient.interceptors.request.use(renewIfExpired);
  * failure with a body arrives as a fresh `Error` carrying `status`/`data` and no
  * `.response`, and a hand-written fixture cannot fail when that changes.
  */
+type MaybeRead = { method?: string; readOnly?: boolean };
+/** axios itself writes `config.method` in small letters. */
+const isRead = ({ method = 'get', readOnly }: MaybeRead = {}): boolean =>
+  readOnly || method === 'get';
+let nextReadNotice = 0;
+
 export const handleResponseError = async (error: unknown): Promise<unknown> => {
   // Type guard for axios error
   const isAxiosError = (
@@ -360,7 +366,7 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     const waitMs = rateLimitRetryAfterMs(error.response.data);
     if (
       original &&
-      ((original.method ?? 'get').toLowerCase() === 'get' || original.readOnly === true) &&
+      isRead(original) &&
       !original._rateLimitRetry &&
       waitMs !== null
     ) {
@@ -410,8 +416,15 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
 
   // 403 HIPAA_MODE_BLOCKED = the server refused something HIPAA mode switches off. One clear message,
   // whatever the caller shows; the error goes on with the same words, and the session stays.
-  // The id keeps it one message, however many calls are refused.
-  if (isHipaaBlocked(error)) toast.error(HIPAA_OFF_TEXT, { id: 'hipaa' });
+  // A read is asked again by every poll: its message comes at most once a minute. An action always says so.
+  if (isHipaaBlocked(error)) {
+    const read = isRead((error as { config?: MaybeRead }).config);
+    const now = Date.now();
+    if (!read || now >= nextReadNotice) {
+      if (read) nextReadNotice = now + 60_000;
+      toast.error(HIPAA_OFF_TEXT, { id: HIPAA_OFF_TEXT });
+    }
+  }
 
   // 402 = subscription inactive/expired (requireActiveSubscription). Surface a
   // global gate overlay explaining why the app is unavailable + how to renew,

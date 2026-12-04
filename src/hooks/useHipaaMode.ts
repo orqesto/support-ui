@@ -7,10 +7,9 @@ export const useHipaaMode = (): boolean => useHipaaModeStore((state) => state.hi
 
 /** Mounted once, in main.tsx: puts the server's answer where every screen reads it. */
 export const HipaaModeReader = (): null => {
-  const { data, isPending } = useBackendVersion();
-  const on = Boolean(data?.hipaaMode);
+  const { data: { hipaaMode: on = false } = {}, isPending } = useBackendVersion();
   useEffect(() => {
-    if (!isPending) useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    useHipaaModeStore.setState({ hipaaMode: on, settled: !isPending });
   }, [isPending, on]);
   return null;
 };

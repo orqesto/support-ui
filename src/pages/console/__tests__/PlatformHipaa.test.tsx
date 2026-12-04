@@ -31,6 +31,9 @@ describe('Platform console: HIPAA mode', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     expect(root.textContent).toContain('could not read these settings: HIPAA_MODE');
     expect(root.textContent).toContain('restart the server');
+    expect(root.textContent).toContain('The frontend container needs the same HIPAA_MODE value.');
+    expect(root.textContent).toContain('recreate and restart that container');
+    expect(root.textContent).toContain('Google Fonts links and still allow Cloudflare');
     expect(root.querySelectorAll('button, input, select, textarea, a')).toHaveLength(0);
     expect(get).toHaveBeenCalledWith('/api/admin/platform/hipaa');
   });

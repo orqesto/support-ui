@@ -63,7 +63,7 @@ export const useBackendVersion = () =>
         gitSha: res.data.gitSha ?? 'dev',
         buildTime: res.data.buildTime ?? 'unknown',
         selfHosted: deployment.selfHosted ?? false,
-        billingEnabled: !hipaaMode && (deployment.billingEnabled ?? false),
+        billingEnabled: !hipaaMode && Boolean(deployment.billingEnabled),
         bedrockInstanceProfile: deployment.bedrockInstanceProfile ?? false,
         selfHostedDeployment: deployment.selfHostedDeployment ?? false,
         hipaaMode,

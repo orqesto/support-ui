@@ -65,7 +65,7 @@ export function ThreadBubble({
     hipaaMode &&
     !!html &&
     (/<img\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
-      /url\s*\(\s*["']?\s*https?:/i.test(html));
+      /<[^<>]*\sstyle\s*=[^<>]*url\s*\(\s*(?:["']|&quot;|&#39;)?\s*(?:https?:)?\/\//i.test(html));
   const [showQuote, setShowQuote] = useState(quoteExpanded);
   // Content can be null (e.g. an attachment-only message or a body that failed to
   // extract) — coerce to '' so the regex/split helpers below don't throw.
@@ -239,11 +239,12 @@ export function ThreadBubble({
         eventId,
         apiBaseUrl: API_BASE_URL,
         organizationId: selectedOrganizationId,
+        blockRemote: hipaaMode,
       });
       cache.set(chunk, clean);
       return clean;
     };
-  }, [eventId, selectedOrganizationId]);
+  }, [eventId, selectedOrganizationId, hipaaMode]);
 
   const renderHtml = (html: string) => {
     if (sanitizeChunk === null) {

@@ -107,6 +107,11 @@ const PlatformHipaa = () => {
               Set HIPAA_MODE, HIPAA_ALLOWED_HOSTS and HIPAA_AWS_REGIONS in the server settings (the
               .env file), then restart the server. They cannot be changed here.
             </p>
+            <p>
+              The frontend container needs the same HIPAA_MODE value. Set it there too, then
+              recreate and restart that container. If this is missed, its pages keep the Google
+              Fonts links and still allow Cloudflare.
+            </p>
           </Section>
         </>
       )}

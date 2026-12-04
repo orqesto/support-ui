@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toastError = vi.fn<(...args: unknown[]) => void>();
 vi.mock('@/lib/toast', () => ({ toast: { error: (...args: unknown[]) => toastError(...args) } }));
@@ -37,7 +37,7 @@ beforeEach(() => {
 describe('a 403 HIPAA_MODE_BLOCKED', () => {
   it('shows the one clear message, keeps the session and hands the same words on', async () => {
     const error = await reject(refusal('post'));
-    expect(toastError).toHaveBeenCalledWith('Off in HIPAA mode', { id: 'hipaa' });
+    expect(toastError).toHaveBeenCalledWith('Off in HIPAA mode', { id: 'Off in HIPAA mode' });
     expect(logout).not.toHaveBeenCalled();
     expect(window.location.pathname).not.toBe('/login');
     expect(error?.message).toBe('Off in HIPAA mode');
@@ -47,11 +47,42 @@ describe('a 403 HIPAA_MODE_BLOCKED', () => {
     expect(formatError('send reply', error)).toBe("Couldn't send reply: Off in HIPAA mode");
   });
 
-  it('many refused calls share one message (one id), not a pile of them', async () => {
-    await reject(refusal('get'));
-    await reject(refusal('get'));
-    expect(toastError.mock.calls.length).toBeGreaterThan(0);
-    for (const call of toastError.mock.calls) expect(call[1]).toEqual({ id: 'hipaa' });
+  describe('background reads', () => {
+    let hour = 0;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      hour += 3_600_000;
+      vi.setSystemTime(Date.now() + hour);
+    });
+    afterEach(() => vi.useRealTimers());
+    const read = { ...refusal('post'), config: { method: 'post', url: '/api/x', readOnly: true } };
+
+    it('a refused read says so once, not on every poll', async () => {
+      await reject(refusal('get'));
+      await reject(refusal('get'));
+      await reject(read);
+      expect(toastError).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(59_000);
+      await reject(refusal('get'));
+      expect(toastError).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1_000);
+      await reject(refusal('get'));
+      expect(toastError).toHaveBeenCalledTimes(2);
+    });
+
+    it("a person's own action always says so, also right after a read", async () => {
+      await reject(refusal('get'));
+      await reject(refusal('post'));
+      await reject(refusal('post'));
+      await reject(refusal('delete'));
+      expect(toastError).toHaveBeenCalledTimes(4);
+    });
+
+    it('an action does not use up the message of a read', async () => {
+      await reject(refusal('post'));
+      await reject(refusal('get'));
+      expect(toastError).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('control: another 403 keeps its own words and shows no message', async () => {

@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import { Turnstile as TurnstileWidget } from '@marsidev/react-turnstile';
 import type { TurnstileInstance } from '@marsidev/react-turnstile';
 import { logger } from '@/lib/logger';
@@ -23,8 +23,14 @@ export const isTurnstileConfigured = (): boolean =>
 export const Turnstile = forwardRef<TurnstileInstance, TurnstileProps>(
   ({ onSuccess, onError }, ref) => {
     // The widget loads Cloudflare's script: never in HIPAA mode, and not before the server has said
-    // which it is (a server that cannot be asked counts as off).
+    // which it is (a server that cannot be asked counts as off). It waits 3 s at most: a page that
+    // needs the token must not stay stuck on a slow answer.
     const { hipaaMode, settled } = useHipaaModeStore();
+    const [waited, setWaited] = useState(false);
+    useEffect(() => {
+      const timer = setTimeout(() => setWaited(true), 3_000);
+      return () => clearTimeout(timer);
+    }, []);
     const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 
     if (!siteKey) {
@@ -32,7 +38,7 @@ export const Turnstile = forwardRef<TurnstileInstance, TurnstileProps>(
       return null;
     }
 
-    if (!settled || hipaaMode) return null;
+    if (hipaaMode || !(settled || waited)) return null;
 
     return (
       <TurnstileWidget

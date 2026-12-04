@@ -309,9 +309,7 @@ export function proxyRemoteImages(
   // same template string until the 2026-09-19 audit. A one-character drift between them would
   // not fail loudly — it would remove every image from every email, silently, everywhere.
   const base = imageProxyBase({ eventId, apiBaseUrl, organizationId });
-  // CSS pictures go through the same endpoint (emailCss.ts): not asked for either.
-  const source = blockRemote ? html.replace(/url\s*\([^)]*https?:[^)]*\)/gi, 'none') : html;
-  return source.replace(
+  return html.replace(
     /(<img\b[^>]*?\bsrc\s*=\s*)("([^"]*)"|'([^']*)'|([^\s>]+))/gi,
     (whole, prefix: string, _q: string, dq?: string, sq?: string, bare?: string) => {
       const src = (dq ?? sq ?? bare ?? '').trim();
@@ -331,9 +329,8 @@ export function proxyRemoteImages(
         return `${prefix}"${inline}"`;
       }
 
-      // HIPAA mode: no src we serve, so the sanitizer removes the picture.
-      if (blockRemote) return `${prefix}""`;
-      if (!/^https?:\/\//i.test(src)) return whole;
+      // HIPAA mode: left as it is, so the sanitizer (which keeps only `?cid=`) removes the picture.
+      if (blockRemote || !/^https?:\/\//i.test(src)) return whole;
       const proxied = `${base}?src=${encodeURIComponent(decodeHtmlEntities(src))}`;
       return `${prefix}"${proxied}"`;
     }

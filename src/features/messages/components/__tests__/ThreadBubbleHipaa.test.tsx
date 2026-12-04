@@ -26,6 +26,99 @@ describe('pictures in mail', () => {
     show('<p>Hello <img src="cid:logo1"></p>');
     expect(screen.queryByRole('note')).toBeNull();
   });
+  describe.each([true, false])('mode %s: mail text is never changed', (on) => {
+    it.each([
+      ['<p>Our URL (https://shop.example/x) is new</p>', 'Our URL (https://shop.example/x) is new'],
+      [
+        '<p>use curl (see notes. Dose 5 mg<br><a href="https://x.example">link</a> and more :)</p>',
+        'use curl (see notes. Dose 5 mglink and more :)',
+      ],
+      ['<p>background:url(https://c.example/a.png)</p>', 'background:url(https://c.example/a.png)'],
+      [
+        `<p><img alt="src='" src="https://c.example/a.png">I don't know, it isn't 5 mg</p>`,
+        `I don't know, it isn't 5 mg`,
+      ],
+      [
+        `<p title="url(https://c.example/a">Dose 5 mg</p><p>and more :)</p>`,
+        'Dose 5 mgand more :)',
+      ],
+    ])('%s', (html, text) => {
+      useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+      const root = show(html);
+      root.querySelector('[role="note"]')?.remove();
+      expect(root.textContent).toBe(text);
+    });
+  });
+
+  it('on: a web address in the text is no picture, so there is no note', () => {
+    useHipaaModeStore.setState({ hipaaMode: true, settled: true });
+    show('<p>Our URL (https://shop.example/x) is new</p>');
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  describe('style pictures', () => {
+    const FORMS = [
+      ['plain', `<p style="background:#eee url(https://c.example/a.png)">Hi</p>`],
+      ['single quotes', `<p style="background:#eee url('https://c.example/a.png')">Hi</p>`],
+      ['double quotes', `<p style='background:#eee url("https://c.example/a.png")'>Hi</p>`],
+      [
+        'HTML entities',
+        `<p style="background:#eee &#117;rl(&quot;https://c.example/a.png&quot;)">Hi</p>`,
+      ],
+      ['CSS escape', `<p style="background:#eee u\\72l(https://c.example/a.png)">Hi</p>`],
+      [
+        'an escape that makes an escape',
+        `<p style="background:#eee u\\5c 72l(https://c.example/a.png)">Hi</p>`,
+      ],
+      ['a comment', `<p style="background:#eee u/**/rl(https://c.example/a.png)">Hi</p>`],
+      ['protocol-relative', `<p style="background:#eee url(//c.example/a.png)">Hi</p>`],
+      ['a bracket in quotes', `<p style="background:#eee url('https://c.example/a).png')">Hi</p>`],
+      ['not closed', `<p style="background:#eee url(https://c.example/a.png">Hi</p>`],
+      ['image-set text', `<p style="background:image-set('https://c.example/a.png' 1x)">Hi</p>`],
+      [
+        'image-set without slashes',
+        `<p style="background:image-set('https:c.example/a.png' 1x)">Hi</p>`,
+      ],
+      [
+        'image-set url',
+        `<p style="background:-webkit-image-set(url(https://c.example/a.png) 1x)">Hi</p>`,
+      ],
+      ['src()', `<p style="background:src('https://c.example/a.png')">Hi</p>`],
+      ['a font name', `<p style="font-family:'url(https://c.example/a.png)'">Hi</p>`],
+      ['@import', `<p style="background:red @import 'https://c.example/a.css'">Hi</p>`],
+      ['style block', `<style>p{background:url(https://c.example/a.png)}</style><p>Hi</p>`],
+      ['style block @import', `<style>@import "https://c.example/a.css";</style><p>Hi</p>`],
+      [
+        'background attribute',
+        `<table background="https://c.example/a.png"><tr><td>Hi</td></tr></table>`,
+      ],
+      [
+        'a picture of our own address',
+        `<p>Hi<img src="/api/messages/events/7/image?src=https://c.example/a.png"></p>`,
+      ],
+      ['protocol-relative picture', `<p>Hi<img src="//c.example/a.png"></p>`],
+    ];
+    it.each(FORMS)('on: %s is not asked for, and the text stays', (_name, html) => {
+      useHipaaModeStore.setState({ hipaaMode: true, settled: true });
+      const root = show(html);
+      root.querySelector('[role="note"]')?.remove();
+      expect(root.innerHTML).not.toContain('c.example');
+      expect(root.innerHTML).not.toContain('image?src=');
+      expect(root.textContent).toBe('Hi');
+    });
+    it('on: the rest of the declaration stays (a dark background under white text)', () => {
+      useHipaaModeStore.setState({ hipaaMode: true, settled: true });
+      const html = show(
+        '<p style="background:#333 url(https://c.example/a.png);color:#fff">Hi</p>'
+      ).innerHTML;
+      expect(html).toContain('background: #333 none');
+      expect(html).toContain('color: #fff');
+    });
+    it.each(FORMS.slice(0, 5))('off: %s goes through our server', (_name, html) => {
+      expect(show(html).innerHTML).toContain('image?src=https%3A%2F%2Fc.example%2Fa.png');
+    });
+  });
+
   it('off: every picture goes through our server and there is no note', () => {
     const root = show();
     expect(root.querySelectorAll('img')).toHaveLength(2);
