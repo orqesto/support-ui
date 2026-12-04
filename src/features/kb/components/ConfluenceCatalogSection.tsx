@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Spinner } from '@/components/ui/Spinner';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { documentationService } from '@/features/kb/services/documentation.service';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import {
@@ -201,20 +202,13 @@ const IntegrationCatalog = ({
     folderBusy.size > 0 ||
     (pages?.some((page) => page.status === 'processing') ?? false);
   useEffect(() => {
-    if (!anyProcessing) {
-      pollCount.current = 0;
-      return;
-    }
-    const timer = window.setInterval(() => {
-      pollCount.current += 1;
-      if (pollCount.current > MAX_POLLS) {
-        window.clearInterval(timer);
-        return;
-      }
-      void refresh();
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [anyProcessing, refresh]);
+    if (!anyProcessing) pollCount.current = 0;
+  }, [anyProcessing]);
+  const pollPages = useCallback(() => {
+    pollCount.current += 1;
+    if (pollCount.current <= MAX_POLLS) void refresh();
+  }, [refresh]);
+  useVisiblePolling(pollPages, anyProcessing, POLL_MS, { immediate: false });
 
   const processPage = (page: ConfluencePageNode) => {
     setError(null);

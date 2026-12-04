@@ -111,6 +111,13 @@ export const clearAllUnsentDrafts = (): void => {
   ownKeys().forEach(removeUnsentDraft);
 };
 
+/** Someone signed in: unsent text another person left in this browser is removed. */
+export const clearUnsentDraftsOfOthers = (userId: number): void => {
+  ownKeys()
+    .filter((key) => !key.startsWith(`${PREFIX}${userId}:`))
+    .forEach(removeUnsentDraft);
+};
+
 /**
  * Sent: the copy is replaced by a marker carrying only a fingerprint of what went out (no text),
  * so another tab still showing the same words can tell they were sent. Read as "nothing kept".

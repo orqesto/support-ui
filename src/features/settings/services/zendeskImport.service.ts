@@ -116,8 +116,8 @@ export const zendeskImportService = {
   list: async (): Promise<ZendeskRun[]> =>
     unwrap(await apiClient.get<ApiResponse<ZendeskRun[]>>(BASE)).map(normalizeRun),
 
-  get: async (runId: number): Promise<ZendeskRun> =>
-    normalizeRun(unwrap(await apiClient.get<ApiResponse<ZendeskRun>>(`${BASE}/${runId}`))),
+  get: async (runId: number, options?: { duringIdle?: boolean }): Promise<ZendeskRun> =>
+    normalizeRun(unwrap(await apiClient.get<ApiResponse<ZendeskRun>>(`${BASE}/${runId}`, options))),
 
   create: async (file: { name: string; size: number }): Promise<ZendeskRun> =>
     normalizeRun(

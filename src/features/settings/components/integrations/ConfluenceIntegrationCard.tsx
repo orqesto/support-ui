@@ -1,5 +1,6 @@
 import { BookOpen, Plus, Power, RefreshCw, Save, TestTube2, Trash2, Edit } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { ConfluenceDepartmentScope } from '@/features/settings/components/integrations/ConfluenceDepartmentScope';
 import {
   parseSpaceKeys,
@@ -146,15 +147,13 @@ export const ConfluenceIntegrationCard = ({
       return;
     }
     if (pollDeadlineRef.current === 0) pollDeadlineRef.current = Date.now() + 2 * 60 * 1000; // 2 min cap
-    const id = window.setInterval(() => {
-      if (Date.now() >= pollDeadlineRef.current) {
-        window.clearInterval(id);
-        return;
-      }
-      void onRefresh();
-    }, 4000);
-    return () => window.clearInterval(id);
-  }, [anySyncing, onRefresh]);
+  }, [anySyncing]);
+  const onRefreshRef = useRef(onRefresh);
+  onRefreshRef.current = onRefresh;
+  const pollSync = useCallback(() => {
+    if (Date.now() < pollDeadlineRef.current) void onRefreshRef.current();
+  }, []);
+  useVisiblePolling(pollSync, anySyncing, 4000, { immediate: false });
 
   // Pause/resume a source. Disabling stops syncing and (via the PATCH handler) soft-deletes
   // its docs so they leave AI answers; re-enabling re-syncs and restores them.

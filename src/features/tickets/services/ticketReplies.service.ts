@@ -151,7 +151,11 @@ const toReply = (raw: Partial<TicketReply>): TicketReply => ({
 
 export const ticketRepliesService = {
   /** Every reply sent from this ticket, newest first, with what happened in each thread. */
-  async repliesOfTicket(ticketId: number): Promise<TicketReplies> {
+  async repliesOfTicket(
+    ticketId: number,
+    /** Following a send still going out: allowed in an idle tab (lib/idleGate). */
+    duringIdle?: true
+  ): Promise<TicketReplies> {
     try {
       const res = await apiClient.get<
         ApiResponse<{
@@ -164,7 +168,7 @@ export const ticketRepliesService = {
           }>;
           maxThreads?: number;
         }>
-      >(`/api/tickets/${ticketId}/replies`);
+      >(`/api/tickets/${ticketId}/replies`, { duringIdle });
       const data = res.data.data;
       return {
         unavailable: false,

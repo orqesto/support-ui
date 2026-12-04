@@ -13,4 +13,5 @@ export {
   type DocumentType,
   normalizeDocumentationFormatted,
 } from './services/documentation.service';
+export type { FollowOptions } from './services/documentation.service';
 export { type KbMiningForecast, kbService } from './services/kb.service';

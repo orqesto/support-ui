@@ -63,15 +63,32 @@ let issuedAt: number | null = null;
  * mechanism exists to remove would survive every refresh of the page.
  */
 export const getAccessIssuedAt = (): number | null => {
-  if (issuedAt !== null) return issuedAt;
+  // The newer of this tab's and the stored time: another tab's renewal is only in the store.
+  const known = [issuedAt, readStoredIssuedAt()].filter((at): at is number => at !== null);
+  return known.length > 0 ? Math.max(...known) : null;
+};
+
+/** The localStorage key other tabs write when they renew (a `storage` event names it). */
+export const SESSION_ISSUED_KEY = ISSUED_KEY;
+
+const readStoredIssuedAt = (now: number = Date.now()): number | null => {
   try {
     const raw = window.localStorage.getItem(ISSUED_KEY);
     const at = raw === null ? NaN : Number(raw);
     // A clock that has been moved backwards would otherwise hand out a future issue time.
-    return Number.isFinite(at) && at <= Date.now() ? at : null;
+    return Number.isFinite(at) && at <= now ? at : null;
   } catch {
     return null;
   }
+};
+
+/** Another tab renewed after `askedAt`: take its renewal as this tab's. */
+export const adoptSessionRenewedSince = (askedAt: number): boolean => {
+  const stored = readStoredIssuedAt();
+  if (stored === null || stored <= askedAt) return false;
+  issuedAt = stored;
+  listeners.forEach((listener) => listener());
+  return true;
 };
 
 /**
@@ -89,14 +106,7 @@ export const getAccessIssuedAt = (): number | null => {
  * Unknown issue time ⇒ false. With no clock the old behaviour (renew on the 401) still holds.
  */
 export const isAccessTokenExpired = (now: number = Date.now(), marginMs = 5_000): boolean => {
-  let stored: number | null = null;
-  try {
-    const raw = window.localStorage.getItem(ISSUED_KEY);
-    const at = raw === null ? NaN : Number(raw);
-    stored = Number.isFinite(at) && at <= now ? at : null;
-  } catch {
-    stored = null;
-  }
+  const stored = readStoredIssuedAt(now);
   const known = [issuedAt, stored].filter((at): at is number => at !== null);
   if (known.length === 0) return false;
   return now >= Math.max(...known) + getAccessTtlMs() - marginMs;

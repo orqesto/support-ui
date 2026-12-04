@@ -217,7 +217,7 @@ const AppRoutes = () => {
           // and then reported as "check your connection".
           const status = (err as { status?: number } | null)?.status;
           if (status === 401 || status === 403) {
-            logout();
+            logout({ keepDrafts: true });
           } else if (status === 402) {
             // Subscription inactive. Retrying cannot help — payment state will not
             // change between backoffs — and the interceptor has already armed the

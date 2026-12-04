@@ -166,8 +166,11 @@ const uploadDocumentation = async (
   return response.data;
 };
 
-const listDocumentation = async (): Promise<Documentation[]> => {
-  const response = await apiClient.get<Documentation[]>('/api/documentation');
+/** A read that follows an upload being processed: allowed in an idle tab (lib/idleGate). */
+export type FollowOptions = { duringIdle?: boolean };
+
+const listDocumentation = async (options?: FollowOptions): Promise<Documentation[]> => {
+  const response = await apiClient.get<Documentation[]>('/api/documentation', options);
   return Array.isArray(response.data)
     ? response.data.map((row) => ({ ...row, sourcePath: sourcePathOf(row.sourcePath) }))
     : response.data;
@@ -207,8 +210,8 @@ const setDepartments = async (id: number, departmentIds: number[]): Promise<void
   await apiClient.put(`/api/documentation/${id}/departments`, { departmentIds });
 };
 
-const getStats = async (): Promise<DocumentationStats> => {
-  const response = await apiClient.get<DocumentationStats>('/api/documentation/stats');
+const getStats = async (options?: FollowOptions): Promise<DocumentationStats> => {
+  const response = await apiClient.get<DocumentationStats>('/api/documentation/stats', options);
   return response.data;
 };
 
@@ -236,8 +239,11 @@ const getDocumentationContent = async (id: number): Promise<DocumentationChunkCo
   return normalizeDocumentationChunks(response.data);
 };
 
-const getProgress = async (id: number): Promise<DocumentationProgress> => {
-  const response = await apiClient.get<DocumentationProgress>(`/api/documentation/${id}/progress`);
+const getProgress = async (id: number, options?: FollowOptions): Promise<DocumentationProgress> => {
+  const response = await apiClient.get<DocumentationProgress>(
+    `/api/documentation/${id}/progress`,
+    options
+  );
   return response.data;
 };
 

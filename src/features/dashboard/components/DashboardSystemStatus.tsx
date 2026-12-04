@@ -1,6 +1,9 @@
 import { Inbox } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 
+/** The server did not check, because nothing is using the database: neither up nor down. */
+const IDLE_TEXT = 'Idle (not checked)';
+
 interface ServiceInfo {
   status: string;
   message?: string;
@@ -66,7 +69,9 @@ function ServiceRow({
               : 'text-muted-foreground'
         }`}
       >
-        {service.message ?? (isActive ? (label === 'Database' ? 'Connected' : service.status) : isError ? 'Error' : 'Inactive')}
+        {service.status === 'idle'
+          ? IDLE_TEXT
+          : service.message ?? (isActive ? (label === 'Database' ? 'Connected' : service.status) : isError ? 'Error' : 'Inactive')}
       </span>
     </div>
   );
@@ -146,7 +151,9 @@ export function DashboardSystemStatus({ health, isWebSocketConnected }: Props) {
                 <span className="text-sm font-medium whitespace-nowrap">AI Processing</span>
               </div>
               <span className={`text-xs font-medium break-words ${health.services.ai.status === 'active' ? 'text-ai' : health.services.ai.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {health.services.ai.message ?? health.services.ai.status}
+                {health.services.ai.status === 'idle'
+                  ? IDLE_TEXT
+                  : health.services.ai.message ?? health.services.ai.status}
               </span>
             </div>
           )}

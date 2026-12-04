@@ -582,10 +582,13 @@ export const normaliseRetryOwed = (raw: unknown): RetryOwedResult => {
 
 export const importProgressService = {
   /** `start`: list the mailbox if the source has no run yet (only when this looks like an import). */
-  get: async (sourceId: number, start = false): Promise<ImportProgress> => {
+  /** `duringIdle`: an import still running may be followed in an idle tab (lib/idleGate). */
+  get: async (sourceId: number, start = false, duringIdle = false): Promise<ImportProgress> => {
     const response = await apiClient.get<{ success: boolean; data: unknown }>(
       `/api/integrations/${sourceId}/import-progress`,
-      start ? { params: { start: '1' } } : undefined
+      start || duringIdle
+        ? { ...(start && { params: { start: '1' } }), ...(duringIdle && { duringIdle: true }) }
+        : undefined
     );
     return normaliseImportProgress(response.data.data);
   },

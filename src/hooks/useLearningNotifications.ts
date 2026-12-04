@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useDepartmentContextKey } from './useDepartmentContextKey';
 import { useAuthStore } from '@/stores/authStore';
+import { useVisiblePolling } from './useVisiblePolling';
 import { useSuggestionDomainAccess } from './useSuggestionDomainAccess';
 import {
   learningService,
@@ -100,41 +101,9 @@ export const useLearningNotifications = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOrgAdmin, showLearning, selectedDeptKey, orgId]);
 
-  useEffect(() => {
-    if (!showLearning) return;
-    void fetchAll();
-
-    // Pause polling when the tab is hidden — modern browsers throttle background
-    // setInterval but don't pause it; this drops the cost to zero and refreshes
-    // on visibility-return so the badge is current when the agent comes back.
-    let intervalId: number | null = null;
-    const start = () => {
-      if (intervalId !== null) return;
-      intervalId = window.setInterval(() => {
-        void fetchAll();
-      }, POLL_MS);
-    };
-    const stop = () => {
-      if (intervalId === null) return;
-      window.clearInterval(intervalId);
-      intervalId = null;
-    };
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchAll();
-        start();
-      } else {
-        stop();
-      }
-    };
-    if (document.visibilityState === 'visible') start();
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [fetchAll, showLearning]);
+  // Paused while the tab is hidden or idle; asked once when it comes back.
+  const tick = useCallback(() => void fetchAll(), [fetchAll]);
+  useVisiblePolling(tick, showLearning, POLL_MS);
 
   const markAllRead = useCallback(() => {
     const now = Date.now();

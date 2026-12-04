@@ -1,5 +1,6 @@
 import { FileUp, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { ZendeskImportPreview } from './ZendeskImportPreview';
 import { ZendeskImportReport } from './ZendeskImportReport';
 import {
@@ -96,25 +97,27 @@ export const ZendeskImportSettings = () => {
 
   const runId = run?.id;
   const busy = run ? isBusy(run.status) : false;
-  useEffect(() => {
-    if (!runId || !busy || pollProblem) return undefined;
-    const timer = window.setInterval(() => {
-      zendeskImportService
-        .get(runId)
-        .then(setRun)
-        .catch((error: unknown) => {
-          // A blip is retried on the next tick; a run that is gone is not. (A 401 never gets
-          // here: the api-client renews the session and retries, or signs the user out.)
-          if (apiErrorStatus(error) === 404) {
-            window.clearInterval(timer);
-            setPollProblem(
-              'This import is no longer there — it may have been deleted in another window. Reload the page to see the current state.'
-            );
-          }
-        });
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [runId, busy, pollProblem]);
+  const followRun = useCallback(() => {
+    if (!runId) return;
+    zendeskImportService
+      .get(runId, { duringIdle: true })
+      .then(setRun)
+      .catch((error: unknown) => {
+        // A blip is retried on the next tick; a run that is gone is not. (A 401 never gets
+        // here: the api-client renews the session and retries, or signs the user out.)
+        if (apiErrorStatus(error) === 404) {
+          setPollProblem(
+            'This import is no longer there — it may have been deleted in another window. Reload the page to see the current state.'
+          );
+        }
+      });
+  }, [runId]);
+  // The import is work: followed in a hidden or idle tab too (an hour at most).
+  useVisiblePolling(followRun, Boolean(runId) && busy && !pollProblem, POLL_MS, {
+    immediate: false,
+    whenHidden: true,
+    work: true,
+  });
 
   useEffect(() => {
     mounted.current = true;

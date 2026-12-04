@@ -1,11 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
-import { ensureFreshSession, isRateLimited, refreshRetryInMs } from '@/lib/api-client';
+import { endsSession, ensureFreshSession, refreshRetryInMs } from '@/lib/api-client';
 import { logger } from '@/lib/logger';
+import { isUserIdle, whenUserActive } from '@/lib/userIdle';
 import { writeTabWorkspace } from '@/lib/tabWorkspace';
 import { forgetRememberedSearches } from '@/lib/searchMemory';
-import { clearAllUnsentDrafts } from '@/lib/unsentDrafts';
 import { forgetAllOpenTabs } from '@/lib/openTabsStorage';
 import { logoutClearsProcessingPanels } from '@/stores/processingPanelStore';
 import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
@@ -88,7 +88,8 @@ export const endSessionAndRedirect = () => {
   // This sign-out skips authStore.logout: what it clears for the next person must go here too —
   // remembered searches and the processing panels' closed runs/problems (round-6 review).
   forgetRememberedSearches();
-  clearAllUnsentDrafts();
+  // The session ran out; nobody signed out. What was typed stays for the same person (and is
+  // removed when someone else signs in: authStore.login).
   forgetAllOpenTabs();
   logoutClearsProcessingPanels();
   writeTabWorkspace(null);
@@ -185,7 +186,11 @@ export const getSocket = (): Socket => {
         // changed yet.
         socket?.disconnect();
         const failed = socket;
-        void ensureFreshSession().then(
+        // An idle tab renews nothing; it reconnects when the person is back.
+        const renewed = isUserIdle()
+          ? whenUserActive().then(ensureFreshSession)
+          : ensureFreshSession();
+        void renewed.then(
           () => {
             // Torn down or replaced while renewing: the next socket connects on its own.
             if (!failed || socket !== failed) return;
@@ -219,21 +224,22 @@ export const getSocket = (): Socket => {
 };
 
 /**
- * The socket's renewal was refused. Refused for RATE (429, or this tab's cool-down after one) says
- * nothing about the session — signing out there sent people to a login page the same limit then
- * refused. Reconnect once renewal may be tried again; any other refusal ends the session.
+ * The socket's renewal failed. Refused for RATE (429, or this tab's cool-down after one), no answer
+ * or a 5xx say nothing about the session — signing out there sent people to a login page the same
+ * limit then refused. Reconnect once renewal may be tried again; any other refusal ends the session.
  */
 export const afterRefusedRenewal = (
   err: unknown,
   actions: { retry: () => void; endSession: () => void }
 ): 'retry' | 'ended' => {
-  if (isRateLimited(err)) {
-    logger.info('⏳ Session renewal refused for rate — reconnecting the WebSocket after the wait');
+  if (!endsSession(err)) {
+    logger.info('⏳ Session renewal not possible now — reconnecting the WebSocket after the wait');
     cancelSocketRecovery();
     recoveryTimer = setTimeout(() => {
       recoveryTimer = null;
-      actions.retry();
-    }, Math.max(refreshRetryInMs(), 1_000));
+      if (isUserIdle()) void whenUserActive().then(actions.retry);
+      else actions.retry();
+    }, Math.max(refreshRetryInMs(), 5_000));
     return 'retry';
   }
   actions.endSession();

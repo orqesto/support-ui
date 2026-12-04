@@ -19,6 +19,7 @@ import {
   unsubscribeFromEvent,
 } from '@/lib/socketManager';
 import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { useUserIdle } from '@/hooks/useUserIdle';
 import { useAuthStore } from '@/stores/authStore';
 import { eventConcerns } from '../hooks/useConversationStatusRefresh';
 import { presenceClient, rateRetryDelay, WATCH_BATCH_SIZE } from './presenceClient';
@@ -63,6 +64,8 @@ export interface PresenceWatchResult {
   settings: PresenceSettings | null;
 }
 
+const NO_IDS: number[] = [];
+
 const unique = (ids: number[]): number[] => [...new Set(ids)];
 
 const mergeViewers = (
@@ -92,9 +95,13 @@ const mergeViewers = (
 };
 
 export const usePresenceWatch = (
-  conversationIds: number[],
+  openIds: number[],
   reporterInput?: PresenceReporterInput
 ): PresenceWatchResult => {
+  // Nobody uses this tab: it leaves its threads (others stop seeing this person there, the server
+  // stops re-checking), and joins them again at the first input.
+  const idle = useUserIdle();
+  const conversationIds = idle ? NO_IDS : openIds;
   const myId = useAuthStore((store) => store.user?.id);
   const [available, setAvailable] = useState(false);
   const [capped, setCapped] = useState(false);

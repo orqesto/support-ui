@@ -6,11 +6,13 @@ import axios, {
 import { EVERY_TEAM_HEADER } from './everyTeamHeader';
 import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
+import { holdWhileIdle, identifyHeldReads, shareAfterWake } from './idleGate';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
 import { logger } from '@/lib/logger';
 import { clearScopedLookupsAfterWrite } from '@/lib/scopedLookup';
 import {
+  adoptSessionRenewedSince,
   isAccessTokenExpired,
   noteSessionIssued,
   noteSessionRenewed,
@@ -65,13 +67,13 @@ const MAY_FOLD =
   /\/api\/(labels\/messages\/\d+|messages\/\d+\/(tickets|merges|participants|kb-references))$/;
 const browserTransport = axios.getAdapter(axios.defaults.adapter);
 let foldingTransport: Promise<AxiosAdapter> | null = null;
-apiClient.defaults.adapter = (config) => {
+apiClient.defaults.adapter = shareAfterWake((config) => {
   if (!MAY_FOLD.test(config.url ?? '')) return browserTransport(config);
   foldingTransport ??= import('./threadContextBatch').then((mod) =>
     mod.withThreadContextBatching(browserTransport)
   );
   return foldingTransport.then((transport) => transport(config));
-};
+});
 
 /**
  * Request-context interceptor (exported for unit testing — see api-client.scope.test.ts).
@@ -218,6 +220,16 @@ const REFRESH_REFUSED_MAX_WAIT_MS = 60_000;
 export const isRateLimited = (err: unknown): boolean =>
   (err as { response?: { status?: number } } | undefined)?.response?.status === 429;
 
+/**
+ * Does a failed renewal mean the session is over? Only when the server SAID so (a 4xx other than
+ * "slow down"). No answer and a 5xx say nothing about the session: signing out for them would end
+ * a good session because the network or the database was a moment late.
+ */
+export const endsSession = (err: unknown): boolean => {
+  const status = (err as { response?: { status?: number } } | undefined)?.response?.status;
+  return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
+};
+
 const refusedWaitMs = (err: unknown): number => {
   const seconds = Number(
     (err as { response?: { data?: { retryAfter?: unknown } } } | undefined)?.response?.data
@@ -235,6 +247,37 @@ export const refreshRetryInMs = (): number =>
 /** Test seam: forget a refusal, so one test's cool-down cannot leak into the next. */
 export const resetRefreshRefusal = (): void => {
   refreshRefused = null;
+};
+
+const RENEWAL_LOCK = 'session-renewal';
+/** A renewal in another tab that hangs must not hold this tab's for ever. */
+const RENEWAL_LOCK_WAIT_MS = 10_000;
+
+/**
+ * One renewal at a time across this browser's TABS (they share the cookies). A tab that waited
+ * while another renewed takes that renewal instead of making a second one. Without the Web Locks
+ * API the server's 409 still covers two tabs renewing in the same moment.
+ */
+const renewOncePerBrowser = async (): Promise<void> => {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return requestRefresh();
+  const askedAt = Date.now();
+  let mine = false;
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), RENEWAL_LOCK_WAIT_MS);
+  try {
+    await locks.request(RENEWAL_LOCK, { signal: giveUp.signal }, async () => {
+      mine = true;
+      clearTimeout(timer);
+      if (!adoptSessionRenewedSince(askedAt)) await requestRefresh();
+    });
+  } catch (err) {
+    if (mine) throw err;
+    // Never got the lock: renew anyway, as before locks.
+    if (!adoptSessionRenewedSince(askedAt)) await requestRefresh();
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 const requestRefresh = async (): Promise<void> => {
@@ -277,7 +320,7 @@ export const ensureFreshSession = (): Promise<void> => {
   if (refreshRefused && Date.now() < refreshRefused.until) {
     return Promise.reject(refreshRefused.error);
   }
-  refreshInFlight ??= requestRefresh()
+  refreshInFlight ??= renewOncePerBrowser()
     .then(() => {
       refreshRefused = null;
     })
@@ -333,6 +376,10 @@ export const renewIfExpired = async (
 };
 
 apiClient.interceptors.request.use(renewIfExpired);
+identifyHeldReads(() => useAuthStore.getState().user?.id ?? null);
+// Added last, so it runs first: a read held while the tab is idle gets its headers and a fresh
+// session when it goes out, not when it was asked for.
+apiClient.interceptors.request.use(holdWhileIdle);
 
 /**
  * Response error handler. Exported so tests can drive the REAL transformation
@@ -392,15 +439,18 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
         await ensureFreshSession();
         return await apiClient.request(original);
       } catch (refreshError) {
-        // Refused for RATE, not for the session: stay signed in and fail this one request with
-        // the server's own words. The next renewal after the wait succeeds.
-        if (isRateLimited(refreshError)) return handleResponseError(refreshError);
+        // Refused for RATE, or the server could not answer (it may be waking its database, or the
+        // network is not back after a sleep): stay signed in and fail this one request. The next
+        // renewal succeeds.
+        if (!endsSession(refreshError)) return handleResponseError(refreshError);
         // The session really is over. Fall through to the sign-out below.
       }
     }
 
     if (!isOnAuthPage) {
-      useAuthStore.getState().logout();
+      // The session ran out; the person did not sign out. What they typed stays in this browser
+      // for them (nobody else is shown it: authStore.login).
+      useAuthStore.getState().logout({ keepDrafts: true });
       sessionStorage.clear();
       window.location.href = loginPathFor(window.location);
     }

@@ -1,3 +1,4 @@
+import { startUserIdleWatch, stopUserIdleWatch } from '@/lib/userIdle';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useAuthStore } from '@/stores/authStore';
@@ -516,5 +517,25 @@ describe('usePresenceWatch — reporting this tab’s state', () => {
       const inWindow = fake.stateTimes.filter((at) => at >= start && at < start + 1_000);
       expect(inWindow.length).toBeLessThanOrEqual(4);
     }
+  });
+});
+
+describe('an idle tab', () => {
+  it('leaves its thread after 10 minutes, sends no state, and joins again at the first input', async () => {
+    startUserIdleWatch();
+    const ids = [10];
+    renderHook(() => usePresenceWatch(ids));
+    await settle(60_000);
+    expect(watchCalls()).toEqual([[10]]);
+    await settle(11 * 60_000);
+    expect(emitted('presence:unwatch')).toEqual([{ conversationIds: [10] }]);
+    fake.emit.mockClear();
+    await settle(60 * 60_000);
+    expect(fake.emit).not.toHaveBeenCalled();
+    expect(watchCalls()).toEqual([[10]]);
+    act(() => void window.dispatchEvent(new Event('keydown')));
+    await settle(1_000);
+    expect(watchCalls()).toEqual([[10], [10]]);
+    stopUserIdleWatch();
   });
 });

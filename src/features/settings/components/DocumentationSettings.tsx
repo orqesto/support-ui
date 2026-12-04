@@ -7,7 +7,14 @@ import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { bulkDeleteSummary } from '@/features/settings/components/bulkDeleteSummary';
-import { documentationService, type Documentation, type DocumentType, type DocumentationProgress } from '@/features/kb/shell';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
+import {
+  documentationService,
+  type Documentation,
+  type DocumentationProgress,
+  type DocumentType,
+  type FollowOptions,
+} from '@/features/kb/shell';
 import { logger } from '@/lib/logger';
 import { readDocumentationLink } from '@/lib/documentationLink';
 
@@ -19,6 +26,9 @@ const DocumentPreviewDialog = lazy(
 const DocumentFileViewer = lazy(
   () => import('@/features/settings/components/docPreview/DocumentFileViewer')
 );
+
+/** Reads that follow an upload being processed. */
+const FOLLOW: FollowOptions = { duringIdle: true };
 
 const isConfluenceDoc = (doc: Documentation): boolean =>
   doc.externalSource?.split(':')[0] === 'confluence';
@@ -95,14 +105,14 @@ export const DocumentationSettings = ({
     chunkId: linkedChunkId,
   } = readDocumentationLink(searchParams);
 
-  const loadDocumentation = useCallback(async (isInitialLoad = false) => {
+  const loadDocumentation = useCallback(async (isInitialLoad = false, options?: FollowOptions) => {
     if (loadingRef.current) return;
     loadingRef.current = true;
     try {
       if (isInitialLoad) setLoading(true);
       const [docsData, statsData] = await Promise.all([
-        documentationService.listDocumentation(),
-        documentationService.getStats(),
+        documentationService.listDocumentation(options),
+        documentationService.getStats(options),
       ]);
       setDocs(docsData);
       setStats(statsData);
@@ -152,47 +162,44 @@ export const DocumentationSettings = ({
     .sort()
     .join(',');
 
-  useEffect(() => {
-    const ids = docs.filter((doc) => doc.status === 'processing').map((doc) => doc.id);
-
-    if (ids.length === 0) return;
-
-    const fetchProgress = async () => {
-      if (fetchingProgressRef.current) return;
-      fetchingProgressRef.current = true;
-      try {
-        const progressPromises = ids.map(async (id) => {
+  const fetchProgress = useCallback(async () => {
+    if (fetchingProgressRef.current || processingDocIds === '') return;
+    fetchingProgressRef.current = true;
+    try {
+      const results = await Promise.all(
+        processingDocIds.split(',').map(async (text) => {
+          const id = Number(text);
           try {
-            const progress = await documentationService.getProgress(id);
-            return { id, progress };
+            return { id, progress: await documentationService.getProgress(id, FOLLOW) };
           } catch (error) {
             logger.error(`Failed to fetch progress for doc ${id}:`, error);
             return null;
           }
-        });
+        })
+      );
+      const newProgress: Record<number, DocumentationProgress> = {};
+      results.forEach((result) => {
+        if (result) newProgress[result.id] = result.progress;
+      });
+      setDocProgress(newProgress);
+    } finally {
+      fetchingProgressRef.current = false;
+    }
+  }, [processingDocIds]);
 
-        const results = await Promise.all(progressPromises);
-        const newProgress: Record<number, DocumentationProgress> = {};
-        results.forEach((result) => {
-          if (result) {
-            newProgress[result.id] = result.progress;
-          }
-        });
-        setDocProgress(newProgress);
-      } finally {
-        fetchingProgressRef.current = false;
-      }
-    };
-
+  // An upload being processed is work: followed in a hidden or idle tab too (an hour at most).
+  const followProcessing = useCallback(() => {
     void fetchProgress();
-
-    const interval = setInterval(() => {
-      void fetchProgress();
-      void loadDocumentation(false);
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, [processingDocIds, loadDocumentation, docs]);
+    void loadDocumentation(false, FOLLOW);
+  }, [fetchProgress, loadDocumentation]);
+  useVisiblePolling(followProcessing, processingDocIds !== '', 3000, {
+    immediate: false,
+    whenHidden: true,
+    work: true,
+  });
+  useEffect(() => {
+    void fetchProgress();
+  }, [fetchProgress]);
 
   // Report the current doc count up to any host (e.g. the onboarding KB step)
   // whenever it changes — on initial load, after uploads, and after deletes.

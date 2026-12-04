@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isUserIdle, onUserIdleChange } from '@/lib/userIdle';
 import type { MessageEvent } from '@/types';
 import { deliveryStateOf } from '../deliveryState';
 import { CURSOR_LAG } from '../threadNewEvents';
@@ -15,6 +16,7 @@ export const RECHECK_FOR_MS = 5 * 60_000;
  * the sender's second tab) read "Sending…" at that moment and kept it on a delivered reply.
  *
  * One timer per open thread; none while no reply is sending; nothing read while the tab is hidden
+ * or idle
  * (the schedule goes on, so a tab shown again reads at the next step); stopped by the bound, by
  * the last "Sending…" turning into a real state, and on unmount or a thread switch.
  */
@@ -49,13 +51,13 @@ export function useSendingRecheck(
       step += 1;
       timer = setTimeout(() => {
         if (Date.now() - started > RECHECK_FOR_MS) return;
-        if (document.visibilityState !== 'hidden') read();
+        if (document.visibilityState !== 'hidden' && !isUserIdle()) read();
         schedule();
       }, delay);
     };
     // A tab shown again (perhaps past the bound): read at once and start a fresh bounded window.
     const onVisible = () => {
-      if (document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden' || isUserIdle()) return;
       clearTimeout(timer);
       started = Date.now();
       step = 0;
@@ -64,8 +66,10 @@ export function useSendingRecheck(
     };
     schedule();
     document.addEventListener('visibilitychange', onVisible);
+    const stopIdle = onUserIdleChange(onVisible);
     return () => {
       clearTimeout(timer);
+      stopIdle();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [sending]);

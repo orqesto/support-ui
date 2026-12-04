@@ -21,7 +21,9 @@ export const useImportProgress = (
   sourceId: number,
   enabled: boolean,
   start: boolean,
-  intervalMs: number = IMPORT_PROGRESS_POLL_MS
+  intervalMs: number = IMPORT_PROGRESS_POLL_MS,
+  /** An import is running: its progress is followed in an idle tab too (for an hour at most). */
+  work = false
 ) => {
   const [data, setData] = useState<ImportProgress | null>(null);
   const [supported, setSupported] = useState(true);
@@ -38,7 +40,11 @@ export const useImportProgress = (
     if (inFlight.current || refused.current) return;
     inFlight.current = true;
     try {
-      setData(await importProgressService.get(sourceId, start));
+      setData(
+        await (work
+          ? importProgressService.get(sourceId, start, true)
+          : importProgressService.get(sourceId, start))
+      );
     } catch (error) {
       // 404: not a mail source of this workspace. 401/403: this user may not read it — polling a
       // refusal every 15 s for ever helps nobody.
@@ -52,10 +58,10 @@ export const useImportProgress = (
     } finally {
       inFlight.current = false;
     }
-  }, [sourceId, start]);
+  }, [sourceId, start, work]);
 
   const tick = useCallback(() => void fetchOnce(), [fetchOnce]);
-  useVisiblePolling(tick, enabled && supported, intervalMs);
+  useVisiblePolling(tick, enabled && supported, intervalMs, { work });
 
   return { data, supported, refresh: fetchOnce };
 };

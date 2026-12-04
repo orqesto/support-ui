@@ -1,3 +1,4 @@
+import { startUserIdleWatch, stopUserIdleWatch } from '@/lib/userIdle';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVER_EVENT_REFRESH_MS, useCoalescedRefresh } from '../useCoalescedRefresh';
@@ -91,5 +92,33 @@ describe('useCoalescedRefresh — a hidden tab waits', () => {
     act(() => setVisibility('hidden'));
     act(() => setVisibility('visible'));
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCoalescedRefresh — an idle tab waits', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    startUserIdleWatch();
+  });
+  afterEach(() => {
+    stopUserIdleWatch();
+    vi.useRealTimers();
+  });
+
+  it('a night of events: nothing while idle, one refresh at the first input', () => {
+    const refresh = vi.fn();
+    const { result } = renderHook(() => useCoalescedRefresh(refresh));
+    act(() => {
+      vi.advanceTimersByTime(11 * 60_000);
+      for (let round = 0; round < 50; round += 1) {
+        result.current();
+        vi.advanceTimersByTime(60_000);
+      }
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    act(() => void window.dispatchEvent(new Event('keydown')));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => void window.dispatchEvent(new Event('keydown')));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,7 +6,7 @@ import { clearLookupCache } from '@/lib/lookupResultCache';
 import type { User } from '@/types';
 import { logoutClearsProcessingPanels } from '@/stores/processingPanelStore';
 import { forgetRememberedSearches } from '@/lib/searchMemory';
-import { clearAllUnsentDrafts } from '@/lib/unsentDrafts';
+import { clearAllUnsentDrafts, clearUnsentDraftsOfOthers } from '@/lib/unsentDrafts';
 import { forgetAllOpenTabs } from '@/lib/openTabsStorage';
 import { clearSessionCaches } from '@/lib/sessionCaches';
 import { pinTabWorkspace, readTabWorkspace, writeTabWorkspace } from '@/lib/tabWorkspace';
@@ -19,7 +19,8 @@ type AuthState = {
   isAuthenticated: boolean;
   selectedOrganizationId: number | null;
   login: (token: string | null, user: User) => void;
-  logout: () => void;
+  /** `keepDrafts`: the session ran out, the person did not sign out — their unsent text stays. */
+  logout: (options?: { keepDrafts?: boolean }) => void;
   setSelectedOrganization: (organizationId: number) => void;
   setUser: (user: User) => void;
 };
@@ -42,10 +43,12 @@ export const useAuthStore = create<AuthState>()(
         set({ token, user, isAuthenticated: true });
         // A different person: the cached lists show the previous person's view — drop them.
         if (previousId !== null && previousId !== user.id) ownPhotoChanged();
+        // Unsent text kept through an expired session is only for the person who wrote it.
+        clearUnsentDraftsOfOthers(user.id);
         lastSignedInId = user.id;
       },
 
-      logout: () => {
+      logout: (options) => {
         // The menu, a 401 and another tab's sign-out come through here; the socket's terminal
         // sign-out (socketManager endSessionAndRedirect) clears the same stored state itself and
         // reloads the page:
@@ -54,7 +57,7 @@ export const useAuthStore = create<AuthState>()(
         // A searched address must not come back for the next person on this tab.
         forgetRememberedSearches();
         // Unsent editor text kept in this browser is the previous person's words.
-        clearAllUnsentDrafts();
+        if (options?.keepDrafts !== true) clearAllUnsentDrafts();
         // The open-tabs row names the previous person's threads and tickets.
         forgetAllOpenTabs();
         // What the thread and ticket panes last read (seededState, thumbnails).

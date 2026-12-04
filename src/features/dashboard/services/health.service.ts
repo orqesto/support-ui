@@ -1,7 +1,8 @@
 import { apiClient } from '@/lib/api-client';
 
 export type ServiceStatus = {
-  status: 'active' | 'inactive' | 'error';
+  /** `idle`: not checked, because nothing is using the database. Neither up nor down. */
+  status: 'active' | 'inactive' | 'error' | 'idle';
   message?: string;
   lastCheck?: string;
 };

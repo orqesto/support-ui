@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { Textarea } from '@/components/ui/Textarea';
 import { Button } from '@/components/ui/Button';
 import { apiClient } from '@/lib/api-client';
@@ -494,23 +495,15 @@ export const TrackingPage = () => {
    *
    * ⛔ It used to fetch ONCE and still told the customer "no need to refresh" and "this page
    * updates as your request progresses" — an agent's reply never appeared until a manual reload.
-   * Now: every TRACKING_REFRESH_MS while the tab is visible, and at once when it becomes visible
-   * again. A failed refresh keeps the last good state (refetch only sets state on success), and
+   * Now: every TRACKING_REFRESH_MS while the tab is visible and in use, and at once when the person
+   * comes back. A failed refresh keeps the last good state (refetch only sets state on success), and
    * the reply box's text lives in its own state, so a refresh never eats what is being typed.
    */
   const loaded = state.kind === 'ok';
-  useEffect(() => {
-    if (isPreview || !token || !loaded) return;
-    const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void refetch();
-    };
-    const interval = window.setInterval(refreshIfVisible, TRACKING_REFRESH_MS);
-    document.addEventListener('visibilitychange', refreshIfVisible);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshIfVisible);
-    };
-  }, [isPreview, token, loaded, refetch]);
+  const refreshNow = useCallback(() => void refetch(), [refetch]);
+  useVisiblePolling(refreshNow, !isPreview && Boolean(token) && loaded, TRACKING_REFRESH_MS, {
+    immediate: false,
+  });
 
   if (state.kind === 'loading') {
     return (

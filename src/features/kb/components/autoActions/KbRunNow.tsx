@@ -3,6 +3,7 @@ import { Play } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { getApiErrorMessage, getErrorStatus } from '@/lib/errorMessages';
 import { toast } from '@/lib/toast';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { useWorkspaceNameWhen } from '@/hooks/useWorkspaceNameWhen';
 import { consolidationSwitchText } from '@/features/kb/components/kbSwitchText';
 import {
@@ -156,11 +157,8 @@ export const KbRunNow = ({ onRunEnded }: Props) => {
   }, [refresh]);
 
   const running = state !== null && state.runningSince !== null;
-  useEffect(() => {
-    if (!running && !watching) return;
-    const timer = setInterval(() => void refresh(), RUN_POLL_MS);
-    return () => clearInterval(timer);
-  }, [running, watching, refresh]);
+  const readRunState = useCallback(() => void refresh(), [refresh]);
+  useVisiblePolling(readRunState, running || watching, RUN_POLL_MS, { immediate: false });
 
   // Why no real cases are made, from what the backend says NOW (null: nothing to say, or an
   // older backend without `switches`).

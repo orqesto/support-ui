@@ -272,11 +272,14 @@ export const ProcessingPanel = ({
   // A run that big is an import: only then, and only while it runs, is the mailbox listed (audit
   // pass 2; not sticky — FE audit pass 5, L4). Never from socket numbers.
   const [askListing, setAskListing] = useState(false);
+  // Read by the next poll, from the last answer: an import that failed or ended is not work.
+  const [importRunning, setImportRunning] = useState(false);
   const { data, supported, refresh } = useImportProgress(
     sourceId,
     true,
     askListing,
-    fastPace ? IMPORT_PROGRESS_POLL_MS : HIDDEN_POLL_MS
+    fastPace ? IMPORT_PROGRESS_POLL_MS : HIDDEN_POLL_MS,
+    importRunning
   );
   // A KB-limit pause of a mine that is overdue — late, or stuck with no resume queued — is keyed
   // apart, per pause, so a calm pause the person closed reopens once when it turns overdue (owner
@@ -319,6 +322,10 @@ export const ProcessingPanel = ({
   const importSized = runs.some(
     (run) => run.active && run.channel !== 'kb' && run.found >= IMPORT_LISTING_THRESHOLD
   );
+  const importGoingOn = importShown(data) && data.run.state !== 'failed';
+  useEffect(() => {
+    setImportRunning(importGoingOn);
+  }, [importGoingOn]);
   useEffect(() => {
     setAskListing(importSized);
   }, [importSized]);
