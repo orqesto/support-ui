@@ -127,6 +127,35 @@ describe('reads of an idle tab', () => {
     expect((results[3] as PromiseRejectedResult).reason).toMatchObject({ status: 500 });
   });
 
+  it('a read asked after one was sent (an event, a click) never takes that older answer', async () => {
+    let version = 1;
+    answer = () => ({ delayMs: 1_500, body: { data: version } });
+    await goIdle();
+    const first = client.apiClient.get('/api/one');
+    touch();
+    await vi.advanceTimersByTimeAsync(500);
+    version = 2; // a customer writes; the event asks again
+    const second = client.apiClient.get('/api/one');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await first).data).toEqual({ data: 1 });
+    expect((await second).data).toEqual({ data: 2 });
+  });
+
+  it('waiting reads are bounded: equal ones and in all; the oldest is cancelled', async () => {
+    await goIdle();
+    const equal = Array.from({ length: 50 }, () => client.apiClient.get('/api/one'));
+    const other = Array.from({ length: 400 }, (_, index) =>
+      client.apiClient.get(`/api/x/${index}`)
+    );
+    const all = Promise.allSettled([...equal, ...other]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    touch();
+    await vi.advanceTimersByTimeAsync(2_000);
+    const sent = (await all).map((entry) => entry.status === 'fulfilled');
+    expect(sent.filter(Boolean)).toHaveLength(200);
+    expect(sent.at(-1)).toBe(true); // the newest is kept
+  });
+
   it('a read asked after a write never shares one sent before it', async () => {
     answer = (path) => ({ delayMs: path === '/api/one' ? 500 : 1 });
     await goIdle();

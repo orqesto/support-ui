@@ -98,13 +98,17 @@ describe('a 401 is a question, not a verdict', () => {
     // Not an optimisation. Ten rotations of one refresh token in the same instant is textbook
     // reuse, and the backend answers reuse by revoking the whole family — so without
     // single-flight, an expired token would log the user out rather than renew them.
-    const refresh = vi.spyOn(axios, 'post').mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve({ data: {} }), 5))
-    );
+    const refresh = vi
+      .spyOn(axios, 'post')
+      .mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve({ data: {} }), 5))
+      );
     vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
 
     await Promise.all(
-      Array.from({ length: 10 }, (_, index) => handleResponseError(failure(401, `/api/thing/${index}`)))
+      Array.from({ length: 10 }, (_, index) =>
+        handleResponseError(failure(401, `/api/thing/${index}`))
+      )
     );
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -123,6 +127,7 @@ describe('a 401 is a question, not a verdict', () => {
 
   it('treats 409 as "another tab already refreshed", not as a failure', async () => {
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: {} });
     vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
     const logout = vi.spyOn(useAuthStore.getState(), 'logout');
 
@@ -191,6 +196,7 @@ describe('a 401 is a question, not a verdict', () => {
     // The other tab holds that response; our cookies are just as fresh, so the schedule has to
     // advance or this tab keeps its old, already-passed due time.
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: {} });
     const renewed = vi.fn();
     const stop = onSessionRenewed(renewed);
 
@@ -360,5 +366,86 @@ describe('a renewal refused for rate (429) is not the end of the session', () =>
     expect(afterRefusedRenewal(rejection(401), { retry, endSession })).toBe('ended');
     expect(endSession).toHaveBeenCalledTimes(1);
     expect(retry).not.toHaveBeenCalled();
+  });
+});
+
+describe('a 409 whose renewal answer was lost (reload, tab closed, laptop asleep)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    resetRefreshRefusal();
+  });
+  const failedRequest = () => handleResponseError(failure(401, '/api/messages/threads'));
+
+  it('no login here: waits past the server’s minute, renews, and stays signed in', async () => {
+    const from = Date.now();
+    const refresh = vi
+      .spyOn(axios, 'post')
+      .mockImplementation(() =>
+        Date.now() - from < 60_000
+          ? Promise.reject(rejection(409))
+          : Promise.resolve({ data: { data: { expiresIn: '15m' } } })
+      );
+    vi.spyOn(axios, 'get').mockRejectedValue(rejection(401));
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ data: 'ok' });
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    const renewed = vi.fn();
+    const stop = onSessionRenewed(renewed);
+    const answer = failedRequest();
+    await vi.advanceTimersByTimeAsync(50_000);
+    // Not believed: no fresh token is noted while there is none.
+    expect(renewed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await expect(answer).resolves.toEqual({ data: 'ok' });
+    stop();
+    expect(logout).not.toHaveBeenCalled();
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it('another tab’s new login arrives during the wait: taken at the next look', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValueOnce(rejection(401)).mockResolvedValue({ data: {} });
+    const renewal = ensureFreshSession();
+    await vi.advanceTimersByTimeAsync(2_100);
+    await expect(renewal).resolves.toBeUndefined();
+  });
+
+  it('never a login, past every wait: only then signed out', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValue(rejection(401));
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    const answer = failedRequest().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(logout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await answer;
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('the login check got no answer: not signed out', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(rejection(409));
+    vi.spyOn(axios, 'get').mockRejectedValue(new Error('Network Error'));
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    await failedRequest().catch(() => undefined);
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('a server that is down is asked less and less, at most every 30 s', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(rejection(503));
+    for (let second = 0; second < 60; second++) {
+      await ensureFreshSession().catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(refreshRetryInMs()).toBeLessThanOrEqual(30_000);
+  });
+
+  it('a renewal that hangs is given up', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
+    await ensureFreshSession();
+    expect(refresh.mock.calls[0][2]).toMatchObject({ timeout: 30_000 });
   });
 });

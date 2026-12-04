@@ -75,6 +75,7 @@ const CLIENT_INTERNALS = new Map<string, number>([
   // The pre-send renewal: awaits the session refresh when the clock says the token is dead, then
   // returns the SAME config. Builds no URL.
   ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(renewIfExpired)', 1],
+  ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(checkFirstWrite)', 1],
   ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(holdWhileIdle)', 1],
   // The transport: sends each request as built, except the thread header's side reads, which
   // threadContextBatch may fold into `/api/messages/:id/context` — a fixed /api/ path it builds

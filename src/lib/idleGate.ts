@@ -39,8 +39,17 @@ export const identifyHeldReads = (signedInUser: () => number | null): void => {
   userId = signedInUser;
 };
 
-type Held = { release: () => void };
+type Held = { key: string; release: () => void; drop: () => void };
 const held = new Set<Held>();
+/** Per equal read, and in all: past these the OLDEST waiting one is cancelled. */
+const MAX_EQUAL_HELD = 3;
+const MAX_HELD = 200;
+
+const makeRoomFor = (key: string): void => {
+  const equal = [...held].filter((entry) => entry.key === key);
+  if (equal.length >= MAX_EQUAL_HELD) equal[0].drop();
+  else if (held.size >= MAX_HELD) [...held][0].drop();
+};
 
 onUserIdleChange((idle) => {
   if (idle) return;
@@ -54,6 +63,7 @@ onUserIdleChange((idle) => {
 export const holdWhileIdle = (
   config: InternalAxiosRequestConfig
 ): InternalAxiosRequestConfig | Promise<InternalAxiosRequestConfig> => {
+  askedAt.set(config, ++moment);
   if (!isUserIdle() || !isRead(config)) return config;
   if (config.duringIdle && workMayPoll()) return config;
   const askedBy = userId();
@@ -61,7 +71,15 @@ export const holdWhileIdle = (
     const { signal } = config;
     const cancel = () => reject(new CanceledError(undefined, config));
     if (signal?.aborted) return cancel();
+    const key = JSON.stringify([config.method, config.url, config.params, config.data]);
+    makeRoomFor(key);
     const entry: Held = {
+      key,
+      drop: () => {
+        signal?.removeEventListener?.('abort', onAbort);
+        held.delete(entry);
+        cancel();
+      },
       release: () => {
         signal?.removeEventListener?.('abort', onAbort);
         // Asked for the person who was signed in then, not for whoever is now.
@@ -79,13 +97,16 @@ export const holdWhileIdle = (
   });
 };
 
-/** How long after the return a read may share a request with one that was waiting. */
+/** How long after the return equal reads are looked for. */
 const SHARE_AFTER_WAKE_MS = 3_000;
 let wokeAt = Number.NEGATIVE_INFINITY;
+/** When each read was asked, and each shared request sent, on one counter. */
+let moment = 0;
+const askedAt = new WeakMap<InternalAxiosRequestConfig, number>();
 /** Reads that waited for the return. */
 const released = new WeakSet<InternalAxiosRequestConfig>();
-/** Reads on their way that others may join. */
-const inFlight = new Map<string, Promise<AxiosResponse>>();
+/** Requests on their way, and when they were sent. */
+const inFlight = new Map<string, { answer: Promise<AxiosResponse>; sentAt: number }>();
 
 const CONTEXT_HEADERS = ['X-Organization-Context', 'X-Alliance-Context', 'X-Department-Context'];
 
@@ -144,24 +165,22 @@ const untilAborted = (
 export const shareAfterWake =
   (transport: AxiosAdapter): AxiosAdapter =>
   (config) => {
-    if (!isRead(config)) {
-      // A read sent before this write must not answer one asked after it.
-      inFlight.clear();
-      return transport(config);
-    }
+    if (!isRead(config)) return transport(config);
     const key = shareKey(config);
     if (key === null) return transport(config);
+    // Only a request sent AFTER this read was asked: one sent before may answer with data from
+    // before the event or the click this read was asked for.
     let shared = inFlight.get(key);
-    if (!shared) {
-      const sent = transport({ ...config, signal: undefined });
+    if (!shared || shared.sentAt < (askedAt.get(config) ?? ++moment)) {
+      const sent = { answer: transport({ ...config, signal: undefined }), sentAt: ++moment };
       shared = sent;
       inFlight.set(key, sent);
       const forget = () => {
         if (inFlight.get(key) === sent) inFlight.delete(key);
       };
-      sent.then(forget, forget);
+      sent.answer.then(forget, forget);
     }
-    return untilAborted(config, shared.then(copyFor(config), copyErrorFor(config)));
+    return untilAborted(config, shared.answer.then(copyFor(config), copyErrorFor(config)));
   };
 
 /** Test seam: nothing waiting, nothing shared. */

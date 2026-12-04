@@ -6,8 +6,8 @@ import {
   useIsPhone,
   usePresenceWatch,
   VIEWER_ONLY_REPORTER,
-  useWritingGuard,
 } from '@/features/messages';
+import { useTicketGuards } from './useTicketGuards';
 import { DEFAULT_TICKET_WATCH_CAP, presenceWatchIds } from './presenceWatchIds';
 
 addNoopenerHook(DOMPurify);
@@ -141,7 +141,7 @@ export const TicketDetail = ({
   const presence = usePresenceWatch(watched.ids, VIEWER_ONLY_REPORTER);
   // Resolve / close / assign / move ask first while a colleague writes a reply on any linked
   // thread (spec §5.5) — the viewers are the union across the watched threads.
-  const writingGuard = useWritingGuard(presence.viewers);
+  const writingGuard = useTicketGuards(presence.viewers, ticket, onRefresh);
   const guard = writingGuard.confirmIfWriting;
   const serverWatchCap = presence.settings?.ticketWatchCap;
   useEffect(() => {

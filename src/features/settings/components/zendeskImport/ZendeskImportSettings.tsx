@@ -74,11 +74,11 @@ export const ZendeskImportSettings = () => {
   /** False once the screen is gone: an upload stopped by leaving it says nothing and loads nothing. */
   const mounted = useRef(true);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (options?: { duringIdle: true }) => {
     try {
       // Newest first. The newest run is the one being worked on, even an abandoned upload — it
       // must stay reachable so it can be deleted; an earlier import's report stays visible below.
-      const listed = await zendeskImportService.list();
+      const listed = await zendeskImportService.list(options);
       setRuns(listed);
       setRun(listed[0] ?? null);
       setPollProblem(null);
@@ -151,7 +151,8 @@ export const ZendeskImportSettings = () => {
       );
       setRun(await zendeskImportService.complete(created.id));
       // The list too: which earlier import is shown below depends on it.
-      if (mounted.current) await load();
+      // An upload longer than the idle time ends in an idle tab.
+      if (mounted.current) await load({ duringIdle: true });
     } catch (error) {
       // Leaving the screen stops the upload: nothing to say, and nothing left to update.
       if (!mounted.current) return;
