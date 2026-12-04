@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { KBEntryCard, KBEntryDetail, KBTableView, KbAutoActionsButton, kbSourceParam, type KBEntry, type KbFinding, type KbIdMatch, type KbSplitCase, KbSplitCaseHint, KbCaseActionConfirmText, useKbCaseOriginals, type KbPendingDecision, type PaginationMeta, isCaseRow, useKbEntryParam, useKbAutoChangedSupport, CASE_ACTION_TITLES, LEFT_PAGE, runCaseAction, useKbDecideLink, KbExportButton, type KbFilterStatus, withoutKbFinding, useKbStatusParam, KbFindingBanner, KbIdMatchHint, KbStatusIgnoredNotice, isNewStatus, useKbAutoRestore, useKbUnhide, KBDeleteDialog, confirmKbDelete, makeKbRestoreDeleted, KbDecisionDialog, KbBulkDecisionBar, bulkModeFor, useKbBulkDecisions, useKbFindingFilter, KbMoreFilters, KbPageToolbar, type KbListType, useKbTeams, KbEngineActivity, KbEngineOffNotice, KbDecideNotice, KbQuestionsView, KbStillLearning, useKbEngineSummary, useKbPageView, isOlderThan7d, entryFailureAlert, kbExportFilters, kbQuestionFromSearch, kbQuestionsTeamFromSearch, liveDefaultStatus, kbSearchForView, type KbPageView } from '@/features/kb';
+import { KBEntryCard, KBEntryDetail, KBTableView, KbAutoActionsButton, kbSourceParam, type KBEntry, type KbFinding, type KbIdMatch, type KbSplitCase, KbSplitCaseHint, KbCaseActionConfirmText, useKbCaseOriginals, type KbPendingDecision, type PaginationMeta, isCaseRow, useKbEntryParam, useKbAutoChangedSupport, CASE_ACTION_TITLES, LEFT_PAGE, runCaseAction, useKbDecideLink, KbExportButton, type KbFilterStatus, withoutKbFinding, useKbStatusParam, KbFindingBanner, KbIdMatchHint, KbStatusIgnoredNotice, isNewStatus, useKbAutoRestore, useKbUnhide, KBDeleteDialog, confirmKbDelete, makeKbRestoreDeleted, KbDecisionDialog, KbBulkDecisionBar, bulkModeFor, useKbBulkDecisions, useKbFindingFilter, KbMoreFilters, KbPageToolbar, type KbListType, useKbTeams, KbEngineActivity, KbEngineOffNotice, KbDecideNotice, KbQuestionsView, KbStillLearning, KbNoLiveAnswers, KbDraftsWaitingLine, useKbDraftsWaiting, useKbEngineSummary, useKbPageView, isOlderThan7d, entryFailureAlert, kbExportFilters, kbQuestionFromSearch, kbQuestionsTeamFromSearch, liveDefaultStatus, kbSearchForView, type KbPageView } from '@/features/kb';
 import { documentationService, kbService } from '@/features/kb/shell';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ALL_SOURCES } from '@/components/shared/MessageSourceFilter';
@@ -288,6 +288,19 @@ const KnowledgeBaseViews = () => {
   // First run: a knowledge base with no entries at all (nothing filters the empty list).
   const firstRun =
     listShown && !loading && pagination.total === 0 && activeFilterCount === 0 && !statusIgnored;
+
+  // Drafts the default (live) filter hides: counted for a reviewer on the UNFILTERED live list only
+  // (the count is the whole knowledge base of the team — no type, search, source or status narrows
+  // it), read again with each list read so an approval updates it.
+  const draftsAsked =
+    canReview &&
+    listShown &&
+    filterStatus === defaultStatus &&
+    activeFilterCount === 0 &&
+    !finding.filter &&
+    !statusIgnored;
+  const draftsWaiting = useKbDraftsWaiting(draftsAsked, entries);
+  const reviewDrafts = () => setFilterStatus('pending');
 
   // Under a review filter (a finding, or a decision status) a decided row may leave the list, and
   // its pending decision changes — re-read the page instead of patching the row in place.
@@ -584,9 +597,18 @@ const KnowledgeBaseViews = () => {
             // An older backend returned the unfiltered list: never pass it off as filtered.
             <KbStatusIgnoredNotice status={statusIgnored} />
           ) : firstRun ? (
-            <KbStillLearning />
+            draftsAsked && draftsWaiting === null ? null : draftsWaiting === 'unknown' ? (
+              <KbNoLiveAnswers waiting={null} onReview={reviewDrafts} />
+            ) : draftsWaiting ? (
+              <KbNoLiveAnswers waiting={draftsWaiting} onReview={reviewDrafts} />
+            ) : (
+              <KbStillLearning />
+            )
           ) : (
             <>
+              {draftsAsked && !loading && typeof draftsWaiting === 'number' && draftsWaiting > 0 ? (
+                <KbDraftsWaitingLine waiting={draftsWaiting} onReview={reviewDrafts} />
+              ) : null}
               <KbIdMatchHint
                 match={loading ? null : idMatch}
                 tab={filterType}

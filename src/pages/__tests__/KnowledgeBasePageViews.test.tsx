@@ -11,6 +11,10 @@ import type * as KbModule from '@/features/kb';
 const state = vi.hoisted(() => ({
   canManageKb: true,
   total: 3,
+  pendingTotal: 0, // what a status 'pending' read answers; Hangs / Fails: the drafts count's
+  pendingHangs: false,
+  pendingFails: false,
+  totalPages: 1,
   summary: null as KbModule.KbEngineSummary | null,
   summaryFails: false,
   summaryHangs: false,
@@ -23,6 +27,11 @@ const state = vi.hoisted(() => ({
   getAllCalls: [] as Array<Record<string, unknown>>,
   questions: [] as KbModule.KbQuestion[],
 }));
+
+// The list's own reads, without the one-row drafts count (status pending, limit 1).
+const askedDrafts = () => state.getAllCalls.some((call) => call.status === 'pending');
+const lastListCall = () =>
+  state.getAllCalls.filter((call) => !(call.status === 'pending' && call.limit === 1)).at(-1);
 
 const summaryOf = (open: number, killedAll = false): KbModule.KbEngineSummary => ({
   findings: null,
@@ -52,7 +61,12 @@ vi.mock('@/features/kb/services/kb.service', async (importOriginal) => {
       ...actual.kbService,
       getAll: (params: Record<string, unknown>) => {
         state.getAllCalls.push(params);
-        const entries = Array.from({ length: state.total }, (_, index) => ({
+        if (params.status === 'pending' && params.limit === 1 && state.pendingHangs)
+          return new Promise<never>(() => undefined);
+        if (params.status === 'pending' && params.limit === 1 && state.pendingFails)
+          return Promise.reject(new Error('429'));
+        const total = params.status === 'pending' ? state.pendingTotal : state.total;
+        const entries = Array.from({ length: total }, (_, index) => ({
           id: index + 1,
           title: `Entry ${index + 1}`,
           content: 'How to reset a password',
@@ -65,7 +79,7 @@ vi.mock('@/features/kb/services/kb.service', async (importOriginal) => {
         return Promise.resolve({
           data: {
             entries,
-            pagination: { page: 1, limit: 50, total: state.total, totalPages: 1 },
+            pagination: { page: Number(params.page ?? 1), limit: 50, total, totalPages: state.totalPages },
             filters: { finding: params.finding, statusApplied: true },
           },
         });
@@ -223,6 +237,10 @@ const filterControls = () => document.querySelectorAll('[data-kb-filter]').lengt
 
 beforeEach(() => {
   state.canManageKb = true;
+  state.pendingTotal = 0;
+  state.pendingHangs = false;
+  state.pendingFails = false;
+  state.totalPages = 1;
   state.total = 3;
   state.summary = summaryOf(2);
   state.summaryFails = false;
@@ -396,7 +414,7 @@ describe('Knowledge Base page: three views', () => {
 
   it('Live answers lists live answers by default; Everything is sent as status=all', async () => {
     renderAt('/knowledge-base?view=live');
-    await waitFor(() => expect(state.getAllCalls.at(-1)).toMatchObject({ status: 'approved' }));
+    await waitFor(() => expect(lastListCall()).toMatchObject({ status: 'approved' }));
     // The default is not a filter: no count on "More filters", and the panel stays closed.
     expect(screen.getByRole('button', { name: 'More filters' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
@@ -505,6 +523,128 @@ describe('Knowledge Base page: three views', () => {
     renderAt('/knowledge-base');
     expect(await screen.findByText('The engine is still learning')).toBeInTheDocument();
     expect(screen.queryByText('No entries found')).toBeNull();
+  });
+
+  it('no live answers but drafts waiting: says so and opens them, never "still learning"', async () => {
+    state.summary = summaryOf(0);
+    state.total = 0;
+    state.pendingTotal = 23;
+    renderAt('/knowledge-base');
+    expect(await screen.findByText('No live answers yet')).toBeInTheDocument();
+    expect(screen.getByText(/23 answers are waiting for approval/)).toBeInTheDocument();
+    expect(screen.queryByText('The engine is still learning')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review them' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('status=pending'));
+    await waitFor(() => expect(state.getAllCalls.at(-1)?.status).toBe('pending'));
+  });
+
+  it('live answers and drafts: one line above the list counts the drafts', async () => {
+    state.summary = summaryOf(0);
+    state.total = 3;
+    state.pendingTotal = 1;
+    renderAt('/knowledge-base');
+    const line = await screen.findByTestId('kb-drafts-waiting');
+    expect(line).toHaveTextContent('1 answer is waiting for approval');
+    fireEvent.click(within(line).getByRole('button', { name: 'Review them' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('status=pending'));
+  });
+
+  it('no drafts: no drafts line', async () => {
+    state.summary = summaryOf(0);
+    state.total = 3;
+    state.pendingTotal = 0;
+    renderAt('/knowledge-base');
+    await screen.findAllByText('Entry 1');
+    await waitFor(() => expect(askedDrafts()).toBe(true));
+    expect(screen.queryByTestId('kb-drafts-waiting')).toBeNull();
+  });
+
+  it('while the drafts count loads, an empty live list never says "still learning"', async () => {
+    state.summary = summaryOf(0);
+    state.total = 0;
+    state.pendingHangs = true;
+    renderAt('/knowledge-base');
+    await waitFor(() => expect(askedDrafts()).toBe(true));
+    expect(screen.queryByText('The engine is still learning')).toBeNull();
+    expect(screen.queryByText('No live answers yet')).toBeNull();
+  });
+
+  it('a count that never answers turns into a neutral "No live answers yet", not a blank page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      state.summary = summaryOf(0);
+      state.total = 0;
+      state.pendingHangs = true;
+      renderAt('/knowledge-base');
+      await waitFor(() => expect(askedDrafts()).toBe(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(await screen.findByText('No live answers yet')).toBeInTheDocument();
+      expect(screen.getByText(/under Not live yet/)).toBeInTheDocument();
+      expect(screen.queryByText('The engine is still learning')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a failed count never says "still learning" and still offers the drafts', async () => {
+    state.summary = summaryOf(0);
+    state.total = 0;
+    state.pendingFails = true;
+    renderAt('/knowledge-base');
+    expect(await screen.findByText('No live answers yet')).toBeInTheDocument();
+    expect(screen.queryByText('The engine is still learning')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review them' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('status=pending'));
+  });
+
+  it('the Not live yet list itself shows no drafts line and asks for no count', async () => {
+    state.total = 3;
+    state.pendingTotal = 3;
+    renderAt('/knowledge-base?view=live&status=pending');
+    await screen.findAllByText('Entry 1');
+    expect(screen.queryByTestId('kb-drafts-waiting')).toBeNull();
+    expect(state.getAllCalls.some((call) => call.limit === 1)).toBe(false);
+  });
+
+  it('a search narrows the list: the whole-base drafts count is not shown above it', async () => {
+    state.summary = summaryOf(0);
+    state.total = 3;
+    state.pendingTotal = 23;
+    renderAt('/knowledge-base?view=live');
+    await screen.findByTestId('kb-drafts-waiting');
+    fireEvent.change(screen.getByPlaceholderText(/Search by ID/), { target: { value: 'password' } });
+    fireEvent.keyDown(screen.getByPlaceholderText(/Search by ID/), { key: 'Enter' });
+    await waitFor(() => expect(lastListCall()).toMatchObject({ search: 'password' }));
+    await waitFor(() => expect(screen.queryByTestId('kb-drafts-waiting')).toBeNull());
+  });
+
+  it('each list read counts the drafts again (an approval elsewhere updates the line)', async () => {
+    state.summary = summaryOf(0);
+    state.total = 3;
+    state.totalPages = 2;
+    state.pendingTotal = 2;
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined); // the pager scrolls up
+    renderAt('/knowledge-base?view=live');
+    expect(await screen.findByTestId('kb-drafts-waiting')).toHaveTextContent('2 answers');
+    state.pendingTotal = 1;
+    // Page 2: the same filters, a new list read.
+    fireEvent.click(screen.getAllByRole('button', { name: /Next/ })[0]);
+    await waitFor(() => expect(lastListCall()).toMatchObject({ page: 2 }));
+    await waitFor(() =>
+      expect(screen.getByTestId('kb-drafts-waiting')).toHaveTextContent('1 answer is waiting')
+    );
+  });
+
+  it('a non-reviewer never asks for drafts', async () => {
+    state.canManageKb = false;
+    state.total = 0;
+    state.pendingTotal = 5;
+    renderAt('/knowledge-base?view=live');
+    await waitFor(() => expect(state.getAllCalls.length).toBeGreaterThan(0));
+    expect(askedDrafts()).toBe(false);
+    expect(screen.queryByText('No live answers yet')).toBeNull();
   });
 
   it('a filtered empty list is not a first run', async () => {

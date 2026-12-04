@@ -54,6 +54,11 @@ vi.mock('@/features/kb/services/kb.service', async (importOriginal) => {
     kbService: {
       ...actual.kbService,
       getAll: (params: Record<string, unknown>) => {
+        // The one-row count of drafts (useKbDraftsWaiting) is not the list: answered at once.
+        if (params.status === 'pending' && params.limit === 1)
+          return Promise.resolve({
+            data: { entries: [], pagination: { page: 1, limit: 1, total: 0, totalPages: 0 } },
+          });
         getAllCalls.push(params);
         if (backend === 'error') return Promise.reject(new Error('Department not found'));
         if (held) {

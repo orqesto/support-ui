@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { AUTO_ACTIONS_HREF } from '@/features/kb/components/autoActions/kbAutoActionCopy';
 import type { ReactNode } from 'react';
@@ -31,6 +32,55 @@ export const KbStillLearning = () => (
       </p>
     </CardContent>
   </Card>
+);
+
+const answersWaiting = (count: number) =>
+  count === 1 ? '1 answer is waiting for approval' : `${count} answers are waiting for approval`;
+
+/**
+ * Live answers with nothing live yet but drafts waiting (no filter set): never "still learning" —
+ * the engine has learned, a person has not approved yet. `waiting` null: the count failed, so the
+ * text names no number but still points at the drafts. Review opens the Not live yet list.
+ */
+export const KbNoLiveAnswers = ({
+  waiting,
+  onReview,
+}: {
+  waiting: number | null;
+  onReview: () => void;
+}) => (
+  <Card>
+    <CardContent className="p-8 space-y-3 text-center sm:p-12">
+      <h2 className="text-xl font-bold font-display text-foreground">No live answers yet</h2>
+      <p className="text-sm text-muted-foreground">
+        {waiting === null
+          ? 'Answers waiting for approval are under Not live yet.'
+          : `${answersWaiting(waiting)}.`}{' '}
+        The AI uses an answer in drafts once it is approved.
+      </p>
+      <Button size="sm" onClick={onReview}>
+        Review them
+      </Button>
+    </CardContent>
+  </Card>
+);
+
+/** One line above the live list: drafts the default filter hides, and the way to them. */
+export const KbDraftsWaitingLine = ({
+  waiting,
+  onReview,
+}: {
+  waiting: number;
+  onReview: () => void;
+}) => (
+  <Alert variant="info" className="py-2 text-sm">
+    <span data-testid="kb-drafts-waiting" className="flex flex-wrap gap-2 items-center">
+      {answersWaiting(waiting)} — not live yet.
+      <Button variant="outline" size="sm" onClick={onReview}>
+        Review them
+      </Button>
+    </span>
+  </Alert>
 );
 
 /**
