@@ -73,3 +73,12 @@ describe('PlatformBilling', () => {
     expect(screen.queryByText('Plans & Pricing')).not.toBeInTheDocument();
   });
 });
+
+describe('HIPAA mode', () => {
+  it.each([true, false])('mode %s: Stripe prices only when off', (on) => {
+    version = { selfHostedDeployment: false, hipaaMode: on } as typeof version;
+    renderPage();
+    expect(screen.queryByText('stripe mapping') === null).toBe(on);
+    expect(screen.queryByText('Stripe prices: Off in HIPAA mode') !== null).toBe(on);
+  });
+});

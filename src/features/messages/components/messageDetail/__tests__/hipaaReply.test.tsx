@@ -47,3 +47,16 @@ describe('reply box', () => {
     expect(screen.getByTestId('rich-text-editor')).toHaveValue('<p>Keep me</p>');
   });
 });
+
+describe('WhatsApp template button', () => {
+  it.each([true, false])('mode %s', async (on) => {
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    renderDetail({
+      channel: 'whatsapp',
+      whatsappWindow: { open: false, expiresAt: '2026-09-01T10:00:00Z', reason: 'expired' },
+    } as Partial<Message>);
+    await waitFor(() => expect(svc.message.getThreadMessages).toHaveBeenCalled());
+    await screen.findAllByText(on ? 'Off in HIPAA mode' : /Use an approved template/);
+    expect(screen.queryByRole('button', { name: /Use an approved template/ }) === null).toBe(on);
+  });
+});
