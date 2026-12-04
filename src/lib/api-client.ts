@@ -336,18 +336,18 @@ export const renewIfExpired = async (
 
 apiClient.interceptors.request.use(renewIfExpired);
 
-/**
- * Response error handler. Exported so tests can drive the REAL transformation
- * instead of hand-mirroring it: everything downstream depends on the fact that a
- * failure with a body arrives as a fresh `Error` carrying `status`/`data` and no
- * `.response`, and a hand-written fixture cannot fail when that changes.
- */
 type MaybeRead = { method?: string; readOnly?: boolean };
 /** axios itself writes `config.method` in small letters. */
 const isRead = ({ method = 'get', readOnly }: MaybeRead = {}): boolean | undefined =>
   method === 'get' || readOnly;
 let nextReadNotice = 0;
 
+/**
+ * Response error handler. Exported so tests can drive the REAL transformation
+ * instead of hand-mirroring it: everything downstream depends on the fact that a
+ * failure with a body arrives as a fresh `Error` carrying `status`/`data` and no
+ * `.response`, and a hand-written fixture cannot fail when that changes.
+ */
 export const handleResponseError = async (error: unknown): Promise<unknown> => {
   // Type guard for axios error
   const isAxiosError = (
