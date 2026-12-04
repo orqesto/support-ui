@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import { ThreadBubble } from '../ThreadBubble';
 import { imageProxyBase, sanitizeEmailHtml } from '@/lib/emailHtml';
 import { proxyRemoteImages } from '../messageDetailConstants';
+import * as remotePictures from '../hasRemotePictures';
 import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 
 const MAIL =
@@ -22,6 +23,22 @@ describe('pictures in mail', () => {
     expect(root.querySelector('img')?.getAttribute('src')).toContain('?cid=logo1');
     expect(screen.getByRole('note').textContent).toContain('Off in HIPAA mode');
     expect(screen.getByText('Hello')).toBeInTheDocument();
+  });
+  it('on: the mail is searched for pictures once, not at every render', () => {
+    const search = vi.spyOn(remotePictures, 'hasRemotePictures');
+    const bubble = (html: string, isAgent: boolean) => (
+      <ThreadBubble content="Hello" html={html} isAgent={isAgent} eventId={7} />
+    );
+    const { rerender } = render(bubble(MAIL, false));
+    expect(search).not.toHaveBeenCalled(); // off
+    act(() => useHipaaModeStore.setState({ hipaaMode: true, settled: true }));
+    rerender(bubble(MAIL, true));
+    rerender(bubble(MAIL, false));
+    expect(search).toHaveBeenCalledTimes(1);
+    rerender(bubble('<p>Hello</p>', false));
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('note')).toBeNull();
+    search.mockRestore();
   });
   it('on: a mail with no remote picture has no note', () => {
     useHipaaModeStore.setState({ hipaaMode: true, settled: true });

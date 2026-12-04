@@ -8,6 +8,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { sanitizeEmailHtml } from '@/lib/emailHtml';
 import { useAuthStore } from '@/stores/authStore';
 import { isViewableInlineImage } from '@/components/shared/fileViewer/fileViewerModel';
+import { hasRemotePictures } from './hasRemotePictures';
 import {
   THREAD_SANITIZE,
   addNoopenerHook,
@@ -61,11 +62,10 @@ export function ThreadBubble({
   const selectedOrganizationId = useAuthStore((state) => state.selectedOrganizationId);
   const hipaaMode = useHipaaMode();
   // HIPAA mode: remote pictures (and remote CSS pictures) are not loaded; the bubble says so.
-  const remotePicturesOff =
-    hipaaMode &&
-    !!html &&
-    (/<img\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html) ||
-      /<[^<>]*\sstyle\s*=[^<>]*url\s*\(\s*(?:["']|&quot;|&#39;)?\s*(?:https?:)?\/\//i.test(html));
+  const remotePicturesOff = useMemo(
+    () => hipaaMode && !!html && hasRemotePictures(html),
+    [hipaaMode, html]
+  );
   const [showQuote, setShowQuote] = useState(quoteExpanded);
   // Content can be null (e.g. an attachment-only message or a body that failed to
   // extract) — coerce to '' so the regex/split helpers below don't throw.
