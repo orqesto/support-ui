@@ -307,6 +307,36 @@ export const notDeliveredText = (channel?: unknown): string =>
 export const NOT_RETRYABLE =
   'Sending this reply again cannot help, so it is not offered: write a new reply once the cause is dealt with.';
 
+const RETURNED = 'Returned by the receiving server';
+const RETURNED_MAX = 200;
+
+/**
+ * Why the receiving server sent this reply back (`metadata.returnedMail`, a Microsoft 365 mailbox's
+ * bounce), in short: the status code and the first plain sentences of the server's words. Never the
+ * rest of the report (its type, SMTP code, links, server names and ids). Null when there is none.
+ */
+export const returnedMailText = (event: Pick<MessageEvent, 'metadata'>): string | null => {
+  const returned: unknown = event.metadata?.returnedMail;
+  if (typeof returned !== 'object' || returned === null) return null;
+  const { status, reason } = returned as { status?: unknown; reason?: unknown };
+  const code = typeof status === 'string' && /^\d\.\d{1,3}\.\d{1,3}$/.test(status) ? status : '';
+  const words = (typeof reason === 'string' ? reason : '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[a-z][\w-]*;\s*/i, '')
+    .replace(/^\d{3}[\s-]+/, '')
+    .replace(/^#?\d\.\d{1,3}\.\d{1,3}\s*/, '');
+  const plain: string[] = [];
+  for (const sentence of words.split(/(?<=[.!?])\s+/)) {
+    if (/https?:|www\.|\[|for more information/i.test(sentence)) break;
+    plain.push(sentence);
+  }
+  const said = [code, plain.join(' ')].filter(Boolean).join(' ');
+  if (!said) return `${RETURNED}.`;
+  const text = `${RETURNED}: ${said}`;
+  return text.length > RETURNED_MAX ? `${text.slice(0, RETURNED_MAX - 1).trimEnd()}…` : text;
+};
+
 /** The reply's 502 said its files were not saved with it (`warnings: ['files_not_stored']`). */
 export const FILES_NOT_KEPT =
   'Its attachments were not saved with it: attach them again when you resend it.';

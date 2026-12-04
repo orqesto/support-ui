@@ -39,7 +39,7 @@ export function DeliveryStatus({
   const resend = undelivered ? onResend : undefined;
   return (
     <span
-      className={`flex items-center gap-2 ${LINE} ${undelivered ? 'text-destructive' : 'text-muted-foreground'}`}
+      className={`flex flex-wrap items-center gap-x-2 ${LINE} ${undelivered ? 'text-destructive' : 'text-muted-foreground'}`}
       role={undelivered ? 'status' : undefined}
     >
       {WORDS[state]}
