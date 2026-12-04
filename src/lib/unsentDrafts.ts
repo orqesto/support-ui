@@ -22,10 +22,27 @@ const LOGIN_ENDED_KEY = 'odly:unsent-draft-login-ended:v1';
 /** The server said the login was revoked: no tab keeps or writes drafts until the next sign-in. */
 const LOGIN_REVOKED_KEY = 'odly:unsent-draft-login-revoked:v1';
 
+/** When someone last signed in on this browser, for every tab. */
+const SIGNED_IN_KEY = 'odly:unsent-draft-signed-in:v1';
+/** This tab knows of a revocation even when storage refused the mark. */
+let revokedHere = false;
+
 const loginRevoked = (): boolean => {
+  if (revokedHere) return true;
   try {
     const store = storage();
     return store !== null && store.getItem(LOGIN_REVOKED_KEY) !== null;
+  } catch {
+    // Not readable: a revocation cannot be known, nor can drafts be kept.
+    return false;
+  }
+};
+
+/** Someone signed in on this browser after this moment (a renewal asked before it is stale). */
+export const signedInSince = (moment: number): boolean => {
+  try {
+    const at = Number(storage()?.getItem(SIGNED_IN_KEY));
+    return Number.isFinite(at) && at > moment;
   } catch {
     return false;
   }
@@ -190,6 +207,12 @@ export const clearUnsentDraftsOfOthers = (userId: number, now = Date.now()): voi
   sweepKeptUnsentDrafts(now);
   removeUnsentDraft(LOGIN_ENDED_KEY);
   removeUnsentDraft(LOGIN_REVOKED_KEY);
+  revokedHere = false;
+  try {
+    storage()?.setItem(SIGNED_IN_KEY, String(now));
+  } catch {
+    // Storage blocked: there are no drafts either.
+  }
   ownKeys()
     .filter((key) => !key.startsWith(`${PREFIX}${userId}:`))
     .forEach(removeUnsentDraft);
@@ -199,13 +222,17 @@ export const clearUnsentDraftsOfOthers = (userId: number, now = Date.now()): voi
  * The server said the login was revoked (sign-out elsewhere, password change, account disabled or
  * removed): every draft goes, and every tab of this browser follows until someone signs in.
  */
-export const forgetDraftsOfRevokedLogin = (now = Date.now()): void => {
+export const forgetDraftsOfRevokedLogin = (askedAt: number, now = Date.now()): boolean => {
+  // The answer is about a login that was replaced while it travelled: the new one stays untouched.
+  if (signedInSince(askedAt)) return false;
   clearAllUnsentDrafts();
+  revokedHere = true;
   try {
     storage()?.setItem(LOGIN_REVOKED_KEY, String(now));
   } catch {
-    // Storage blocked: there are no drafts either.
+    // Not written: this tab still refuses writes (revokedHere); other tabs learn it themselves.
   }
+  return true;
 };
 
 /** The server says this person is no longer a member of the workspace: its drafts go. */
@@ -265,4 +292,5 @@ export const pruneUnsentDraftsOnce = (): void => {
 /** Test seam: the once-per-page prune runs again. */
 export const resetUnsentDraftPruneForTests = (): void => {
   prunedThisLoad = false;
+  revokedHere = false;
 };

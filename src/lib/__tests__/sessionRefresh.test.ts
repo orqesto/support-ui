@@ -17,7 +17,12 @@
  *     tabs open — the exact bug the backend's 409 exists to prevent.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { readUnsentDraft, unsentDraftKey, writeUnsentDraft } from '@/lib/unsentDrafts';
+import {
+  readUnsentDraft,
+  resetUnsentDraftPruneForTests,
+  unsentDraftKey,
+  writeUnsentDraft,
+} from '@/lib/unsentDrafts';
 import axios, { type AxiosResponse } from 'axios';
 import {
   apiClient,
@@ -455,7 +460,12 @@ describe('the drafts when the session ends', () => {
   const draft = unsentDraftKey(1, 7, 'thread:5') as string;
   beforeEach(() => writeUnsentDraft(draft, 'typed'));
   // A revoked login blocks writes until the next sign-in; tests after these start signed in.
-  afterEach(() => localStorage.removeItem('odly:unsent-draft-login-revoked:v1'));
+  afterEach(() => {
+    localStorage.removeItem('odly:unsent-draft-login-revoked:v1');
+    localStorage.removeItem('odly:unsent-draft-signed-in:v1');
+    resetUnsentDraftPruneForTests();
+    vi.useRealTimers();
+  });
   const endedBy = (code: string) => {
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
     const failed = failure(401, '/api/messages/threads') as { response: { data: unknown } };
@@ -503,15 +513,65 @@ describe('the drafts when the session ends', () => {
     expect(readUnsentDraft(draft)).toBe('typed');
   });
 
-  it('a second tab that waited on the renewal: its own renewal only sees a 401, still removed', async () => {
-    // The first tab's renewal learnt it (here); the second's runs after the cookies were cleared.
-    vi.spyOn(axios, 'post').mockRejectedValueOnce(revokedAnswer());
-    await ensureFreshSession().catch(() => undefined);
-    writeUnsentDraft(draft, 'typed after, in the other tab'); // its editor's last keystrokes
-    expect(readUnsentDraft(draft)).toBeNull();
+  it('a second tab: the mark another tab left refuses its writes, and its own 401 brings nothing back', async () => {
+    // What the first tab leaves in the storage both tabs share; nothing in this tab's memory.
+    localStorage.setItem('odly:unsent-draft-login-revoked:v1', String(Date.now()));
+    writeUnsentDraft(draft, 'typed after, in this tab'); // its editor's last keystrokes
+    expect(readUnsentDraft(draft)).toBe('typed'); // the older copy: the first tab removes it
     vi.spyOn(axios, 'post').mockRejectedValue(rejection(401));
     await plainRequest401().catch(() => undefined);
+    expect(readUnsentDraft(draft)).toBe('typed');
+  });
+
+  it('the first tab leaves that mark for the others', async () => {
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    expect(localStorage.getItem('odly:unsent-draft-login-revoked:v1')).not.toBeNull();
+  });
+
+  it('the mark cannot be stored: this tab still refuses writes', async () => {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new Error('QuotaExceededError');
+    });
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    blocked.mockRestore();
+    expect(localStorage.getItem('odly:unsent-draft-login-revoked:v1')).toBeNull();
+    writeUnsentDraft(draft, 'typed after');
     expect(readUnsentDraft(draft)).toBeNull();
+  });
+
+  it('the clock’s renewal says revoked: the person is signed out, not left typing into nothing', async () => {
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    logout.mockClear();
+    vi.spyOn(axios, 'post').mockRejectedValue(revokedAnswer());
+    await ensureFreshSession().catch(() => undefined);
+    expect(logout).toHaveBeenCalled();
+    expect(assignedHref).toBe('/login?next=%2Fthreads');
+  });
+
+  it('THE RACE: a stale renewal answers revoked after someone signed in again: nothing touched', async () => {
+    let answer: (error: unknown) => void = () => undefined;
+    vi.spyOn(axios, 'post').mockReturnValue(
+      new Promise((_resolve, reject) => {
+        answer = reject;
+      })
+    );
+    const logout = vi.spyOn(useAuthStore.getState(), 'logout');
+    const stale = plainRequest401().catch(() => undefined);
+    await Promise.resolve();
+    vi.setSystemTime(Date.now() + 1_000);
+    // Another tab signs in while the old cookie's renewal is out.
+    useAuthStore.getState().login(null, { id: 1, email: 'a@example.com' } as never);
+    logout.mockClear();
+    answer(revokedAnswer());
+    await stale;
+    expect(localStorage.getItem('odly:unsent-draft-login-revoked:v1')).toBeNull();
+    expect(readUnsentDraft(draft)).toBe('typed');
+    writeUnsentDraft(draft, 'still saved');
+    expect(readUnsentDraft(draft)).toBe('still saved');
+    expect(logout).not.toHaveBeenCalled();
+    expect(assignedHref).toBeNull();
   });
 
   it('the 409 path: a login check that says revoked ends it at once, drafts removed', async () => {

@@ -7,7 +7,11 @@ import { EVERY_TEAM_HEADER } from './everyTeamHeader';
 import { loginPathFor } from '@/lib/postLoginRedirect';
 import { API_BASE_URL } from './config';
 import { checkFirstWrite } from './wakeCheck';
-import { clearUnsentDraftsOfWorkspace, forgetDraftsOfRevokedLogin } from './unsentDrafts';
+import {
+  clearUnsentDraftsOfWorkspace,
+  forgetDraftsOfRevokedLogin,
+  signedInSince,
+} from './unsentDrafts';
 import { holdWhileIdle, identifyHeldReads, shareAfterWake } from './idleGate';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
@@ -393,14 +397,17 @@ export const ensureFreshSession = (): Promise<void> => {
   if (refreshRefused && Date.now() < refreshRefused.until) {
     return Promise.reject(refreshRefused.error);
   }
+  const askedAt = Date.now();
   refreshInFlight ??= renewOncePerBrowser()
     .then(() => {
       refreshRefused = null;
       failuresInARow = 0;
     })
     .catch((err: unknown) => {
-      // Here, so every renewal learns it: a request's 401, the socket, the clock, a waiting tab.
-      if (isRevoked(err)) forgetDraftsOfRevokedLogin();
+      // Here, so every renewal learns it: a request's 401, the socket, the clock, a waiting tab. The
+      // person is signed out here too: on the clock's path nothing else would, and they would type
+      // on into a screen that saves nothing.
+      if (isRevoked(err) && forgetDraftsOfRevokedLogin(askedAt)) signOutHere();
       const error = err instanceof Error ? err : new Error(String(err));
       if (isRateLimited(err)) refreshRefused = { until: Date.now() + refusedWaitMs(err), error };
       // No answer or a 5xx: a growing pause, so a server that is down is not asked per request.
@@ -465,6 +472,16 @@ apiClient.interceptors.request.use(checkFirstWrite);
 // session when it goes out, not when it was asked for.
 apiClient.interceptors.request.use(holdWhileIdle);
 
+const AUTH_PAGES = new Set(['/login', '/signup', '/forgot-password', '/reset-password']);
+
+/** The session is over: to the sign-in page, keeping what was typed (unless already removed). */
+const signOutHere = (): void => {
+  if (AUTH_PAGES.has(window.location.pathname)) return;
+  useAuthStore.getState().logout({ keepDrafts: true });
+  sessionStorage.clear();
+  window.location.href = loginPathFor(window.location);
+};
+
 /** The server says the person is no longer a member of a workspace: their drafts there go. */
 const forgetDraftsOfLostWorkspace = (data: unknown, config: RetriableConfig | undefined): void => {
   if (errorCodeOf(data) !== 'ORG_MEMBERSHIP_REQUIRED') return;
@@ -514,11 +531,7 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
   if (isAxiosError(error) && error.response?.status === 401) {
     // Only redirect to login if not already there
     const currentPath = window.location.pathname;
-    const isOnAuthPage =
-      currentPath === '/login' ||
-      currentPath === '/signup' ||
-      currentPath === '/forgot-password' ||
-      currentPath === '/reset-password';
+    const isOnAuthPage = AUTH_PAGES.has(currentPath);
 
     // Before this, EVERY 401 was terminal: sign the user out and send them to /login. That was
     // survivable while the access token lasted seven days. It is not survivable now that it
@@ -529,6 +542,7 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     // So a 401 is now a QUESTION ("is this session actually over?") and only the refresh
     // endpoint answers it.
     const revoked = errorCodeOf(error.response.data) === REVOKED;
+    const askedAt = Date.now();
     const original = error.config;
     if (original && !isOnAuthPage && !original._sessionRetry && isRefreshable(original.url)) {
       original._sessionRetry = true;
@@ -544,14 +558,14 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
       }
     }
 
-    if (!isOnAuthPage) {
+    // Someone signed in on this browser while this was out: the answer is about the old login, so
+    // only this request fails; the next one carries the new cookies.
+    if (!isOnAuthPage && !signedInSince(askedAt)) {
       // The session ran out; the person did not sign out. What they typed stays in this browser
       // for them for 24 hours (nobody else is shown it: authStore.login). Unless the server said
       // the session was REVOKED (here, or in the renewal's own answer: ensureFreshSession).
-      if (revoked) forgetDraftsOfRevokedLogin();
-      useAuthStore.getState().logout({ keepDrafts: true });
-      sessionStorage.clear();
-      window.location.href = loginPathFor(window.location);
+      if (revoked) forgetDraftsOfRevokedLogin(askedAt);
+      signOutHere();
     }
   }
 
