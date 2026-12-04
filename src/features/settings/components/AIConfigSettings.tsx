@@ -4,7 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { AutoReplyConfiguration } from './AutoReplyConfiguration';
 import { AiDraftsSettings } from './AiDraftsSettings';
 import { DocumentationSettings } from './DocumentationSettings';
-import { ConfluenceCatalogSection, KbAutoActionsPanel, useAutoActionsAvailable } from '@/features/kb';
+import {
+  ConfluenceCatalogSection,
+  KbAutoActionsPanel,
+  KnowledgeMarketsSection,
+  useAutoActionsAvailable,
+} from '@/features/kb';
 import { LeadQualificationSection } from './LeadQualificationSection';
 import { LearningNotificationsInbox } from './LearningNotificationsInbox';
 import { LearningEvidenceCard } from './LearningEvidenceCard';
@@ -208,6 +213,7 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
         {active === 'documentation' && (
           <div className="space-y-6">
             <ConfluenceCatalogSection refreshSignal={kbVersion} onKbChange={bumpKb} />
+            <KnowledgeMarketsSection refreshSignal={kbVersion} />
             <DocumentationSettings refreshSignal={kbVersion} onKbChange={bumpKb} />
           </div>
         )}
