@@ -15,7 +15,7 @@ export {
   kbFullHoldLine,
   retryOwedWithheldLine,
   runStoppedLine,
-} from './components/integrations/kbRangeCopy';
+} from './components/integrations/kbRunCopy';
 export { useAiDraftsOff, useRefreshAiDrafts } from './hooks/useAiDraftsOff';
 export {
   CATEGORY_RECORD_LABELS,
