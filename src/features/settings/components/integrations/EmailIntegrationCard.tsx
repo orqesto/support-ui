@@ -384,7 +384,8 @@ export const EmailIntegrationCard = ({
     <>
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
+          {/* A narrow screen puts the button under the title instead of squeezing both. */}
+          <div className="flex flex-wrap gap-2 justify-between items-center">
             <CardTitle className="flex gap-2 items-center">
               <Mail className="w-5 h-5 text-muted-foreground" />
               {microsoft
@@ -396,6 +397,7 @@ export const EmailIntegrationCard = ({
             {microsoft?.canConnect !== false && (
               <Button
                 size="sm"
+                className="whitespace-nowrap shrink-0"
                 onClick={() => {
                   resetForm();
                   if (microsoft) microsoft.onAdd();

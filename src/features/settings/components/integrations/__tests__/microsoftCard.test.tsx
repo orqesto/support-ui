@@ -558,6 +558,14 @@ describe('the range dialog', () => {
   });
 });
 
+// jsdom draws nothing: the classes are what a 390 px screen gets. Checked on the live page.
+it('on a narrow screen the Add button drops under the title and keeps its label on one line', () => {
+  card();
+  const button = screen.getByRole('button', { name: 'Add Microsoft 365' });
+  expect(button).toHaveClass('whitespace-nowrap', 'shrink-0');
+  expect(button.parentElement).toHaveClass('flex-wrap');
+});
+
 describe('editing a Microsoft 365 mailbox', () => {
   it('says which kind of mailbox is edited', () => {
     card({ integrations: [row()] as never });
