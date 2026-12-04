@@ -48,6 +48,25 @@ describe('a returned reply says why', () => {
       expect(status().textContent).not.toContain(raw);
   });
 
+  it('a reason without closing punctuation ends its sentence before the next one', () => {
+    render(
+      <ThreadMessageItem
+        msg={reply({ delivered: false, sendPermanent: true, returnedMail: returned({ status: '5.1.1', reason: null }) })}
+      />
+    );
+    expect(status()).toHaveTextContent('Returned by the receiving server: 5.1.1. Sending this reply again cannot help');
+  });
+
+  it('CONTROL: a reason that ends in "." gets no second one', () => {
+    render(
+      <ThreadMessageItem
+        msg={reply({ delivered: false, sendPermanent: true, returnedMail: returned() })}
+      />
+    );
+    expect(status()).toHaveTextContent('traffic not accepted from this IP. Sending this reply again');
+    expect(status().textContent).not.toContain('..');
+  });
+
   it('a temporary one keeps Resend, and says why', () => {
     render(
       <ThreadMessageItem
@@ -55,7 +74,7 @@ describe('a returned reply says why', () => {
         onResend={vi.fn()}
       />
     );
-    expect(status()).toHaveTextContent('Returned by the receiving server: 4.4.7 Message expired');
+    expect(status()).toHaveTextContent('Returned by the receiving server: 4.4.7 Message expired.');
     expect(screen.getByRole('button', { name: /^Resend the reply/ })).toBeInTheDocument();
   });
 
@@ -82,10 +101,12 @@ describe('returnedMailText', () => {
     [null, null],
     ['text', null],
     [{}, 'Returned by the receiving server.'],
-    [{ status: '5.1.1', reason: null }, 'Returned by the receiving server: 5.1.1'],
-    [{ status: null, reason: 'smtp;550 User unknown' }, 'Returned by the receiving server: User unknown'],
+    [{ status: '5.1.1', reason: null }, 'Returned by the receiving server: 5.1.1.'],
+    [{ status: null, reason: 'smtp;550 User unknown' }, 'Returned by the receiving server: User unknown.'],
     [{ status: '<b>5</b>', reason: 42 }, 'Returned by the receiving server.'],
-    [{ status: '5.1.1', reason: 'smtp; 550 #5.1.1 Recipient\r\nnot found' }, 'Returned by the receiving server: 5.1.1 Recipient not found'],
+    [{ status: '5.1.1', reason: 'smtp; 550 #5.1.1 Recipient\r\nnot found' }, 'Returned by the receiving server: 5.1.1 Recipient not found.'],
+    [{ status: null, reason: 'Mailbox full!' }, 'Returned by the receiving server: Mailbox full!'],
+    [{ status: null, reason: 'Mailbox full?' }, 'Returned by the receiving server: Mailbox full?'],
   ])('%j', (value, text) => {
     expect(returnedMailText({ metadata: { returnedMail: value } } as never)).toBe(text);
   });

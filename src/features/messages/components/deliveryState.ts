@@ -334,7 +334,9 @@ export const returnedMailText = (event: Pick<MessageEvent, 'metadata'>): string 
   const said = [code, plain.join(' ')].filter(Boolean).join(' ');
   if (!said) return `${RETURNED}.`;
   const text = `${RETURNED}: ${said}`;
-  return text.length > RETURNED_MAX ? `${text.slice(0, RETURNED_MAX - 1).trimEnd()}…` : text;
+  if (text.length > RETURNED_MAX) return `${text.slice(0, RETURNED_MAX - 1).trimEnd()}…`;
+  // A sentence of its own: another may follow it on the line (NOT_RETRYABLE).
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
 };
 
 /** The reply's 502 said its files were not saved with it (`warnings: ['files_not_stored']`). */
