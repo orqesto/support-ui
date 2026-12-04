@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 
@@ -28,9 +29,11 @@ describe('Settings > AI > Documentation: the Confluence catalog', () => {
   it.each([true, false])('HIPAA mode %s', async (on) => {
     useHipaaModeStore.setState({ hipaaMode: on, settled: true });
     render(
-      <MemoryRouter>
-        <AIConfigSettings section="documentation" />
-      </MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <AIConfigSettings section="documentation" />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
     expect(await screen.findByText('documents')).toBeInTheDocument();
     expect(screen.queryByText('confluence catalog') === null).toBe(on);
