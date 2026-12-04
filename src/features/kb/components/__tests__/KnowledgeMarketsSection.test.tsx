@@ -29,6 +29,7 @@ const markets = (over = {}) => ({
   ],
   brokenLinks: [],
   unstampedPages: 0,
+  unplacedPages: 0,
   ...over,
 });
 
@@ -95,6 +96,79 @@ describe('KnowledgeMarketsSection', () => {
     render(<KnowledgeMarketsSection />);
     expect(await screen.findByText('Folder not in knowledge base')).toBeTruthy();
     expect(screen.getByText(/Waiting for the next sync: 3 pages/)).toBeTruthy();
+  });
+
+  it('the addresses fail to load: the linked addresses still show, with a note', async () => {
+    api.get.mockResolvedValue(markets({ links: { 'b@shop.example': STORE_B } }));
+    api.received.mockRejectedValue(new Error('offline'));
+    render(<KnowledgeMarketsSection />);
+    expect(await screen.findByLabelText('Help pages for b@shop.example')).toBeTruthy();
+    expect(await screen.findByText(/only the linked ones are listed/)).toBeTruthy();
+    expect(screen.queryByLabelText('Help pages for a@shop.example')).toBeNull();
+  });
+
+  it('every linked folder left the KB: the broken links stay visible', async () => {
+    api.get.mockResolvedValue(
+      markets({
+        folders: [],
+        links: { 'b@shop.example': STORE_B },
+        brokenLinks: ['b@shop.example'],
+      })
+    );
+    render(<KnowledgeMarketsSection />);
+    expect(await screen.findByText('Folder not in knowledge base')).toBeTruthy();
+    expect(screen.getByText(/None of the linked folders is in the knowledge base/)).toBeTruthy();
+  });
+
+  it('CONTROL: no folders and nothing linked renders nothing', async () => {
+    api.get.mockResolvedValue(markets({ folders: [] }));
+    const { container } = render(<KnowledgeMarketsSection />);
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('pages the sync could not place are named, not shown as waiting', async () => {
+    api.get.mockResolvedValue(markets({ unplacedPages: 2 }));
+    render(<KnowledgeMarketsSection />);
+    expect(
+      await screen.findByText(/2 pages could not be placed in a folder on the last sync/)
+    ).toBeTruthy();
+    expect(screen.queryByText(/Waiting for the next sync/)).toBeNull();
+  });
+
+  it('a reload (KB changed) keeps a choice not saved yet', async () => {
+    const { rerender } = render(<KnowledgeMarketsSection refreshSignal={1} />);
+    await chooseOption(
+      await screen.findByLabelText('Help pages for b@shop.example'),
+      'Store STORE_B (35 pages)'
+    );
+    rerender(<KnowledgeMarketsSection refreshSignal={2} />);
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith({
+        links: { 'b@shop.example': STORE_B },
+        defaultFolder: null,
+      })
+    );
+  });
+
+  it('a chosen folder that left the KB on reload is named on save, not dropped', async () => {
+    const { rerender } = render(<KnowledgeMarketsSection refreshSignal={1} />);
+    await chooseOption(
+      await screen.findByLabelText('Help pages for b@shop.example'),
+      'Store STORE_B (35 pages)'
+    );
+    api.get.mockResolvedValue(
+      markets({ folders: [{ ...STORE_A, title: 'Store STORE_A', pages: 35 }] })
+    );
+    rerender(<KnowledgeMarketsSection refreshSignal={2} />);
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByText('Save'));
+    expect(
+      await screen.findByText(/no longer in the knowledge base \(b@shop.example\)/)
+    ).toBeTruthy();
+    expect(api.save).not.toHaveBeenCalled();
   });
 
   it('flag off: renders nothing and loads nothing', () => {

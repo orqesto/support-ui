@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Select, type Option } from '@/components/ui/Select';
 import { getApiErrorMessage } from '@/lib/errorMessages';
@@ -27,18 +27,22 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
   const [defaultKey, setDefaultKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [addressesError, setAddressesError] = useState<string | null>(null);
+  // Unsaved choices survive a reload (a KB change refreshes this section): only the counts and the
+  // folder list are replaced then, never what the admin is in the middle of choosing.
+  // A ref, read when the reload LANDS: a choice made while it is in flight is kept too.
+  const dirty = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void Promise.all([knowledgeMarketsService.get(), messageComposeApi.getReceivedAddresses()])
-      .then(([markets, received]) => {
+    void knowledgeMarketsService
+      .get()
+      .then((markets) => {
         if (!live) return;
         setData(markets);
-        const own = (received?.addresses ?? [])
-          .filter((row) => row.likelyOurs || row.configured || row.declared)
-          .map((row) => row.address.toLowerCase());
-        setAddresses([...new Set([...own, ...Object.keys(markets.links)])]);
+        setAddresses((current) => [...new Set([...current, ...Object.keys(markets.links)])]);
+        if (dirty.current) return;
         setLinks(
           Object.fromEntries(
             Object.entries(markets.links).map(([address, ref]) => [address, keyOf(ref)])
@@ -48,6 +52,24 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
       })
       .catch((err: unknown) => {
         if (live) setError(getApiErrorMessage(err) ?? 'Could not load help pages per address.');
+      });
+    // The addresses are a separate read: when it fails, the linked addresses still show.
+    void messageComposeApi
+      .getReceivedAddresses()
+      .then((received) => {
+        if (!live) return;
+        const own = (received?.addresses ?? [])
+          .filter((row) => row.likelyOurs || row.configured || row.declared)
+          .map((row) => row.address.toLowerCase());
+        setAddresses((current) => [...new Set([...current, ...own])]);
+        setAddressesError(null);
+      })
+      .catch((err: unknown) => {
+        if (live)
+          setAddressesError(
+            getApiErrorMessage(err) ??
+              'Could not load your addresses; only the linked ones are listed.'
+          );
       });
     return () => {
       live = false;
@@ -59,7 +81,8 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
     [data]
   );
   if (!enabled || !data) return error ? <p className="text-sm text-red-500">{error}</p> : null;
-  if (data.folders.length === 0) return null;
+  // No KB folder to choose and nothing linked: nothing to set up here.
+  if (data.folders.length === 0 && Object.keys(data.links).length === 0) return null;
 
   const refOf = (key: string): MarketFolderRef | null => {
     const folder = byKey.get(key);
@@ -70,15 +93,25 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
     setError(null);
     try {
       const nextLinks: Record<string, MarketFolderRef> = {};
+      const gone: string[] = [];
       for (const [address, key] of Object.entries(links)) {
         const ref = refOf(key);
         if (ref) nextLinks[address] = ref;
+        else if (key) gone.push(address);
+      }
+      // A chosen folder left the knowledge base meanwhile: say so, never drop the choice silently.
+      if (gone.length > 0 || (defaultKey && !refOf(defaultKey))) {
+        setError(
+          `A chosen folder is no longer in the knowledge base (${[...gone, ...(defaultKey && !refOf(defaultKey) ? ['default'] : [])].join(', ')}). Choose again.`
+        );
+        return;
       }
       const saved = await knowledgeMarketsService.save({
         links: nextLinks,
         defaultFolder: refOf(defaultKey),
       });
       setData(saved);
+      dirty.current = false;
     } catch (err) {
       setError(
         getApiErrorMessage(err) ??
@@ -111,6 +144,19 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
           Waiting for the next sync: {data.unstampedPages} pages cannot be matched to a folder yet.
         </p>
       )}
+      {data.unplacedPages > 0 && (
+        <p className="text-sm text-amber-600">
+          {data.unplacedPages} pages could not be placed in a folder on the last sync, so drafts for
+          every address can use them. The next sync tries again.
+        </p>
+      )}
+      {data.folders.length === 0 && (
+        <p className="text-sm text-red-500">
+          None of the linked folders is in the knowledge base any more. Add them back under
+          Confluence, or remove the links.
+        </p>
+      )}
+      {addressesError && <p className="text-sm text-amber-600">{addressesError}</p>}
       <table className="w-full text-sm">
         <tbody>
           {addresses.map((address) => (
@@ -127,7 +173,10 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
                   size="sm"
                   options={options('(default)')}
                   value={links[address] ?? ''}
-                  onChange={(next) => setLinks({ ...links, [address]: next })}
+                  onChange={(next) => {
+                    setLinks({ ...links, [address]: next });
+                    dirty.current = true;
+                  }}
                 />
               </td>
             </tr>
@@ -140,7 +189,10 @@ export const KnowledgeMarketsSection = ({ refreshSignal }: { refreshSignal?: num
                 size="sm"
                 options={options('All folders')}
                 value={defaultKey}
-                onChange={setDefaultKey}
+                onChange={(next) => {
+                  setDefaultKey(next);
+                  dirty.current = true;
+                }}
               />
             </td>
           </tr>

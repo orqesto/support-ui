@@ -9,6 +9,8 @@ export type KnowledgeMarkets = {
   folders: MarketFolderOption[];
   brokenLinks: string[];
   unstampedPages: number;
+  /** Pages the last sync could not place in a folder: every address's drafts can use them. */
+  unplacedPages: number;
 };
 
 const normalise = (raw: Partial<KnowledgeMarkets> | undefined): KnowledgeMarkets => ({
@@ -17,6 +19,7 @@ const normalise = (raw: Partial<KnowledgeMarkets> | undefined): KnowledgeMarkets
   folders: Array.isArray(raw?.folders) ? raw.folders : [],
   brokenLinks: Array.isArray(raw?.brokenLinks) ? raw.brokenLinks : [],
   unstampedPages: Number(raw?.unstampedPages ?? 0),
+  unplacedPages: Number(raw?.unplacedPages ?? 0),
 });
 
 /** Help pages per receiving address (GET/PUT /api/knowledge-base/markets). */
