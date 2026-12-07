@@ -99,6 +99,11 @@ const AUTOREPLY_FIELDS: FieldDef[] = [
     label: 'Telegram: time limit for checking a reply against its sources (seconds)',
     hint: 'How long the Telegram bot may spend checking its reply against the sources it was written from. Past this, the reply counts as unchecked and the final check before sending still reads it. 1 to 30, default 8.',
   },
+  {
+    key: 'answerFlowCacheTtlSeconds',
+    label: 'Answer cache lifetime (seconds)',
+    hint: 'How long a bot answer to the same first question is reused while the answer speed-up is on; 60–86400.',
+  },
 ];
 /** Attachment retry (Gmail and IMAP), then the pacing that keeps a Gmail mailbox under Google's quota. */
 const GMAIL_FIELDS: FieldDef[] = [
