@@ -80,6 +80,14 @@ type SimilarMessagesDialogProps = {
  * content gap means write the answer, a failure on our side means try again rather than
  * assume the knowledge base is empty. They used to share one silence.
  */
+/** The backend's not-covered topics, trimmed; anything that is not a non-empty string is dropped. */
+const topicList = (topics: unknown): string[] =>
+  Array.isArray(topics)
+    ? topics
+        .filter((topic): topic is string => typeof topic === 'string' && topic.trim() !== '')
+        .map((topic) => topic.trim())
+    : [];
+
 const NO_ANSWER_COPY: Record<string, string> = {
   'no-sources': 'Nothing in the knowledge base matched this message, so no reply was drafted.',
   'sources-unusable':
@@ -135,6 +143,10 @@ export const SimilarMessagesDialog = ({
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [aiConfidence, setAiConfidence] = useState<number>(0);
   const [aiKnowledgeAnswer, setAiKnowledgeAnswer] = useState<'none' | undefined>();
+  // What the knowledge base does not answer: for the draft shown, or for the question when no
+  // draft could be written ('sources-unusable'). Empty from a backend that predates it.
+  const [draftNotCovered, setDraftNotCovered] = useState<string[]>([]);
+  const [noAnswerNotCovered, setNoAnswerNotCovered] = useState<string[]>([]);
   // Part of the knowledge search was stopped at its time limit (searchCutShort.ts).
   const [searchCut, setSearchCut] = useState(false);
   const [translatedAiResponse, setTranslatedAiResponse] = useState<string | null>(null);
@@ -186,6 +198,8 @@ export const SimilarMessagesDialog = ({
           setAiResponse(response.data?.aiResponse?.text ?? null);
           setAiConfidence(response.data?.aiResponse?.confidence ?? 0);
           setAiKnowledgeAnswer(response.data?.aiResponse?.knowledgeAnswer);
+          setDraftNotCovered(topicList(response.data?.aiResponse?.notCovered));
+          setNoAnswerNotCovered(topicList(response.data?.notCovered));
           setSearchCut(searchCutShort(response));
           // Convert sources to similar messages format for backward compatibility
           const sources = response.data?.sources ?? [];
@@ -200,6 +214,8 @@ export const SimilarMessagesDialog = ({
           setAiConfigured(null);
           setNoAnswerReason(null);
           setAiResponse(null);
+          setDraftNotCovered([]);
+          setNoAnswerNotCovered([]);
           setSearchCut(false);
         } finally {
           if (current) setLoading(false);
@@ -307,7 +323,11 @@ export const SimilarMessagesDialog = ({
           {!loading && aiConfigured !== false && noAnswerReason && (
             <div className="flex gap-2 items-start p-3 mb-4 text-sm rounded-lg border border-warning-line bg-warning-muted text-warning">
               <Sparkles className="flex-shrink-0 mt-0.5 w-4 h-4" />
-              <span>{NO_ANSWER_COPY[noAnswerReason] ?? NO_ANSWER_COPY.default}</span>
+              <span>
+                {noAnswerReason === 'sources-unusable' && noAnswerNotCovered.length > 0
+                  ? `The knowledge base doesn't answer: ${noAnswerNotCovered.join('; ')}. Write it yourself, or add the answer to the knowledge base.`
+                  : (NO_ANSWER_COPY[noAnswerReason] ?? NO_ANSWER_COPY.default)}
+              </span>
             </div>
           )}
 
@@ -335,6 +355,11 @@ export const SimilarMessagesDialog = ({
                   </div>
                   <DraftConfidence confidence={aiConfidence} knowledgeAnswer={aiKnowledgeAnswer} />
                 </div>
+                {draftNotCovered.length > 0 && (
+                  <p className="mb-3 text-[11px] text-warning" data-testid="ai-draft-not-covered">
+                    Not covered by the knowledge base: {draftNotCovered.join('; ')}
+                  </p>
+                )}
 
                 {/* Translation Controls */}
                 <div className="flex gap-2 items-center mb-3">

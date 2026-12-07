@@ -112,6 +112,9 @@ export function ComposerAiActions({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What the knowledge base does not answer, from the last compose-reply — with a draft or
+  // without one. Empty from a backend that predates it.
+  const [notCovered, setNotCovered] = useState<string[]>([]);
   const [applied, setApplied] = useState<Applied | null>(null);
   // The agent's text as it was BEFORE the first draft replaced it. Undo must always be
   // available — an AI rewrite that destroys what someone typed is the one failure that makes
@@ -200,6 +203,7 @@ export function ComposerAiActions({
     let input = requestedInput;
     setBusy(true);
     setError(null);
+    setNotCovered([]);
     try {
       let response;
       try {
@@ -220,7 +224,14 @@ export function ComposerAiActions({
       const { normalizeEditorHtml } = await import('@/lib/editorSchema');
       if (!mounted.current) return;
       const text = response.data?.text;
+      const topics = response.data?.notCovered;
+      const notCoveredNow = Array.isArray(topics)
+        ? topics
+            .filter((topic): topic is string => typeof topic === 'string' && topic.trim() !== '')
+            .map((topic) => topic.trim())
+        : [];
       if (!text) {
+        setNotCovered(notCoveredNow);
         setError('Nothing could be drafted. Add a note in the editor saying what to cover.');
         return;
       }
@@ -235,6 +246,7 @@ export function ComposerAiActions({
       const html = normalizeEditorHtml(answerToEditorHtml(text));
       setPrevious(restoreTo);
       setComposer(html);
+      setNotCovered(notCoveredNow);
       setApplied({
         mode,
         input,
@@ -311,6 +323,7 @@ export function ComposerAiActions({
     setPrevious(null);
     setApplied(null);
     setError(null);
+    setNotCovered([]);
     // The agent's own text is back in the composer — this reply is theirs again.
     onApplied?.(null);
   };
@@ -420,6 +433,15 @@ export function ComposerAiActions({
           data-testid="ai-draft-envelope-hint"
         >
           {envelopeDraftHint(applied.envelope ?? null)}
+        </p>
+      )}
+      {/* What the knowledge base does not answer — the part the agent must write or add. */}
+      {notCovered.length > 0 && !busy && (
+        <p
+          className="basis-full order-last text-[11px] text-warning"
+          data-testid="ai-draft-not-covered"
+        >
+          Not covered by the knowledge base: {notCovered.join('; ')}
         </p>
       )}
       {error && (
