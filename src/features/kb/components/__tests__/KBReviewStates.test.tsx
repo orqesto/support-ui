@@ -56,6 +56,11 @@ describe('KB review states', () => {
     expect(purgeDateOf(null)).toBeNull();
   });
 
+  it('the Approve button on a pending entry says "Approve" in words, not only an icon', () => {
+    card({ entry: entry(), canReview: true });
+    expect(screen.getByRole('button', { name: 'Approve' }).textContent).toBe('Approve');
+  });
+
   it('a reviewer gets Approve and Reject on a pending entry, and Reject rejects it', () => {
     const handlers = card({ entry: entry(), canReview: true });
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));

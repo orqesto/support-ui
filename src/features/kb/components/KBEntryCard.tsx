@@ -197,7 +197,8 @@ export const KBEntryCard = ({
                     title="Approve"
                     aria-label="Approve"
                   >
-                    <CheckCircle className="w-4 h-4" />
+                    <CheckCircle className="w-4 h-4 mr-1" />
+                    Approve
                   </Button>
                   {mayRemoveCase(entry) && (
                     <Button

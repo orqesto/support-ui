@@ -117,7 +117,8 @@ export const KBTableView = ({
           <col className="hidden w-16 sm:table-column" />
           <col className="hidden w-14 lg:table-column" />
           <col className="w-28" />
-          <col className="w-48" />
+          {/* xl: room for the Approve button's word (KBRowActionsFit pins the arithmetic). */}
+          <col className="w-48 xl:w-64" />
         </colgroup>
         <thead className="bg-muted/50">
           <tr className="border-b">
@@ -297,8 +298,11 @@ export const KBTableView = ({
                                 onClick={() => onApprove(entry.id)}
                                 title="Approve"
                                 aria-label="Approve"
+                                className="xl:!w-auto xl:!px-2"
                               >
-                                <CheckCircle className="w-4 h-4" />
+                                <CheckCircle className="w-4 h-4 xl:mr-1" />
+                                {/* The word from xl up; below it the column has no room. */}
+                                <span className="hidden xl:inline">Approve</span>
                               </Button>
                               {mayRemoveCase(entry) && (
                                 <Button
