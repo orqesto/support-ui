@@ -68,6 +68,8 @@ export const messageAiApi = {
           provider: string;
           /** 'none': written from documentation of which no section answers the question. */
           knowledgeAnswer?: 'none';
+          /** Up to 3 short topics of the question this draft does NOT answer. Older backends omit it. */
+          notCovered?: string[];
         };
         sources: Array<{
           // 'knowledge_base' = a mined KB entry (qa_pair / manual_entry / document). Until
@@ -120,6 +122,11 @@ export const messageAiApi = {
           | 'ai-drafts-off'
           /** The customer only said thanks (the stored verdict): search results only. */
           | 'no-reply-needed';
+        /**
+         * Only with `reason: 'sources-unusable'`: what the knowledge base did not answer, so no
+         * draft was written. Older backends omit it.
+         */
+        notCovered?: string[];
       }>
     >(`/api/messages/${id}/suggested-answer`);
     return response.data;
@@ -155,6 +162,8 @@ export const messageAiApi = {
         confidence?: number;
         /** false when a guided draft came from the agent's own facts, not the KB. */
         groundedInKb?: boolean;
+        /** Topics of the question the knowledge base does not answer — with or without a draft. */
+        notCovered?: string[];
         aiConfigured?: boolean;
         /**
          * Where the team stands on the email being answered (only copied, not listed, a colleague's).

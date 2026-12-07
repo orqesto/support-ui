@@ -303,3 +303,57 @@ describe('SimilarMessagesDialog — an answer whose knowledge search was cut sho
     expect(screen.queryByText(/took too long and was skipped/i)).not.toBeInTheDocument();
   });
 });
+
+describe('SimilarMessagesDialog — what the knowledge base does not cover', () => {
+  it('sources-unusable with notCovered names the topics instead of the generic line', async () => {
+    respond({
+      reason: 'sources-unusable',
+      notCovered: ['pickup at a delivery point', 'opening hours'],
+    });
+    renderDialog();
+    expect(
+      await screen.findByText(
+        "The knowledge base doesn't answer: pickup at a delivery point; opening hours. Write it yourself, or add the answer to the knowledge base."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/references, not answers/i)).not.toBeInTheDocument();
+  });
+
+  it('control: sources-unusable without notCovered keeps the old line', async () => {
+    respond({ reason: 'sources-unusable' });
+    renderDialog();
+    expect(
+      await screen.findByText(
+        'The matches below are references, not answers — none of them could be turned into a reply.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/doesn't answer:/i)).not.toBeInTheDocument();
+  });
+
+  const draft = (extra: Record<string, unknown>) =>
+    respond({
+      mode: 'ai-generated',
+      aiConfigured: true,
+      aiResponse: {
+        text: 'Your parcel is on its way.',
+        confidence: 0.8,
+        provider: 'openai',
+        ...extra,
+      },
+    });
+
+  it('a draft with aiResponse.notCovered shows the note', async () => {
+    draft({ notCovered: ['pickup at a delivery point'] });
+    renderDialog();
+    expect(await screen.findByTestId('ai-draft-not-covered')).toHaveTextContent(
+      'Not covered by the knowledge base: pickup at a delivery point'
+    );
+  });
+
+  it('control: a draft without notCovered shows no note', async () => {
+    draft({});
+    renderDialog();
+    expect(await screen.findByText('AI-Generated Response')).toBeInTheDocument();
+    expect(screen.queryByTestId('ai-draft-not-covered')).not.toBeInTheDocument();
+  });
+});

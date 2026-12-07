@@ -11,6 +11,7 @@ const composeReply = vi.fn<
       language?: string;
       groundedInKb?: boolean;
       envelope?: unknown;
+      notCovered?: string[];
     };
     /** The press record (BE pressTimingHttp.ts): `timing.searchCutShort` lists stopped reads. */
     meta?: unknown;
@@ -37,7 +38,10 @@ vi.mock('@/features/settings/hooks/useAiDraftsOff', () => ({
   useRefreshAiDrafts: () => refreshAiDrafts,
 }));
 
-import { ComposerAiActions, MAX_INSTRUCTIONS } from '@/features/messages/components/ComposerAiActions';
+import {
+  ComposerAiActions,
+  MAX_INSTRUCTIONS,
+} from '@/features/messages/components/ComposerAiActions';
 import { apiError } from '@/test/apiError';
 
 const onApplied =
@@ -651,5 +655,50 @@ describe('ComposerAiActions — a draft whose knowledge search was cut short', (
     pressDraft();
     await waitFor(() => expect(onApplied).toHaveBeenCalled());
     expect(screen.queryByTestId('ai-draft-search-cut')).not.toBeInTheDocument();
+  });
+});
+
+describe('ComposerAiActions — what the knowledge base does not cover', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    aiConfigured.value = true;
+    aiDrafts.off = false;
+  });
+  afterEach(cleanup);
+
+  it('a draft that leaves a topic unanswered names it under the draft', async () => {
+    composeReply.mockResolvedValue({
+      data: {
+        text: 'Your parcel is on its way.',
+        language: 'en',
+        notCovered: ['pickup at a delivery point', 'return label'],
+      },
+    });
+    render(<Host initial="<p></p>" />);
+    pressDraft();
+    expect(await screen.findByTestId('ai-draft-not-covered')).toHaveTextContent(
+      'Not covered by the knowledge base: pickup at a delivery point; return label'
+    );
+  });
+
+  it('no draft at all still names what the knowledge base does not answer', async () => {
+    composeReply.mockResolvedValue({
+      data: { text: null, notCovered: ['pickup at a delivery point'] },
+    });
+    render(<Host initial="<p></p>" />);
+    pressDraft();
+    expect(await screen.findByTestId('ai-draft-not-covered')).toHaveTextContent(
+      'Not covered by the knowledge base: pickup at a delivery point'
+    );
+  });
+
+  it('control: a response without notCovered shows no note', async () => {
+    composeReply.mockResolvedValue({
+      data: { text: 'Your parcel is on its way.', language: 'en' },
+    });
+    render(<Host initial="<p></p>" />);
+    pressDraft();
+    await waitFor(() => expect(onApplied).toHaveBeenCalled());
+    expect(screen.queryByTestId('ai-draft-not-covered')).not.toBeInTheDocument();
   });
 });
