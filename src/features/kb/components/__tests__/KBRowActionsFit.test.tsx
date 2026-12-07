@@ -79,4 +79,30 @@ describe('Knowledge Base list — a Pending row’s actions stay in their own co
       column - cellPadding
     );
   });
+
+  it('Approve says "Approve" in words from xl up, and the wider column still holds the row', () => {
+    const container = renderPending();
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve.textContent).toBe('Approve');
+    // Below xl (no room beside the sidebar) the word is hidden and the button stays square.
+    const label = approve.querySelector('span');
+    expect(label?.className).toMatch(/(?:^|\s)hidden(?:\s|$)/);
+    expect(label?.className).toMatch(/(?:^|\s)xl:inline(?:\s|$)/);
+    // The widening is xl-only: an unprefixed `!w-auto`/`!px-2` beats the row's square rule at
+    // every width, and below xl a 34px Approve wrapped the five actions onto two lines.
+    expect(approve.className).toMatch(/(?:^|\s)xl:!w-auto(?:\s|$)/);
+    expect(approve.className).not.toMatch(/(?:^|\s)!(?:w|px)-/);
+
+    const actions = screen.getByTestId('kb-row-actions');
+    const cols = container.querySelectorAll('colgroup col');
+    const column = twPx(cols[cols.length - 1].className.replace(/(?:^|\s)w-\d+/, ''), 'xl:w');
+    const cellPadding = 2 * twPx(actions.parentElement?.className ?? '', 'px');
+    const button = Number(actions.className.match(/\[&>button\]:w-(\d+)/)?.[1]) * TW_UNIT_PX;
+    const gap = twPx(actions.className, 'gap');
+    // px-2 + 16px icon + mr-1 + "Approve" at text-sm (58px measured in headless Chromium,
+    // 93.9px for the whole button) + px-2. About 2px to spare in the 240px row: a longer word
+    // or a heavier font does not fit.
+    const APPROVE_WITH_LABEL_PX = 8 + 16 + 4 + 58 + 8;
+    expect(4 * button + APPROVE_WITH_LABEL_PX + 4 * gap).toBeLessThanOrEqual(column - cellPadding);
+  });
 });
