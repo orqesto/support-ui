@@ -441,6 +441,7 @@
     dismissLabel: 'No thanks',
     invalidEmailText: 'Please enter a valid email address.',
     errorText: 'We could not save that right now. Please try again.',
+    savedText: 'Thanks, we have your email address.',
   };
 
   function contactText(key) {
@@ -507,6 +508,8 @@
           verifyThenEscalate = false;
           sendVerificationCode();
         } else {
+          // The required form closes: say it was saved rather than close with no word.
+          if (wasRequired) messages.push({ role: 'assistant', content: contactText('savedText') });
           renderKeepingDraft();
         }
       })
@@ -917,6 +920,15 @@
     var codeDraft = code ? code.value : '';
     var hadFocus = !!(input && document.activeElement === input);
     var codeHadFocus = !!(code && document.activeElement === code);
+    // The contact form's fields keep their values in contactName / contactEmail; here only which
+    // one had focus, and where its caret was.
+    var active = document.activeElement;
+    var contactField = null;
+    if (active && active.classList && chat.contains(active)) {
+      if (active.classList.contains('odly-contact-name')) contactField = '.odly-contact-name';
+      else if (active.classList.contains('odly-contact-email')) contactField = '.odly-contact-email';
+    }
+    var caret = contactField ? selectionOf(active) : null;
     quietRender = true;
     try {
       renderChat();
@@ -933,6 +945,23 @@
       nextCode.value = codeDraft;
       if (codeHadFocus) nextCode.focus();
     }
+    var nextField = contactField ? chat.querySelector(contactField) : null;
+    if (nextField) {
+      nextField.focus();
+      if (caret) {
+        // An email field has no selection API in some browsers: keep focus, skip the caret.
+        try { nextField.setSelectionRange(caret[0], caret[1]); } catch (e) { /* ignore */ }
+      }
+    }
+  }
+
+  function selectionOf(field) {
+    try {
+      if (typeof field.selectionStart === 'number' && typeof field.selectionEnd === 'number') {
+        return [field.selectionStart, field.selectionEnd];
+      }
+    } catch (e) { /* no selection API on this field type */ }
+    return null;
   }
 
   // One request at a time. Any failure is silent for the visitor: a 404 (session gone,

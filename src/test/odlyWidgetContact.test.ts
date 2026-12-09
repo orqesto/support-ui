@@ -33,6 +33,7 @@ let calls: FetchCall[] = [];
 let chatResponder: (call: FetchCall) => FakeResponse | Promise<FakeResponse>;
 let contactResponder: (call: FetchCall) => FakeResponse;
 let verificationResponder: (call: FetchCall) => FakeResponse;
+let messagesResponder: (call: FetchCall) => FakeResponse;
 const addedListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
 const originalAddListener = document.addEventListener.bind(document);
 
@@ -56,7 +57,7 @@ function bootWidget(config: Record<string, unknown> = {}): void {
       return Promise.resolve(reply({ success: true, config: widgetConfig }));
     if (url === `${BASE}/contact`) return Promise.resolve(contactResponder(call));
     if (url.includes('/email-verification/')) return Promise.resolve(verificationResponder(call));
-    if (url.endsWith('/messages')) return Promise.resolve(reply({ success: true, messages: [] }));
+    if (url.endsWith('/messages')) return Promise.resolve(messagesResponder(call));
     return Promise.resolve(chatResponder(call));
   }) as unknown as typeof fetch;
   runInThisContext(WIDGET_SOURCE);
@@ -99,6 +100,7 @@ beforeEach(() => {
   contactResponder = () =>
     reply({ hasEmail: true, hasName: true, emailVerified: false, escalated: false });
   verificationResponder = () => reply({ status: 'sent', maskedEmail: 'a***@example.test' });
+  messagesResponder = () => reply({ success: true, messages: [] });
   document.addEventListener = ((
     type: string,
     listener: EventListenerOrEventListenerObject,
@@ -300,6 +302,109 @@ describe('odly widget: askContact', () => {
     const assistant = Array.from(document.querySelectorAll('.odly-msg-assistant'));
     expect(assistant.map((el) => el.textContent)).toEqual([]);
     expect(document.querySelectorAll('.odly-typing')).toHaveLength(0);
+  });
+
+  it('a polling re-render keeps focus and caret in the contact Name input', async () => {
+    // Escalated (polling for the team's replies) with the optional line open.
+    chatResponder = () =>
+      reply({
+        success: true,
+        reply: 'Answer',
+        sessionKey: 'sess-1',
+        escalated: true,
+        askContact: 'optional',
+      });
+    messagesResponder = () =>
+      reply({ success: true, messages: [{ id: 5, role: 'agent', content: 'An agent here' }] });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    const name = document.querySelector('.odly-contact-name') as HTMLInputElement;
+    name.focus();
+    name.value = 'Ann Example';
+    name.dispatchEvent(new Event('input'));
+    name.setSelectionRange(3, 3);
+    await flush(20000); // the poll brings the agent's reply: the chat re-renders
+    expect(callsTo('/messages')).toHaveLength(1);
+    expect(document.body.textContent).toContain('An agent here'); // CONTROL: it re-rendered
+    const after = document.querySelector('.odly-contact-name') as HTMLInputElement;
+    expect(after).not.toBe(name);
+    expect(document.activeElement).toBe(after);
+    expect(after.value).toBe('Ann Example');
+    expect(after.selectionStart).toBe(3);
+    expect(after.selectionEnd).toBe(3);
+  });
+
+  it('a polling re-render keeps focus in the contact Email input', async () => {
+    chatResponder = () =>
+      reply({
+        success: true,
+        reply: 'Answer',
+        sessionKey: 'sess-1',
+        escalated: true,
+        askContact: 'optional',
+      });
+    messagesResponder = () =>
+      reply({ success: true, messages: [{ id: 6, role: 'agent', content: 'Still here' }] });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    const email = document.querySelector('.odly-contact-email') as HTMLInputElement;
+    email.focus();
+    email.value = 'ann@exa';
+    email.dispatchEvent(new Event('input'));
+    await flush(20000);
+    expect(document.body.textContent).toContain('Still here');
+    const after = document.querySelector('.odly-contact-email') as HTMLInputElement;
+    expect(document.activeElement).toBe(after);
+    expect(after.value).toBe('ann@exa');
+  });
+
+  it('required submit with no code to confirm and no hand-over ⇒ a short confirmation line', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    contactResponder = () =>
+      reply({ hasEmail: true, hasName: false, emailVerified: false, escalated: false });
+    bootWidget(); // no emailVerification: the code flow is not available
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    expect(contactBox()).toBeNull();
+    const assistant = Array.from(document.querySelectorAll('.odly-msg-assistant'));
+    expect(assistant.map((el) => el.textContent)).toContain('Thanks, we have your email address.');
+    expect(callsTo('/email-verification/send')).toHaveLength(0);
+  });
+
+  it('the confirmation line uses the configured text', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    contactResponder = () =>
+      reply({ hasEmail: true, hasName: false, emailVerified: false, escalated: false });
+    bootWidget({ contactTexts: { savedText: 'Got it, thanks!' } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    const assistant = Array.from(document.querySelectorAll('.odly-msg-assistant'));
+    expect(assistant.map((el) => el.textContent)).toContain('Got it, thanks!');
+  });
+
+  it('optional submit with no hand-over adds no confirmation line (CONTROL)', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'optional' });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    const assistant = Array.from(document.querySelectorAll('.odly-msg-assistant'));
+    expect(assistant.map((el) => el.textContent)).toEqual(['Answer']);
   });
 
   it('uses configured texts when the widget config has them', async () => {
