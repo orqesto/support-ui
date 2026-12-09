@@ -10,6 +10,7 @@ import {
   setCommentConditionTrust,
   startCommentConditionRun,
   type GateRun,
+  type GateWrongGroup,
 } from '@/services/commentConditionGate';
 
 const POLL_MS = 10_000;
@@ -19,6 +20,43 @@ const sameModel = (
   left: { provider: string; model: string },
   right: { provider: string; model: string }
 ) => left.provider === right.provider && left.model === right.model;
+
+const WRONG_GROUPS = [
+  ['missed', 'Missed the condition'],
+  ['wronglyCut', 'Cut without a condition'],
+  ['unreadable', 'No answer'],
+] as const;
+
+const groupTitle = (label: string, group: GateWrongGroup): string =>
+  group.items.length < group.count
+    ? `${label}: ${group.items.length} of ${group.count} shown`
+    : `${label}: ${group.count}`;
+
+/** Collapsed list of the items the model got wrong in its newest run. */
+const WrongItems = ({ run }: { run: GateRun }) => {
+  const { wrong } = run;
+  if (!wrong) return null;
+  const total = WRONG_GROUPS.reduce((sum, [key]) => sum + wrong[key].count, 0);
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer">{`Wrong answers (${total})`}</summary>
+      {WRONG_GROUPS.map(([key, label]) => (
+        <div key={key} className="mt-2">
+          <p className="font-medium">{groupTitle(label, wrong[key])}</p>
+          <ul>
+            {wrong[key].items.map((item) => (
+              <li key={item.id} className="flex gap-2">
+                <span className="font-mono">{item.id}</span>
+                <span className="text-muted-foreground">{item.lang}</span>
+                <span>{item.comment}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </details>
+  );
+};
 
 export const CommentConditionGateCard = () => {
   const client = useQueryClient();
@@ -138,6 +176,12 @@ export const CommentConditionGateCard = () => {
                 </tbody>
               </table>
             )}
+            {[...newest.values()].map((run) => (
+              <div key={`${run.provider}/${run.model}`} className="space-y-1">
+                {run.wrong && <p className="text-sm">{`${run.provider} / ${run.model}`}</p>}
+                <WrongItems run={run} />
+              </div>
+            ))}
             <div>
               <h4 className="text-sm font-medium">Trusted models</h4>
               {state.trusted.length === 0 ? (

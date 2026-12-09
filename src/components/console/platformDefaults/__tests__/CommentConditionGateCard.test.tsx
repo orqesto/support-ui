@@ -147,4 +147,43 @@ describe('CommentConditionGateCard', () => {
       })
     );
   });
+
+  describe('wrong items of the newest run', () => {
+    const wrong = {
+      missed: {
+        count: 3,
+        items: [{ id: 'c-1', lang: 'de', comment: 'Nur wenn der Kunde zahlt' }],
+      },
+      wronglyCut: { count: 1, items: [{ id: 'c-2', lang: 'en', comment: 'Thanks, done' }] },
+      unreadable: { count: 0, items: [] },
+    };
+    it('lists the three groups collapsed, with id, language, text and the capped note', async () => {
+      state = base([run('failed', { caught: 0.5, wronglyCut: 0.2, wrong })]);
+      show();
+      await button();
+      const details = screen.getByText('Wrong answers (4)').closest('details');
+      expect(details).not.toHaveAttribute('open');
+      expect(screen.getByText('Missed the condition: 1 of 3 shown')).toBeInTheDocument();
+      expect(screen.getByText('Cut without a condition: 1')).toBeInTheDocument();
+      expect(screen.getByText('No answer: 0')).toBeInTheDocument();
+      expect(screen.getByText('c-1')).toBeInTheDocument();
+      expect(screen.getByText('Nur wenn der Kunde zahlt')).toBeInTheDocument();
+      expect(screen.getByText('c-2')).toBeInTheDocument();
+    });
+    it('shows nothing extra for a run stored before the lists existed', async () => {
+      state = base([run('failed', { caught: 0.5, wronglyCut: 0.2 })]);
+      show();
+      await button();
+      expect(screen.queryByText(/Wrong answers/)).not.toBeInTheDocument();
+    });
+    it('shows the lists of the newest run of a model only', async () => {
+      state = base([
+        run('failed', { startedAt: '2026-12-08T10:00:00.000Z', wrong }),
+        run('failed', { startedAt: '2026-12-09T10:00:00.000Z' }),
+      ]);
+      show();
+      await button();
+      expect(screen.queryByText(/Wrong answers/)).not.toBeInTheDocument();
+    });
+  });
 });
