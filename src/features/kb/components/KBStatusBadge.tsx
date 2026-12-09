@@ -11,7 +11,11 @@ import {
 import { KBApprovalBadge } from './KBApprovalProvenance';
 import { Short } from '@/features/kb/components/KbPendingDecisionBadge';
 import { AUTO_SUPERSEDED_NOTE, formatPurgeDate, isAutoSupersededReject } from '@/features/kb/lib/kbRejection';
-import { personalDataKindsText } from '@/features/kb/lib/personalDataKinds';
+import {
+  isUnreadableOnly,
+  personalDataKindsText,
+  personalDataLabel,
+} from '@/features/kb/lib/personalDataKinds';
 import {
   couldNotCheckNote,
   heldForPersonalDataNote,
@@ -49,6 +53,7 @@ export const KBStatusBadge = ({
   className = '',
   withProvenance = true,
   compact = false,
+  shortPersonalData = false,
 }: {
   entry: KBEntry;
   pendingLabel?: string;
@@ -57,6 +62,8 @@ export const KBStatusBadge = ({
   withProvenance?: boolean;
   /** Short labels for the table's narrow Status column; the full wording moves to `title`. */
   compact?: boolean;
+  /** The personal-data badge's short label only (the card, where the long one squeezes the title). */
+  shortPersonalData?: boolean;
 }) => {
   // One-word labels never wrap; the longer ones ("merged into #KB-208", "Auto duplicate") do not
   // fit the table's Status column on one line, so they may wrap — on a `rounded-md` tag, never
@@ -168,6 +175,25 @@ export const KBStatusBadge = ({
       </Badge>
     );
   }
+  // Held by the personal-data check (saved with no AI set up, checked once AI was): its own
+  // state, with the kinds, not a plain "Hidden" — what to fix is the point. Before "detached":
+  // a detached entry it holds stays out of answers for the personal data, whatever the case says.
+  if (entry.personalData && entry.hidden) {
+    const { kinds } = entry.personalData;
+    return (
+      <Badge
+        variant="warning"
+        className={`gap-1 ${wrapCls}`}
+        title={heldForPersonalDataNote(entry.personalData)}
+      >
+        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+        {compact || shortPersonalData || isUnreadableOnly(kinds)
+          ? personalDataLabel(kinds, true)
+          : `${personalDataLabel(kinds)} (${personalDataKindsText(kinds)})`}
+        <Explained note={heldForPersonalDataNote(entry.personalData)} />
+      </Badge>
+    );
+  }
   // Detached is a HIDDEN state (the backend sends it only while hidden). An entry shown again
   // reads by its own state — Approved / Pending — never "detached … it stays hidden".
   if (consolidation?.state === 'detached' && entry.hidden) {
@@ -180,22 +206,6 @@ export const KBStatusBadge = ({
         {consolidation.caseExists
           ? `detached from case ${caseRef(consolidation)}`
           : 'detached (case removed)'}
-      </Badge>
-    );
-  }
-  // Held by the personal-data check (saved with no AI set up, checked once AI was): its own
-  // state, with the kinds, not a plain "Hidden" — what to fix is the point.
-  if (entry.personalData && entry.hidden) {
-    const kinds = personalDataKindsText(entry.personalData.kinds);
-    return (
-      <Badge
-        variant="warning"
-        className={`gap-1 ${wrapCls}`}
-        title={heldForPersonalDataNote(entry.personalData)}
-      >
-        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-        {compact ? 'Personal data' : `Contains personal data (${kinds})`}
-        <Explained note={heldForPersonalDataNote(entry.personalData)} />
       </Badge>
     );
   }

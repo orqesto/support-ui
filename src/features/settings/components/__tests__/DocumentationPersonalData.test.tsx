@@ -123,7 +123,7 @@ describe('DocumentationList — a document held back for personal data', () => {
     const badge = screen.getByText('Contains personal data');
     expect(badge.closest('[title]')).toHaveAttribute(
       'title',
-      'Not used in answers: it contains date of birth, health details.'
+      'Not used in answers: it contains date of birth, health details about an identifiable person.'
     );
     expect(screen.queryByText('Failed')).toBeNull();
     // The reason in words, not the raw error string.
@@ -182,6 +182,53 @@ describe('DocumentationList — a document held back for personal data', () => {
     expect(screen.getByText('Error: No text content extracted from file')).toBeInTheDocument();
     expect(screen.queryByText('Contains personal data')).toBeNull();
     expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
+  });
+});
+
+describe('DocumentationList — a document the check could not read', () => {
+  const unreadable = () => doc({ personalData: { kinds: ['unreadable'], checkedAt: CHECKED_AT } });
+
+  it('says it could not be read, never "Contains personal data"', () => {
+    renderList([unreadable()], true);
+    const badge = screen.getByText('Could not be read');
+    // The shield is decoration: the words say it.
+    expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(badge.closest('[title]')).toHaveAttribute(
+      'title',
+      'Not used in answers: its text could not be read through for the personal-data check.'
+    );
+    expect(screen.queryByText(/Contains personal data/)).toBeNull();
+    expect(screen.queryByText(/about an identifiable person/)).toBeNull();
+    expect(
+      screen.getByText(/its text could not be read through for the personal-data check/)
+    ).toHaveTextContent(/check \(checked on .+\)\./);
+  });
+
+  it('CONTROL: "unreadable" beside a real kind is personal data, with that kind', () => {
+    renderList(
+      [doc({ personalData: { kinds: ['unreadable', 'memberId'], checkedAt: CHECKED_AT } })],
+      true
+    );
+    expect(screen.getByText('Contains personal data').closest('[title]')).toHaveAttribute(
+      'title',
+      'Not used in answers: it contains member ID about an identifiable person.'
+    );
+    expect(screen.queryByText('Could not be read')).toBeNull();
+  });
+});
+
+describe('DocumentationList — Download on a failed document', () => {
+  const failed = () =>
+    doc({ personalData: null, processingError: 'No text content extracted from file' });
+
+  it('without the permission: no Download on any failed document (the backend 404s it)', () => {
+    renderList([failed()], false);
+    expect(screen.queryByRole('button', { name: 'Download file' })).toBeNull();
+  });
+
+  it('CONTROL: whoever may open held documents keeps Download on a failed one', () => {
+    renderList([failed()], true);
+    expect(screen.getByRole('button', { name: 'Download file' })).toBeInTheDocument();
   });
 });
 

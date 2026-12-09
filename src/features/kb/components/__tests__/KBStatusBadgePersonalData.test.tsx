@@ -31,13 +31,14 @@ const cleanupAndShow = (fields: Record<string, unknown>) => {
   document.body.innerHTML = '';
   return show(fields);
 };
-const show = (fields: Record<string, unknown>, compact = false) =>
+const show = (fields: Record<string, unknown>, compact = false, shortPersonalData = false) =>
   render(
     <MemoryRouter>
       <KBStatusBadge
         entry={{ ...base, ...fields } as unknown as KBEntry}
         withProvenance={false}
         compact={compact}
+        shortPersonalData={shortPersonalData}
       />
     </MemoryRouter>
   );
@@ -72,6 +73,62 @@ describe('KBStatusBadge personal data', () => {
       true
     );
     const badge = screen.getByText('Personal data');
+    expect(badge.closest('[title]')?.getAttribute('title')).toContain('member ID');
+  });
+
+  it('only "unreadable": says it could not be read, never "Contains personal data"', () => {
+    const unreadable = { kinds: ['unreadable'], checkedAt: '2026-12-09T10:00:00Z' };
+    for (const compact of [false, true]) {
+      document.body.innerHTML = '';
+      show({ approved: false, hidden: true, personalData: unreadable }, compact);
+      const badge = screen.getByText(/Could not be read/);
+      expect(badge).not.toHaveTextContent(/Personal data|Contains/);
+      expect(badge.closest('[title]')?.getAttribute('title')).toContain(
+        'Not used in answers: its text could not be read through for the personal-data check'
+      );
+    }
+  });
+
+  it('CONTROL: "unreadable" beside a real kind still says personal data, with that kind', () => {
+    show({
+      approved: false,
+      hidden: true,
+      personalData: { kinds: ['unreadable', 'dateOfBirth'], checkedAt: '' },
+    });
+    expect(screen.getByText(/Contains personal data/)).toHaveTextContent(
+      'Contains personal data (date of birth)'
+    );
+    expect(screen.queryByText(/Could not be read/)).toBeNull();
+  });
+
+  it('held AND detached from its case: the personal-data badge, not "detached"', () => {
+    show({
+      approved: false,
+      hidden: true,
+      consolidation: { state: 'detached', caseId: 9, caseExists: true },
+      personalData: { kinds: ['memberId'], checkedAt: '' },
+    });
+    expect(screen.getByText(/Contains personal data/)).toBeInTheDocument();
+    expect(screen.queryByText(/detached/)).toBeNull();
+  });
+
+  it('CONTROL: detached and not held still reads "detached"', () => {
+    show({
+      approved: false,
+      hidden: true,
+      consolidation: { state: 'detached', caseId: 9, caseExists: false },
+    });
+    expect(screen.getByText('detached (case removed)')).toBeInTheDocument();
+  });
+
+  it('the card asks for the short label: "Personal data", the kinds in the title', () => {
+    show(
+      { approved: false, hidden: true, personalData: { kinds: ['memberId'], checkedAt: '' } },
+      false,
+      true
+    );
+    const badge = screen.getByText('Personal data');
+    expect(badge).not.toHaveTextContent('Contains');
     expect(badge.closest('[title]')?.getAttribute('title')).toContain('member ID');
   });
 
@@ -173,6 +230,29 @@ describe('personal-data notes', () => {
 
   it('a kind named like an Object property ("toString") reads "personal details"', () => {
     expect(personalDataKindsText(['toString', 'constructor'])).toBe('personal details');
+  });
+
+  it('a "could not be checked" hold counts as held only while the entry is hidden', () => {
+    const OUT = 'It is out of answers until a retry checks it';
+    const RETRIED = 'It is retried automatically.';
+    // Held, but a person has shown it again: not "out of answers".
+    const shown = personalDataNoteOf({
+      hidden: false,
+      personalDataUnchecked: { held: true, retryAt: null },
+    });
+    expect(shown).toContain(RETRIED);
+    expect(shown).not.toContain(OUT);
+    // Hidden by a person, not held by the check: not "out of answers until a retry" either.
+    const hiddenByPerson = personalDataNoteOf({
+      hidden: true,
+      personalDataUnchecked: { held: false, retryAt: null },
+    });
+    expect(hiddenByPerson).toContain(RETRIED);
+    expect(hiddenByPerson).not.toContain(OUT);
+    // CONTROL: held and hidden is out of answers.
+    expect(
+      personalDataNoteOf({ hidden: true, personalDataUnchecked: { held: true, retryAt: null } })
+    ).toContain(OUT);
   });
 
   it('no personal-data state: no note', () => {

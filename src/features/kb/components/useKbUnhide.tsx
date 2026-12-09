@@ -43,6 +43,8 @@ export const useKbUnhide = ({
                 ...(approved !== null ? { approved } : {}),
                 consolidation:
                   entry.consolidation?.state === 'detached' ? undefined : entry.consolidation,
+                // A person showed it again: a "could not be checked yet" hold no longer applies.
+                personalDataUnchecked: null,
               }
             : entry
         )

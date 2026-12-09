@@ -4,7 +4,7 @@
  * approves ("Approve again"), as it always said. The service runs through the REAL api-client.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { apiClient } from '@/lib/api-client';
 import { installTransport, ok, routeAbsent } from '@/test/apiTransport';
@@ -15,6 +15,8 @@ vi.mock('@/components/admin/DepartmentBadge', () => ({ default: () => null }));
 const { KBEntryCard } = await import('../KBEntryCard');
 const { KBTableView } = await import('../KBTableView');
 const { KBEntryDetail } = await import('../KBEntryDetail');
+const { KBStatusBadge } = await import('../KBStatusBadge');
+const { useKbUnhide } = await import('../useKbUnhide');
 
 const hiddenEntry: KBEntry = {
   id: 7,
@@ -159,5 +161,52 @@ describe('the drawer says the personal-data state in words (keyboard, touch, scr
     sites.drawer(hiddenEntry, handlers());
     await screen.findByRole('button', { name: 'Unhide' });
     expect(screen.queryByTestId('kb-personal-data-note')).toBeNull();
+  });
+});
+
+describe('Unhide clears a "could not be checked yet" hold on the row', () => {
+  it('the unhidden row has no personalDataUnchecked left, so no stale chip', async () => {
+    wire.restore();
+    wire = installTransport(apiClient, () => ok({ id: 7, approved: true }));
+    const stale: KBEntry = { ...hiddenEntry, personalDataUnchecked: { held: true, retryAt: null } };
+    const other: KBEntry = { ...stale, id: 8 };
+    let rows: KBEntry[] = [stale, other];
+    const setEntries = (update: KBEntry[] | ((prev: KBEntry[]) => KBEntry[])) => {
+      rows = typeof update === 'function' ? update(rows) : update;
+    };
+    const { result } = renderHook(() =>
+      useKbUnhide({
+        setEntries,
+        reread: vi.fn(),
+        onApproveInstead: vi.fn(),
+        onFailed: vi.fn(),
+      })
+    );
+    await expect(result.current.unhide(7)).resolves.toBe(true);
+    expect(rows[0]).toMatchObject({ hidden: false, approved: true, personalDataUnchecked: null });
+    // Only the row unhidden: another held row keeps its state.
+    expect(rows[1].personalDataUnchecked).toEqual({ held: true, retryAt: null });
+    render(
+      <MemoryRouter>
+        <KBStatusBadge entry={rows[0]} withProvenance={false} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.queryByText('Could not be checked yet')).toBeNull();
+  });
+});
+
+describe('the card keeps the personal-data badge short', () => {
+  it('a held entry on the card reads "Personal data", the kinds in the title', () => {
+    sites.card(
+      {
+        ...hiddenEntry,
+        personalData: { kinds: ['dateOfBirth'], checkedAt: '2026-12-09T10:00:00Z' },
+      },
+      handlers()
+    );
+    const badge = screen.getByText('Personal data');
+    expect(screen.queryByText(/Contains personal data/)).toBeNull();
+    expect(badge.closest('[title]')?.getAttribute('title')).toContain('date of birth');
   });
 });

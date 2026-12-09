@@ -31,7 +31,8 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { daysSince, formatStaleAge, isStale, KB_STALE_AFTER_DAYS } from '@/lib/kbStaleness';
 import { formatDate } from '@/lib/utils';
 import {
-  personalDataKindsText,
+  personalDataLabel,
+  personalDataReasonText,
   type Documentation,
   type DocumentType,
   type DocumentationProgress,
@@ -102,10 +103,10 @@ const getStatusBadge = (doc: Documentation) => {
         variant="warning"
         size="sm"
         className="gap-1"
-        title={`Not used in answers: it contains ${personalDataKindsText(doc.personalData.kinds)}.`}
+        title={`Not used in answers: ${personalDataReasonText(doc.personalData.kinds)}.`}
       >
-        <ShieldAlert className="w-3 h-3" />
-        Contains personal data
+        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+        {personalDataLabel(doc.personalData.kinds)}
       </Badge>
     );
   }
@@ -149,10 +150,13 @@ export const DocumentationList = ({
   onDeleteClick,
   canOpenHeldDocuments = false,
 }: DocumentationListProps) => {
-  /** A file to download: not a synced page; a held one only for whoever may open it. */
+  /**
+   * A file to download: not a synced page; a held or failed one only for whoever may open it —
+   * the backend serves no failed document's file to anyone else (404).
+   */
   const mayDownload = (doc: Documentation): boolean =>
     doc.externalSource?.split(':')[0] !== 'confluence' &&
-    (!doc.personalData || canOpenHeldDocuments);
+    ((!doc.personalData && doc.status !== 'failed') || canOpenHeldDocuments);
   // Source facet (All / Uploaded / Confluence) + free-text search. Together they define the
   // "visible" docs, which drive both the list and the bulk Select-All (so bulk works on any
   // facet, not just All).
@@ -433,10 +437,9 @@ export const DocumentationList = ({
 
                   {doc.personalData ? (
                     <div className="p-2 mt-2 text-sm text-warning bg-warning-muted rounded">
-                      Not used in answers: it contains{' '}
-                      {personalDataKindsText(doc.personalData.kinds)} about an identifiable
-                      person (checked on{' '}
-                      <span className="font-mono">{formatDate(doc.personalData.checkedAt)}</span>).{' '}
+                      Not used in answers: {personalDataReasonText(doc.personalData.kinds)} (checked
+                      on <span className="font-mono">{formatDate(doc.personalData.checkedAt)}</span>
+                      ).{' '}
                       {/* What to do: for whoever may open it and fix it; others are told who can. */}
                       {canOpenHeldDocuments
                         ? `${

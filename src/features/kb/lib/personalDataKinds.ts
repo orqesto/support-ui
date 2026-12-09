@@ -36,13 +36,28 @@ export const personalDataKindsText = (kinds: readonly string[]): string => {
 };
 
 /**
+ * True when the scan only says it could not read the text: no personal data was found, so the
+ * badge must not say "Contains personal data". Any real kind beside it still counts as found.
+ */
+export const isUnreadableOnly = (kinds: readonly string[]): boolean => {
+  const list = kindsOf(kinds);
+  return list.length > 0 && list.every((kind) => kind === UNREADABLE);
+};
+
+/**
  * Why it is held, as a clause after "Not used in answers: ": "it contains date of birth about an
  * identifiable person", or — when the scan only says it could not read the text — "its text could
  * not be read through for the personal-data check".
  */
-export const personalDataReasonText = (kinds: readonly string[]): string => {
-  const list = kindsOf(kinds);
-  if (list.length > 0 && list.every((kind) => kind === UNREADABLE))
-    return 'its text could not be read through for the personal-data check';
-  return `it contains ${personalDataKindsText(list)} about an identifiable person`;
-};
+export const personalDataReasonText = (kinds: readonly string[]): string =>
+  isUnreadableOnly(kinds)
+    ? 'its text could not be read through for the personal-data check'
+    : `it contains ${personalDataKindsText(kinds)} about an identifiable person`;
+
+/** The badge label for a held document or entry: "Could not be read" when that is all it says. */
+export const personalDataLabel = (kinds: readonly string[], short = false): string =>
+  isUnreadableOnly(kinds)
+    ? 'Could not be read'
+    : short
+      ? 'Personal data'
+      : 'Contains personal data';
