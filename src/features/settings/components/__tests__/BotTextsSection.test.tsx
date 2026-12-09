@@ -8,32 +8,71 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { chooseOption } from '@/test/chooseOption';
 
 const api = vi.hoisted(() => ({
-  texts: [] as { key: string; language: string; text: string; source: string }[],
+  /** The workspace's stored rows, "key:language" -> text (a model of the real backend). */
+  rows: new Map<string, string>(),
   offerEnabled: false,
   gets: 0,
   getError: null as Error | null,
   puts: [] as { url: string; body: unknown }[],
   deletes: [] as string[],
   putError: null as Error | null,
+  deleteError: null as Error | null,
 }));
+
+const builtIn = (key: string, language: string) => `Built-in ${key} ${language}`;
 
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
+    // Like the backend: a stored row shows as "workspace" unless its text IS the built-in text.
     get: () => {
       api.gets += 1;
       if (api.getError) return Promise.reject(api.getError);
+      const texts = [
+        'out_of_scope_decline',
+        'escalation_offer',
+        'no_answer',
+        'low_confidence',
+      ].flatMap((key) =>
+        ['en', 'ru', 'uk', 'de', 'es', 'fr', 'zh', 'it', 'pt', 'pl', 'tr', 'ja'].map((language) => {
+          const stored = api.rows.get(`${key}:${language}`);
+          const text = stored ?? builtIn(key, language);
+          return {
+            key,
+            language,
+            text,
+            source:
+              stored !== undefined && stored !== builtIn(key, language) ? 'workspace' : 'built_in',
+          };
+        })
+      );
       return Promise.resolve({
-        data: { success: true, data: { offerEnabled: api.offerEnabled, texts: api.texts } },
+        data: { success: true, data: { offerEnabled: api.offerEnabled, texts } },
       });
     },
     put: (url: string, body: Record<string, unknown>) => {
       api.puts.push({ url, body });
       if (api.putError) return Promise.reject(api.putError);
-      if (url.endsWith('/enabled')) api.offerEnabled = body['enabled'] === true;
+      if (url.endsWith('/enabled')) {
+        api.offerEnabled = body['enabled'] === true;
+        // Switching On with no English offer row inserts the built-in text as a row.
+        if (api.offerEnabled && !api.rows.has('escalation_offer:en')) {
+          api.rows.set('escalation_offer:en', builtIn('escalation_offer', 'en'));
+        }
+      } else {
+        const [, , , key, language] = url.split('/');
+        api.rows.set(`${key}:${language}`, String(body['text']));
+      }
       return Promise.resolve({ data: { success: true, data: {} } });
     },
     delete: (url: string) => {
       api.deletes.push(url);
+      if (api.deleteError) return Promise.reject(api.deleteError);
+      const [, , , key, language] = url.split('/');
+      // The offer keeps a row holding the built-in text (deleting it would switch the offer off).
+      if (key === 'escalation_offer') {
+        if (api.rows.has(`${key}:${language}`))
+          api.rows.set(`${key}:${language}`, builtIn(key, language));
+      } else api.rows.delete(`${key}:${language}`);
       return Promise.resolve({ data: { success: true, data: {} } });
     },
   },
@@ -42,33 +81,19 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn() } }));
 
 const { BotTextsSection } = await import('../BotTextsSection');
 
-const KEYS = ['out_of_scope_decline', 'escalation_offer', 'no_answer', 'low_confidence'] as const;
-const LANGUAGES = ['en', 'ru', 'uk', 'de', 'es', 'fr', 'zh', 'it', 'pt', 'pl', 'tr', 'ja'];
-
-const seed = () => {
-  api.texts = KEYS.flatMap((key) =>
-    LANGUAGES.map((language) => ({
-      key,
-      language,
-      text: `Built-in ${key} ${language}`,
-      source: 'built_in',
-    }))
-  );
-};
-const setText = (key: string, language: string, text: string, source: string) => {
-  api.texts = api.texts.map((row) =>
-    row.key === key && row.language === language ? { ...row, text, source } : row
-  );
+const setRow = (key: string, language: string, text: string) => {
+  api.rows.set(`${key}:${language}`, text);
 };
 
 beforeEach(() => {
-  seed();
+  api.rows = new Map();
   api.offerEnabled = false;
   api.gets = 0;
   api.getError = null;
   api.puts = [];
   api.deletes = [];
   api.putError = null;
+  api.deleteError = null;
 });
 afterEach(cleanup);
 
@@ -94,7 +119,7 @@ describe('BotTextsSection', () => {
   });
 
   it('marks a workspace text "Your text" and a built-in one "Built-in"', async () => {
-    setText('no_answer', 'en', 'We will get back to you.', 'workspace');
+    setRow('no_answer', 'en', 'We will get back to you.');
     render(<BotTextsSection />);
     await ready();
     expect(within(card('No answer')).getByText('Your text')).toBeTruthy();
@@ -116,7 +141,6 @@ describe('BotTextsSection', () => {
     await ready();
     const area = within(card('No answer')).getByRole('textbox');
     fireEvent.change(area, { target: { value: '  Sorry, no answer.  ' } });
-    setText('no_answer', 'en', 'Sorry, no answer.', 'workspace');
     fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(api.puts).toEqual([
@@ -152,14 +176,13 @@ describe('BotTextsSection', () => {
   });
 
   it('"Use built-in" sends DELETE and shows the built-in text', async () => {
-    setText('no_answer', 'en', 'We will get back to you.', 'workspace');
+    setRow('no_answer', 'en', 'We will get back to you.');
     render(<BotTextsSection />);
     await ready();
     expect(within(card('No answer')).getByRole('textbox')).toHaveProperty(
       'value',
       'We will get back to you.'
     );
-    setText('no_answer', 'en', 'Built-in no_answer en', 'built_in');
     fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Use built-in' }));
     await waitFor(() => expect(api.deletes).toEqual(['/api/bot-texts/no_answer/en']));
     await waitFor(() =>
@@ -202,6 +225,116 @@ describe('BotTextsSection', () => {
     expect(await within(cardEl).findByText(/Text must be plain text/)).toBeTruthy();
     expect(within(cardEl).getByRole('textbox')).toHaveProperty('value', 'My draft');
     expect(within(card('Low confidence')).queryByText(/Text must be plain text/)).toBeNull();
+  });
+
+  it('offer card: custom text is "Your text", "Use built-in" turns it back to "Built-in"', async () => {
+    setRow('escalation_offer', 'en', 'Shall I pass you to a colleague?');
+    api.offerEnabled = true;
+    render(<BotTextsSection />);
+    await ready();
+    const offer = () => card('Hand-over offer');
+    expect(within(offer()).getByText('Your text')).toBeTruthy();
+    fireEvent.click(within(offer()).getByRole('button', { name: 'Use built-in' }));
+    await waitFor(() => expect(within(offer()).getByText('Built-in')).toBeTruthy());
+    expect(within(offer()).getByRole('textbox')).toHaveProperty(
+      'value',
+      'Built-in escalation_offer en'
+    );
+    expect(within(offer()).queryByText('Your text')).toBeNull();
+    // The offer row stays (On/Off kept), and "Use built-in" has nothing left to undo.
+    expect(
+      within(offer())
+        .getByRole('button', { name: 'Use built-in' })
+        .getAttribute('aria-disabled') === 'true' ||
+        within(offer()).getByRole('button', { name: 'Use built-in' }).hasAttribute('disabled')
+    ).toBe(true);
+  });
+
+  it('switching the offer On with no rows leaves the offer card "Built-in"', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    fireEvent.click(within(card('Hand-over offer')).getByRole('switch'));
+    await waitFor(() =>
+      expect(within(card('Hand-over offer')).getByRole('switch').getAttribute('aria-checked')).toBe(
+        'true'
+      )
+    );
+    expect(api.rows.get('escalation_offer:en')).toBe('Built-in escalation_offer en');
+    expect(within(card('Hand-over offer')).getByText('Built-in')).toBeTruthy();
+    expect(within(card('Hand-over offer')).queryByText('Your text')).toBeNull();
+  });
+
+  it('Save is disabled while the text equals the text in effect, and enabled once it differs', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    const cardEl = card('No answer');
+    const save = () => within(cardEl).getByRole('button', { name: 'Save' });
+    const disabled = () =>
+      save().getAttribute('aria-disabled') === 'true' || save().hasAttribute('disabled');
+    expect(disabled()).toBe(true);
+    const area = within(cardEl).getByRole('textbox');
+    fireEvent.change(area, { target: { value: '  Built-in no_answer en  ' } });
+    expect(disabled()).toBe(true);
+    fireEvent.change(area, { target: { value: 'Something else' } });
+    expect(disabled()).toBe(false);
+    fireEvent.click(save());
+    expect(api.puts).toHaveLength(1);
+  });
+
+  it('a failed "Use built-in" shows the error on that card and keeps the text and badge', async () => {
+    setRow('no_answer', 'en', 'We will get back to you.');
+    api.deleteError = Object.assign(new Error('Request failed'), {
+      response: { status: 400, data: { error: 'Could not reset this text' } },
+    });
+    render(<BotTextsSection />);
+    await ready();
+    const cardEl = card('No answer');
+    fireEvent.click(within(cardEl).getByRole('button', { name: 'Use built-in' }));
+    expect(await within(cardEl).findByText(/Could not reset this text/)).toBeTruthy();
+    expect(within(cardEl).getByRole('textbox')).toHaveProperty('value', 'We will get back to you.');
+    expect(within(cardEl).getByText('Your text')).toBeTruthy();
+    expect(api.gets).toBe(1);
+  });
+
+  it('a refused offer switch shows the error in the offer card and leaves the state unchanged', async () => {
+    api.putError = Object.assign(new Error('Request failed'), {
+      response: { status: 400, data: { error: 'Switch refused' } },
+    });
+    render(<BotTextsSection />);
+    await ready();
+    const offer = card('Hand-over offer');
+    fireEvent.click(within(offer).getByRole('switch'));
+    expect(await within(offer).findByText(/Switch refused/)).toBeTruthy();
+    const sw = within(offer).getByRole('switch');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect(sw.getAttribute('aria-disabled')).not.toBe('true');
+    expect(api.offerEnabled).toBe(false);
+  });
+
+  it('a failed refresh after a successful save keeps the cards and other drafts, with a notice', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    fireEvent.change(within(card('Low confidence')).getByRole('textbox'), {
+      target: { value: 'Unsaved draft elsewhere' },
+    });
+    api.getError = Object.assign(new Error('Server error'), {
+      response: { status: 500, data: {} },
+    });
+    fireEvent.change(within(card('No answer')).getByRole('textbox'), {
+      target: { value: 'Brand new text' },
+    });
+    fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Saved, but the texts could not be refreshed/)).toBeTruthy();
+    expect(api.puts).toHaveLength(1);
+    expect(screen.queryByText(/Could not load the bot texts/)).toBeNull();
+    expect(within(card('Low confidence')).getByRole('textbox')).toHaveProperty(
+      'value',
+      'Unsaved draft elsewhere'
+    );
+    expect(within(card('No answer')).getByRole('textbox')).toHaveProperty(
+      'value',
+      'Brand new text'
+    );
   });
 
   it('a 403 on the GET shows a read-only notice and no cards', async () => {

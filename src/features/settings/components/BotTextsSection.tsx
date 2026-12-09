@@ -67,7 +67,6 @@ const TextCard = ({
   label,
   help,
   entry,
-  busy,
   children,
   onSave,
   onReset,
@@ -75,7 +74,6 @@ const TextCard = ({
   label: string;
   help: string;
   entry: BotText | undefined;
-  busy: boolean;
   children?: React.ReactNode;
   onSave: (text: string) => Promise<string | null>;
   onReset: () => Promise<string | null>;
@@ -111,7 +109,7 @@ const TextCard = ({
             aria-label={`${label} text`}
             rows={3}
             value={draft}
-            disabled={working || busy}
+            disabled={working}
             onChange={(ev) => setDraft(ev.target.value)}
           />
           {draft.trim() !== '' && problem && <p className="text-sm text-destructive">{problem}</p>}
@@ -119,7 +117,7 @@ const TextCard = ({
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={working || busy || problem !== null}
+              disabled={working || problem !== null || draft.trim() === current.trim()}
               onClick={() => void run(() => onSave(draft.trim()))}
             >
               Save
@@ -127,7 +125,7 @@ const TextCard = ({
             <Button
               size="sm"
               variant="outline"
-              disabled={working || busy || entry?.source !== 'workspace'}
+              disabled={working || entry?.source !== 'workspace'}
               onClick={() => void run(onReset)}
             >
               Use built-in
@@ -150,12 +148,19 @@ export const BotTextsSection = () => {
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const [refreshFailed, setRefreshFailed] = useState(false);
+
+  /** `refresh`: after a write. A failed refresh keeps the cards (and their drafts) as they are. */
+  const load = useCallback(async (refresh = false) => {
     try {
       setData(await botTextsService.get());
       setState('ready');
+      setRefreshFailed(false);
     } catch (err) {
-      if (getErrorStatus(err) === 403) setState('forbidden');
+      if (refresh) {
+        logger.error('Bot texts refresh failed', err);
+        setRefreshFailed(true);
+      } else if (getErrorStatus(err) === 403) setState('forbidden');
       else {
         logger.error('Bot texts load failed', err);
         setState('error');
@@ -174,7 +179,7 @@ export const BotTextsSection = () => {
       logger.error('Bot texts write failed', err);
       return getApiErrorMessage(err) ?? FAILED;
     }
-    await load();
+    await load(true);
     return null;
   };
 
@@ -205,6 +210,11 @@ export const BotTextsSection = () => {
           onChange={setLanguage}
         />
       </div>
+      {refreshFailed && (
+        <Alert variant="warning">
+          Saved, but the texts could not be refreshed. Reload the page to see the current state.
+        </Alert>
+      )}
       {CARDS.map(({ key, label, help }) => {
         const entry = data.texts.find((row) => row.key === key && row.language === language);
         return (
@@ -213,7 +223,6 @@ export const BotTextsSection = () => {
             key={`${key}:${language}:${entry?.source}:${entry?.text}`}
             label={label}
             help={help}
-            busy={false}
             entry={entry}
             onSave={(text) => write(() => botTextsService.save(key, language, text))}
             onReset={() => write(() => botTextsService.reset(key, language))}
