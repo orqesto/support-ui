@@ -68,6 +68,9 @@ const noopMutation = {
 vi.mock('@/components/console/platformDefaults/OfflineTranslationCard', () => ({
   OfflineTranslationCard: () => null,
 }));
+vi.mock('@/components/console/platformDefaults/CommentConditionGateCard', () => ({
+  CommentConditionGateCard: () => null,
+}));
 vi.mock('@/hooks/useBackendVersion', () => ({
   useBackendVersion: () => ({ data: { bedrockInstanceProfile: false }, isLoading: false }),
 }));
