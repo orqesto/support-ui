@@ -106,6 +106,9 @@ const NO_ANSWER_COPY: Record<string, string> = {
   // The customer only thanked us (the stored verdict): nothing to answer unless the agent wants to.
   'no-reply-needed':
     'No reply needed — the customer only said thanks, so no reply was written. Type what you want to say in the reply and press AI draft.',
+  // Only on Cc, nothing asked of us: a content-free decline, so no not-covered line either.
+  'not-asked-of-us':
+    'Our team was only copied on this email and nothing in it is asked of us, so no reply was written. The matches below are for reference.',
   default: 'No reply was drafted for this message.',
 };
 

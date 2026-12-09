@@ -84,6 +84,7 @@ export function ThreadScroller({
     sortedThread,
     lastWordOurs,
     noReplyNeeded,
+    noReplyKind,
     onHoldReasonCleared,
   } = thread;
   const { threadScrollerRef, threadContentRef, markScrollIntent } = scrollPin;
@@ -196,6 +197,7 @@ export function ThreadScroller({
             resolved={message.status === 'resolved'}
             answered={lastWordOurs}
             noReplyNeeded={noReplyNeeded}
+            noReplyKind={noReplyKind}
             alternativeCount={alternativeCount}
             onGhostClick={handleGhostClick}
             onShowAlternatives={() => {

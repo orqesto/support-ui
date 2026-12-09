@@ -12,6 +12,7 @@ const composeReply = vi.fn<
       groundedInKb?: boolean;
       envelope?: unknown;
       notCovered?: string[];
+      reason?: string;
     };
     /** The press record (BE pressTimingHttp.ts): `timing.searchCutShort` lists stopped reads. */
     meta?: unknown;
@@ -395,6 +396,21 @@ describe('ComposerAiActions — the editor is the only input', () => {
       expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
     });
 
+    it('409 NOT_ASKED_OF_US shows the Cc copy, editor untouched', async () => {
+      composeReply.mockRejectedValue(
+        await apiError(409, { code: 'NOT_ASKED_OF_US', error: 'any wording, never read' })
+      );
+      render(<Host initial="" />);
+      pressDraft();
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'No reply needed — our team was only copied and nothing was asked of us. Type what you want to say, then press AI draft.'
+      );
+      expect(composerNow).toBe('');
+      expect(composeReply).toHaveBeenCalledTimes(1);
+      expect(onApplied).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    });
+
     it('drafts switched off mid-session (409 AI_DRAFTS_OFF): re-reads the setting', async () => {
       composeReply.mockRejectedValue(
         await apiError(409, { code: 'AI_DRAFTS_OFF', error: 'AI drafts are switched off.' })
@@ -690,6 +706,17 @@ describe('ComposerAiActions — what the knowledge base does not cover', () => {
     expect(await screen.findByTestId('ai-draft-not-covered')).toHaveTextContent(
       'Not covered by the knowledge base: pickup at a delivery point'
     );
+  });
+
+  it('reason not-asked-of-us shows the Cc copy and no not-covered line', async () => {
+    composeReply.mockResolvedValue({
+      data: { text: null, reason: 'not-asked-of-us', notCovered: ['stale topic'] },
+    });
+    render(<Host initial="<p></p>" />);
+    pressDraft();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/only copied/);
+    expect(screen.queryByTestId('ai-draft-not-covered')).not.toBeInTheDocument();
+    expect(onApplied).not.toHaveBeenCalled();
   });
 
   it('control: a response without notCovered shows no note', async () => {

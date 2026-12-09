@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { messageService } from '@/services/message.service';
 import { isOutgoingEvent } from '@/lib/messageHelpers';
 import { storedDraftFreshness } from './storedDraftFreshness';
-import { useNoReplyNote } from './useNoReplyNote';
+import { useNoReplyNoteState } from './useNoReplyNote';
 import { logger } from '@/lib/logger';
 import { useSeededState } from '@/lib/seededState';
 import { normaliseThreadPage, type ThreadPage } from '@/services/threadPage';
@@ -283,7 +283,11 @@ export function useThreadEvents(
       ),
     [sortedThread]
   );
-  const noReplyNeeded = useNoReplyNote(message, newestInboundId, eventsState === 'loaded');
+  const { noReplyNeeded, noReplyKind } = useNoReplyNoteState(
+    message,
+    newestInboundId,
+    eventsState === 'loaded'
+  );
   // Day separators group by the SAME time the thread is sorted by (threadDays.ts), so one can
   // only ever sit between days, in order.
   return {
@@ -315,5 +319,6 @@ export function useThreadEvents(
     lastWordOurs,
     storedDraft,
     noReplyNeeded,
+    noReplyKind,
   };
 }

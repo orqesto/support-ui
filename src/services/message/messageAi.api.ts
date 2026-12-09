@@ -121,7 +121,9 @@ export const messageAiApi = {
           /** The workspace switched AI drafts off: search results only, by the admin's choice. */
           | 'ai-drafts-off'
           /** The customer only said thanks (the stored verdict): search results only. */
-          | 'no-reply-needed';
+          | 'no-reply-needed'
+          /** Our workspace is only on Cc of an email that asks nothing of us: no draft written. */
+          | 'not-asked-of-us';
         /**
          * Only with `reason: 'sources-unusable'`: what the knowledge base did not answer, so no
          * draft was written. Older backends omit it.
@@ -164,6 +166,8 @@ export const messageAiApi = {
         groundedInKb?: boolean;
         /** Topics of the question the knowledge base does not answer — with or without a draft. */
         notCovered?: string[];
+        /** Why no text came back on purpose: `not-asked-of-us` = only on Cc, nothing asked of us. */
+        reason?: 'not-asked-of-us' | (string & {});
         aiConfigured?: boolean;
         /**
          * Where the team stands on the email being answered (only copied, not listed, a colleague's).
