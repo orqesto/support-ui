@@ -1,0 +1,205 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Documentation } from '@/features/kb';
+import type * as KbShellModule from '@/features/kb/shell';
+
+type KbShell = typeof KbShellModule;
+
+/**
+ * A document the backend's personal-data check holds back (not used in answers) has its own
+ * state: a "Contains personal data" badge with the kinds found, not the generic red "Failed",
+ * and whoever may manage documents can open it to see what to fix. Invented documents only.
+ */
+
+const listDocumentation = vi.fn<() => Promise<Documentation[]>>();
+const getDocumentationContent = vi.fn<(id: number) => Promise<unknown[]>>();
+const getDocumentationFormatted =
+  vi.fn<(id: number) => Promise<{ contentMarkdown: string | null; sourcePath: string[] | null }>>();
+let canManage = true;
+
+vi.mock('@/features/kb/shell', async (importOriginal) => ({
+  ...(await importOriginal<KbShell>()),
+  documentationService: {
+    listDocumentation: () => listDocumentation(),
+    getStats: () => Promise.resolve({ totalDocs: 1, totalChunks: 1, totalReferences: 0 }),
+    getProgress: vi.fn(),
+    getDocumentationContent: (id: number) => getDocumentationContent(id),
+    getDocumentationFormatted: (id: number) => getDocumentationFormatted(id),
+  },
+}));
+vi.mock('@/hooks/useDepartments', () => ({
+  useDepartments: () => ({ data: [], teamsEnabled: false }),
+}));
+vi.mock('@/hooks/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: () => canManage }),
+}));
+
+const { DocumentationList } = await import('../DocumentationList');
+const { DocumentationSettings } = await import('../DocumentationSettings');
+const { personalDataKindsText } = await import('../personalDataKinds');
+
+const CHECKED_AT = '2026-12-09T18:00:00.000Z';
+
+const doc = (over: Partial<Documentation> = {}): Documentation =>
+  ({
+    id: 7,
+    organizationId: 1,
+    departmentIds: [],
+    documentType: 'general',
+    chunkingStrategy: null,
+    allowQuoting: true,
+    title: 'intake notes',
+    description: null,
+    filename: 'intake.md',
+    originalFilename: 'intake.md',
+    mimeType: 'text/markdown',
+    size: 120,
+    url: '/uploads/documentation/intake.md',
+    status: 'failed',
+    processingError:
+      'Not used in answers: contains personal data about an identifiable person (dateOfBirth, healthDetails)',
+    enabled: true,
+    chunkCount: 1,
+    timesReferenced: 0,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    personalData: { kinds: ['dateOfBirth', 'healthDetails'], checkedAt: CHECKED_AT },
+    ...over,
+  }) as Documentation;
+
+const renderList = (docs: Documentation[], canOpenHeldDocuments: boolean) => {
+  const onViewContent = vi.fn();
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <DocumentationList
+        docs={docs}
+        selectedDocs={new Set<number>()}
+        docProgress={{}}
+        onToggleDoc={vi.fn()}
+        onToggleAll={vi.fn()}
+        onBulkDelete={vi.fn()}
+        onViewContent={onViewContent}
+        onToggleEnabled={vi.fn()}
+        onDeleteClick={vi.fn()}
+        canOpenHeldDocuments={canOpenHeldDocuments}
+      />
+    </QueryClientProvider>
+  );
+  return { onViewContent };
+};
+
+beforeEach(() => {
+  canManage = true;
+  listDocumentation.mockReset();
+  getDocumentationContent.mockReset();
+  getDocumentationFormatted.mockReset();
+});
+afterEach(cleanup);
+
+describe('personalDataKindsText', () => {
+  it('names each kind in words, once, in order', () => {
+    expect(personalDataKindsText(['dateOfBirth', 'healthDetails', 'dateOfBirth'])).toBe(
+      'date of birth, health details'
+    );
+  });
+
+  it('an unknown kind (a newer backend) reads "personal details", never vanishes', () => {
+    expect(personalDataKindsText(['somethingNew'])).toBe('personal details');
+    expect(personalDataKindsText([])).toBe('personal details');
+  });
+});
+
+describe('DocumentationList — a document held back for personal data', () => {
+  it('shows its own badge with the kinds, not the generic Failed', () => {
+    renderList([doc()], true);
+    const badge = screen.getByText('Contains personal data');
+    expect(badge.closest('[title]')).toHaveAttribute(
+      'title',
+      'Not used in answers: it contains date of birth, health details.'
+    );
+    expect(screen.queryByText('Failed')).toBeNull();
+    // The reason in words, not the raw error string.
+    expect(
+      screen.getByText(/it contains date of birth, health details about an identifiable/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Error:/)).toBeNull();
+    expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
+  });
+
+  it('a synced page: fix it in Confluence, the next sync checks it again', () => {
+    renderList([doc({ externalSource: 'confluence:x', originalFilename: 'page' })], true);
+    expect(
+      screen.getByText(/Remove it from the page in Confluence; the next sync checks it again\./)
+    ).toBeInTheDocument();
+  });
+
+  it('whoever manages documents can open it: View content calls back with the document', () => {
+    const held = doc();
+    const { onViewContent } = renderList([held], true);
+    fireEvent.click(screen.getByRole('button', { name: 'View content' }));
+    expect(onViewContent).toHaveBeenCalledWith(held);
+  });
+
+  it('without the permission: the badge and reason show, no View content', () => {
+    renderList([doc()], false);
+    expect(screen.getByText('Contains personal data')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
+    expect(screen.queryByText(/Open it to see what to fix/)).toBeNull();
+  });
+
+  it('CONTROL: a document failed for another reason keeps Failed, its error, and no View content', () => {
+    renderList(
+      [doc({ personalData: null, processingError: 'No text content extracted from file' })],
+      true
+    );
+    expect(screen.getByText('Failed')).toBeInTheDocument();
+    expect(screen.getByText('Error: No text content extracted from file')).toBeInTheDocument();
+    expect(screen.queryByText('Contains personal data')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
+  });
+});
+
+describe('DocumentationSettings — opening a held document', () => {
+  it('View content opens the held page and shows its text, to see what to fix', async () => {
+    listDocumentation.mockResolvedValue([
+      doc({ externalSource: 'confluence:x', title: 'pharmacy notes' }),
+    ]);
+    getDocumentationFormatted.mockResolvedValue({
+      contentMarkdown: 'Opening hours.\n\nA customer, born 1 January 1980, asked about refills.',
+      sourcePath: null,
+    });
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <DocumentationSettings />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'View content' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/born 1 January 1980/)).toBeInTheDocument();
+    expect(getDocumentationFormatted).toHaveBeenCalledWith(7);
+  });
+
+  it('without the permission: no way to open it', async () => {
+    canManage = false;
+    listDocumentation.mockResolvedValue([doc()]);
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <DocumentationSettings />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText('Contains personal data')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
+  });
+});

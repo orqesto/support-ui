@@ -41,7 +41,15 @@ export type Documentation = {
   // A synced page's place in its source, titles top down ([space, …parents, page]). null on
   // uploads and on a backend that does not send it (normalised by `sourcePathOf`).
   sourcePath?: string[] | null;
+  /**
+   * Set when the backend's personal-data check holds the document back (status `failed`, not
+   * used in answers): the kinds found and when. null or absent for any other document.
+   */
+  personalData?: DocumentPersonalData | null;
 };
+
+/** What the backend's personal-data check found in a document it holds back. */
+export type DocumentPersonalData = { kinds: string[]; checkedAt: string };
 
 /** `sourcePath` as the backend sent it, or null when absent or not a list of titles. */
 export const sourcePathOf = (raw: unknown): string[] | null => {

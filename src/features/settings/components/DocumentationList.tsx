@@ -19,10 +19,12 @@ import {
   Power,
   PowerOff,
   Square,
+  ShieldAlert,
 } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/config';
 import { useState } from 'react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -30,6 +32,7 @@ import { daysSince, formatStaleAge, isStale, KB_STALE_AFTER_DAYS } from '@/lib/k
 import { formatDate } from '@/lib/utils';
 import type { Documentation, DocumentType, DocumentationProgress } from '@/features/kb/shell';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
+import { personalDataKindsText } from './personalDataKinds';
 
 type DocumentationListProps = {
   docs: Documentation[];
@@ -43,6 +46,11 @@ type DocumentationListProps = {
   onViewContent: (doc: Documentation) => void;
   onToggleEnabled: (doc: Documentation) => void;
   onDeleteClick: (id: number) => void;
+  /**
+   * May this user open a document the personal-data check holds back (the backend serves its
+   * content to `manage_ai_prompts` only)? Without it the badge and the reason still show.
+   */
+  canOpenHeldDocuments?: boolean;
 };
 
 const formatFileSize = (bytes: number): string => {
@@ -82,8 +90,22 @@ const getDocumentTypeBadge = (type: DocumentType) => {
   );
 };
 
-const getStatusBadge = (status: string) => {
-  switch (status) {
+const getStatusBadge = (doc: Documentation) => {
+  // Held back for personal data: its own state, not the generic "Failed".
+  if (doc.personalData) {
+    return (
+      <Badge
+        variant="warning"
+        size="sm"
+        className="gap-1"
+        title={`Not used in answers: it contains ${personalDataKindsText(doc.personalData.kinds)}.`}
+      >
+        <ShieldAlert className="w-3 h-3" />
+        Contains personal data
+      </Badge>
+    );
+  }
+  switch (doc.status) {
     case 'ready':
       return (
         <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-success bg-success-muted rounded-full">
@@ -121,6 +143,7 @@ export const DocumentationList = ({
   onViewContent,
   onToggleEnabled,
   onDeleteClick,
+  canOpenHeldDocuments = false,
 }: DocumentationListProps) => {
   // Source facet (All / Uploaded / Confluence) + free-text search. Together they define the
   // "visible" docs, which drive both the list and the bulk Select-All (so bulk works on any
@@ -323,7 +346,7 @@ export const DocumentationList = ({
                         <DepartmentBadge key={deptId} departmentId={deptId} size="sm" />
                       ))
                     )}
-                    {getStatusBadge(doc.status)}
+                    {getStatusBadge(doc)}
                     {!doc.enabled && (
                       <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-warning bg-warning-muted rounded-full">
                         <PowerOff className="w-3 h-3" />
@@ -400,7 +423,18 @@ export const DocumentationList = ({
                     </div>
                   )}
 
-                  {doc.processingError && (
+                  {doc.personalData ? (
+                    <div className="p-2 mt-2 text-sm text-warning bg-warning-muted rounded">
+                      Not used in answers: it contains{' '}
+                      {personalDataKindsText(doc.personalData.kinds)} about an identifiable
+                      person (found{' '}
+                      <span className="font-mono">{formatDate(doc.personalData.checkedAt)}</span>).{' '}
+                      {isConfluenceDoc(doc)
+                        ? 'Remove it from the page in Confluence; the next sync checks it again.'
+                        : 'Remove it from the file and upload it again.'}
+                      {canOpenHeldDocuments && ' Open it to see what to fix.'}
+                    </div>
+                  ) : doc.processingError && (
                     <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
                       Error: {doc.processingError}
                     </div>
@@ -409,7 +443,7 @@ export const DocumentationList = ({
               </div>
 
               <div className="flex gap-2 flex-shrink-0 ml-4">
-                {doc.status === 'ready' && (
+                {(doc.status === 'ready' || (doc.personalData && canOpenHeldDocuments)) && (
                   <Button
                     variant="ghost"
                     size="sm"

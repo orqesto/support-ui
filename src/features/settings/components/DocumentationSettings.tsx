@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { bulkDeleteSummary } from '@/features/settings/components/bulkDeleteSummary';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import {
   documentationService,
@@ -16,6 +17,7 @@ import {
   type FollowOptions,
 } from '@/features/kb/shell';
 import { logger } from '@/lib/logger';
+import { Permission } from '@/types/roles';
 import { readDocumentationLink } from '@/lib/documentationLink';
 
 // The previews load only when a document is opened: the shared file viewer for an uploaded
@@ -56,6 +58,8 @@ export const DocumentationSettings = ({
   onDocsCountChange,
   compact = false,
 }: DocumentationSettingsProps = {}) => {
+  // A document held back for personal data: the backend serves its content to managers only.
+  const canOpenHeldDocuments = usePermissions().hasPermission(Permission.MANAGE_AI_PROMPTS);
   const [docs, setDocs] = useState<Documentation[]>([]);
   const [stats, setStats] = useState<{
     totalDocs: number;
@@ -550,6 +554,7 @@ export const DocumentationSettings = ({
             onToggleAll={handleToggleAll}
             onBulkDelete={handleBulkDeleteRequest}
             onViewContent={handleViewContent}
+            canOpenHeldDocuments={canOpenHeldDocuments}
             onToggleEnabled={handleToggleEnabled}
             onDeleteClick={handleDeleteClick}
           />
