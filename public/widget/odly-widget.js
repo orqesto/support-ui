@@ -442,6 +442,8 @@
     invalidEmailText: 'Please enter a valid email address.',
     errorText: 'We could not save that right now. Please try again.',
     savedText: 'Thanks, we have your email address.',
+    confirmFirstText: 'We can connect you with the team once your email is confirmed.',
+    changeEmailLabel: 'Change email',
   };
 
   function contactText(key) {
@@ -504,8 +506,9 @@
           offerVerificationAfterHandoff();
           renderKeepingDraft();
         } else if (wasRequired && !emailVerified && verificationAvailable()) {
-          // Today's email-code flow, as after "Connect with our team": the confirmation completes
-          // the hand-over; Skip (or no code sent: too soon, a limit, a failure) still hands off.
+          // The email-code flow, as after "Connect with our team": the confirmation completes the
+          // hand-over; Skip (or no code sent: too soon, a limit, a failure) asks the server, which
+          // hands over only where no code is required (doEscalate shows its answer otherwise).
           // The panel is open from the start, so a send error shows there with its Skip.
           verifyState = 'offer';
           verifyThenEscalate = true;
@@ -729,6 +732,23 @@
     skip.onclick = function () { if (!verifyBusy) finishVerification(); };
     row.appendChild(primary);
     row.appendChild(skip);
+    if (verifyThenEscalate) {
+      // Before a hand-over only: correct the address, then a code goes to the new one.
+      var change = document.createElement('button');
+      change.className = 'odly-action-btn odly-verify-change';
+      change.textContent = contactText('changeEmailLabel');
+      change.disabled = verifyBusy;
+      change.onclick = function () {
+        if (verifyBusy) return;
+        verifyState = null;
+        verifyThenEscalate = false;
+        verifyError = '';
+        contactEmail = '';
+        applyAskContact('required');
+        renderChat();
+      };
+      row.appendChild(change);
+    }
     box.appendChild(row);
     if (verifyError) {
       var err = document.createElement('div');
@@ -829,7 +849,14 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         isLoading = false;
-        if (data.success) {
+        if (data.verificationRequired) {
+          // The server waits for the confirmed address: the chat stays with the bot; "Connect"
+          // offers the code again, and the offer can reopen the form to change the address.
+          if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
+          emailVerified = false;
+          verifyDismissed = false;
+          messages.push({ role: 'assistant', content: contactText('confirmFirstText') });
+        } else if (data.success) {
           markEscalated();
           var msg = HANDOFF_NOTE;
           // The URL renders as a friendly "Track your request" link (see linkify).

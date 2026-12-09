@@ -479,7 +479,7 @@ describe('odly widget: "Connect with our team" applies askContact', () => {
   });
 });
 
-describe('odly widget: the required form never loses the hand-over (ruling FR-1)', () => {
+describe('odly widget: the required form and the code before a hand-over (owner O1)', () => {
   const required = () =>
     reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
   const skip = () => {
@@ -489,8 +489,90 @@ describe('odly widget: the required form never loses the hand-over (ruling FR-1)
     if (!button) throw new Error('no Skip button');
     button.click();
   };
+  /** The server holds the hand-over until the address is confirmed (flag on, a mailbox). */
+  const held = () =>
+    reply(
+      {
+        success: false,
+        verificationRequired: true,
+        error: 'server text',
+        hasEmail: true,
+        emailVerified: false,
+      },
+      409
+    );
+  const CONFIRM_FIRST = 'We can connect you with the team once your email is confirmed.';
+  const verifyButton = (label: string) =>
+    Array.from(document.querySelectorAll('.odly-verify .odly-action-btn')).find(
+      (el) => el.textContent === label
+    ) as HTMLButtonElement | undefined;
 
-  it('required → code sent → Skip ⇒ /escalate once, handed off', async () => {
+  it('required → code sent → Skip, the server holds ⇒ NOT handed off, the line shown, chat open', async () => {
+    chatResponder = required;
+    escalateResponder = held;
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    skip();
+    await flush();
+    expect(callsTo('/escalate')).toHaveLength(1);
+    expect(handedOff()).toBe(false);
+    expect(document.body.textContent).toContain(CONFIRM_FIRST);
+    expect(document.querySelector('.odly-verify')).toBeNull();
+    expect(document.getElementById('odly-input')?.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('required → too_soon → Skip, the server holds ⇒ NOT handed off, the line shown', async () => {
+    chatResponder = required;
+    escalateResponder = held;
+    verificationResponder = () => reply({ status: 'too_soon' });
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    skip();
+    await flush();
+    expect(handedOff()).toBe(false);
+    expect(document.body.textContent).toContain(CONFIRM_FIRST);
+  });
+
+  it('after the hold: Connect offers the code again, and "Change email" reopens the form', async () => {
+    chatResponder = required;
+    escalateResponder = held;
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    skip();
+    await flush();
+    const sendsBefore = calls.filter((call) =>
+      call.url.endsWith('/email-verification/send')
+    ).length;
+    clickConnect();
+    await flush();
+    expect(verifyButton('Send code')).toBeDefined();
+    verifyButton('Send code')?.click();
+    await flush();
+    expect(calls.filter((call) => call.url.endsWith('/email-verification/send'))).toHaveLength(
+      sendsBefore + 1
+    );
+    verifyButton('Change email')?.click();
+    await flush();
+    expect(document.querySelector('.odly-verify')).toBeNull();
+    expect(contactBox()).not.toBeNull();
+    fillAndSubmit('', 'ann.new@example.test');
+    await flush();
+    expect(callsTo('/contact')).toHaveLength(2);
+  });
+
+  it('CONTROL: the server hands over (flag off, or no mailbox) ⇒ Skip still ends handed off', async () => {
     chatResponder = required;
     bootWidget({ emailVerification: { available: true } });
     await flush();
@@ -506,7 +588,7 @@ describe('odly widget: the required form never loses the hand-over (ruling FR-1)
     expect(handedOff()).toBe(true);
   });
 
-  it('required → too_soon (no code sent) → Skip ⇒ /escalate once, handed off', async () => {
+  it('CONTROL: too_soon → Skip, the server hands over ⇒ handed off', async () => {
     chatResponder = required;
     verificationResponder = () => reply({ status: 'too_soon' });
     bootWidget({ emailVerification: { available: true } });
