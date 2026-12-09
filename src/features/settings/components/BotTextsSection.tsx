@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
+import { Toggle } from '@/components/ui/Toggle';
+import { getApiErrorMessage, getErrorStatus } from '@/lib/errorMessages';
+import { logger } from '@/lib/logger';
+import {
+  BOT_TEXT_MAX_LENGTH,
+  botTextsService,
+  type BotText,
+  type BotTextKey,
+} from '@/services/botTexts.service';
+
+const LANGUAGE_OPTIONS = [
+  { value: 'en', label: 'English' },
+  { value: 'ru', label: 'Russian' },
+  { value: 'uk', label: 'Ukrainian' },
+  { value: 'de', label: 'German' },
+  { value: 'es', label: 'Spanish' },
+  { value: 'fr', label: 'French' },
+  { value: 'zh', label: 'Chinese' },
+  { value: 'it', label: 'Italian' },
+  { value: 'pt', label: 'Portuguese' },
+  { value: 'pl', label: 'Polish' },
+  { value: 'tr', label: 'Turkish' },
+  { value: 'ja', label: 'Japanese' },
+];
+
+const CARDS: { key: BotTextKey; label: string; help: string }[] = [
+  {
+    key: 'out_of_scope_decline',
+    label: 'Out-of-scope decline',
+    help: 'Sent when the customer asks something this workspace does not cover.',
+  },
+  {
+    key: 'escalation_offer',
+    label: 'Hand-over offer',
+    help: 'Offers to pass the chat to a person.',
+  },
+  { key: 'no_answer', label: 'No answer', help: 'Sent when the bot finds no answer.' },
+  {
+    key: 'low_confidence',
+    label: 'Low confidence',
+    help: 'Sent when the bot is not sure enough to answer.',
+  },
+];
+
+const HAS_ANGLE = /[<>]/;
+
+const FAILED = 'Could not save. Try again.';
+
+type Loaded = { offerEnabled: boolean; texts: BotText[] };
+
+const textProblem = (text: string): string | null => {
+  const trimmed = text.trim();
+  if (!trimmed) return 'Write a text, or use the built-in one.';
+  if (trimmed.length > BOT_TEXT_MAX_LENGTH) return `At most ${BOT_TEXT_MAX_LENGTH} characters.`;
+  if (HAS_ANGLE.test(trimmed)) return 'Plain text only: remove any < or > characters.';
+  return null;
+};
+
+const TextCard = ({
+  label,
+  help,
+  entry,
+  busy,
+  children,
+  onSave,
+  onReset,
+}: {
+  label: string;
+  help: string;
+  entry: BotText | undefined;
+  busy: boolean;
+  children?: React.ReactNode;
+  onSave: (text: string) => Promise<string | null>;
+  onReset: () => Promise<string | null>;
+}) => {
+  const current = entry?.text ?? '';
+  const [draft, setDraft] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const problem = textProblem(draft);
+  const run = async (action: () => Promise<string | null>) => {
+    setWorking(true);
+    setError(await action());
+    setWorking(false);
+  };
+
+  return (
+    <Card>
+      <div role="group" aria-label={label}>
+        <CardHeader>
+          <CardTitle className="flex gap-2 items-center text-base">
+            <span>{label}</span>
+            {entry && (
+              <Badge variant={entry.source === 'workspace' ? 'default' : 'secondary'}>
+                {entry.source === 'workspace' ? 'Your text' : 'Built-in'}
+              </Badge>
+            )}
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">{help}</p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {children}
+          <Textarea
+            aria-label={`${label} text`}
+            rows={3}
+            value={draft}
+            disabled={working || busy}
+            onChange={(ev) => setDraft(ev.target.value)}
+          />
+          {draft.trim() !== '' && problem && <p className="text-sm text-destructive">{problem}</p>}
+          {error && <Alert variant="danger">{error}</Alert>}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              disabled={working || busy || problem !== null}
+              onClick={() => void run(() => onSave(draft.trim()))}
+            >
+              Save
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={working || busy || entry?.source !== 'workspace'}
+              onClick={() => void run(onReset)}
+            >
+              Use built-in
+            </Button>
+          </div>
+        </CardContent>
+      </div>
+    </Card>
+  );
+};
+
+/**
+ * Settings → AI → Bot texts: the four fixed texts the chat says on its own, per language.
+ * Every write is followed by a fresh GET, so the cards show what the chat will actually say.
+ */
+export const BotTextsSection = () => {
+  const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
+  const [data, setData] = useState<Loaded>({ offerEnabled: false, texts: [] });
+  const [language, setLanguage] = useState('en');
+  const [offerBusy, setOfferBusy] = useState(false);
+  const [offerError, setOfferError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await botTextsService.get());
+      setState('ready');
+    } catch (err) {
+      if (getErrorStatus(err) === 403) setState('forbidden');
+      else {
+        logger.error('Bot texts load failed', err);
+        setState('error');
+      }
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** Runs a write, refetches, and returns the message to show on failure (null = done). */
+  const write = async (action: () => Promise<void>): Promise<string | null> => {
+    try {
+      await action();
+    } catch (err) {
+      logger.error('Bot texts write failed', err);
+      return getApiErrorMessage(err) ?? FAILED;
+    }
+    await load();
+    return null;
+  };
+
+  if (state === 'loading')
+    return <p className="text-sm text-muted-foreground">Loading bot texts…</p>;
+  if (state === 'forbidden') {
+    return (
+      <Alert variant="info">
+        You do not have permission to change the bot texts. They are read-only for you.
+      </Alert>
+    );
+  }
+  if (state === 'error') return <Alert variant="danger">Could not load the bot texts.</Alert>;
+
+  return (
+    <div className="space-y-4" data-testid="bot-texts">
+      <div>
+        <h3 className="text-lg font-semibold">Bot texts</h3>
+        <p className="text-sm text-muted-foreground">
+          What the chat says on its own. Edit a text per language, or use the built-in one.
+        </p>
+      </div>
+      <div className="max-w-xs">
+        <Select
+          label="Language"
+          options={LANGUAGE_OPTIONS}
+          value={language}
+          onChange={setLanguage}
+        />
+      </div>
+      {CARDS.map(({ key, label, help }) => {
+        const entry = data.texts.find((row) => row.key === key && row.language === language);
+        return (
+          <TextCard
+            // A new stored text (after a save, a reset or another language) restarts the draft.
+            key={`${key}:${language}:${entry?.source}:${entry?.text}`}
+            label={label}
+            help={help}
+            busy={false}
+            entry={entry}
+            onSave={(text) => write(() => botTextsService.save(key, language, text))}
+            onReset={() => write(() => botTextsService.reset(key, language))}
+          >
+            {key === 'escalation_offer' && (
+              <div className="space-y-2">
+                <Toggle
+                  checked={data.offerEnabled}
+                  disabled={offerBusy}
+                  label={data.offerEnabled ? 'On' : 'Off'}
+                  ariaLabel="Offer a hand-over after an answer"
+                  onChange={(next) => {
+                    setOfferBusy(true);
+                    setOfferError(null);
+                    void write(() => botTextsService.setOfferEnabled(next)).then((message) => {
+                      setOfferError(message);
+                      setOfferBusy(false);
+                    });
+                  }}
+                />
+                <p className="text-sm text-muted-foreground">
+                  Applies to the whole workspace and to the offer after an answer. The reply to an
+                  out-of-scope question always offers a hand-over.
+                </p>
+                {offerError && <Alert variant="danger">{offerError}</Alert>}
+              </div>
+            )}
+          </TextCard>
+        );
+      })}
+    </div>
+  );
+};

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrainCog, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AutoReplyConfiguration } from './AutoReplyConfiguration';
+import { BotTextsSection } from './BotTextsSection';
 import { AiDraftsSettings } from './AiDraftsSettings';
 import { DocumentationSettings } from './DocumentationSettings';
 import {
@@ -30,6 +31,7 @@ import { AdvancedToggle } from './AdvancedToggle';
 type AISection =
   | 'prompts'
   | 'auto-reply'
+  | 'bot-texts'
   | 'lead-qualification'
   | 'learning'
   | 'automatic-actions'
@@ -41,6 +43,8 @@ type SectionDef = {
   label: string;
   description: string;
   adminOnly?: boolean;
+  /** Visible to whoever holds MANAGE_AI_PROMPTS (the backend refuses everyone else). */
+  needsAiPrompts?: boolean;
   /** Visible to anyone who can act on at least one suggestion domain, not just admins. */
   needsAnyLearningPermission?: boolean;
   /**
@@ -55,6 +59,7 @@ type SectionDef = {
 const ALL_SECTIONS: SectionDef[] = [
   { id: 'prompts', label: 'AI Prompts', description: 'Customize AI prompt templates' },
   { id: 'auto-reply', label: 'Automatic replies', description: 'Keyword rules and AI replies sent by email without an agent — workspace default and per-team overrides' },
+  { id: 'bot-texts', label: 'Bot texts', description: 'What the chat says when it declines, offers a hand-over, has no answer or is unsure', needsAiPrompts: true },
   { id: 'lead-qualification', label: 'Lead Qualification', description: 'Configure AI lead qualification for any team', advanced: true },
   // Operational engine view: pending suggestions (need my action) stacked over
   // recent auto-actions (already fired, may want to undo). Trust stays its own
@@ -96,6 +101,7 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
     () =>
       ALL_SECTIONS.filter((sect) => {
         if (sect.adminOnly) return isOrgAdmin;
+        if (sect.needsAiPrompts) return hasPermission(Permission.MANAGE_AI_PROMPTS);
         // Learning activity: visible to anyone who can act on at least one domain. An admin always
         // qualifies (they hold every permission); a moderator qualifies through routing/spam/etc.
         if (sect.needsAnyLearningPermission) return isOrgAdmin || canReviewSuggestions;
@@ -103,7 +109,7 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
         if (sect.needsKbAutoActions) return autoActionsAvailable;
         return true;
       }),
-    [isOrgAdmin, canReviewSuggestions, autoActionsAvailable]
+    [isOrgAdmin, canReviewSuggestions, autoActionsAvailable, hasPermission]
   );
   // Section is valid only when it's in the VISIBLE list (after the filter above). Without that
   // check, someone deep-linking to `#ai/learning` without the permission for any suggestion
@@ -199,6 +205,7 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
       >
         {active === 'prompts' && <PromptsSettings />}
         {active === 'auto-reply' && <AutoReplyConfiguration onShowAlert={setAlertDialog} />}
+        {active === 'bot-texts' && <BotTextsSection />}
         {active === 'learning' && (
           <div className="space-y-6">
             {/* Above the suggestion list on purpose: the first question anyone asks
