@@ -5,6 +5,7 @@ import { DefaultStorageCard } from '@/components/console/platformDefaults/Defaul
 import { ReasoningCard } from '@/components/console/platformDefaults/ReasoningCard';
 import { KbCaptureCard } from '@/components/console/platformDefaults/KbCaptureCard';
 import { AiDraftsCard } from '@/components/console/platformDefaults/AiDraftsCard';
+import { CommentConditionGateCard } from '@/components/console/platformDefaults/CommentConditionGateCard';
 import { CustomApiHealthCard } from '@/components/console/platformDefaults/CustomApiHealthCard';
 import { AnalysisHourlyCard } from '@/components/console/platformDefaults/AnalysisHourlyCard';
 import { FreeStarterCard } from '@/components/console/platformDefaults/FreeStarterCard';
@@ -54,6 +55,7 @@ export const PlatformDefaults = () => {
           <ReasoningCard reasoning={query.data.reasoning} />
           <KbCaptureCard kb={query.data.kb} />
           <AiDraftsCard drafts={query.data.drafts} />
+          <CommentConditionGateCard />
           <CustomApiHealthCard customApi={query.data.customApi} />
           <AnalysisHourlyCard analysisHourly={query.data.analysisHourly} />
           <FreeStarterCard />
