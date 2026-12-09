@@ -9,8 +9,44 @@ import { KB_SET_ASIDE_REASONS, type KbSetAsideReason } from '@/features/kb/servi
  * `approved`: the state the backend restored, when it says; null when it did not.
  */
 export type KbUnhideResult =
-  | { outcome: 'unhidden'; approved: boolean | null }
+  | {
+      outcome: 'unhidden';
+      approved: boolean | null;
+      /**
+       * The entry's personal-data state after the unhide, as the edit response sends it: only the
+       * fields the backend sent in a valid shape (an older backend sends none).
+       */
+      personalDataState?: Partial<
+        Pick<KBEntry, 'personalData' | 'personalDataWaiting' | 'personalDataUnchecked'>
+      >;
+    }
   | { outcome: 'unsupported' };
+
+/** The personal-data fields of an unhide answer that have a valid shape; the rest are left out. */
+const unhidePersonalDataState = (
+  data: Record<string, unknown>
+): NonNullable<Extract<KbUnhideResult, { outcome: 'unhidden' }>['personalDataState']> => {
+  const state: Partial<
+    Pick<KBEntry, 'personalData' | 'personalDataWaiting' | 'personalDataUnchecked'>
+  > = {};
+  const { personalData: held, personalDataWaiting: waiting, personalDataUnchecked: unchecked } =
+    data as {
+      personalData?: { kinds?: unknown; checkedAt?: unknown } | null;
+      personalDataWaiting?: unknown;
+      personalDataUnchecked?: { held?: unknown; retryAt?: unknown } | null;
+    };
+  if (held === null) state.personalData = null;
+  else if (Array.isArray(held?.kinds) && typeof held.checkedAt === 'string')
+    state.personalData = { kinds: held.kinds as string[], checkedAt: held.checkedAt };
+  if (typeof waiting === 'boolean') state.personalDataWaiting = waiting;
+  if (unchecked === null) state.personalDataUnchecked = null;
+  else if (
+    typeof unchecked?.held === 'boolean' &&
+    (unchecked.retryAt === null || typeof unchecked.retryAt === 'string')
+  )
+    state.personalDataUnchecked = { held: unchecked.held, retryAt: unchecked.retryAt };
+  return state;
+};
 
 export type KbDecisionKind = 'approve_capture' | 'remove' | 'rewrite' | 'merge' | 'attach';
 export type KbPendingDecision = {
@@ -550,11 +586,16 @@ export const kbService = {
    */
   unhide: async (id: number): Promise<KbUnhideResult> => {
     try {
-      const response = await apiClient.patch<ApiResponse<{ approved?: unknown } | null>>(
+      const response = await apiClient.patch<ApiResponse<Record<string, unknown> | null>>(
         `/api/knowledge-base/entries/${id}/unhide`
       );
-      const approved = response.data?.data?.approved;
-      return { outcome: 'unhidden', approved: typeof approved === 'boolean' ? approved : null };
+      const data = response.data?.data ?? {};
+      const { approved } = data;
+      return {
+        outcome: 'unhidden',
+        approved: typeof approved === 'boolean' ? approved : null,
+        personalDataState: unhidePersonalDataState(data),
+      };
     } catch (err) {
       if (isRouteAbsent(err)) return { outcome: 'unsupported' };
       throw err;

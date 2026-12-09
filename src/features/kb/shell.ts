@@ -7,6 +7,7 @@
  */
 export { AUTO_ACTIONS_HREF } from './components/autoActions/kbAutoActionCopy';
 export {
+  isUnreadableOnly,
   personalDataKindsText,
   personalDataLabel,
   personalDataReasonText,

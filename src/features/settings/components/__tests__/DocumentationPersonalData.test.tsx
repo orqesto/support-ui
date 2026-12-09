@@ -214,6 +214,33 @@ describe('DocumentationList — a document the check could not read', () => {
       'Not used in answers: it contains member ID about an identifiable person.'
     );
     expect(screen.queryByText('Could not be read')).toBeNull();
+    // Mixed: the personal-data advice stays.
+    expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Upload a readable copy/)).toBeNull();
+  });
+
+  it('advice fits: upload a readable copy, never "remove it" (nothing was found to remove)', () => {
+    renderList([unreadable()], true);
+    expect(
+      screen.getByText(/Upload a readable copy of the file; a new upload is checked again\./)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Remove it from/)).toBeNull();
+    expect(screen.queryByText(/what to fix/)).toBeNull();
+  });
+
+  it('a synced page that could not be read: the next sync checks it again, no "remove it"', () => {
+    renderList(
+      [
+        doc({
+          externalSource: 'confluence:x',
+          originalFilename: 'page',
+          personalData: { kinds: ['unreadable'], checkedAt: CHECKED_AT },
+        }),
+      ],
+      true
+    );
+    expect(screen.getByText(/The next sync checks it again\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Remove it from the page/)).toBeNull();
   });
 });
 
@@ -223,6 +250,11 @@ describe('DocumentationList — Download on a failed document', () => {
 
   it('without the permission: no Download on any failed document (the backend 404s it)', () => {
     renderList([failed()], false);
+    expect(screen.queryByRole('button', { name: 'Download file' })).toBeNull();
+  });
+
+  it('without the permission: no Download on a document still processing (only ready is served)', () => {
+    renderList([doc({ personalData: null, processingError: null, status: 'processing' })], false);
     expect(screen.queryByRole('button', { name: 'Download file' })).toBeNull();
   });
 

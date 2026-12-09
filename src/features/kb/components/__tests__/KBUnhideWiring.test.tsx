@@ -102,7 +102,7 @@ describe('kbService.unhide through the real api-client', () => {
   it('PATCHes /entries/:id/unhide and reports the state the backend restored', async () => {
     wire.restore();
     wire = installTransport(apiClient, () => ok({ id: 7, approved: true }));
-    await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: true });
+    await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: true, personalDataState: {} });
     expect(wire.requests[0]).toMatchObject({
       method: 'PATCH',
       path: '/api/knowledge-base/entries/7/unhide',
@@ -130,7 +130,7 @@ describe('kbService.unhide through the real api-client', () => {
   it('no `approved` in the answer ⇒ null (the caller re-reads), never a guess', async () => {
     wire.restore();
     wire = installTransport(apiClient, () => ok(null));
-    await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: null });
+    await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: null, personalDataState: {} });
   });
 });
 
@@ -193,6 +193,55 @@ describe('Unhide clears a "could not be checked yet" hold on the row', () => {
     );
     expect(screen.getByText('Live')).toBeInTheDocument();
     expect(screen.queryByText('Could not be checked yet')).toBeNull();
+  });
+});
+
+describe('Unhide takes the personal-data state the backend sends (as the edit response)', () => {
+  const unhideWith = async (body: Record<string, unknown>, start: KBEntry = hiddenEntry) => {
+    wire.restore();
+    wire = installTransport(apiClient, () => ok({ id: 7, approved: true, ...body }));
+    let rows: KBEntry[] = [start];
+    const setEntries = (update: KBEntry[] | ((prev: KBEntry[]) => KBEntry[])) => {
+      rows = typeof update === 'function' ? update(rows) : update;
+    };
+    const { result } = renderHook(() =>
+      useKbUnhide({ setEntries, reread: vi.fn(), onApproveInstead: vi.fn(), onFailed: vi.fn() })
+    );
+    await expect(result.current.unhide(7)).resolves.toBe(true);
+    return rows[0];
+  };
+
+  it('"not yet checked" from the unhide answer shows on the badge without a reload', async () => {
+    const row = await unhideWith({
+      personalData: null,
+      personalDataWaiting: true,
+      personalDataUnchecked: null,
+    });
+    expect(row).toMatchObject({ hidden: false, personalDataWaiting: true, personalData: null });
+    render(
+      <MemoryRouter>
+        <KBStatusBadge entry={row} withProvenance={false} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Not yet checked')).toBeInTheDocument();
+  });
+
+  it('a "could not be checked yet" the backend still reports is kept', async () => {
+    const row = await unhideWith({
+      personalDataUnchecked: { held: false, retryAt: '2026-12-10T10:00:00Z' },
+    });
+    expect(row.personalDataUnchecked).toEqual({ held: false, retryAt: '2026-12-10T10:00:00Z' });
+  });
+
+  it('CONTROL: an older backend (no fields) or a malformed field leaves the row as before', async () => {
+    const waiting: KBEntry = { ...hiddenEntry, personalDataWaiting: true };
+    const row = await unhideWith(
+      { personalDataWaiting: 'yes', personalDataUnchecked: { held: 'no' } },
+      waiting
+    );
+    expect(row.personalDataWaiting).toBe(true);
+    expect(row.personalDataUnchecked).toBeNull();
+    expect('personalData' in row).toBe(false);
   });
 });
 

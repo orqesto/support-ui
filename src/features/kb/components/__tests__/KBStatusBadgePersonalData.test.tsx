@@ -8,7 +8,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { KBStatusBadge } from '../KBStatusBadge';
-import { couldNotCheckNote, personalDataNoteOf } from '@/features/kb/lib/personalDataNotes';
+import {
+  couldNotCheckNote,
+  heldForPersonalDataNote,
+  personalDataNoteOf,
+} from '@/features/kb/lib/personalDataNotes';
 import { personalDataKindsText, personalDataReasonText } from '@/features/kb/lib/personalDataKinds';
 import type { KBEntry } from '@/features/kb/services/kb.service';
 
@@ -213,6 +217,18 @@ describe('personal-data notes', () => {
     const note = couldNotCheckNote(false, '2026-12-09T13:00:00Z', NOW);
     expect(note).toContain(`Next try: ${new Date('2026-12-09T13:00:00Z').toLocaleString()}.`);
     expect(note).not.toContain('at the next check');
+  });
+
+  it('held only as "unreadable": Unhide checks it again, never "edit that out"', () => {
+    const note = heldForPersonalDataNote({ kinds: ['unreadable'], checkedAt: '' });
+    expect(note).toContain(
+      'Unhide checks it again; if it still cannot be read, shorten or simplify the text first.'
+    );
+    expect(note).not.toContain('edit that out');
+    // Mixed: a real kind beside it keeps the personal-data advice.
+    const mixed = heldForPersonalDataNote({ kinds: ['unreadable', 'memberId'], checkedAt: '' });
+    expect(mixed).toContain('To use it again, edit that out, then Unhide it.');
+    expect(mixed).not.toContain('Unhide checks it again');
   });
 
   it('"unreadable" is worded on its own, not as a kind "about an identifiable person"', () => {

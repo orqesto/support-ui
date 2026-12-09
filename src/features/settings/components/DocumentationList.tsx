@@ -31,6 +31,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { daysSince, formatStaleAge, isStale, KB_STALE_AFTER_DAYS } from '@/lib/kbStaleness';
 import { formatDate } from '@/lib/utils';
 import {
+  isUnreadableOnly,
   personalDataLabel,
   personalDataReasonText,
   type Documentation,
@@ -95,6 +96,22 @@ const getDocumentTypeBadge = (type: DocumentType) => {
   );
 };
 
+/**
+ * What a manager does about a held document. Held only because its text could not be read for
+ * the check: there is no found personal data to remove, so the advice is a readable copy (a new
+ * upload, or the next sync of a page, is checked again). Any real kind beside it keeps "remove it".
+ */
+const heldDocumentAdvice = (kinds: readonly string[], confluence: boolean): string =>
+  isUnreadableOnly(kinds)
+    ? confluence
+      ? 'The next sync checks it again.'
+      : 'Upload a readable copy of the file; a new upload is checked again.'
+    : `${
+        confluence
+          ? 'Remove it from the page in Confluence; the next sync checks it again.'
+          : 'Remove it from the file and upload it again.'
+      } Open it to see what to fix.`;
+
 const getStatusBadge = (doc: Documentation) => {
   // Held back for personal data: its own state, not the generic "Failed".
   if (doc.personalData) {
@@ -151,12 +168,13 @@ export const DocumentationList = ({
   canOpenHeldDocuments = false,
 }: DocumentationListProps) => {
   /**
-   * A file to download: not a synced page; a held or failed one only for whoever may open it —
-   * the backend serves no failed document's file to anyone else (404).
+   * A file to download: not a synced page; one that is not ready (held, failed, still processing)
+   * only for whoever may open held documents — the backend serves no other user a document's file
+   * unless it is ready (404).
    */
   const mayDownload = (doc: Documentation): boolean =>
     doc.externalSource?.split(':')[0] !== 'confluence' &&
-    ((!doc.personalData && doc.status !== 'failed') || canOpenHeldDocuments);
+    (doc.status === 'ready' || canOpenHeldDocuments);
   // Source facet (All / Uploaded / Confluence) + free-text search. Together they define the
   // "visible" docs, which drive both the list and the bulk Select-All (so bulk works on any
   // facet, not just All).
@@ -442,11 +460,7 @@ export const DocumentationList = ({
                       ).{' '}
                       {/* What to do: for whoever may open it and fix it; others are told who can. */}
                       {canOpenHeldDocuments
-                        ? `${
-                            isConfluenceDoc(doc)
-                              ? 'Remove it from the page in Confluence; the next sync checks it again.'
-                              : 'Remove it from the file and upload it again.'
-                          } Open it to see what to fix.`
+                        ? heldDocumentAdvice(doc.personalData.kinds, isConfluenceDoc(doc))
                         : 'An admin who manages AI settings can open it and fix it.'}
                     </div>
                   ) : doc.processingError && (

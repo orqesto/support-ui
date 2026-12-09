@@ -3,7 +3,7 @@
  * the status badge (its tooltip title and the screen-reader text inside it) and the visible note
  * in the entry drawer, so keyboard, touch and screen-reader users read the same as a mouse hover.
  */
-import { personalDataReasonText } from './personalDataKinds';
+import { isUnreadableOnly, personalDataReasonText } from './personalDataKinds';
 import { formatDate } from '@/lib/utils';
 import type { KBEntry } from '@/features/kb/services/kb.service';
 
@@ -15,13 +15,21 @@ const nextTry = (retryAt: string | null, now: number): string => {
   return at <= now ? ' Next try: at the next check.' : ` Next try: ${formatDate(retryAt)}.`;
 };
 
-/** Held for personal data: why, and the real steps to bring it back (a hidden entry has Unhide). */
+/**
+ * Held for personal data: why, and the real steps to bring it back (a hidden entry has Unhide).
+ * Held only because the text could not be read for the check: nothing found to edit out — Unhide
+ * checks it again (BE kbEntryState), and a text it still cannot read is refused with "shorten or
+ * simplify it". Any real kind beside "unreadable" keeps "edit that out".
+ */
 export const heldForPersonalDataNote = (personalData: {
   kinds: string[];
   checkedAt: string;
 }): string =>
   `Not used in answers: ${personalDataReasonText(personalData.kinds)} (checked on ${formatDate(personalData.checkedAt)}). ` +
-  'To use it again, edit that out, then Unhide it. An entry that was not live before it was held then needs Approve too.';
+  (isUnreadableOnly(personalData.kinds)
+    ? 'Unhide checks it again; if it still cannot be read, shorten or simplify the text first.'
+    : 'To use it again, edit that out, then Unhide it.') +
+  ' An entry that was not live before it was held then needs Approve too.';
 
 /** The personal-data check could not run yet (the AI did not answer). */
 export const couldNotCheckNote = (
