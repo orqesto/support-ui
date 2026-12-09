@@ -36,6 +36,10 @@
   var emailVerified = false;
   var verifyState = null; // null | 'offer' | 'code'
   var verifyThenEscalate = false;
+  // The server said this chat's hand-over waits for a confirmed address (a 409 from /escalate, or
+  // a required contact form): only then the code offer can change the address, and a code that
+  // could not be sent says so instead of "skip and continue".
+  var handOverPending = false;
   var verifyDismissed = false;
   var verifyBusy = false;
   var verifyMasked = '';
@@ -53,6 +57,15 @@
   var replyCursor = 0; // last event id rendered in THIS page load (messages are not persisted)
   var seenReplyIds = {};
   var quietRender = false; // a render caused by polling must not move focus
+  // Contact line / form. The server's `askContact` ('optional' | 'required' | absent) says what to
+  // show under the last answer. Optional: a dismissable line. Required: a form with no dismiss that
+  // blocks the input row until it is submitted.
+  var contactMode = null; // null | 'optional' | 'required'
+  var contactDismissed = false; // the visitor dismissed the optional line: never show it again
+  var contactBusy = false;
+  var contactError = '';
+  var contactName = '';
+  var contactEmail = '';
 
   // ─── Styles ──────────────────────────────────────────────────────────
   var STYLES = document.createElement('style');
@@ -99,6 +112,11 @@
     '#odly-widget-root .odly-verify-error{color:#b91c1c;font-size:12px}',
     '#odly-widget-root .odly-action-btn{cursor:pointer;touch-action:manipulation;border:1px solid var(--odly-primary,#0070F3);background:#fff;color:var(--odly-primary,#0070F3);border-radius:20px;padding:9px 16px;font-size:13px;font-weight:500;line-height:1;transition:background .15s,color .15s}',
     '#odly-widget-root .odly-action-btn:hover{background:var(--odly-primary,#0070F3);color:#fff}',
+
+    '#odly-widget-root .odly-contact{align-self:stretch;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;background:#f9fafb;font-size:13px;color:#374151}',
+    '#odly-widget-root .odly-contact-field{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;width:100%;box-sizing:border-box}',
+    '#odly-widget-root .odly-contact-error{color:#b91c1c;font-size:12px}',
+    '#odly-input:disabled{background:#f3f4f6;cursor:not-allowed}',
 
     /* Typing indicator */
     '#odly-widget-root .odly-typing{align-self:flex-start;background:var(--odly-bot-bubble,#fff);border:1px solid #e5e7eb;padding:12px 18px;border-radius:16px;border-bottom-left-radius:4px;display:flex;gap:4px}',
@@ -248,6 +266,7 @@
       area.appendChild(actRow);
     }
 
+    renderContact(area);
     renderVerification(area);
 
     // Typing indicator
@@ -268,8 +287,8 @@
     var wrapper = document.createElement('div');
     wrapper.id = 'odly-input-area';
     wrapper.innerHTML =
-      '<textarea id="odly-input" rows="1" placeholder="' + escapeHtml((widgetConfig && widgetConfig.placeholder) || 'Type a message...') + '"></textarea>' +
-      '<button id="odly-send" ' + (isLoading ? 'disabled' : '') + '>' +
+      '<textarea id="odly-input" rows="1" ' + (contactMode === 'required' ? 'disabled ' : '') + 'placeholder="' + escapeHtml((widgetConfig && widgetConfig.placeholder) || 'Type a message...') + '"></textarea>' +
+      '<button id="odly-send" ' + (isLoading || contactMode === 'required' ? 'disabled' : '') + '>' +
       '<svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>';
     chat.appendChild(wrapper);
 
@@ -352,7 +371,10 @@
     var input = document.getElementById('odly-input');
     if (!input) return;
     var text = input.value.trim();
-    if (!text || isLoading) return;
+    if (!text || isLoading || contactMode === 'required') return;
+
+    // The optional line belongs to the answer it was shown under.
+    contactMode = null;
 
     // Add user message
     messages.push({ role: 'user', content: text });
@@ -373,7 +395,8 @@
       .then(function (data) {
         isLoading = false;
         if (data.success) {
-          messages.push({ role: 'assistant', content: data.reply });
+          // A silent turn comes back with an empty reply: no empty bubble.
+          if (data.reply) messages.push({ role: 'assistant', content: data.reply });
           // The server reports contact + handoff state back to us.
           if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
           if (typeof data.emailVerified === 'boolean') emailVerified = data.emailVerified;
@@ -392,6 +415,7 @@
             markEscalated();
             offerVerificationAfterHandoff();
           }
+          applyAskContact(data.askContact);
         } else {
           messages.push({
             role: 'assistant',
@@ -409,6 +433,169 @@
         renderChat();
         console.error('[Odly Widget] Send error:', err);
       });
+  }
+
+  // ─── Contact line / form ─────────────────────────────────────────────
+  var CONTACT_DEFAULTS = {
+    optionalPrompt: 'Want the reply by email too?',
+    requiredPrompt: 'Please leave your email so we can reply.',
+    namePlaceholder: 'Name',
+    emailPlaceholder: 'Email',
+    submitLabel: 'Send',
+    dismissLabel: 'No thanks',
+    invalidEmailText: 'Please enter a valid email address.',
+    errorText: 'We could not save that right now. Please try again.',
+    savedText: 'Thanks, we have your email address.',
+    confirmFirstText: 'We can connect you with the team once your email is confirmed.',
+    changeEmailLabel: 'Change email',
+    codeNotSentText: 'We could not send a code. Please check the address or try again later.',
+  };
+
+  function contactText(key) {
+    var texts = widgetConfig && widgetConfig.contactTexts;
+    return (texts && typeof texts[key] === 'string' && texts[key]) || CONTACT_DEFAULTS[key];
+  }
+
+  // `askContact` is absent when the server's flag is off: treated like null.
+  function applyAskContact(value) {
+    if (value === 'required') {
+      handOverPending = true;
+      contactMode = 'required';
+    } else if (value === 'optional' && !contactDismissed && !hasEmail) {
+      contactMode = 'optional';
+    } else {
+      contactMode = null;
+    }
+    contactError = '';
+  }
+
+  function submitContact() {
+    if (contactBusy || !sessionKey) return;
+    var email = contactEmail.trim();
+    var name = contactName.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      contactError = contactText('invalidEmailText');
+      renderKeepingDraft();
+      return;
+    }
+    var wasRequired = contactMode === 'required';
+    var body = { sessionKey: sessionKey, email: email };
+    if (name) body.name = name;
+    contactBusy = true;
+    contactError = '';
+    renderKeepingDraft();
+    fetch(API_URL + '/api/public/chat/' + WIDGET_KEY + '/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: r.ok, status: r.status, data: data || {} };
+        });
+      })
+      .then(function (res) {
+        contactBusy = false;
+        if (!res.ok) {
+          contactError = res.status === 400 ? contactText('invalidEmailText') : contactText('errorText');
+          renderKeepingDraft();
+          return;
+        }
+        var data = res.data;
+        if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
+        if (typeof data.emailVerified === 'boolean') emailVerified = data.emailVerified;
+        contactMode = null;
+        contactName = '';
+        contactEmail = '';
+        if (data.escalated) {
+          markEscalated();
+          offerVerificationAfterHandoff();
+          renderKeepingDraft();
+        } else if (wasRequired && !emailVerified && verificationAvailable()) {
+          // The email-code flow, as after "Connect with our team": the confirmation completes the
+          // hand-over; Skip (or no code sent: too soon, a limit, a failure) asks the server, which
+          // hands over only where no code is required (doEscalate shows its answer otherwise).
+          // The panel is open from the start, so a send error shows there with its Skip.
+          verifyState = 'offer';
+          verifyThenEscalate = true;
+          sendVerificationCode();
+        } else {
+          // The required form closes: say it was saved rather than close with no word.
+          if (wasRequired) messages.push({ role: 'assistant', content: contactText('savedText') });
+          renderKeepingDraft();
+        }
+      })
+      .catch(function () {
+        contactBusy = false;
+        contactError = contactText('errorText');
+        renderKeepingDraft();
+      });
+  }
+
+  // Texts and values go through textContent / properties: never written as HTML.
+  function renderContact(area) {
+    if (!contactMode) return;
+    var box = document.createElement('div');
+    box.className = 'odly-contact';
+    var p = document.createElement('div');
+    p.className = 'odly-contact-text';
+    p.textContent = contactMode === 'required' ? contactText('requiredPrompt') : contactText('optionalPrompt');
+    box.appendChild(p);
+
+    var nameInput = document.createElement('input');
+    nameInput.className = 'odly-contact-field odly-contact-name';
+    nameInput.type = 'text';
+    nameInput.setAttribute('autocomplete', 'name');
+    nameInput.placeholder = contactText('namePlaceholder');
+    nameInput.value = contactName;
+    nameInput.addEventListener('input', function () { contactName = nameInput.value; });
+    box.appendChild(nameInput);
+
+    var emailInput = document.createElement('input');
+    emailInput.className = 'odly-contact-field odly-contact-email';
+    emailInput.type = 'email';
+    emailInput.setAttribute('autocomplete', 'email');
+    emailInput.placeholder = contactText('emailPlaceholder');
+    emailInput.value = contactEmail;
+    emailInput.addEventListener('input', function () { contactEmail = emailInput.value; });
+    emailInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); contactName = nameInput.value; contactEmail = emailInput.value; submitContact(); }
+    });
+    box.appendChild(emailInput);
+
+    var row = document.createElement('div');
+    row.className = 'odly-actions';
+    var submit = document.createElement('button');
+    submit.className = 'odly-action-btn odly-contact-submit';
+    submit.textContent = contactText('submitLabel');
+    submit.disabled = contactBusy;
+    submit.onclick = function () {
+      contactName = nameInput.value;
+      contactEmail = emailInput.value;
+      submitContact();
+    };
+    row.appendChild(submit);
+    if (contactMode === 'optional') {
+      var dismiss = document.createElement('button');
+      dismiss.className = 'odly-action-btn odly-contact-dismiss';
+      dismiss.textContent = contactText('dismissLabel');
+      dismiss.disabled = contactBusy;
+      dismiss.onclick = function () {
+        contactMode = null;
+        contactDismissed = true;
+        contactError = '';
+        renderKeepingDraft();
+      };
+      row.appendChild(dismiss);
+    }
+    box.appendChild(row);
+    if (contactError) {
+      var err = document.createElement('div');
+      err.className = 'odly-contact-error';
+      err.textContent = contactError;
+      box.appendChild(err);
+    }
+    area.appendChild(box);
   }
 
   // ─── Email confirmation ──────────────────────────────────────────────
@@ -479,7 +666,8 @@
         finishVerification();
       } else {
         // too_soon / limit_reached / send_failed: no code went out; Skip still continues.
-        verifyError = verifyText('sendErrorText');
+        // While the server holds the hand-over, Skip cannot reach a person: say what to do.
+        verifyError = handOverPending ? contactText('codeNotSentText') : verifyText('sendErrorText');
         renderChat();
       }
     });
@@ -490,6 +678,8 @@
       if (data.status === 'verified') {
         emailVerified = true;
         messages.push({ role: 'assistant', content: verifyText('successText') });
+        // The confirmation can be what hands the chat to the team.
+        if (data.escalated) markEscalated();
         finishVerification();
       } else {
         verifyError = verifyText('errorText');
@@ -549,6 +739,23 @@
     skip.onclick = function () { if (!verifyBusy) finishVerification(); };
     row.appendChild(primary);
     row.appendChild(skip);
+    if (verifyThenEscalate && handOverPending) {
+      // Before a hand-over only: correct the address, then a code goes to the new one.
+      var change = document.createElement('button');
+      change.className = 'odly-action-btn odly-verify-change';
+      change.textContent = contactText('changeEmailLabel');
+      change.disabled = verifyBusy;
+      change.onclick = function () {
+        if (verifyBusy) return;
+        verifyState = null;
+        verifyThenEscalate = false;
+        verifyError = '';
+        contactEmail = '';
+        applyAskContact('required');
+        renderChat();
+      };
+      row.appendChild(change);
+    }
     box.appendChild(row);
     if (verifyError) {
       var err = document.createElement('div');
@@ -570,7 +777,7 @@
   // overridable via widgetConfig.humanHandoffLabel). It needs a live session
   // (created on the first message) and hides once handed off.
   function currentActions() {
-    if (isLoading || escalated || !sessionKey || verifyState) return [];
+    if (isLoading || escalated || !sessionKey || verifyState || contactMode) return [];
     var label = (widgetConfig && widgetConfig.humanHandoffLabel) || 'Connect with our team';
     return [{ id: 'connect', label: label }];
   }
@@ -614,6 +821,8 @@
             markEscalated();
             offerVerificationAfterHandoff();
           }
+          // As after a message: a pending hand-over asks for the contact form.
+          applyAskContact(data.askContact);
         } else {
           messages.push({
             role: 'assistant',
@@ -647,7 +856,15 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         isLoading = false;
-        if (data.success) {
+        if (data.verificationRequired) {
+          // The server waits for the confirmed address: the chat stays with the bot; "Connect"
+          // offers the code again, and the offer can reopen the form to change the address.
+          if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
+          emailVerified = false;
+          verifyDismissed = false;
+          handOverPending = true;
+          messages.push({ role: 'assistant', content: contactText('confirmFirstText') });
+        } else if (data.success) {
           markEscalated();
           var msg = HANDOFF_NOTE;
           // The URL renders as a friendly "Track your request" link (see linkify).
@@ -698,6 +915,7 @@
 
   function clearHandoff() {
     escalated = false;
+    handOverPending = false;
     replyCursor = 0;
     seenReplyIds = {};
     // A 404 or a backoff belonged to the old session.
@@ -713,6 +931,7 @@
 
   // Escalation in this page load (the Connect button OR the bot's own handoff).
   function markEscalated() {
+    handOverPending = false;
     if (!escalated) {
       escalated = true;
       persistHandoff();
@@ -743,6 +962,15 @@
     var codeDraft = code ? code.value : '';
     var hadFocus = !!(input && document.activeElement === input);
     var codeHadFocus = !!(code && document.activeElement === code);
+    // The contact form's fields keep their values in contactName / contactEmail; here only which
+    // one had focus, and where its caret was.
+    var active = document.activeElement;
+    var contactField = null;
+    if (active && active.classList && chat.contains(active)) {
+      if (active.classList.contains('odly-contact-name')) contactField = '.odly-contact-name';
+      else if (active.classList.contains('odly-contact-email')) contactField = '.odly-contact-email';
+    }
+    var caret = contactField ? selectionOf(active) : null;
     quietRender = true;
     try {
       renderChat();
@@ -759,6 +987,23 @@
       nextCode.value = codeDraft;
       if (codeHadFocus) nextCode.focus();
     }
+    var nextField = contactField ? chat.querySelector(contactField) : null;
+    if (nextField) {
+      nextField.focus();
+      if (caret) {
+        // An email field has no selection API in some browsers: keep focus, skip the caret.
+        try { nextField.setSelectionRange(caret[0], caret[1]); } catch (e) { /* ignore */ }
+      }
+    }
+  }
+
+  function selectionOf(field) {
+    try {
+      if (typeof field.selectionStart === 'number' && typeof field.selectionEnd === 'number') {
+        return [field.selectionStart, field.selectionEnd];
+      }
+    } catch (e) { /* no selection API on this field type */ }
+    return null;
   }
 
   // One request at a time. Any failure is silent for the visitor: a 404 (session gone,
