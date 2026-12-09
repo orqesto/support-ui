@@ -131,3 +131,33 @@ describe('kbService.unhide through the real api-client', () => {
     await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: null });
   });
 });
+
+describe('the drawer says the personal-data state in words (keyboard, touch, screen readers)', () => {
+  it('held for personal data: the note with the steps is visible text, then Unhide works', async () => {
+    current = {
+      ...hiddenEntry,
+      personalData: { kinds: ['dateOfBirth'], checkedAt: '2026-12-09T10:00:00Z' },
+    };
+    const props = handlers();
+    sites.drawer(current, props);
+    const note = await screen.findByTestId('kb-personal-data-note');
+    expect(note).toHaveTextContent('it contains date of birth about an identifiable person');
+    expect(note).toHaveTextContent('edit that out, then Unhide it');
+    fireEvent.click(screen.getByRole('button', { name: 'Unhide' }));
+    expect(props.onUnhide).toHaveBeenCalledWith(7);
+  });
+
+  it('could not be checked yet: the retry note is visible text', async () => {
+    current = { ...hiddenEntry, personalDataUnchecked: { held: true, retryAt: null } };
+    sites.drawer(current, handlers());
+    expect(await screen.findByTestId('kb-personal-data-note')).toHaveTextContent(
+      'The personal-data check could not run yet'
+    );
+  });
+
+  it('CONTROL: no personal-data state, no note', async () => {
+    sites.drawer(hiddenEntry, handlers());
+    await screen.findByRole('button', { name: 'Unhide' });
+    expect(screen.queryByTestId('kb-personal-data-note')).toBeNull();
+  });
+});

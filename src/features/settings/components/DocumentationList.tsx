@@ -149,6 +149,10 @@ export const DocumentationList = ({
   onDeleteClick,
   canOpenHeldDocuments = false,
 }: DocumentationListProps) => {
+  /** A file to download: not a synced page; a held one only for whoever may open it. */
+  const mayDownload = (doc: Documentation): boolean =>
+    doc.externalSource?.split(':')[0] !== 'confluence' &&
+    (!doc.personalData || canOpenHeldDocuments);
   // Source facet (All / Uploaded / Confluence) + free-text search. Together they define the
   // "visible" docs, which drive both the list and the bulk Select-All (so bulk works on any
   // facet, not just All).
@@ -433,10 +437,14 @@ export const DocumentationList = ({
                       {personalDataKindsText(doc.personalData.kinds)} about an identifiable
                       person (checked on{' '}
                       <span className="font-mono">{formatDate(doc.personalData.checkedAt)}</span>).{' '}
-                      {isConfluenceDoc(doc)
-                        ? 'Remove it from the page in Confluence; the next sync checks it again.'
-                        : 'Remove it from the file and upload it again.'}
-                      {canOpenHeldDocuments && ' Open it to see what to fix.'}
+                      {/* What to do: for whoever may open it and fix it; others are told who can. */}
+                      {canOpenHeldDocuments
+                        ? `${
+                            isConfluenceDoc(doc)
+                              ? 'Remove it from the page in Confluence; the next sync checks it again.'
+                              : 'Remove it from the file and upload it again.'
+                          } Open it to see what to fix.`
+                        : 'An admin who manages AI settings can open it and fix it.'}
                     </div>
                   ) : doc.processingError && (
                     <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
@@ -470,7 +478,8 @@ export const DocumentationList = ({
                 >
                   <Power className="w-4 h-4" />
                 </Button>
-                {doc.externalSource?.split(':')[0] !== 'confluence' && (
+                {/* A held file is served only to whoever may open it (same rule as View content). */}
+                {mayDownload(doc) && (
                   <Button
                     variant="ghost"
                     size="sm"

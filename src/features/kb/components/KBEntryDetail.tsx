@@ -41,6 +41,7 @@ import { KBEntryEditDialog } from './KBEntryEditDialog';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { KbEntryVersions } from './drawer/KbEntryVersions';
 import { KbEntryCaseActions } from './drawer/KbEntryCaseActions';
+import { personalDataNoteOf } from '@/features/kb/lib/personalDataNotes';
 
 const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico']);
 const isImageFile = (filename: string) =>
@@ -255,6 +256,12 @@ export const KBEntryDetail = ({
                 />
               </div>
             </div>
+            {/* The personal-data state in words: what the badge's hover says, for keyboard and touch. */}
+            {personalDataNoteOf(displayEntry) && (
+              <p className="mb-4 text-sm text-muted-foreground" data-testid="kb-personal-data-note">
+                {personalDataNoteOf(displayEntry)}
+              </p>
+            )}
 
             {/* The decision waiting on this entry: every deep link can decide it from here. */}
             {displayEntry.pendingDecision && (

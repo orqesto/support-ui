@@ -12,20 +12,18 @@ import { KBApprovalBadge } from './KBApprovalProvenance';
 import { Short } from '@/features/kb/components/KbPendingDecisionBadge';
 import { AUTO_SUPERSEDED_NOTE, formatPurgeDate, isAutoSupersededReject } from '@/features/kb/lib/kbRejection';
 import { personalDataKindsText } from '@/features/kb/lib/personalDataKinds';
-import { formatDate } from '@/lib/utils';
+import {
+  couldNotCheckNote,
+  heldForPersonalDataNote,
+  NOT_YET_CHECKED_NOTE,
+} from '@/features/kb/lib/personalDataNotes';
 import type { KBEntry } from '@/features/kb/services/kb.service';
 
-/** The personal-data check could not run yet (the AI did not answer). */
-const couldNotCheckNote = (held: boolean, retryAt: string | null): string =>
-  `The personal-data check could not run yet: the AI did not answer.${
-    held
-      ? ' It is out of answers until a retry checks it, and comes back by itself if nothing is found.'
-      : ' It is retried automatically.'
-  }${retryAt ? ` Next try: ${formatDate(retryAt)}.` : ''}`;
-
-/** Saved while no AI was set up: in use, not checked for personal data yet. */
-const NOT_YET_CHECKED_NOTE =
-  'Saved while no AI was set up, so it has not been checked for personal data yet. It is checked automatically once AI is set up.';
+/**
+ * A personal-data badge's explanation: its `title` (a mouse hover) and the same words inside it for
+ * screen readers. Keyboard and touch users read it in the entry drawer (KBEntryDetail).
+ */
+const Explained = ({ note }: { note: string }) => <span className="sr-only">. {note}</span>;
 
 /**
  * Status words are the agent words of KB engine §8 (`KB_FILTER_STATUS_LABEL`): Live, Not live
@@ -193,15 +191,16 @@ export const KBStatusBadge = ({
       <Badge
         variant="warning"
         className={`gap-1 ${wrapCls}`}
-        title={`Not used in answers: it contains ${kinds} about an identifiable person (checked on ${formatDate(entry.personalData.checkedAt)}). Edit it out, then approve it.`}
+        title={heldForPersonalDataNote(entry.personalData)}
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         {compact ? 'Personal data' : `Contains personal data (${kinds})`}
+        <Explained note={heldForPersonalDataNote(entry.personalData)} />
       </Badge>
     );
   }
   const unchecked = entry.personalDataUnchecked ?? null;
-  // Held because the check could not run (round 15f): its own state, not a person's "Hidden".
+  // Held because the check could not run: its own state, not a person's "Hidden".
   if (unchecked?.held && entry.hidden) {
     return (
       <Badge
@@ -211,6 +210,7 @@ export const KBStatusBadge = ({
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         Could not be checked yet
+        <Explained note={couldNotCheckNote(true, unchecked.retryAt)} />
       </Badge>
     );
   }
@@ -219,6 +219,7 @@ export const KBStatusBadge = ({
   const notYetChecked = entry.personalDataWaiting ? (
     <Badge variant="secondary" className={wrapCls} title={NOT_YET_CHECKED_NOTE}>
       Not yet checked
+      <Explained note={NOT_YET_CHECKED_NOTE} />
     </Badge>
   ) : unchecked ? (
     <Badge
@@ -227,6 +228,7 @@ export const KBStatusBadge = ({
       title={couldNotCheckNote(false, unchecked.retryAt)}
     >
       Could not be checked yet
+      <Explained note={couldNotCheckNote(false, unchecked.retryAt)} />
     </Badge>
   ) : null;
   if (entry.hidden) {

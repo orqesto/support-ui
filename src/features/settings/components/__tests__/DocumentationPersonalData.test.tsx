@@ -18,6 +18,8 @@ const getDocumentationContent = vi.fn<(id: number) => Promise<unknown[]>>();
 const getDocumentationFormatted =
   vi.fn<(id: number) => Promise<{ contentMarkdown: string | null; sourcePath: string[] | null }>>();
 let canManage = true;
+/** Only the permission that really opens a held document; any other asked for answers false. */
+const OPENS_HELD = 'manage_ai_prompts';
 
 vi.mock('@/features/kb/shell', async (importOriginal) => ({
   ...(await importOriginal<KbShell>()),
@@ -33,7 +35,9 @@ vi.mock('@/hooks/useDepartments', () => ({
   useDepartments: () => ({ data: [], teamsEnabled: false }),
 }));
 vi.mock('@/hooks/usePermissions', () => ({
-  usePermissions: () => ({ hasPermission: () => canManage }),
+  usePermissions: () => ({
+    hasPermission: (permission: string) => canManage && permission === OPENS_HELD,
+  }),
 }));
 
 const { DocumentationList } = await import('../DocumentationList');
@@ -132,6 +136,8 @@ describe('DocumentationList — a document held back for personal data', () => {
     ).toHaveTextContent(/person \(checked on .+\)\./);
     expect(screen.queryByText(/^Error:/)).toBeNull();
     expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
+    expect(screen.getByText(/Open it to see what to fix\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download file' })).toBeInTheDocument();
   });
 
   it('a synced page: fix it in Confluence, the next sync checks it again', () => {
@@ -153,6 +159,18 @@ describe('DocumentationList — a document held back for personal data', () => {
     expect(screen.getByText('Contains personal data')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
     expect(screen.queryByText(/Open it to see what to fix/)).toBeNull();
+    // No fix-it steps for someone who cannot open it; a neutral line instead.
+    expect(screen.queryByText(/Remove it from the file/)).toBeNull();
+    expect(
+      screen.getByText(/An admin who manages AI settings can open it and fix it\./)
+    ).toBeInTheDocument();
+    // The file is not served to them either: no Download that would end in a 404.
+    expect(screen.queryByRole('button', { name: 'Download file' })).toBeNull();
+  });
+
+  it('CONTROL: a ready document keeps Download for everyone', () => {
+    renderList([doc({ personalData: null, status: 'ready', processingError: null })], false);
+    expect(screen.getByRole('button', { name: 'Download file' })).toBeInTheDocument();
   });
 
   it('CONTROL: a document failed for another reason keeps Failed, its error, and no View content', () => {

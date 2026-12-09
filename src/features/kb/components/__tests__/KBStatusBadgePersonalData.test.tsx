@@ -4,10 +4,12 @@
  * shows "Contains personal data" with the kinds in words instead of a plain "Hidden". An older
  * backend that sends neither keeps today's badges.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { KBStatusBadge } from '../KBStatusBadge';
+import { couldNotCheckNote, personalDataNoteOf } from '@/features/kb/lib/personalDataNotes';
+import { personalDataKindsText, personalDataReasonText } from '@/features/kb/lib/personalDataKinds';
 import type { KBEntry } from '@/features/kb/services/kb.service';
 
 const base = {
@@ -23,6 +25,11 @@ const base = {
   approved: true,
   hidden: false,
   rejectedAt: null,
+};
+afterEach(() => vi.useRealTimers());
+const cleanupAndShow = (fields: Record<string, unknown>) => {
+  document.body.innerHTML = '';
+  return show(fields);
 };
 const show = (fields: Record<string, unknown>, compact = false) =>
   render(
@@ -49,8 +56,14 @@ describe('KBStatusBadge personal data', () => {
       'Not used in answers: it contains health details, date of birth about an identifiable person (checked on '
     );
     expect(title).toContain(new Date('2026-12-09T10:00:00Z').toLocaleString());
-    expect(title).toContain('Edit it out, then approve it.');
+    // The real steps: a hidden entry comes back with Unhide; one that was pending needs Approve.
+    expect(title).toContain(
+      'To use it again, edit that out, then Unhide it. An entry that was not live before it was held then needs Approve too.'
+    );
+    expect(title).not.toContain('then approve it');
     expect(screen.queryByText('Hidden')).toBeNull();
+    // The same words for screen readers, inside the badge (a title is not read reliably).
+    expect(badge).toHaveTextContent(title);
   });
 
   it('held, in the narrow table column: a short label, the kinds in the title', () => {
@@ -85,12 +98,12 @@ describe('KBStatusBadge personal data', () => {
     show({
       approved: false,
       hidden: true,
-      personalDataUnchecked: { held: true, retryAt: '2026-12-09T12:00:00Z' },
+      personalDataUnchecked: { held: true, retryAt: '2099-12-09T12:00:00Z' },
     });
     const badge = screen.getByText('Could not be checked yet');
     const title = badge.closest('[title]')?.getAttribute('title') ?? '';
     expect(title).toContain('out of answers until a retry checks it');
-    expect(title).toContain(new Date('2026-12-09T12:00:00Z').toLocaleString());
+    expect(title).toContain(new Date('2099-12-09T12:00:00Z').toLocaleString());
     expect(screen.queryByText('Hidden')).toBeNull();
   });
 
@@ -113,10 +126,56 @@ describe('KBStatusBadge personal data', () => {
     );
   });
 
+  it('the explanation is in the badge for screen readers, on every personal-data badge', () => {
+    show({ hidden: false, personalDataUnchecked: { held: false, retryAt: null } });
+    const chip = screen.getByText('Could not be checked yet');
+    expect(chip).toHaveTextContent(chip.getAttribute('title') ?? 'missing title');
+    cleanupAndShow({ hidden: false, personalDataWaiting: true });
+    const waiting = screen.getByText('Not yet checked');
+    expect(waiting).toHaveTextContent(waiting.getAttribute('title') ?? 'missing title');
+  });
+
   it("CONTROL: an older backend (neither field): today's badges only", () => {
     show({ approved: false, hidden: true });
     expect(screen.getByText('Hidden')).toBeInTheDocument();
     expect(screen.queryByText('Not yet checked')).toBeNull();
     expect(screen.queryByText(/personal data/i)).toBeNull();
+  });
+});
+
+describe('personal-data notes', () => {
+  const NOW = Date.parse('2026-12-09T12:00:00Z');
+
+  it('a retry time already past reads "at the next check", not a time in the past', () => {
+    expect(couldNotCheckNote(false, '2026-12-09T11:00:00Z', NOW)).toBe(
+      'The personal-data check could not run yet: the AI did not answer. It is retried automatically. Next try: at the next check.'
+    );
+  });
+
+  it('CONTROL: a retry time still ahead reads as that time', () => {
+    const note = couldNotCheckNote(false, '2026-12-09T13:00:00Z', NOW);
+    expect(note).toContain(`Next try: ${new Date('2026-12-09T13:00:00Z').toLocaleString()}.`);
+    expect(note).not.toContain('at the next check');
+  });
+
+  it('"unreadable" is worded on its own, not as a kind "about an identifiable person"', () => {
+    expect(personalDataReasonText(['unreadable'])).toBe(
+      'its text could not be read through for the personal-data check'
+    );
+    expect(personalDataKindsText(['unreadable', 'dateOfBirth'])).toBe('date of birth');
+    expect(personalDataReasonText(['dateOfBirth', 'unreadable'])).toBe(
+      'it contains date of birth about an identifiable person'
+    );
+    expect(
+      personalDataNoteOf({ hidden: true, personalData: { kinds: ['unreadable'], checkedAt: '' } })
+    ).not.toMatch(/could not be read about/);
+  });
+
+  it('a kind named like an Object property ("toString") reads "personal details"', () => {
+    expect(personalDataKindsText(['toString', 'constructor'])).toBe('personal details');
+  });
+
+  it('no personal-data state: no note', () => {
+    expect(personalDataNoteOf({ hidden: true })).toBeNull();
   });
 });
