@@ -44,10 +44,12 @@ describe('KBStatusBadge personal data', () => {
     });
     const badge = screen.getByText(/Contains personal data/);
     expect(badge).toHaveTextContent('Contains personal data (health details, date of birth)');
-    expect(badge.closest('[title]')).toHaveAttribute(
-      'title',
-      'Not used in answers: it contains health details, date of birth about an identifiable person. Edit it out, then approve it.'
+    const title = badge.closest('[title]')?.getAttribute('title') ?? '';
+    expect(title).toContain(
+      'Not used in answers: it contains health details, date of birth about an identifiable person (checked on '
     );
+    expect(title).toContain(new Date('2026-12-09T10:00:00Z').toLocaleString());
+    expect(title).toContain('Edit it out, then approve it.');
     expect(screen.queryByText('Hidden')).toBeNull();
   });
 
@@ -76,6 +78,38 @@ describe('KBStatusBadge personal data', () => {
     expect(screen.getByText('Not yet checked')).toHaveAttribute(
       'title',
       expect.stringContaining('checked automatically once AI is set up')
+    );
+  });
+
+  it('held because the check could not run: "Could not be checked yet", not "Hidden", with the next try', () => {
+    show({
+      approved: false,
+      hidden: true,
+      personalDataUnchecked: { held: true, retryAt: '2026-12-09T12:00:00Z' },
+    });
+    const badge = screen.getByText('Could not be checked yet');
+    const title = badge.closest('[title]')?.getAttribute('title') ?? '';
+    expect(title).toContain('out of answers until a retry checks it');
+    expect(title).toContain(new Date('2026-12-09T12:00:00Z').toLocaleString());
+    expect(screen.queryByText('Hidden')).toBeNull();
+  });
+
+  it('CONTROL: a held record on an entry shown again reads by its own state (Live) plus the chip', () => {
+    show({ hidden: false, personalDataUnchecked: { held: true, retryAt: null } });
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.getByText('Could not be checked yet')).toBeInTheDocument();
+  });
+
+  it('not held (a person hid it): "Hidden" plus a "Could not be checked yet" chip', () => {
+    show({
+      approved: false,
+      hidden: true,
+      personalDataUnchecked: { held: false, retryAt: null },
+    });
+    expect(screen.getByText('Hidden')).toBeInTheDocument();
+    expect(screen.getByText('Could not be checked yet')).toHaveAttribute(
+      'title',
+      'The personal-data check could not run yet: the AI did not answer. It is retried automatically.'
     );
   });
 

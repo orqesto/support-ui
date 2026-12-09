@@ -197,6 +197,12 @@ export type KBEntry = {
   personalData?: { kinds: string[]; checkedAt: string } | null;
   /** Saved while no AI was set up and not checked for personal data yet (checked once AI is set up). */
   personalDataWaiting?: boolean;
+  /**
+   * The personal-data check could not run yet (the AI did not answer); retried at `retryAt`.
+   * `held`: that check took it out of answers until a retry says clear — it comes back by itself
+   * then. Not held: a person had hidden it, or it was not in answers. Null/absent = none.
+   */
+  personalDataUnchecked?: { held: boolean; retryAt: string | null } | null;
   /** The decision waiting on this entry (highest priority first); null/absent = none. */
   pendingDecision?: KbPendingDecision | null;
   /** What the system did to it by itself, and how to undo it; null/absent = nothing. */

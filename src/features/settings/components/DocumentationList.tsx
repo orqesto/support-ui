@@ -431,7 +431,7 @@ export const DocumentationList = ({
                     <div className="p-2 mt-2 text-sm text-warning bg-warning-muted rounded">
                       Not used in answers: it contains{' '}
                       {personalDataKindsText(doc.personalData.kinds)} about an identifiable
-                      person (found{' '}
+                      person (checked on{' '}
                       <span className="font-mono">{formatDate(doc.personalData.checkedAt)}</span>).{' '}
                       {isConfluenceDoc(doc)
                         ? 'Remove it from the page in Confluence; the next sync checks it again.'

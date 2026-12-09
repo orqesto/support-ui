@@ -126,6 +126,10 @@ describe('DocumentationList — a document held back for personal data', () => {
     expect(
       screen.getByText(/it contains date of birth, health details about an identifiable/)
     ).toBeInTheDocument();
+    // When it was checked, in the same words as on a KB entry.
+    expect(
+      screen.getByText(/it contains date of birth, health details about an identifiable/)
+    ).toHaveTextContent(/person \(checked on .+\)\./);
     expect(screen.queryByText(/^Error:/)).toBeNull();
     expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
   });
