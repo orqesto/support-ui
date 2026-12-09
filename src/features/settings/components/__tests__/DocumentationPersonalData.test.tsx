@@ -38,7 +38,7 @@ vi.mock('@/hooks/usePermissions', () => ({
 
 const { DocumentationList } = await import('../DocumentationList');
 const { DocumentationSettings } = await import('../DocumentationSettings');
-const { personalDataKindsText } = await import('../personalDataKinds');
+const { personalDataKindsText } = await import('@/features/kb/shell');
 
 const CHECKED_AT = '2026-12-09T18:00:00.000Z';
 

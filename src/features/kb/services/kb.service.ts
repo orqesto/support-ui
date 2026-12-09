@@ -190,6 +190,13 @@ export type KBEntry = {
     casePublicId: string | null;
     caseExists: boolean;
   } | null;
+  /**
+   * The KB personal-data check found personal data in this entry's current text after it was
+   * saved with no AI set up: held (hidden, not approved). Null/absent (an older backend) = none.
+   */
+  personalData?: { kinds: string[]; checkedAt: string } | null;
+  /** Saved while no AI was set up and not checked for personal data yet (checked once AI is set up). */
+  personalDataWaiting?: boolean;
   /** The decision waiting on this entry (highest priority first); null/absent = none. */
   pendingDecision?: KbPendingDecision | null;
   /** What the system did to it by itself, and how to undo it; null/absent = nothing. */

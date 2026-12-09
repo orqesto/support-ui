@@ -1,5 +1,5 @@
 /**
- * The kinds of personal data the backend's KB check names on a document it holds back, in words
+ * The kinds of personal data the backend's KB check names on a document or entry it holds back, in words
  * an admin reads. An unknown kind (a newer backend) is shown as "personal details", never dropped.
  */
 const KIND_WORDS: Record<string, string> = {

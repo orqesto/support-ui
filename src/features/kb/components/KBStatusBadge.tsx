@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import {
   caseHref,
@@ -10,7 +11,12 @@ import {
 import { KBApprovalBadge } from './KBApprovalProvenance';
 import { Short } from '@/features/kb/components/KbPendingDecisionBadge';
 import { AUTO_SUPERSEDED_NOTE, formatPurgeDate, isAutoSupersededReject } from '@/features/kb/lib/kbRejection';
+import { personalDataKindsText } from '@/features/kb/lib/personalDataKinds';
 import type { KBEntry } from '@/features/kb/services/kb.service';
+
+/** Saved while no AI was set up: in use, not checked for personal data yet. */
+const NOT_YET_CHECKED_NOTE =
+  'Saved while no AI was set up, so it has not been checked for personal data yet. It is checked automatically once AI is set up.';
 
 /**
  * Status words are the agent words of KB engine §8 (`KB_FILTER_STATUS_LABEL`): Live, Not live
@@ -170,11 +176,35 @@ export const KBStatusBadge = ({
       </Badge>
     );
   }
+  // Held by the personal-data check (saved with no AI set up, checked once AI was): its own
+  // state, with the kinds, not a plain "Hidden" — what to fix is the point.
+  if (entry.personalData && entry.hidden) {
+    const kinds = personalDataKindsText(entry.personalData.kinds);
+    return (
+      <Badge
+        variant="warning"
+        className={`gap-1 ${wrapCls}`}
+        title={`Not used in answers: it contains ${kinds} about an identifiable person. Edit it out, then approve it.`}
+      >
+        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+        {compact ? 'Personal data' : `Contains personal data (${kinds})`}
+      </Badge>
+    );
+  }
+  // Saved with no AI set up and not checked yet: shown beside whatever state it is in.
+  const notYetChecked = entry.personalDataWaiting ? (
+    <Badge variant="secondary" className={wrapCls} title={NOT_YET_CHECKED_NOTE}>
+      Not yet checked
+    </Badge>
+  ) : null;
   if (entry.hidden) {
     return (
-      <Badge variant="secondary" className={cls}>
-        Hidden
-      </Badge>
+      <>
+        <Badge variant="secondary" className={cls}>
+          Hidden
+        </Badge>
+        {notYetChecked}
+      </>
     );
   }
   if (entry.approved && isCaseRow(entry)) {
@@ -184,6 +214,7 @@ export const KBStatusBadge = ({
         <Badge variant="secondary" className={cls} title="A merged case">
           Case
         </Badge>
+        {notYetChecked}
         {withProvenance && <KBApprovalBadge entry={entry} />}
       </>
     );
@@ -192,10 +223,16 @@ export const KBStatusBadge = ({
     return (
       <>
         <Badge className={`bg-success text-success-foreground ${cls}`}>Live</Badge>
+        {notYetChecked}
         {/* "Live" alone hides whether anyone looked. */}
         {withProvenance && <KBApprovalBadge entry={entry} />}
       </>
     );
   }
-  return <Badge className={cls}>{pendingLabel}</Badge>;
+  return (
+    <>
+      <Badge className={cls}>{pendingLabel}</Badge>
+      {notYetChecked}
+    </>
+  );
 };

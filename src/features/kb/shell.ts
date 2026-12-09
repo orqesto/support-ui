@@ -6,6 +6,7 @@
  * page's bundle and in every test that renders the importer. UI comes from `@/features/kb`.
  */
 export { AUTO_ACTIONS_HREF } from './components/autoActions/kbAutoActionCopy';
+export { personalDataKindsText } from './lib/personalDataKinds';
 export {
   type Documentation,
   type DocumentationProgress,
