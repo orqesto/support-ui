@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const calls: { method: string; url: string; body?: unknown }[] = [];
 let state: Record<string, unknown> = {};
-let putError = false;
+let putError: Error | null = null;
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
     get: () => Promise.resolve({ data: { success: true, data: state } }),
@@ -18,18 +18,14 @@ vi.mock('@/lib/api-client', () => ({
     },
     put: (url: string, body: unknown) => {
       calls.push({ method: 'put', url, body });
-      return putError
-        ? Promise.reject(new Error('refused'))
-        : Promise.resolve({ data: { data: state } });
+      return putError ? Promise.reject(putError) : Promise.resolve({ data: { data: state } });
     },
   },
 }));
-const failure = vi.fn();
-vi.mock('@/lib/toast', () => ({
-  toast: {
-    failure: (scope: string, err: unknown): void => void failure(scope, err),
-    success: () => undefined,
-  },
+// The real toast wrapper and error formatter run; only the toast library is observed.
+const shown = vi.fn();
+vi.mock('sonner', () => ({
+  toast: { error: (message: string) => void shown(message), success: () => undefined },
 }));
 
 const { CommentConditionGateCard } = await import('../CommentConditionGateCard');
@@ -60,8 +56,8 @@ const button = async () =>
 
 beforeEach(() => {
   calls.length = 0;
-  putError = false;
-  failure.mockClear();
+  putError = null;
+  shown.mockClear();
 });
 afterEach(() => cleanup());
 
@@ -114,14 +110,41 @@ describe('CommentConditionGateCard', () => {
     );
   });
 
-  it('reports a refused switch through the shared error toast', async () => {
+  // What the app's api-client interceptor throws for a 4xx that carried a body.
+  const serverRefusal = (status: number, body: Record<string, unknown>) =>
+    Object.assign(new Error(String(body.error)), { status, data: body });
+
+  it('shows the server error text when the switch is refused with a 409', async () => {
     state = base([run('passed', { caught: 0.99, wronglyCut: 0.03 })]);
-    putError = true;
+    putError = serverRefusal(409, {
+      success: false,
+      error: 'The newest test run of this model did not pass.',
+      reason: 'run_not_passed',
+    });
     show();
     await button();
     fireEvent.click(screen.getByRole('switch', { name: 'Trust gpt-4o-mini' }));
+    await waitFor(() => expect(shown).toHaveBeenCalled());
+    expect(shown.mock.calls[0][0]).toContain('The newest test run of this model did not pass.');
+  });
+
+  it('lets an admin switch off a trusted model whose newest run failed', async () => {
+    state = {
+      ...base([run('failed', { caught: 0.5, wronglyCut: 0.2 })]),
+      trusted: [
+        { provider: 'openai', model: 'gpt-4o-mini', by: 7, at: '2026-12-08T10:00:00.000Z' },
+      ],
+    };
+    show();
+    await button();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch off gpt-4o-mini' }));
     await waitFor(() =>
-      expect(failure).toHaveBeenCalledWith('change the trust switch', expect.any(Error))
+      expect(calls).toContainEqual({
+        method: 'put',
+        url: '/api/admin/platform/comment-condition-gate/trust',
+        body: { provider: 'openai', model: 'gpt-4o-mini', trusted: false },
+      })
     );
   });
 });

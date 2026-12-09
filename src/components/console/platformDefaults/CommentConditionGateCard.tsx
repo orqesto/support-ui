@@ -147,8 +147,28 @@ export const CommentConditionGateCard = () => {
               ) : (
                 <ul className="text-sm">
                   {state.trusted.map((entry) => (
-                    <li key={`${entry.provider}/${entry.model}`}>
-                      {`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}
+                    <li
+                      key={`${entry.provider}/${entry.model}`}
+                      className="flex items-center gap-2"
+                    >
+                      <span>{`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}</span>
+                      {/* Switching off never depends on the newest run: a trusted model whose
+                          latest run failed, errored or went stale must still be revocable. */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={trust.isPending}
+                        aria-label={`Switch off ${entry.model}`}
+                        onClick={() =>
+                          trust.mutate({
+                            provider: entry.provider,
+                            model: entry.model,
+                            trusted: false,
+                          })
+                        }
+                      >
+                        Switch off
+                      </Button>
                     </li>
                   ))}
                 </ul>
