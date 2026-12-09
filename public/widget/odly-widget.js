@@ -36,6 +36,10 @@
   var emailVerified = false;
   var verifyState = null; // null | 'offer' | 'code'
   var verifyThenEscalate = false;
+  // The server said this chat's hand-over waits for a confirmed address (a 409 from /escalate, or
+  // a required contact form): only then the code offer can change the address, and a code that
+  // could not be sent says so instead of "skip and continue".
+  var handOverPending = false;
   var verifyDismissed = false;
   var verifyBusy = false;
   var verifyMasked = '';
@@ -444,6 +448,7 @@
     savedText: 'Thanks, we have your email address.',
     confirmFirstText: 'We can connect you with the team once your email is confirmed.',
     changeEmailLabel: 'Change email',
+    codeNotSentText: 'We could not send a code. Please check the address or try again later.',
   };
 
   function contactText(key) {
@@ -454,6 +459,7 @@
   // `askContact` is absent when the server's flag is off: treated like null.
   function applyAskContact(value) {
     if (value === 'required') {
+      handOverPending = true;
       contactMode = 'required';
     } else if (value === 'optional' && !contactDismissed && !hasEmail) {
       contactMode = 'optional';
@@ -660,7 +666,8 @@
         finishVerification();
       } else {
         // too_soon / limit_reached / send_failed: no code went out; Skip still continues.
-        verifyError = verifyText('sendErrorText');
+        // While the server holds the hand-over, Skip cannot reach a person: say what to do.
+        verifyError = handOverPending ? contactText('codeNotSentText') : verifyText('sendErrorText');
         renderChat();
       }
     });
@@ -732,7 +739,7 @@
     skip.onclick = function () { if (!verifyBusy) finishVerification(); };
     row.appendChild(primary);
     row.appendChild(skip);
-    if (verifyThenEscalate) {
+    if (verifyThenEscalate && handOverPending) {
       // Before a hand-over only: correct the address, then a code goes to the new one.
       var change = document.createElement('button');
       change.className = 'odly-action-btn odly-verify-change';
@@ -855,6 +862,7 @@
           if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
           emailVerified = false;
           verifyDismissed = false;
+          handOverPending = true;
           messages.push({ role: 'assistant', content: contactText('confirmFirstText') });
         } else if (data.success) {
           markEscalated();
@@ -907,6 +915,7 @@
 
   function clearHandoff() {
     escalated = false;
+    handOverPending = false;
     replyCursor = 0;
     seenReplyIds = {};
     // A 404 or a backoff belonged to the old session.
@@ -922,6 +931,7 @@
 
   // Escalation in this page load (the Connect button OR the bot's own handoff).
   function markEscalated() {
+    handOverPending = false;
     if (!escalated) {
       escalated = true;
       persistHandoff();

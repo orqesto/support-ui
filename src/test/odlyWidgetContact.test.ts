@@ -623,3 +623,75 @@ describe('odly widget: the required form and the code before a hand-over (owner 
     expect(callsTo('/escalate')).toHaveLength(0);
   });
 });
+
+describe('odly widget: "Change email" and the send error only while the server holds the hand-over', () => {
+  const verifyButton = (label: string) =>
+    Array.from(document.querySelectorAll('.odly-verify .odly-action-btn')).find(
+      (el) => el.textContent === label
+    ) as HTMLButtonElement | undefined;
+  const held = () =>
+    reply(
+      { success: false, verificationRequired: true, hasEmail: true, emailVerified: false },
+      409
+    );
+  const CODE_NOT_SENT = 'We could not send a code. Please check the address or try again later.';
+  const SKIP_AND_CONTINUE = 'We could not send a code right now. You can skip and continue.';
+
+  /** A chat with an address on file (the server says so) and no hand-over pending. */
+  const withAddress = async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', hasEmail: true });
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+  };
+
+  it('flag-off shape (no askContact, /escalate 200): the Connect code offer has no Change email', async () => {
+    await withAddress();
+    clickConnect();
+    await flush();
+    expect(verifyButton('Send code')).toBeDefined();
+    expect(verifyButton('Change email')).toBeUndefined();
+    // And a failed send keeps today's wording.
+    verificationResponder = () => reply({ status: 'limit_reached' });
+    verifyButton('Send code')?.click();
+    await flush();
+    expect(document.querySelector('.odly-verify-error')?.textContent).toBe(SKIP_AND_CONTINUE);
+    verifyButton('Skip')?.click();
+    await flush();
+    expect(handedOff()).toBe(true);
+  });
+
+  it('after a 409 from /escalate: Change email shown; a failed send says to check the address', async () => {
+    escalateResponder = held;
+    await withAddress();
+    clickConnect();
+    await flush();
+    expect(verifyButton('Change email')).toBeUndefined();
+    verifyButton('Skip')?.click();
+    await flush();
+    expect(handedOff()).toBe(false);
+    clickConnect();
+    await flush();
+    expect(verifyButton('Change email')).toBeDefined();
+    verificationResponder = () => reply({ status: 'limit_reached' });
+    verifyButton('Send code')?.click();
+    await flush();
+    expect(document.querySelector('.odly-verify-error')?.textContent).toBe(CODE_NOT_SENT);
+  });
+
+  it('after askContact required: Change email shown on the code offer', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    verificationResponder = () => reply({ status: 'send_failed' });
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    expect(verifyButton('Change email')).toBeDefined();
+    expect(document.querySelector('.odly-verify-error')?.textContent).toBe(CODE_NOT_SENT);
+  });
+});
