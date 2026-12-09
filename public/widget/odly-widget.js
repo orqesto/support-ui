@@ -504,8 +504,11 @@
           offerVerificationAfterHandoff();
           renderKeepingDraft();
         } else if (wasRequired && !emailVerified && verificationAvailable()) {
-          // Today's email-code flow; a too-soon answer shows its existing wording.
-          verifyThenEscalate = false;
+          // Today's email-code flow, as after "Connect with our team": the confirmation completes
+          // the hand-over; Skip (or no code sent: too soon, a limit, a failure) still hands off.
+          // The panel is open from the start, so a send error shows there with its Skip.
+          verifyState = 'offer';
+          verifyThenEscalate = true;
           sendVerificationCode();
         } else {
           // The required form closes: say it was saved rather than close with no word.
@@ -791,6 +794,8 @@
             markEscalated();
             offerVerificationAfterHandoff();
           }
+          // As after a message: a pending hand-over asks for the contact form.
+          applyAskContact(data.askContact);
         } else {
           messages.push({
             role: 'assistant',
