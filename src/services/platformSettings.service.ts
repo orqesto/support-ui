@@ -511,6 +511,8 @@ export const INGESTION_FIELDS = [
   'telegramTurnHangSeconds',
   /** Seconds a Telegram bot reply waits for its English rendering, used to check it against its sources; past it the reply counts as unchecked; 1-30. */
   'telegramEnglishRenderingBudgetSeconds',
+  /** Seconds a bot answer to the same first question is reused while the answer speed-up is on (`answer_flow.cache_ttl`, 60-86400). */
+  'answerFlowCacheTtlSeconds',
   /** Failed attachment downloads retried per mailbox check; 0 = off. */
   'attachmentRefetchPerRun',
   /** Gmail quota units spent per minute, steady state (Google's limit is 15,000). */

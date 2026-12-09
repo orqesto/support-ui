@@ -583,6 +583,71 @@ describe('IngestionCard — Telegram time limit for checking a reply', () => {
   });
 });
 
+const CACHE_TTL = {
+  answerFlowCacheTtlSeconds: { value: 600, source: 'default' as const, min: 60, max: 86400 },
+};
+const cacheTtl = () => screen.getByLabelText('Answer cache lifetime (seconds)');
+
+describe('IngestionCard — answer cache lifetime', () => {
+  it('shows the value, its hint and its source', () => {
+    wrap(
+      <IngestionCard
+        ingestion={{
+          answerFlowCacheTtlSeconds: {
+            ...CACHE_TTL.answerFlowCacheTtlSeconds,
+            value: 900,
+            source: 'db',
+          },
+        }}
+      />
+    );
+    expect(cacheTtl()).toHaveValue(900);
+    expect(screen.getByText(/bot answer to the same first question is reused/)).toBeInTheDocument();
+    expect(screen.getByText('Console')).toBeInTheDocument();
+    expect(save()).toBeInactive();
+  });
+
+  it('saving sends only answerFlowCacheTtlSeconds', async () => {
+    wrap(<IngestionCard ingestion={CACHE_TTL} />);
+    fireEvent.change(cacheTtl(), { target: { value: '1800' } });
+    fireEvent.click(save());
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toEqual({
+      url: '/api/admin/platform/settings/ingestion',
+      body: { answerFlowCacheTtlSeconds: 1800 },
+    });
+  });
+
+  it('outside 60 to 86400, a fraction or blank: the bounds are said and nothing is sent', () => {
+    wrap(<IngestionCard ingestion={CACHE_TTL} />);
+    for (const bad of ['59', '86401', '90.5', '']) {
+      fireEvent.change(cacheTtl(), { target: { value: bad } });
+      expect(screen.getByText('Enter a whole number from 60 to 86400.')).toBeInTheDocument();
+      expect(save()).toBeInactive();
+    }
+    // CONTROL: the edges are allowed.
+    for (const edge of ['60', '86400']) {
+      fireEvent.change(cacheTtl(), { target: { value: edge } });
+      expect(screen.queryByText(/Enter a whole number/)).toBeNull();
+      expect(save()).not.toBeInactive();
+    }
+    expect(puts).toHaveLength(0);
+  });
+
+  it('an older backend without the field does not show it', () => {
+    wrap(<IngestionCard ingestion={TURN_LIMITS} />);
+    expect(screen.queryByLabelText('Answer cache lifetime (seconds)')).toBeNull();
+  });
+
+  it('normalizeIngestion keeps the field and drops a bare number', () => {
+    expect(normalizeIngestion(CACHE_TTL)).toEqual(CACHE_TTL);
+    expect(
+      normalizeIngestion({ ...TURN_LIMITS, answerFlowCacheTtlSeconds: 600 })
+        ?.answerFlowCacheTtlSeconds
+    ).toBeUndefined();
+  });
+});
+
 describe('IngestionCard — background jobs', () => {
   it('shows the two fields under a Background jobs heading, not under Gmail', () => {
     wrap(<IngestionCard ingestion={{ ...SETTING, ...GMAIL, ...BACKGROUND }} />);
