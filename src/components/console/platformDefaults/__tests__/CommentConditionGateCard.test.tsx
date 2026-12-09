@@ -9,16 +9,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const calls: { method: string; url: string; body?: unknown }[] = [];
 let state: Record<string, unknown> = {};
 let putError: Error | null = null;
+let putResult: Record<string, unknown> | null = null;
+let gets = 0;
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
-    get: () => Promise.resolve({ data: { success: true, data: state } }),
+    get: () => {
+      gets += 1;
+      return Promise.resolve({ data: { success: true, data: state } });
+    },
     post: (url: string, body: unknown) => {
       calls.push({ method: 'post', url, body });
       return Promise.resolve({ data: { success: true } });
     },
     put: (url: string, body: unknown) => {
       calls.push({ method: 'put', url, body });
-      return putError ? Promise.reject(putError) : Promise.resolve({ data: { data: state } });
+      return putError
+        ? Promise.reject(putError)
+        : Promise.resolve({ data: { data: putResult ?? state } });
     },
   },
 }));
@@ -57,9 +64,14 @@ const button = async () =>
 beforeEach(() => {
   calls.length = 0;
   putError = null;
+  putResult = null;
+  gets = 0;
   shown.mockClear();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 describe('CommentConditionGateCard', () => {
   it('disables the button while a run is running', async () => {
@@ -146,6 +158,45 @@ describe('CommentConditionGateCard', () => {
         body: { provider: 'openai', model: 'gpt-4o-mini', trusted: false },
       })
     );
+  });
+
+  it('applies the PUT result to the card without a refetch', async () => {
+    state = base([run('passed', { caught: 0.99, wronglyCut: 0.03 })]);
+    putResult = {
+      ...state,
+      trusted: [
+        { provider: 'openai', model: 'gpt-4o-mini', by: 7, at: '2026-12-09T11:00:00.000Z' },
+      ],
+    };
+    show();
+    await button();
+    const readsBefore = gets;
+    fireEvent.click(screen.getByRole('switch', { name: 'Trust gpt-4o-mini' }));
+    expect(
+      await screen.findByRole('button', { name: 'Switch off gpt-4o-mini' })
+    ).toBeInTheDocument();
+    expect(gets).toBe(readsBefore);
+  });
+
+  describe('polling', () => {
+    it('re-reads every 10 s while a run is running', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      state = base([run('running')]);
+      show();
+      await button();
+      const readsBefore = gets;
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(gets).toBeGreaterThan(readsBefore);
+    });
+    it('does not re-read when no run is running', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      state = base([run('passed', { caught: 0.99, wronglyCut: 0.03 })]);
+      show();
+      await button();
+      const readsBefore = gets;
+      await vi.advanceTimersByTimeAsync(35_000);
+      expect(gets).toBe(readsBefore);
+    });
   });
 
   describe('wrong items of the newest run', () => {
