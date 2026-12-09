@@ -9,7 +9,7 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { getAiState, noReplyNeededShown } from '../inboxCardHelpers';
 import { MessageGhostBubble } from '../MessageGhostBubble';
 import { useThreadEvents } from '../messageDetail/useThreadEvents';
-import { MARKER_READ_BACKOFF_MS, useNoReplyNote } from '../messageDetail/useNoReplyNote';
+import { MARKER_READ_BACKOFF_MS, useNoReplyNoteState } from '../messageDetail/useNoReplyNote';
 import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 import { messageService } from '@/services/message.service';
 import type { Message, MessageEvent } from '@/types';
@@ -133,12 +133,24 @@ describe("thread view — the served marker is shown as it is (the rule is the b
     });
     return { promise, ...settle! };
   };
-  const mountNote = (message: Message, newestInboundId: number, eventsLoaded = true) =>
+  const mountNoteState = (message: Message, newestInboundId: number, eventsLoaded = true) =>
     renderHook(
       (props: { message: Message; newest: number; loaded: boolean }) =>
-        useNoReplyNote(props.message, props.newest, props.loaded),
+        useNoReplyNoteState(props.message, props.newest, props.loaded),
       { initialProps: { message, newest: newestInboundId, loaded: eventsLoaded } }
     );
+  /** The note's boolean only (most cases). */
+  const mountNote = (message: Message, newestInboundId: number, eventsLoaded = true) => {
+    const hook = mountNoteState(message, newestInboundId, eventsLoaded);
+    return {
+      ...hook,
+      result: {
+        get current() {
+          return hook.result.current.noReplyNeeded;
+        },
+      },
+    };
+  };
   const turn = () => act(() => vi.advanceTimersByTimeAsync(0));
 
   beforeEach(() => {
@@ -200,6 +212,33 @@ describe("thread view — the served marker is shown as it is (the rule is the b
     expect(hook.result.current).toBe(true);
     expect(getById).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a plain marker served, then the re-read returns kind not_asked_of_us: the kind comes through and the Cc line shows', async () => {
+    const CC_LINE =
+      'No reply needed — our team was only copied and nothing was asked of us. To reply anyway, type what you want to say and press AI draft.';
+    const kindMarker = { noReplyNeeded: { eventId: 2, kind: 'not_asked_of_us' } };
+    vi.spyOn(messageService, 'getById').mockResolvedValue(served(kindMarker));
+    const hook = mountNoteState(conversation(marker), 3);
+    await turn();
+    expect(hook.result.current).toEqual({ noReplyNeeded: true, noReplyKind: 'not_asked_of_us' });
+    render(
+      <MessageGhostBubble
+        aiLoading={false}
+        ghostVisible
+        ghostOption={null}
+        autoReply={undefined}
+        composer=""
+        composerMode="reply"
+        resolved={false}
+        noReplyNeeded={hook.result.current.noReplyNeeded}
+        noReplyKind={hook.result.current.noReplyKind}
+        alternativeCount={0}
+        onGhostClick={() => undefined}
+        onShowAlternatives={() => undefined}
+      />
+    );
+    expect(screen.getByText(CC_LINE)).toBeInTheDocument();
   });
 
   it('the answer serves no marker (the customer wrote again): no note', async () => {

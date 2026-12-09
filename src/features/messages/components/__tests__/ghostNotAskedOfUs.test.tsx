@@ -79,7 +79,7 @@ describe('ghost — only on Cc, nothing asked of us', () => {
     expect(screen.queryByText(THANKS_LINE)).not.toBeInTheDocument();
   });
 
-  it('thanks copy unchanged without a kind, or with an unknown one', () => {
+  it('thanks copy unchanged without a kind', () => {
     renderChain({ eventId: 2 });
     expect(screen.getByText(THANKS_LINE)).toBeInTheDocument();
     expect(screen.queryByText(CC_LINE)).not.toBeInTheDocument();

@@ -20,16 +20,9 @@ export const MARKER_READ_BACKOFF_MS = [5_000, 30_000, 120_000] as const;
  * failed. One read is out at a time. A failed read is tried again after each wait in
  * MARKER_READ_BACKOFF_MS; after a failure, the window getting focus or the socket coming back
  * tries again at once (never beside a read still out, and the count of failures is kept).
+ *
+ * Also says WHY: `noReplyKind` is `not_asked_of_us` only on Cc; absent for "thanks".
  */
-export function useNoReplyNote(
-  message: Message,
-  newestInboundId: number,
-  eventsLoaded: boolean
-): boolean {
-  return useNoReplyNoteState(message, newestInboundId, eventsLoaded).noReplyNeeded;
-}
-
-/** The note's boolean plus WHY (`not_asked_of_us` = only on Cc); kind is absent for "thanks". */
 export function useNoReplyNoteState(
   message: Message,
   newestInboundId: number,
