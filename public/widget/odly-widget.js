@@ -509,6 +509,7 @@
         contactEmail = '';
         if (data.escalated) {
           markEscalated();
+          announceHandOver(data.trackingUrl);
           offerVerificationAfterHandoff();
           renderKeepingDraft();
         } else if (wasRequired && !emailVerified && verificationAvailable()) {
@@ -678,8 +679,11 @@
       if (data.status === 'verified') {
         emailVerified = true;
         messages.push({ role: 'assistant', content: verifyText('successText') });
-        // The confirmation can be what hands the chat to the team.
-        if (data.escalated) markEscalated();
+        // The confirmation can be what hands the chat to the team: then say so.
+        if (data.escalated) {
+          markEscalated();
+          announceHandOver(data.trackingUrl);
+        }
         finishVerification();
       } else {
         verifyError = verifyText('errorText');
@@ -866,10 +870,7 @@
           messages.push({ role: 'assistant', content: contactText('confirmFirstText') });
         } else if (data.success) {
           markEscalated();
-          var msg = HANDOFF_NOTE;
-          // The URL renders as a friendly "Track your request" link (see linkify).
-          if (data.trackingUrl) msg += '\n' + data.trackingUrl;
-          messages.push({ role: 'assistant', content: msg });
+          announceHandOver(data.trackingUrl);
           if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
           if (typeof data.emailVerified === 'boolean') emailVerified = data.emailVerified;
           offerVerificationAfterHandoff();
@@ -894,6 +895,15 @@
 
   // ─── Replies after handoff ──────────────────────────────────────────
   var HANDOFF_NOTE = 'You’re connected — a member of our team will follow up by email.';
+
+  // Say the chat went to the team. Every path that hands over without a reply text of its own
+  // uses this ("Connect with our team", the contact form, the email code), so none of them
+  // closes with no word. The URL renders as a friendly "Track your request" link (see linkify).
+  function announceHandOver(trackingUrl) {
+    var msg = HANDOFF_NOTE;
+    if (trackingUrl) msg += '\n' + trackingUrl;
+    messages.push({ role: 'assistant', content: msg });
+  }
 
   function readHandoff() {
     try {
