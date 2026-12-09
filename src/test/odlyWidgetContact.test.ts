@@ -1,0 +1,314 @@
+import { readFileSync } from 'fs';
+import path from 'path';
+import { runInThisContext } from 'vm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The embeddable widget (public/widget/odly-widget.js) runs here in jsdom with a stubbed fetch.
+// These tests pin the optional contact line, the required contact form and the typing dots.
+// All data is invented.
+
+const WIDGET_SOURCE = readFileSync(
+  path.resolve(__dirname, '../../public/widget/odly-widget.js'),
+  'utf8'
+);
+const WIDGET_KEY = 'wk-contact';
+const API_URL = 'https://api.example.test';
+const BASE = `${API_URL}/api/public/chat/${WIDGET_KEY}`;
+
+interface FakeResponse {
+  ok: boolean;
+  status: number;
+  json: () => Promise<unknown>;
+}
+interface FetchCall {
+  url: string;
+  body: Record<string, unknown> | null;
+}
+
+function reply(body: unknown, status = 200): FakeResponse {
+  return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) };
+}
+
+let calls: FetchCall[] = [];
+let chatResponder: (call: FetchCall) => FakeResponse | Promise<FakeResponse>;
+let contactResponder: (call: FetchCall) => FakeResponse;
+let verificationResponder: (call: FetchCall) => FakeResponse;
+const addedListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
+const originalAddListener = document.addEventListener.bind(document);
+
+function callsTo(suffix: string): FetchCall[] {
+  return calls.filter((call) => call.url === `${BASE}${suffix}`);
+}
+
+function bootWidget(config: Record<string, unknown> = {}): void {
+  (window as unknown as { OdlyChatWidget: unknown }).OdlyChatWidget = {
+    widgetKey: WIDGET_KEY,
+    apiUrl: API_URL,
+  };
+  const widgetConfig = { name: 'Example Shop', welcomeMessage: 'Hi!', ...config };
+  window.fetch = ((url: string, init?: { body?: string }) => {
+    const call: FetchCall = {
+      url,
+      body: init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : null,
+    };
+    calls.push(call);
+    if (url.endsWith('/config'))
+      return Promise.resolve(reply({ success: true, config: widgetConfig }));
+    if (url === `${BASE}/contact`) return Promise.resolve(contactResponder(call));
+    if (url.includes('/email-verification/')) return Promise.resolve(verificationResponder(call));
+    if (url.endsWith('/messages')) return Promise.resolve(reply({ success: true, messages: [] }));
+    return Promise.resolve(chatResponder(call));
+  }) as unknown as typeof fetch;
+  runInThisContext(WIDGET_SOURCE);
+}
+
+async function flush(ms = 0): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+}
+
+async function openChat(): Promise<void> {
+  (document.getElementById('odly-toggle') as HTMLButtonElement).click();
+  await flush();
+}
+
+async function sendText(text: string): Promise<void> {
+  await flush(); // the widget binds the input handlers in a zero-delay timer
+  const input = document.getElementById('odly-input') as HTMLTextAreaElement;
+  input.value = text;
+  (document.getElementById('odly-send') as HTMLButtonElement).click();
+  // Enter in the box is the other way to send.
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await flush();
+}
+
+function contactBox(): HTMLElement | null {
+  return document.querySelector('.odly-contact');
+}
+
+function fillAndSubmit(name: string, email: string): void {
+  (document.querySelector('.odly-contact-name') as HTMLInputElement).value = name;
+  (document.querySelector('.odly-contact-email') as HTMLInputElement).value = email;
+  (document.querySelector('.odly-contact-submit') as HTMLButtonElement).click();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  calls = [];
+  localStorage.clear();
+  chatResponder = () => reply({ success: true, reply: 'Hello there', sessionKey: 'sess-1' });
+  contactResponder = () =>
+    reply({ hasEmail: true, hasName: true, emailVerified: false, escalated: false });
+  verificationResponder = () => reply({ status: 'sent', maskedEmail: 'a***@example.test' });
+  document.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    opts?: unknown
+  ) => {
+    addedListeners.push([type, listener]);
+    originalAddListener(type, listener, opts as AddEventListenerOptions);
+  }) as typeof document.addEventListener;
+});
+
+afterEach(() => {
+  addedListeners
+    .splice(0)
+    .forEach(([type, listener]) => document.removeEventListener(type, listener));
+  document.addEventListener = originalAddListener;
+  document.getElementById('odly-widget-root')?.remove();
+  document.head.querySelectorAll('style').forEach((node) => node.remove());
+  vi.useRealTimers();
+});
+
+describe('odly widget: typing dots', () => {
+  it('renders the typing dots right after send, before the answer arrives', async () => {
+    let release: (value: FakeResponse) => void = () => undefined;
+    chatResponder = () => new Promise<FakeResponse>((resolve) => (release = resolve));
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Where is my order?');
+    expect(document.querySelectorAll('.odly-typing')).toHaveLength(1);
+    release(reply({ success: true, reply: 'On its way' }));
+    await flush();
+    expect(document.querySelectorAll('.odly-typing')).toHaveLength(0);
+  });
+});
+
+describe('odly widget: askContact', () => {
+  it('optional: shows the line under the answer, dismissable, not shown again after dismiss', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'optional' });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    const box = contactBox();
+    expect(box).not.toBeNull();
+    expect(box?.textContent).toContain('Want the reply by email too?');
+    expect(box?.querySelector('.odly-contact-name')).not.toBeNull();
+    expect(box?.querySelector('.odly-contact-email')).not.toBeNull();
+    expect(document.getElementById('odly-send')?.hasAttribute('disabled')).toBe(false);
+
+    (document.querySelector('.odly-contact-dismiss') as HTMLButtonElement).click();
+    expect(contactBox()).toBeNull();
+
+    await sendText('Question two');
+    expect(calls.filter((call) => call.url === BASE)).toHaveLength(2);
+    expect(contactBox()).toBeNull();
+  });
+
+  it('optional: the line goes away when the visitor sends the next message', async () => {
+    chatResponder = (call) =>
+      call.body?.message === 'one'
+        ? reply({ success: true, reply: 'A', sessionKey: 'sess-1', askContact: 'optional' })
+        : reply({ success: true, reply: 'B', sessionKey: 'sess-1', askContact: null });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('one');
+    expect(contactBox()).not.toBeNull();
+    await sendText('two');
+    expect(contactBox()).toBeNull();
+  });
+
+  it('required: shows the form without a dismiss, and sending is blocked until submit', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    expect(contactBox()).not.toBeNull();
+    expect(document.querySelector('.odly-contact-dismiss')).toBeNull();
+    expect(document.getElementById('odly-send')?.hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById('odly-input')?.hasAttribute('disabled')).toBe(true);
+
+    const before = calls.filter((call) => call.url === BASE).length;
+    await sendText('sneaky');
+    expect(calls.filter((call) => call.url === BASE)).toHaveLength(before);
+  });
+
+  it('submit posts sessionKey, name and email to /contact and hides the form', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('Ann Example', 'ann@example.test');
+    await flush();
+    expect(callsTo('/contact')).toHaveLength(1);
+    expect(callsTo('/contact')[0].body).toEqual({
+      sessionKey: 'sess-1',
+      name: 'Ann Example',
+      email: 'ann@example.test',
+    });
+    expect(contactBox()).toBeNull();
+    expect(document.getElementById('odly-send')?.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('required submit with an unconfirmed address starts the email-code flow', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    expect(callsTo('/contact')[0].body).toEqual({
+      sessionKey: 'sess-1',
+      email: 'ann@example.test',
+    });
+    expect(callsTo('/email-verification/send')).toHaveLength(1);
+    expect(document.querySelector('.odly-verify-input')).not.toBeNull();
+  });
+
+  it('a bad address keeps the form open with an error (400)', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    contactResponder = () => reply({ success: false, error: 'bad email' }, 400);
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'not-an-email');
+    await flush();
+    expect(contactBox()).not.toBeNull();
+    expect(document.querySelector('.odly-contact-error')?.textContent).toBeTruthy();
+  });
+
+  it('an escalated contact answer runs the handoff handling', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    contactResponder = () =>
+      reply({ hasEmail: true, hasName: false, emailVerified: true, escalated: true });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    expect(JSON.parse(localStorage.getItem(`odly_handoff_${WIDGET_KEY}`) as string)).toEqual({
+      sessionKey: 'sess-1',
+      cursor: 0,
+    });
+    await flush(20000);
+    expect(callsTo('/messages')).toHaveLength(1);
+  });
+
+  it('a confirm answer carrying escalated:true runs the handoff handling', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'required' });
+    verificationResponder = (call) =>
+      call.url.endsWith('/send')
+        ? reply({ status: 'sent', maskedEmail: 'a***@example.test' })
+        : reply({ status: 'verified', escalated: true });
+    bootWidget({ emailVerification: { available: true } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    fillAndSubmit('', 'ann@example.test');
+    await flush();
+    (document.querySelector('.odly-verify-input') as HTMLInputElement).value = '123456';
+    (document.querySelector('.odly-verify .odly-action-btn') as HTMLButtonElement).click();
+    await flush();
+    expect(localStorage.getItem(`odly_handoff_${WIDGET_KEY}`)).not.toBeNull();
+  });
+
+  it('null or an absent field shows nothing (flag off behaves as before)', async () => {
+    chatResponder = () => reply({ success: true, reply: 'Answer', sessionKey: 'sess-1' });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    expect(contactBox()).toBeNull();
+    expect(document.getElementById('odly-send')?.hasAttribute('disabled')).toBe(false);
+
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: null });
+    await sendText('Question two');
+    expect(contactBox()).toBeNull();
+  });
+
+  it('a silent turn (empty reply) renders no empty bubble', async () => {
+    chatResponder = () => reply({ success: true, reply: '', sessionKey: 'sess-1' });
+    bootWidget();
+    await flush();
+    await openChat();
+    await sendText('Thanks!');
+    const assistant = Array.from(document.querySelectorAll('.odly-msg-assistant'));
+    expect(assistant.map((el) => el.textContent)).toEqual([]);
+    expect(document.querySelectorAll('.odly-typing')).toHaveLength(0);
+  });
+
+  it('uses configured texts when the widget config has them', async () => {
+    chatResponder = () =>
+      reply({ success: true, reply: 'Answer', sessionKey: 'sess-1', askContact: 'optional' });
+    bootWidget({ contactTexts: { optionalPrompt: 'Mail it to you as well?' } });
+    await flush();
+    await openChat();
+    await sendText('Question one');
+    expect(contactBox()?.textContent).toContain('Mail it to you as well?');
+  });
+});
