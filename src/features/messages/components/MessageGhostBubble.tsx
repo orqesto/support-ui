@@ -29,6 +29,7 @@ import {
   type GhostOption,
 } from './messageDetailConstants';
 import { DraftSource, draftSourceHref } from './DraftSource';
+import type { NoReplyKind } from './noReplyMarker';
 import { GHOST_TONE, autoStatusText, ghostToneOf } from './ghostAutoStatus';
 
 type Props = {
@@ -52,13 +53,15 @@ type Props = {
    * empty editor write nothing for such an email).
    */
   noReplyNeeded?: boolean;
+  /** With `noReplyNeeded`: why — `not_asked_of_us` = we were only on Cc. Absent = thanks. */
+  noReplyKind?: NoReplyKind;
   alternativeCount: number;
   onGhostClick: (answer: string, source: string) => void;
   onShowAlternatives: () => void;
 };
 
 /** No draft: why — the customer only thanked (`marked`), or nothing was found. */
-const emptyNote = (marked: boolean) => (
+const emptyNote = (marked: boolean, kind?: NoReplyKind) => (
   <div className={`flex flex-row-reverse items-start gap-[9px] w-full ${PHONE_THREAD_ROW}`}>
     <div
       className={`grid place-items-center mt-px w-[21px] h-[21px] rounded-full border border-dashed border-ai-line flex-none ${PHONE_THREAD_AVATAR}`}
@@ -66,7 +69,9 @@ const emptyNote = (marked: boolean) => (
       <Sparkles className="w-3 h-3 text-ai" />
     </div>
     <div className="rounded-xl px-[13px] py-[9px] border border-dashed border-ai-line text-[11.5px] leading-relaxed text-muted-foreground">
-      {marked ? (
+      {marked && kind === 'not_asked_of_us' ? (
+        'No reply needed — our team was only copied and nothing was asked of us. To reply anyway, type what you want to say and press AI draft.'
+      ) : marked ? (
         'No reply needed — the customer only thanked or confirmed. To reply anyway, type what you want to say and press AI draft.'
       ) : (
         <>
@@ -89,6 +94,7 @@ export function MessageGhostBubble({
   resolved,
   answered = false,
   noReplyNeeded = false,
+  noReplyKind,
   alternativeCount,
   onGhostClick,
   onShowAlternatives,
@@ -105,9 +111,10 @@ export function MessageGhostBubble({
   const showZone = !autoReply?.sent && zoneOpen;
   // An auto-reply on an EARLIER email hides suggestions, but not the note for the customer's latest
   // thank-you — the note only (no spinner, no draft).
-  if (!showZone) return zoneOpen && noReplyNeeded && !ghostOption ? emptyNote(true) : null;
+  if (!showZone)
+    return zoneOpen && noReplyNeeded && !ghostOption ? emptyNote(true, noReplyKind) : null;
   // No draft on purpose: the note, not the similar-search spinner (aiLoading) first.
-  if (noReplyNeeded && !ghostOption) return emptyNote(true);
+  if (noReplyNeeded && !ghostOption) return emptyNote(true, noReplyKind);
 
   if (aiLoading) {
     return (

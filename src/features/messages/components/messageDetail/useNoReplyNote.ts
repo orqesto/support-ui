@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { messageService } from '@/services/message.service';
 import type { Message } from '@/types';
 import { useSocketReconnected } from '../../hooks/useSocketReconnected';
-import { readNoReplyMarker } from '../noReplyMarker';
+import { readNoReplyMarker, type NoReplyKind } from '../noReplyMarker';
 
 /** Waits between tries of a marker read that failed; after the last one it stops. */
 export const MARKER_READ_BACKOFF_MS = [5_000, 30_000, 120_000] as const;
@@ -20,13 +20,16 @@ export const MARKER_READ_BACKOFF_MS = [5_000, 30_000, 120_000] as const;
  * failed. One read is out at a time. A failed read is tried again after each wait in
  * MARKER_READ_BACKOFF_MS; after a failure, the window getting focus or the socket coming back
  * tries again at once (never beside a read still out, and the count of failures is kept).
+ *
+ * Also says WHY: `noReplyKind` is `not_asked_of_us` only on Cc; absent for "thanks".
  */
-export function useNoReplyNote(
+export function useNoReplyNoteState(
   message: Message,
   newestInboundId: number,
   eventsLoaded: boolean
-): boolean {
-  const servedEventId = readNoReplyMarker(message.metadata)?.eventId ?? null;
+): { noReplyNeeded: boolean; noReplyKind?: NoReplyKind } {
+  const servedMarker = readNoReplyMarker(message.metadata);
+  const servedEventId = servedMarker?.eventId ?? null;
   // The note shows only where the card would show the chip (getAiState): a review reason or a
   // lead outranks it there, and the backend serves such a row's marker as stored, unchecked.
   const canShow =
@@ -40,7 +43,9 @@ export function useNoReplyNote(
     canShow && eventsLoaded && newestInboundId > servedEventId
       ? `${message.id}:${newestInboundId}`
       : null;
-  const [answer, setAnswer] = useState<{ key: string; marked: boolean } | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; marked: boolean; kind?: NoReplyKind } | null>(
+    null
+  );
   const answered = askKey !== null && answer?.key === askKey;
   /** Try the failed read again now; null when nothing is being asked. */
   const retryFailedRead = useRef<(() => void) | null>(null);
@@ -77,9 +82,10 @@ export function useNoReplyNote(
             return;
           }
           const metadata = response.data.metadata as Record<string, unknown> | null | undefined;
-          const marked = readNoReplyMarker(metadata) !== null;
+          const reread = readNoReplyMarker(metadata);
+          const marked = reread !== null;
           inFlight = false;
-          if (!cancelled) setAnswer({ key: askKey as string, marked });
+          if (!cancelled) setAnswer({ key: askKey as string, marked, kind: reread?.kind });
         })
         .catch(failed);
     }
@@ -102,6 +108,9 @@ export function useNoReplyNote(
   // Subscribed for the whole mount (the hook's own rule); it acts only on a failed read.
   useSocketReconnected(() => retryFailedRead.current?.());
 
-  if (!canShow) return false;
-  return askKey === null || (answered && answer.marked);
+  if (!canShow) return { noReplyNeeded: false };
+  if (askKey === null) return { noReplyNeeded: true, noReplyKind: servedMarker?.kind };
+  return answered && answer.marked
+    ? { noReplyNeeded: true, noReplyKind: answer.kind }
+    : { noReplyNeeded: false };
 }

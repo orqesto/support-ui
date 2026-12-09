@@ -17,7 +17,12 @@ import {
   isAiDraftsOffError,
 } from '@/lib/errorMessages';
 import { useAiRefusalText } from '@/features/subscription/shell';
-import { isNoReplyNeededError, NO_REPLY_NEEDED_MESSAGE } from './noReplyNeeded';
+import {
+  isNoReplyNeededError,
+  isNotAskedOfUsError,
+  NO_REPLY_NEEDED_MESSAGE,
+  NOT_ASKED_OF_US_MESSAGE,
+} from './noReplyNeeded';
 import { messageService, type AiDraft } from '@/services/message.service';
 import { answerToEditorHtml, COMPOSER_AI_TOOL, LABEL } from './messageDetailConstants';
 
@@ -81,7 +86,10 @@ const MAX_DRAFT = 8000;
  */
 const NO_INBOUND_GUIDANCE = 'Write the reply yourself in the editor, then press AI draft.';
 const isNoInbound = (err: unknown): boolean =>
-  getErrorStatus(err) === 409 && !isAiDraftsOffError(err) && !isNoReplyNeededError(err);
+  getErrorStatus(err) === 409 &&
+  !isAiDraftsOffError(err) &&
+  !isNoReplyNeededError(err) &&
+  !isNotAskedOfUsError(err);
 
 /** What the last applied draft was made from — "Try again" re-asks with exactly this. */
 type Applied = {
@@ -162,6 +170,8 @@ export function ComposerAiActions({
     if (isAiDraftsOffError(err)) return AI_DRAFTS_OFF_MESSAGE;
     // The customer only said thanks: nothing drafted, the editor untouched (owner 2026-11-20).
     if (isNoReplyNeededError(err)) return NO_REPLY_NEEDED_MESSAGE;
+    // Only on Cc, nothing asked of us: nothing drafted, the editor untouched.
+    if (isNotAskedOfUsError(err)) return NOT_ASKED_OF_US_MESSAGE;
     // An AI refusal (no provider, used-up starter allowance, not in plan, paused, rate limited) —
     // in the viewer's words: an agent is never sent to Settings.
     const refusal = refusalText(err);
@@ -230,6 +240,12 @@ export function ComposerAiActions({
             .filter((topic): topic is string => typeof topic === 'string' && topic.trim() !== '')
             .map((topic) => topic.trim())
         : [];
+      if (!text && response.data?.reason === 'not-asked-of-us') {
+        // Declined on purpose (only on Cc): say so, and no "Not covered" line.
+        setNotCovered([]);
+        setError(NOT_ASKED_OF_US_MESSAGE);
+        return;
+      }
       if (!text) {
         setNotCovered(notCoveredNow);
         setError('Nothing could be drafted. Add a note in the editor saying what to cover.');
