@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -53,7 +53,11 @@ const HAS_ANGLE = /[<>]/;
 
 const FAILED = 'Could not save. Try again.';
 
-type Loaded = { offerEnabled: boolean; texts: BotText[] };
+type Loaded = { offerEnabled: boolean; declineInUse: boolean; texts: BotText[] };
+
+const DECLINE_NOT_IN_USE =
+  'Not in use yet: out-of-scope chats still get a written reply until this is switched on for your workspace.';
+const OFFER_HELP_ID = 'bot-texts-offer-help';
 
 const textProblem = (text: string): string | null => {
   const trimmed = text.trim();
@@ -83,6 +87,10 @@ const TextCard = ({
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const problem = textProblem(draft);
+  const problemId = useId();
+  const errorId = useId();
+  const shownProblem = draft.trim() !== '' ? problem : null;
+  const describedBy = [shownProblem && problemId, error && errorId].filter(Boolean).join(' ');
   const run = async (action: () => Promise<string | null>) => {
     setWorking(true);
     setError(await action());
@@ -110,10 +118,20 @@ const TextCard = ({
             rows={3}
             value={draft}
             disabled={working}
+            aria-invalid={shownProblem ? true : undefined}
+            aria-describedby={describedBy || undefined}
             onChange={(ev) => setDraft(ev.target.value)}
           />
-          {draft.trim() !== '' && problem && <p className="text-sm text-destructive">{problem}</p>}
-          {error && <Alert variant="danger">{error}</Alert>}
+          {shownProblem && (
+            <p id={problemId} className="text-sm text-destructive">
+              {shownProblem}
+            </p>
+          )}
+          {error && (
+            <div id={errorId}>
+              <Alert variant="danger">{error}</Alert>
+            </div>
+          )}
           <div className="flex gap-2">
             <Button
               size="sm"
@@ -143,7 +161,7 @@ const TextCard = ({
  */
 export const BotTextsSection = () => {
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
-  const [data, setData] = useState<Loaded>({ offerEnabled: false, texts: [] });
+  const [data, setData] = useState<Loaded>({ offerEnabled: false, declineInUse: false, texts: [] });
   const [language, setLanguage] = useState('en');
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
@@ -227,6 +245,9 @@ export const BotTextsSection = () => {
             onSave={(text) => write(() => botTextsService.save(key, language, text))}
             onReset={() => write(() => botTextsService.reset(key, language))}
           >
+            {key === 'out_of_scope_decline' && !data.declineInUse && (
+              <Alert variant="info">{DECLINE_NOT_IN_USE}</Alert>
+            )}
             {key === 'escalation_offer' && (
               <div className="space-y-2">
                 <Toggle
@@ -234,6 +255,7 @@ export const BotTextsSection = () => {
                   disabled={offerBusy}
                   label={data.offerEnabled ? 'On' : 'Off'}
                   ariaLabel="Offer a hand-over after an answer"
+                  ariaDescribedBy={OFFER_HELP_ID}
                   onChange={(next) => {
                     setOfferBusy(true);
                     setOfferError(null);
@@ -243,7 +265,7 @@ export const BotTextsSection = () => {
                     });
                   }}
                 />
-                <p className="text-sm text-muted-foreground">
+                <p id={OFFER_HELP_ID} className="text-sm text-muted-foreground">
                   Applies to the whole workspace and to the offer after an answer. The reply to an
                   out-of-scope question always offers a hand-over.
                 </p>

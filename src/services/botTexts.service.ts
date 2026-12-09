@@ -24,6 +24,11 @@ export type BotText = {
 export type BotTextsData = {
   /** Any enabled workspace-wide hand-over offer: the offer after an answer is On. */
   offerEnabled: boolean;
+  /**
+   * The fixed out-of-scope decline is switched on for this workspace. While false the decline
+   * text is kept, but out-of-scope chats still get a written reply.
+   */
+  declineInUse: boolean;
   texts: BotText[];
 };
 
@@ -38,6 +43,7 @@ export const botTextsService = {
     const data = response.data.data;
     return {
       offerEnabled: data?.offerEnabled === true,
+      declineInUse: data?.declineInUse === true,
       texts: Array.isArray(data?.texts) ? data.texts : [],
     };
   },

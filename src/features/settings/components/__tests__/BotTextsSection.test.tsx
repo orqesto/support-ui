@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   /** The workspace's stored rows, "key:language" -> text (a model of the real backend). */
   rows: new Map<string, string>(),
   offerEnabled: false,
+  /** The fixed out-of-scope decline is switched on for the workspace (backend flag). */
+  declineInUse: false,
   gets: 0,
   getError: null as Error | null,
   puts: [] as { url: string; body: unknown }[],
@@ -46,7 +48,10 @@ vi.mock('@/lib/api-client', () => ({
         })
       );
       return Promise.resolve({
-        data: { success: true, data: { offerEnabled: api.offerEnabled, texts } },
+        data: {
+          success: true,
+          data: { offerEnabled: api.offerEnabled, declineInUse: api.declineInUse, texts },
+        },
       });
     },
     put: (url: string, body: Record<string, unknown>) => {
@@ -88,6 +93,7 @@ const setRow = (key: string, language: string, text: string) => {
 beforeEach(() => {
   api.rows = new Map();
   api.offerEnabled = false;
+  api.declineInUse = false;
   api.gets = 0;
   api.getError = null;
   api.puts = [];
@@ -335,6 +341,52 @@ describe('BotTextsSection', () => {
       'value',
       'Brand new text'
     );
+  });
+
+  it('decline not in use yet: the decline card says so, and its text can still be edited and saved', async () => {
+    api.declineInUse = false;
+    render(<BotTextsSection />);
+    await ready();
+    const decline = card('Out-of-scope decline');
+    expect(
+      within(decline).getByText(/^Not in use yet: out-of-scope chats still get a written reply/)
+    ).toBeTruthy();
+    // Only on the decline card.
+    expect(within(card('No answer')).queryByText(/Not in use yet/)).toBeNull();
+    const box = within(decline).getByRole('textbox');
+    // A textarea (not a Button): editing stays allowed while the decline is not in use.
+    expect(box.hasAttribute('disabled')).toBe(false);
+    fireEvent.change(box, { target: { value: 'Not something we cover.' } });
+    fireEvent.click(within(decline).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.puts).toContainEqual({
+        url: '/api/bot-texts/out_of_scope_decline/en',
+        body: { text: 'Not something we cover.' },
+      })
+    );
+  });
+
+  it('decline in use: no "not in use" note', async () => {
+    api.declineInUse = true;
+    render(<BotTextsSection />);
+    await ready();
+    expect(screen.queryByText(/Not in use yet/)).toBeNull();
+  });
+
+  it('the offer switch is described by its help text; a refused text is tied to its textarea', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    const toggle = within(card('Hand-over offer')).getByRole('switch');
+    const helpId = toggle.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(helpId)?.textContent).toMatch(
+      /out-of-scope question always offers a hand-over/
+    );
+    const box = within(card('No answer')).getByRole('textbox');
+    expect(box.getAttribute('aria-invalid')).toBeNull();
+    fireEvent.change(box, { target: { value: 'a < b' } });
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    const problemId = box.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(problemId)?.textContent).toMatch(/remove any < or >/);
   });
 
   it('a 403 on the GET shows a read-only notice and no cards', async () => {
