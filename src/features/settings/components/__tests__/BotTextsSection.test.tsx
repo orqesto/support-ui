@@ -221,6 +221,20 @@ describe('BotTextsSection', () => {
     expect(within(card('No answer')).getByText('Built-in')).toBeTruthy();
   });
 
+  it('"Use built-in" after an edit drops the draft: the built-in text shows, not "Unsaved changes"', async () => {
+    setRow('no_answer', 'en', 'We will get back to you.');
+    render(<BotTextsSection />);
+    await ready();
+    const box = () => within(card('No answer')).getByRole('textbox');
+    fireEvent.change(box(), { target: { value: 'An edit not saved' } });
+    expect(within(card('No answer')).getByText('Unsaved changes')).toBeTruthy();
+    fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Use built-in' }));
+    await waitFor(() => expect(api.deletes).toEqual(['/api/bot-texts/no_answer/en']));
+    await waitFor(() => expect(box()).toHaveProperty('value', 'Built-in no_answer en'));
+    expect(within(card('No answer')).queryByText('Unsaved changes')).toBeNull();
+    expect(within(card('No answer')).getByText('Built-in')).toBeTruthy();
+  });
+
   it('the offer switch shows the GET state and sends the toggle workspace-wide', async () => {
     render(<BotTextsSection />);
     await ready();
@@ -361,6 +375,26 @@ describe('BotTextsSection', () => {
     expect(within(card('No answer')).getByRole('textbox')).toHaveProperty(
       'value',
       'Brand new text'
+    );
+  });
+
+  it('a save that succeeds when the refresh fails shows the saved text with no "Unsaved changes"', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    api.getError = Object.assign(new Error('Server error'), {
+      response: { status: 500, data: {} },
+    });
+    const cardEl = card('No answer');
+    fireEvent.change(within(cardEl).getByRole('textbox'), { target: { value: '  Saved text  ' } });
+    expect(within(cardEl).getByText('Unsaved changes')).toBeTruthy();
+    fireEvent.click(within(cardEl).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Saved, but the texts could not be refreshed/)).toBeTruthy();
+    expect(within(cardEl).getByRole('textbox')).toHaveProperty('value', 'Saved text');
+    expect(within(cardEl).queryByText('Unsaved changes')).toBeNull();
+    expect(within(cardEl).getByText('Your text')).toBeTruthy();
+    const save = within(cardEl).getByRole('button', { name: 'Save' });
+    expect(save.getAttribute('aria-disabled') === 'true' || save.hasAttribute('disabled')).toBe(
+      true
     );
   });
 

@@ -179,6 +179,14 @@ export const BotTextsSection = () => {
       const { [id]: _gone, ...rest } = prev;
       return rest;
     });
+  /** A save went through: show its text until the refetch replaces the data (or fails). */
+  const showSaved = (key: BotTextKey, language: string, text: string) =>
+    setData((prev) => ({
+      ...prev,
+      texts: prev.texts.map((row) =>
+        row.key === key && row.language === language ? { ...row, text, source: 'workspace' } : row
+      ),
+    }));
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
 
@@ -259,9 +267,16 @@ export const BotTextsSection = () => {
             entry={entry}
             draft={drafts[`${key}:${language}`]}
             onDraft={(text) => setDrafts((prev) => ({ ...prev, [`${key}:${language}`]: text }))}
-            // The draft stays after a save: once the refetch lands it equals the stored text, and
-            // if the refetch fails the card keeps showing what was just saved.
-            onSave={(text) => write(() => botTextsService.save(key, language, text))}
+            // A saved text goes into the cards at once and the draft is dropped, so even when the
+            // refetch fails the card shows what was just saved with no "Unsaved changes" mark.
+            onSave={async (text) => {
+              const failure = await write(async () => {
+                await botTextsService.save(key, language, text);
+                showSaved(key, language, text);
+              });
+              if (failure === null) clearDraft(`${key}:${language}`);
+              return failure;
+            }}
             onReset={async () => {
               const failure = await write(() => botTextsService.reset(key, language));
               if (failure === null) clearDraft(`${key}:${language}`);
