@@ -17,12 +17,14 @@ const KIND_WORDS: Record<string, string> = {
 /**
  * The kinds the backend gives when the check could not finish — `unreadable`: its pattern scan
  * could not finish on the text; `unchecked`: the AI check did not answer; `unreadableAnswer`: the
- * AI answered, but its answer about the text could not be read. Not kinds of personal data, so
+ * AI answered, but its answer about the text could not be read; `waitingForAi`: no AI is set up in
+ * the workspace, so it stays held until an AI check clears it. Not kinds of personal data, so
  * they are worded on their own (`personalDataReasonText`), never listed with them.
  */
 const UNREADABLE = 'unreadable';
 const UNREADABLE_ANSWER = 'unreadableAnswer';
-const NOT_A_KIND = [UNREADABLE, 'unchecked', UNREADABLE_ANSWER];
+const WAITING_FOR_AI = 'waitingForAi';
+const NOT_A_KIND = [UNREADABLE, 'unchecked', UNREADABLE_ANSWER, WAITING_FOR_AI];
 
 /** The kinds as the backend sent them: anything but a list of strings reads as none. */
 const kindsOf = (kinds: readonly string[]): string[] =>
@@ -59,7 +61,11 @@ export const personalDataReasonText = (kinds: readonly string[]): string =>
           ? '. Shorten or simplify it and try again'
           : kindsOf(kinds).includes(UNREADABLE_ANSWER)
             ? ": the AI's answer about it could not be read. Nothing in the text needs to change; try again later"
-            : ': the AI check did not answer. Nothing in the text needs to change; try again later'
+            : kindsOf(kinds).includes('unchecked')
+              ? ': the AI check did not answer. Nothing in the text needs to change; try again later'
+              : kindsOf(kinds).includes(WAITING_FOR_AI)
+                ? ': no AI is set up in this workspace, and it stays held until an AI check clears it. Nothing in the text needs to change; it is checked once AI is set up'
+                : ': the AI check did not answer. Nothing in the text needs to change; try again later'
       }`
     : `it contains ${personalDataKindsText(kinds)} about an identifiable person`;
 
