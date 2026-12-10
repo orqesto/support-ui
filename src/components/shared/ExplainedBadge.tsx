@@ -9,8 +9,9 @@ import { Tooltip } from '@/components/ui/Tooltip';
  * the badge, which a focused badge names as its description. No `title` beside it: a title and the
  * hidden text were both read.
  *
- * `focusable` makes the badge a real `<button type="button">` (a toggletip trigger: focus or a
- * press opens the tooltip, nothing else happens), named by its label and described by the note —
+ * `focusable` makes the badge a real `<button type="button">` (keyboard focus or hover opens the
+ * tooltip; it has no click handler, so a press does nothing more), named by its label and
+ * described by the note —
  * not a `tabIndex` on a non-interactive element, which a screen reader announces as nothing
  * actionable.
  */
