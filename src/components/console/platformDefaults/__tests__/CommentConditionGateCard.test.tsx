@@ -42,13 +42,16 @@ const run = (status: string, extra: Record<string, unknown> = {}) => ({
   model: 'gpt-4o-mini',
   status,
   startedAt: '2026-12-09T10:00:00.000Z',
+  promptVersion: 'v-now',
   ...extra,
 });
 const base = (runs: unknown[]) => ({
   trusted: [],
   runs,
   platformModel: { provider: 'openai', model: 'gpt-4o-mini' },
-  fixtureSize: 120,
+  fixtureSize: 2384,
+  heldoutSize: 403,
+  promptVersion: 'v-now',
 });
 const show = () =>
   render(
@@ -59,7 +62,7 @@ const show = () =>
     </QueryClientProvider>
   );
 const button = async () =>
-  screen.findByRole('button', { name: 'Run test (≈120 calls on the platform AI)' });
+  screen.findByRole('button', { name: 'Run test (≈2,787 calls on the platform AI)' });
 
 beforeEach(() => {
   calls.length = 0;
@@ -144,7 +147,13 @@ describe('CommentConditionGateCard', () => {
     state = {
       ...base([run('failed', { caught: 0.5, wronglyCut: 0.2 })]),
       trusted: [
-        { provider: 'openai', model: 'gpt-4o-mini', by: 7, at: '2026-12-08T10:00:00.000Z' },
+        {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          by: 7,
+          at: '2026-12-08T10:00:00.000Z',
+          promptVersion: 'v-now',
+        },
       ],
     };
     show();
@@ -165,7 +174,13 @@ describe('CommentConditionGateCard', () => {
     putResult = {
       ...state,
       trusted: [
-        { provider: 'openai', model: 'gpt-4o-mini', by: 7, at: '2026-12-09T11:00:00.000Z' },
+        {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          by: 7,
+          at: '2026-12-09T11:00:00.000Z',
+          promptVersion: 'v-now',
+        },
       ],
     };
     show();
@@ -235,6 +250,102 @@ describe('CommentConditionGateCard', () => {
       show();
       await button();
       expect(screen.queryByText(/Wrong answers/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('held-out set and prompt version (PR 3)', () => {
+    const heldoutWrong = {
+      missed: { count: 0, items: [] },
+      wronglyCut: { count: 2, items: [{ id: 'h-24', lang: 'no', comment: 'Flyttet til onsdag' }] },
+      unreadable: { count: 0, items: [] },
+    };
+    const heldout = {
+      status: 'passed',
+      total: 403,
+      caught: 1,
+      wronglyCut: 0.109,
+      errors: 0,
+      wrong: heldoutWrong,
+    };
+    it('states both bars with the sizes of the two sets', async () => {
+      state = base([]);
+      show();
+      await button();
+      expect(
+        screen.getByText(
+          /2,384 test comments: caught ≥ 97 %, cut ≤ 8 % · 403 new comments: caught ≥ 97 %, cut ≤ 12 %/
+        )
+      ).toBeInTheDocument();
+    });
+    it('shows the held-out caught and cut columns', async () => {
+      state = base([run('passed', { caught: 0.99, wronglyCut: 0.03, heldout })]);
+      show();
+      await button();
+      expect(screen.getByRole('columnheader', { name: 'Held-out caught' })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: 'Held-out cut' })).toBeInTheDocument();
+      expect(screen.getByText('100.0 %')).toBeInTheDocument();
+      expect(screen.getByText('10.9 %')).toBeInTheDocument();
+    });
+    it('marks a run of an older prompt and disables its switch', async () => {
+      state = base([run('passed', { caught: 0.99, wronglyCut: 0.03, promptVersion: 'v-old' })]);
+      show();
+      await button();
+      expect(screen.getByText('older prompt')).toBeInTheDocument();
+      const toggle = screen.getByRole('switch', { name: 'Trust gpt-4o-mini' });
+      expect(toggle).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(toggle);
+      expect(calls.filter((call) => call.method === 'put')).toEqual([]);
+    });
+    it('CONTROL: a run of the current prompt is not marked and its switch works', async () => {
+      state = base([run('passed', { caught: 0.99, wronglyCut: 0.03 })]);
+      show();
+      await button();
+      expect(screen.queryByText('older prompt')).not.toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Trust gpt-4o-mini' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+    });
+    it('a trusted entry of an older prompt says it is not in use, and can be switched off', async () => {
+      state = {
+        ...base([]),
+        trusted: [
+          {
+            provider: 'openai',
+            model: 'gpt-4o-mini',
+            by: 7,
+            at: '2026-12-08T10:00:00.000Z',
+            promptVersion: 'v-old',
+          },
+        ],
+      };
+      show();
+      await button();
+      expect(screen.getByText(/older prompt, not in use/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Switch off gpt-4o-mini' })).toBeInTheDocument();
+    });
+    it('lists the held-out wrong answers like the fixture ones', async () => {
+      state = base([run('failed', { caught: 0.99, wronglyCut: 0.03, heldout })]);
+      show();
+      await button();
+      const details = screen.getByText('Held-out wrong answers (2)').closest('details');
+      expect(details).not.toHaveAttribute('open');
+      expect(screen.getByText('Cut without a condition: 1 of 2 shown')).toBeInTheDocument();
+      expect(screen.getByText('h-24')).toBeInTheDocument();
+      expect(screen.getByText('Flyttet til onsdag')).toBeInTheDocument();
+    });
+    it('tolerates a backend without the held-out fields (version skew)', async () => {
+      state = {
+        trusted: [],
+        runs: [run('passed', { caught: 0.99, wronglyCut: 0.03, promptVersion: undefined })],
+        platformModel: { provider: 'openai', model: 'gpt-4o-mini' },
+        fixtureSize: 2384,
+      };
+      show();
+      expect(
+        await screen.findByRole('button', { name: 'Run test (≈2,384 calls on the platform AI)' })
+      ).toBeInTheDocument();
+      expect(screen.queryByText('older prompt')).not.toBeInTheDocument();
     });
   });
 });
