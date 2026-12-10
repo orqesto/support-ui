@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Toggle } from '@/components/ui/Toggle';
@@ -10,6 +11,7 @@ import {
   setCommentConditionTrust,
   startCommentConditionRun,
   type GateRun,
+  type GateWrong,
   type GateWrongGroup,
 } from '@/services/commentConditionGate';
 
@@ -32,14 +34,15 @@ const groupTitle = (label: string, group: GateWrongGroup): string =>
     ? `${label}: ${group.items.length} of ${group.count} shown`
     : `${label}: ${group.count}`;
 
-/** Collapsed list of the items the model got wrong in its newest run. */
-const WrongItems = ({ run }: { run: GateRun }) => {
-  const { wrong } = run;
+const count = (size: number) => size.toLocaleString('en-US');
+
+/** Collapsed list of the items the model got wrong in one set of its newest run. */
+const WrongItems = ({ wrong, title }: { wrong?: GateWrong; title: string }) => {
   if (!wrong) return null;
   const total = WRONG_GROUPS.reduce((sum, [key]) => sum + wrong[key].count, 0);
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer">{`Wrong answers (${total})`}</summary>
+      <summary className="cursor-pointer">{`${title} (${total})`}</summary>
       {WRONG_GROUPS.map(([key, label]) => (
         <div key={key} className="mt-2">
           <p className="font-medium">{groupTitle(label, wrong[key])}</p>
@@ -96,8 +99,19 @@ export const CommentConditionGateCard = () => {
     const key = `${run.provider}/${run.model}`;
     if (!newest.has(key)) newest.set(key, run);
   }
+  // Without a version from the backend (older BE), nothing reads as older.
+  const isOlder = (item: { promptVersion?: string }) =>
+    Boolean(state?.promptVersion) && item.promptVersion !== state?.promptVersion;
+  // The run the server judges a switch-on by: the newest FINISHED run of the model on the
+  // current prompt (a running or stale run, or one of an older prompt, does not count).
+  const judged = new Map<string, GateRun>();
+  for (const run of runs) {
+    const key = `${run.provider}/${run.model}`;
+    const finished = run.status !== 'running' && run.status !== 'stale';
+    if (finished && !isOlder(run) && !judged.has(key)) judged.set(key, run);
+  }
   const isTrusted = (run: { provider: string; model: string }) =>
-    Boolean(state?.trusted.some((entry) => sameModel(entry, run)));
+    Boolean(state?.trusted.some((entry) => sameModel(entry, run) && !isOlder(entry)));
   return (
     <Card>
       <CardHeader>
@@ -109,15 +123,20 @@ export const CommentConditionGateCard = () => {
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           A model is trusted to judge whether an agent&apos;s comment sets a condition only after it
-          passes a fixed test (catches at least 97 % of conditions, wrongly cuts at most 8 % of
-          other comments) and an admin switches it on. Models that are not trusted keep the current
-          behaviour.
+          passes a fixed test and an admin switches it on. Models that are not trusted keep the
+          current behaviour. Trust applies to the current prompt only: a prompt change needs a new
+          passing run.
         </p>
         {query.isError && (
           <p className="text-sm text-destructive">The state could not be loaded.</p>
         )}
         {state && (
           <>
+            <p className="text-sm">
+              {`Bar: ${count(state.fixtureSize)} test comments: caught ≥ 97 %, cut ≤ 8 %`}
+              {state.heldoutSize > 0 &&
+                ` · ${count(state.heldoutSize)} new comments: caught ≥ 97 %, cut ≤ 12 %`}
+            </p>
             <p className="text-sm">
               Platform model:{' '}
               {state.platformModel
@@ -128,7 +147,7 @@ export const CommentConditionGateCard = () => {
               disabled={running || start.isPending || !state.platformModel}
               onClick={() => start.mutate()}
             >
-              {`Run test (≈${state.fixtureSize} calls on the platform AI)`}
+              {`Run test (≈${count(state.fixtureSize + state.heldoutSize)} calls on the platform AI)`}
             </Button>
             {runs.length > 0 && (
               <table className="w-full text-sm">
@@ -138,6 +157,8 @@ export const CommentConditionGateCard = () => {
                     <th>Status</th>
                     <th>Caught</th>
                     <th>Wrongly cut</th>
+                    <th>Held-out caught</th>
+                    <th>Held-out cut</th>
                     <th>Errors</th>
                     <th>Tokens</th>
                     <th>Started</th>
@@ -146,14 +167,28 @@ export const CommentConditionGateCard = () => {
                 </thead>
                 <tbody>
                   {runs.map((run) => {
+                    const key = `${run.provider}/${run.model}`;
+                    const older = isOlder(run);
+                    const passed = run.status === 'passed';
+                    // Enabled where the server would allow trust; the newest run of an older
+                    // prompt still shows its (disabled) switch, so the reason is visible.
                     const offer =
-                      newest.get(`${run.provider}/${run.model}`) === run && run.status === 'passed';
+                      passed && (judged.get(key) === run || (older && newest.get(key) === run));
                     return (
                       <tr key={`${run.provider}/${run.model}/${run.startedAt}`}>
                         <td>{`${run.provider} / ${run.model}`}</td>
-                        <td>{run.status}</td>
+                        <td>
+                          {run.status}
+                          {older && (
+                            <Badge variant="secondary" className="ml-2">
+                              older prompt
+                            </Badge>
+                          )}
+                        </td>
                         <td>{percent(run.caught)}</td>
                         <td>{percent(run.wronglyCut)}</td>
+                        <td>{percent(run.heldout?.caught)}</td>
+                        <td>{percent(run.heldout?.wronglyCut)}</td>
                         <td>{run.errors ?? '-'}</td>
                         <td>{run.tokens ?? '-'}</td>
                         <td>{new Date(run.startedAt).toLocaleString()}</td>
@@ -161,7 +196,8 @@ export const CommentConditionGateCard = () => {
                           {offer && (
                             <Toggle
                               checked={isTrusted(run)}
-                              disabled={trust.isPending}
+                              // The server refuses trust from a run of an older prompt.
+                              disabled={trust.isPending || older}
                               onChange={(trusted) =>
                                 trust.mutate({ provider: run.provider, model: run.model, trusted })
                               }
@@ -178,8 +214,11 @@ export const CommentConditionGateCard = () => {
             )}
             {[...newest.values()].map((run) => (
               <div key={`${run.provider}/${run.model}`} className="space-y-1">
-                {run.wrong && <p className="text-sm">{`${run.provider} / ${run.model}`}</p>}
-                <WrongItems run={run} />
+                {(run.wrong ?? run.heldout?.wrong) && (
+                  <p className="text-sm">{`${run.provider} / ${run.model}`}</p>
+                )}
+                <WrongItems wrong={run.wrong} title="Wrong answers" />
+                <WrongItems wrong={run.heldout?.wrong} title="Held-out wrong answers" />
               </div>
             ))}
             <div>
@@ -195,7 +234,10 @@ export const CommentConditionGateCard = () => {
                       key={`${entry.provider}/${entry.model}`}
                       className="flex items-center gap-2"
                     >
-                      <span>{`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}</span>
+                      <span>
+                        {`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}
+                        {isOlder(entry) && ' (older prompt, not in use)'}
+                      </span>
                       {/* Switching off never depends on the newest run: a trusted model whose
                           latest run failed, errored or went stale must still be revocable. */}
                       <Button
