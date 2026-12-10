@@ -242,6 +242,8 @@ const AI_REPLY_WITHHELD_REASON: Record<string, string> = {
   hold_phrase: 'the reply contains a phrase this workspace holds',
   no_customer_request: 'the message is not a customer request',
   needs_lookup_or_action: 'answering needs a lookup or an action',
+  own_service_question:
+    "the customer asked about this workspace's own product or service, so a person answers",
   refusal: 'the reply only declined the question',
   promises_follow_up: 'the reply promised a follow-up',
   does_not_answer: 'the reply did not answer the question',

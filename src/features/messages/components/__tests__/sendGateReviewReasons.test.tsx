@@ -33,6 +33,7 @@ const GATE_REASONS: [string, string][] = [
   ['hold_phrase', 'Held phrase'],
   ['no_customer_request', 'Not a customer request'],
   ['needs_lookup_or_action', 'Needs a lookup or an action'],
+  ['own_service_question', 'Question about your own product or service — needs a person'],
   ['promises_follow_up', 'Reply promised a follow-up'],
   ['does_not_answer', 'Reply did not answer the question'],
   ['unsupported_by_sources', 'Reply went beyond the knowledge base'],
@@ -198,12 +199,14 @@ describe("every review reason of the backend's contract has words", () => {
     hold_phrase: true,
     no_customer_request: true,
     needs_lookup_or_action: true,
+    own_service_question: true,
     promises_follow_up: true,
     does_not_answer: true,
     unsupported_by_sources: true,
     not_from_knowledge: true,
     spam_verdict: true,
     source_other_team: true,
+    rule_order_unresolved: true,
   };
 
   it.each(Object.keys(CONTRACT_CODES))('%s', (code) => {
@@ -211,7 +214,7 @@ describe("every review reason of the backend's contract has words", () => {
   });
 
   /** Codes the backend is adding and the generated contract does not list yet; drop on regen. */
-  const PENDING_CODES = ['rule_order_unresolved'];
+  const PENDING_CODES: string[] = [];
 
   it('…and this app labels no code the contract does not have', () => {
     expect(Object.keys(NEEDS_REVIEW_REASON_LABELS).sort()).toEqual(

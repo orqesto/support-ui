@@ -182,6 +182,8 @@ export interface components {
             userRole: string;
             organizationRole: string;
             joinedAt: string;
+            active: boolean;
+            isMentor: boolean;
         };
         MessageListItem: {
             id: number;
@@ -196,7 +198,7 @@ export interface components {
             aiReplyCount: number;
             needsHumanReview: boolean;
             /** @enum {string|null} */
-            needsReviewReason: "low_confidence" | "blocked_gate" | "plan_limit" | "escalation" | "ai_reply_limit" | "needs_info" | "ai_error" | "send_failed" | "reopened" | "suspicious_in_thread" | "lead_escalated" | "flood" | "partial_answer" | "follow_up_needed" | "reply_unchecked" | "restricted_topic" | "no_customer_request" | "needs_lookup_or_action" | "promises_follow_up" | "does_not_answer" | "unsupported_by_sources" | "hold_phrase" | "not_from_knowledge" | "spam_verdict" | "source_other_team" | "other" | null;
+            needsReviewReason: "low_confidence" | "blocked_gate" | "plan_limit" | "escalation" | "ai_reply_limit" | "needs_info" | "ai_error" | "send_failed" | "reopened" | "suspicious_in_thread" | "lead_escalated" | "flood" | "partial_answer" | "follow_up_needed" | "reply_unchecked" | "restricted_topic" | "no_customer_request" | "needs_lookup_or_action" | "own_service_question" | "promises_follow_up" | "does_not_answer" | "unsupported_by_sources" | "hold_phrase" | "not_from_knowledge" | "spam_verdict" | "source_other_team" | "rule_order_unresolved" | "other" | null;
             createdAt: string;
             metadata: {
                 [key: string]: unknown;
@@ -241,7 +243,7 @@ export interface components {
             aiReplyCount: number;
             needsHumanReview: boolean;
             /** @enum {string|null} */
-            needsReviewReason: "low_confidence" | "blocked_gate" | "plan_limit" | "escalation" | "ai_reply_limit" | "needs_info" | "ai_error" | "send_failed" | "reopened" | "suspicious_in_thread" | "lead_escalated" | "flood" | "partial_answer" | "follow_up_needed" | "reply_unchecked" | "restricted_topic" | "no_customer_request" | "needs_lookup_or_action" | "promises_follow_up" | "does_not_answer" | "unsupported_by_sources" | "hold_phrase" | "not_from_knowledge" | "spam_verdict" | "source_other_team" | "other" | null;
+            needsReviewReason: "low_confidence" | "blocked_gate" | "plan_limit" | "escalation" | "ai_reply_limit" | "needs_info" | "ai_error" | "send_failed" | "reopened" | "suspicious_in_thread" | "lead_escalated" | "flood" | "partial_answer" | "follow_up_needed" | "reply_unchecked" | "restricted_topic" | "no_customer_request" | "needs_lookup_or_action" | "own_service_question" | "promises_follow_up" | "does_not_answer" | "unsupported_by_sources" | "hold_phrase" | "not_from_knowledge" | "spam_verdict" | "source_other_team" | "rule_order_unresolved" | "other" | null;
             createdAt: string;
             metadata: {
                 [key: string]: unknown;
@@ -765,6 +767,23 @@ export interface components {
             departmentSettings?: {
                 [key: string]: components["schemas"]["DepartmentAutoReplySettings"];
             };
+            teamSettingsChange?: {
+                departmentId: number;
+                settings: {
+                    autoReplyEnabled?: boolean | null;
+                    /** @enum {string|null} */
+                    autoReplyMode?: "all" | "rules_only" | "check_only" | null;
+                    autoReplyRequestMissingInfo?: boolean | null;
+                    autoReplySuggestSolutions?: boolean | null;
+                    autoReplyHighConfidenceThreshold?: number | null;
+                    /** @enum {string|null} */
+                    autoReplyPartialAnswer?: "hand_to_agent" | "send_and_follow_up" | null;
+                    escalationPhrases?: string[] | null;
+                };
+            };
+            /** Format: date-time */
+            expectedUpdatedAt?: string;
+            restrictedTopics?: string[];
         };
     };
     responses: never;

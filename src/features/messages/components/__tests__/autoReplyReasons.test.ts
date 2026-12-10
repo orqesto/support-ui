@@ -25,6 +25,7 @@ const EMAIL_AI = [
   'hold_phrase',
   'reply_unchecked',
   'needs_lookup_or_action',
+  'own_service_question',
   'no_customer_request',
   'promises_follow_up',
   'does_not_answer',
