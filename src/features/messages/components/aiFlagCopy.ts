@@ -40,6 +40,7 @@ export const NEEDS_REVIEW_REASON_LABELS: Record<string, string> = {
   hold_phrase: 'Held phrase',
   no_customer_request: 'Not a customer request',
   needs_lookup_or_action: 'Needs a lookup or an action',
+  own_service_question: 'Question about your own product or service — needs a person',
   promises_follow_up: 'Reply promised a follow-up',
   does_not_answer: 'Reply did not answer the question',
   unsupported_by_sources: 'Reply went beyond the knowledge base',
@@ -69,6 +70,8 @@ export const NEEDS_REVIEW_REASON_DETAILS: Record<string, string> = {
     'This does not read as a customer asking for something, so no automatic reply was sent',
   needs_lookup_or_action:
     'Answering needs someone to look something up or to do something, so no automatic reply was sent',
+  own_service_question:
+    "The customer asked about this workspace's own product or service, so no automatic answer was sent and the chat offered a person",
   promises_follow_up:
     'The automatic reply promised that someone would follow up, so it was not sent',
   does_not_answer: "The automatic reply did not answer the customer's question, so it was not sent",
@@ -172,6 +175,7 @@ export const NAMED_REVIEW_REASONS = [
   'hold_phrase',
   'no_customer_request',
   'needs_lookup_or_action',
+  'own_service_question',
   'promises_follow_up',
   'does_not_answer',
   'unsupported_by_sources',
@@ -196,6 +200,7 @@ const SEND_GATE_HOLDS: readonly string[] = [
   'hold_phrase',
   'no_customer_request',
   'needs_lookup_or_action',
+  'own_service_question',
   'promises_follow_up',
   'does_not_answer',
   'unsupported_by_sources',

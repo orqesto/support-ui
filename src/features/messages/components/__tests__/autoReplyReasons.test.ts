@@ -25,6 +25,7 @@ const EMAIL_AI = [
   'hold_phrase',
   'reply_unchecked',
   'needs_lookup_or_action',
+  'own_service_question',
   'no_customer_request',
   'promises_follow_up',
   'does_not_answer',
@@ -160,6 +161,15 @@ describe('every reason code of the contract has words', () => {
     ).toBe(
       'Keyword rule "Refunds" matched but its reply did not go out: the reply could not be checked'
     );
+  });
+
+  it('the own-service question hand-over: the Audit Logs filter offers it, in words', () => {
+    expect(
+      AUTO_REPLY_REASON_FILTERS.find((option) => option.value === 'own_service_question')
+    ).toEqual({
+      value: 'own_service_question',
+      label: 'Question about your own product or service',
+    });
   });
 
   it('CONTROL: a code nobody knows reads as held for a person, never as itself', () => {

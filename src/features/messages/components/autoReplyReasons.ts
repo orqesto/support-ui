@@ -32,6 +32,8 @@ const REASON: Record<string, string> = {
   reply_unchecked: 'the reply could not be checked',
   needs_lookup_or_action: 'answering needs a lookup or an action',
   no_customer_request: 'the message is not a customer request',
+  own_service_question:
+    "the customer asked about this workspace's own product or service, so a person answers",
   promises_follow_up: 'the reply promised a follow-up',
   does_not_answer: 'the reply did not answer the question',
   unsupported_by_sources: 'the reply said more than the knowledge base does',
@@ -211,6 +213,7 @@ export const AUTO_REPLY_REASON_FILTERS: ReadonlyArray<{ value: string; label: st
   { value: 'reply_unchecked', label: 'Reply could not be checked' },
   { value: 'needs_lookup_or_action', label: 'Needs a lookup or an action' },
   { value: 'no_customer_request', label: 'Not a customer request' },
+  { value: 'own_service_question', label: 'Question about your own product or service' },
   { value: 'promises_follow_up', label: 'Reply promised a follow-up' },
   { value: 'does_not_answer', label: 'Reply did not answer the question' },
   { value: 'unsupported_by_sources', label: 'Reply went beyond the knowledge base' },

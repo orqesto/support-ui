@@ -629,6 +629,10 @@ describe('messageActivityTimeline — auto-reply withheld', () => {
     ['refusal', 'the reply only declined the question'],
     ['does_not_answer', 'the reply did not answer the question'],
     ['not_from_knowledge', 'the reply was not written from the knowledge base'],
+    [
+      'own_service_question',
+      "the customer asked about this workspace's own product or service, so a person answers",
+    ],
   ])('a send-gate hold of the AI reply (%s): its own words', (reason, why) => {
     expect(aiReply(reason)).toBe(`The automatic reply was not sent: ${why}`);
   });
