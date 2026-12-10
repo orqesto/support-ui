@@ -253,10 +253,12 @@ export const KBEntryDetail = ({
                   entry={displayEntry}
                   pendingLabel="Not live yet"
                   withProvenance={false}
+                  personalDataNoteShown={personalDataNoteOf(displayEntry) !== null}
                 />
               </div>
             </div>
-            {/* The personal-data state in words: what the badge's hover says, for keyboard and touch. */}
+            {/* The personal-data state in words, for everyone: the badge above carries no copy of it
+                (personalDataNoteShown), so a screen reader reads it once. */}
             {personalDataNoteOf(displayEntry) && (
               <p className="mb-4 text-sm text-muted-foreground" data-testid="kb-personal-data-note">
                 {personalDataNoteOf(displayEntry)}

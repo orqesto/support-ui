@@ -201,7 +201,7 @@ describe('KBStatusBadge personal data', () => {
     });
     expect(screen.getByText('Hidden')).toBeInTheDocument();
     expect(noteOf(screen.getByText('Could not be checked yet'))).toBe(
-      'The personal-data check could not run yet: the AI did not answer. It is retried automatically.'
+      'The personal-data check could not run yet. It is retried automatically.'
     );
   });
 
@@ -232,6 +232,47 @@ describe('KBStatusBadge personal data', () => {
     }
   });
 
+  it('round 23: the note never names a cause the API does not send ("the AI did not answer")', () => {
+    // An unchecked record can also come from an unreadable AI answer or a run's time limit.
+    for (const held of [true, false]) {
+      expect(couldNotCheckNote(held, null)).not.toMatch(/did not answer|could not be read|time/);
+      expect(couldNotCheckNote(held, null)).toMatch(/^The personal-data check could not run yet\./);
+    }
+  });
+
+  it('round 23: beside a visible note (the drawer) the badges are plain: no tooltip, no screen-reader copy', () => {
+    for (const [label, fields] of [
+      [
+        'Could not be checked yet',
+        { hidden: false, personalDataUnchecked: { held: false, retryAt: null } },
+      ],
+      ['Not yet checked', { hidden: false, personalDataWaiting: true }],
+      [
+        'Could not be checked yet',
+        { hidden: true, approved: false, personalDataUnchecked: { held: true, retryAt: null } },
+      ],
+      [
+        'Contains personal data (member ID)',
+        { hidden: true, approved: false, personalData: { kinds: ['memberId'], checkedAt: '' } },
+      ],
+    ] as const) {
+      document.body.innerHTML = '';
+      render(
+        <MemoryRouter>
+          <KBStatusBadge
+            entry={{ ...base, ...fields } as unknown as KBEntry}
+            withProvenance={false}
+            personalDataNoteShown
+          />
+        </MemoryRouter>
+      );
+      const badge = screen.getByText(label);
+      expect(document.querySelectorAll('.sr-only')).toHaveLength(0);
+      expect(badge).not.toHaveAttribute('tabindex');
+      expect(badge).not.toHaveAttribute('aria-describedby');
+    }
+  });
+
   it('round 20: hidden, detached AND held because the check could not run: the check\'s badge, not "detached"', () => {
     show({
       approved: false,
@@ -256,7 +297,7 @@ describe('personal-data notes', () => {
 
   it('a retry time already past reads "at the next check", not a time in the past', () => {
     expect(couldNotCheckNote(false, '2026-12-09T11:00:00Z', NOW)).toBe(
-      'The personal-data check could not run yet: the AI did not answer. It is retried automatically. Next try: at the next check.'
+      'The personal-data check could not run yet. It is retried automatically. Next try: at the next check.'
     );
   });
 

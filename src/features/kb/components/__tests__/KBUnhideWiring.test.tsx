@@ -165,6 +165,45 @@ describe('the drawer says the personal-data state in words (keyboard, touch, scr
     );
   });
 
+  it('round 23: the reason is in the drawer once — the badge carries no screen-reader copy of the note', async () => {
+    for (const [entry, label] of [
+      [
+        {
+          ...hiddenEntry,
+          personalData: { kinds: ['dateOfBirth'], checkedAt: '2026-12-09T10:00:00Z' },
+        },
+        'Contains personal data (date of birth)',
+      ],
+      [
+        { ...hiddenEntry, personalDataUnchecked: { held: true, retryAt: null } },
+        'Could not be checked yet',
+      ],
+      [{ ...hiddenEntry, personalDataWaiting: true }, 'Not yet checked'],
+    ] as const) {
+      document.body.innerHTML = '';
+      current = entry as KBEntry;
+      sites.drawer(current, handlers());
+      const note = await screen.findByTestId('kb-personal-data-note');
+      const words = note.textContent ?? '';
+      expect(words.length).toBeGreaterThan(20);
+      // The note's words appear in the DOM exactly once: the visible note.
+      expect(document.body.textContent?.split(words)).toHaveLength(2);
+      expect(screen.getByText(label)).not.toHaveAttribute('aria-describedby');
+    }
+  });
+
+  it('CONTROL: on the card (no visible note) the badge keeps its explanation for keyboard and screen readers', () => {
+    sites.card(
+      { ...hiddenEntry, personalDataUnchecked: { held: true, retryAt: null } },
+      handlers()
+    );
+    const badge = screen.getByText('Could not be checked yet');
+    expect(badge).toHaveAttribute('tabindex', '0');
+    expect(document.getElementById(badge.getAttribute('aria-describedby') ?? '')).toHaveTextContent(
+      'The personal-data check could not run yet'
+    );
+  });
+
   it('CONTROL: no personal-data state, no note', async () => {
     sites.drawer(hiddenEntry, handlers());
     await screen.findByRole('button', { name: 'Unhide' });

@@ -50,6 +50,22 @@ const NOT_SR = { ignore: '.sr-only, script, style' };
 /** A badge's description (round 20): the note beside it, named by aria-describedby — read once. */
 const noteEl = (badge: HTMLElement) =>
   document.getElementById(badge.getAttribute('aria-describedby') ?? '');
+/**
+ * Round 23: a held document's badge is plain — its reason is the visible text below it, in the
+ * DOM once (a note on the badge read it twice to screen readers). Returns that visible reason.
+ */
+const plainBadgeAndReason = (label: string, reason: string) => {
+  const badge = screen.getByText(label);
+  expect(badge).not.toHaveAttribute('aria-describedby');
+  expect(badge).not.toHaveAttribute('tabindex');
+  expect(document.querySelectorAll('.sr-only')).toHaveLength(0);
+  const box = screen.getByText(
+    (_, el) =>
+      el?.tagName === 'DIV' && (el.textContent ?? '').startsWith(reason) && el.children.length <= 1
+  );
+  expect(document.body.textContent?.split(reason)).toHaveLength(2);
+  return box;
+};
 
 const doc = (over: Partial<Documentation> = {}): Documentation =>
   ({
@@ -125,9 +141,9 @@ describe('personalDataKindsText', () => {
 describe('DocumentationList — a document held back for personal data', () => {
   it('shows its own badge with the kinds, not the generic Failed', () => {
     renderList([doc()], true);
-    const badge = screen.getByText('Contains personal data');
-    expect(noteEl(badge)).toHaveTextContent(
-      'Not used in answers: it contains date of birth, health details about an identifiable person.'
+    plainBadgeAndReason(
+      'Contains personal data',
+      'Not used in answers: it contains date of birth, health details about an identifiable person'
     );
     expect(screen.queryByText('Failed')).toBeNull();
     // The reason in words, not the raw error string.
@@ -245,7 +261,14 @@ describe('DocumentationList — a document the check could not finish (round 21)
     );
     expect(screen.getByText('Being checked')).toBeInTheDocument();
     expect(screen.queryByText('Could not be checked yet')).toBeNull();
-    expect(screen.getAllByText(going)).toHaveLength(1);
+    // Round 23: the FE's words for it, once — not the server's "Not saved: …" beside "Being checked".
+    expect(
+      screen.getAllByText(
+        'Large file: the personal-data check continues in parts; it is not used in answers until checked.'
+      )
+    ).toHaveLength(1);
+    expect(screen.queryByText(going)).toBeNull();
+    expect(screen.queryByText(/Not saved/)).toBeNull();
   });
 
   it('round 22: kind "unreadableAnswer" says the AI\'s answer could not be read — not a kind found, not "did not answer"', () => {
@@ -253,8 +276,9 @@ describe('DocumentationList — a document the check could not finish (round 21)
       [doc({ personalData: { kinds: ['unreadableAnswer'], checkedAt: CHECKED_AT } })],
       true
     );
-    expect(noteEl(screen.getByText('Could not be checked'))).toHaveTextContent(
-      "Not used in answers: the text could not be checked for personal data: the AI's answer about it could not be read. Nothing in the text needs to change; try again later."
+    plainBadgeAndReason(
+      'Could not be checked',
+      "Not used in answers: the text could not be checked for personal data: the AI's answer about it could not be read. Nothing in the text needs to change; try again later"
     );
     expect(screen.queryByText(/personal details/)).toBeNull();
     expect(screen.queryByText(/did not answer/)).toBeNull();
@@ -262,25 +286,24 @@ describe('DocumentationList — a document the check could not finish (round 21)
 
   it('personal-data kind "unchecked" says the AI did not answer: nothing to change', () => {
     renderList([doc({ personalData: { kinds: ['unchecked'], checkedAt: CHECKED_AT } })], true);
-    expect(noteEl(screen.getByText('Could not be checked'))).toHaveTextContent(
-      'Not used in answers: the text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later.'
+    plainBadgeAndReason(
+      'Could not be checked',
+      'Not used in answers: the text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later'
     );
   });
 });
 
 describe('DocumentationList — round 19: badges explained, and "Not yet checked"', () => {
-  it('the personal-data badge opens its explanation on keyboard focus (a Tooltip, not a title)', async () => {
+  it('round 23: the personal-data badge is plain — its reason is the visible text below, read once', () => {
     renderList([doc()], true);
     const badge = screen.getByText('Contains personal data');
-    expect(badge).toHaveAttribute('tabindex', '0');
-    expect(badge).not.toHaveAttribute('title');
-    // Round 20: a focusable note (a span, not a role-less div), its words not inside it too.
-    expect(badge).toHaveAttribute('role', 'note');
     expect(badge.tagName).toBe('SPAN');
+    expect(badge).not.toHaveAttribute('title');
+    expect(badge).not.toHaveAttribute('role');
     expect(badge).not.toHaveTextContent('Not used in answers');
-    fireEvent.focus(badge);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Not used in answers: it contains date of birth, health details about an identifiable person.'
+    plainBadgeAndReason(
+      'Contains personal data',
+      'Not used in answers: it contains date of birth, health details about an identifiable person'
     );
   });
 
@@ -298,9 +321,16 @@ describe('DocumentationList — round 19: badges explained, and "Not yet checked
     );
     expect(screen.getByText('Ready')).toBeInTheDocument();
     const badge = screen.getByText('Not yet checked');
-    expect(noteEl(badge)).toHaveTextContent(/not been checked for personal data/);
+    // No visible note says it: the badge keeps its explanation for keyboard and screen readers.
+    expect(badge).toHaveAttribute('tabindex', '0');
+    // Round 23: true for a document stored before the check too, not only one added without AI.
+    const words =
+      'Not checked for personal data yet (stored before the check, or added while no AI was set up). It is used in answers and checked automatically.';
+    expect(noteEl(badge)).toHaveTextContent(words);
+    expect(document.querySelectorAll('.sr-only')).toHaveLength(1);
     fireEvent.focus(badge);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/once AI is set up/);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(words);
+    expect(screen.queryByText(/Added while no AI/)).toBeNull();
   });
 
   it('CONTROL: a checked ready document (or an older backend) says nothing more', () => {
@@ -329,8 +359,9 @@ describe('DocumentationList — a document the check could not read', () => {
     const badge = screen.getByText('Could not be checked');
     // The shield is decoration: the words say it.
     expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(noteEl(badge)).toHaveTextContent(
-      'Not used in answers: the text could not be checked for personal data. Shorten or simplify it and try again.'
+    plainBadgeAndReason(
+      'Could not be checked',
+      'Not used in answers: the text could not be checked for personal data. Shorten or simplify it and try again'
     );
     expect(screen.queryByText(/Contains personal data/)).toBeNull();
     expect(screen.queryByText(/about an identifiable person/)).toBeNull();
@@ -344,8 +375,9 @@ describe('DocumentationList — a document the check could not read', () => {
       [doc({ personalData: { kinds: ['unreadable', 'memberId'], checkedAt: CHECKED_AT } })],
       true
     );
-    expect(noteEl(screen.getByText('Contains personal data'))).toHaveTextContent(
-      'Not used in answers: it contains member ID about an identifiable person.'
+    plainBadgeAndReason(
+      'Contains personal data',
+      'Not used in answers: it contains member ID about an identifiable person'
     );
     expect(screen.queryByText('Could not be checked')).toBeNull();
     // Mixed: the personal-data advice stays.
@@ -443,5 +475,63 @@ describe('DocumentationSettings — opening a held document', () => {
     );
     expect(await screen.findByText('Contains personal data')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
+  });
+});
+
+describe('DocumentationSettings — round 23: a "Being checked" document refreshes by itself', () => {
+  const renderSettings = () =>
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <DocumentationSettings />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+  const continuing = () =>
+    doc({
+      personalData: null,
+      personalDataUnchecked: true,
+      personalDataCheckContinues: true,
+      processingError:
+        'Not saved: it is still being checked for personal data (a long file: the check goes on by itself).',
+    });
+  afterEach(() => vi.useRealTimers());
+
+  it('polls the list while a check continues, shows Ready when it ends, then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    listDocumentation.mockResolvedValue([continuing()]);
+    renderSettings();
+    expect(await screen.findByText('Being checked')).toBeInTheDocument();
+    const before = listDocumentation.mock.calls.length;
+    listDocumentation.mockResolvedValue([
+      doc({ status: 'ready', personalData: null, processingError: null }),
+    ]);
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(listDocumentation.mock.calls.length).toBeGreaterThan(before);
+    expect(await screen.findByText('Ready')).toBeInTheDocument();
+    expect(screen.queryByText('Being checked')).toBeNull();
+    // Nothing processing or continuing: no more polls.
+    const settled = listDocumentation.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(listDocumentation.mock.calls.length).toBe(settled);
+  });
+
+  it('CONTROL: a document that could not be checked (not continuing) is not polled', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    listDocumentation.mockResolvedValue([
+      doc({
+        personalData: null,
+        personalDataUnchecked: true,
+        processingError:
+          'Not saved: it could not be checked for personal data (the AI check did not answer). It is checked again automatically.',
+      }),
+    ]);
+    renderSettings();
+    expect(await screen.findByText('Could not be checked yet')).toBeInTheDocument();
+    const before = listDocumentation.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(listDocumentation.mock.calls.length).toBe(before);
   });
 });

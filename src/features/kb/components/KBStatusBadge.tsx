@@ -27,6 +27,28 @@ import {
   NOT_YET_CHECKED_NOTE,
 } from '@/features/kb/lib/personalDataNotes';
 import type { KBEntry } from '@/features/kb/services/kb.service';
+import type { BadgeProps } from '@/components/ui/Badge/badge.types';
+
+/**
+ * A personal-data badge: explained (tooltip + the note once for screen readers) where nothing
+ * else on screen says it — the card and the table — or a plain badge where the same words are
+ * shown as text beside it (the drawer's note), so a screen reader reads them once (round 23).
+ */
+const PersonalDataBadge = ({
+  note,
+  noteShownBeside,
+  children,
+  ...badge
+}: Omit<BadgeProps, 'title' | 'as'> & { note: string; noteShownBeside: boolean }) =>
+  noteShownBeside ? (
+    <Badge as="span" {...badge}>
+      {children}
+    </Badge>
+  ) : (
+    <ExplainedBadge focusable note={note} {...badge}>
+      {children}
+    </ExplainedBadge>
+  );
 
 /**
  * Status words are the agent words of KB engine §8 (`KB_FILTER_STATUS_LABEL`): Live, Not live
@@ -53,6 +75,7 @@ export const KBStatusBadge = ({
   withProvenance = true,
   compact = false,
   personalDataWithoutKinds = false,
+  personalDataNoteShown = false,
 }: {
   entry: KBEntry;
   pendingLabel?: string;
@@ -66,6 +89,11 @@ export const KBStatusBadge = ({
    * list squeezes the title); the kinds stay in its title, its screen-reader text and the drawer.
    */
   personalDataWithoutKinds?: boolean;
+  /**
+   * The personal-data note is shown as text beside the badge (the drawer, `personalDataNoteOf`):
+   * plain badges, no tooltip or screen-reader copy of the same words.
+   */
+  personalDataNoteShown?: boolean;
 }) => {
   // One-word labels never wrap; the longer ones ("merged into #KB-208", "Auto duplicate") do not
   // fit the table's Status column on one line, so they may wrap — on a `rounded-md` tag, never
@@ -183,8 +211,8 @@ export const KBStatusBadge = ({
   if (entry.personalData && entry.hidden) {
     const { kinds } = entry.personalData;
     return (
-      <ExplainedBadge
-        focusable
+      <PersonalDataBadge
+        noteShownBeside={personalDataNoteShown}
         variant="warning"
         className={`gap-1 ${wrapCls}`}
         note={heldForPersonalDataNote(entry.personalData)}
@@ -195,7 +223,7 @@ export const KBStatusBadge = ({
           : personalDataWithoutKinds
             ? personalDataLabel(kinds)
             : `${personalDataLabel(kinds)} (${personalDataKindsText(kinds)})`}
-      </ExplainedBadge>
+      </PersonalDataBadge>
     );
   }
   const unchecked = entry.personalDataUnchecked ?? null;
@@ -203,15 +231,15 @@ export const KBStatusBadge = ({
   // "detached", like personal data: a detached entry it holds stays out for the check.
   if (unchecked?.held && entry.hidden) {
     return (
-      <ExplainedBadge
-        focusable
+      <PersonalDataBadge
+        noteShownBeside={personalDataNoteShown}
         variant="warning"
         className={`gap-1 ${wrapCls}`}
         note={couldNotCheckNote(true, unchecked.retryAt)}
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         Could not be checked yet
-      </ExplainedBadge>
+      </PersonalDataBadge>
     );
   }
   // Detached is a HIDDEN state (the backend sends it only while hidden). An entry shown again
@@ -233,18 +261,23 @@ export const KBStatusBadge = ({
   // checked yet: shown beside whatever state it is in.
   // "Could not be checked yet" before "Not yet checked", as the drawer's note (personalDataNoteOf).
   const notYetChecked = unchecked ? (
-    <ExplainedBadge
-      focusable
+    <PersonalDataBadge
+      noteShownBeside={personalDataNoteShown}
       variant="secondary"
       className={wrapCls}
       note={couldNotCheckNote(false, unchecked.retryAt)}
     >
       Could not be checked yet
-    </ExplainedBadge>
+    </PersonalDataBadge>
   ) : entry.personalDataWaiting ? (
-    <ExplainedBadge variant="secondary" className={wrapCls} focusable note={NOT_YET_CHECKED_NOTE}>
+    <PersonalDataBadge
+      noteShownBeside={personalDataNoteShown}
+      variant="secondary"
+      className={wrapCls}
+      note={NOT_YET_CHECKED_NOTE}
+    >
       Not yet checked
-    </ExplainedBadge>
+    </PersonalDataBadge>
   ) : null;
   if (entry.hidden) {
     return (

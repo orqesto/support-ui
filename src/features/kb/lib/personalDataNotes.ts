@@ -31,13 +31,16 @@ export const heldForPersonalDataNote = (personalData: {
     : 'To use it again, edit that out, then Unhide it.') +
   ' An entry that was not live before it was held then needs Approve too.';
 
-/** The personal-data check could not run yet (the AI did not answer). */
+/**
+ * The personal-data check could not run yet. Neutral on the cause: the AI did not answer, its
+ * answer could not be read, or the run's time ran out — the API does not send which.
+ */
 export const couldNotCheckNote = (
   held: boolean,
   retryAt: string | null,
   now: number = Date.now()
 ): string =>
-  `The personal-data check could not run yet: the AI did not answer.${
+  `The personal-data check could not run yet.${
     held
       ? ' It is out of answers until a retry checks it, and comes back by itself if nothing is found.'
       : ' It is retried automatically.'

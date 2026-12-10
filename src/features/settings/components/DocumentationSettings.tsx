@@ -191,12 +191,19 @@ export const DocumentationSettings = ({
     }
   }, [processingDocIds]);
 
+  // A long file whose personal-data check goes on by itself is `failed` with
+  // `personalDataCheckContinues` ("Being checked"): followed like one still processing, so it
+  // turns Ready (or held) without a reload. Its progress is not asked: only processing has one.
+  const checkContinues = docs.some(
+    (doc) => doc.status === 'failed' && doc.personalDataCheckContinues === true
+  );
+
   // An upload being processed is work: followed in a hidden or idle tab too (an hour at most).
   const followProcessing = useCallback(() => {
     void fetchProgress();
     void loadDocumentation(false, FOLLOW);
   }, [fetchProgress, loadDocumentation]);
-  useVisiblePolling(followProcessing, processingDocIds !== '', 3000, {
+  useVisiblePolling(followProcessing, processingDocIds !== '' || checkContinues, 3000, {
     immediate: false,
     whenHidden: true,
     work: true,

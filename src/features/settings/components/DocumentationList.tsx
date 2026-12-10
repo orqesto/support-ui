@@ -115,24 +115,31 @@ const heldDocumentAdvice = (kinds: readonly string[], confluence: boolean): stri
           : 'Remove it from the file and upload it again.'
       } Open it to see what to fix.`;
 
-/** A ready document the personal-data check has not reached (no AI set up when it was added). */
+/**
+ * A ready document the personal-data check has not reached: stored before the check existed, or
+ * added while no AI was set up (BE personalDataWaitingOf: `ready` with no record). It stays in
+ * answers (they read every `ready` document) until the one-time check reaches it.
+ */
 const NOT_YET_CHECKED_DOC_NOTE =
-  'Added while no AI was set up, so it has not been checked for personal data yet. It is used in answers and checked automatically once AI is set up.';
+  'Not checked for personal data yet (stored before the check, or added while no AI was set up). It is used in answers and checked automatically.';
+
+/**
+ * A long file whose check goes on by itself (`personalDataCheckContinues`): in the FE's words, not
+ * the server's "Not saved: …" — it is not used in answers (only `ready` documents are) until checked.
+ */
+const CHECK_CONTINUES_DOC_NOTE =
+  'Large file: the personal-data check continues in parts; it is not used in answers until checked.';
 
 const getStatusBadge = (doc: Documentation) => {
-  // Held back for personal data: its own state, not the generic "Failed".
+  // Held back for personal data: its own state, not the generic "Failed". No note on the badge:
+  // the reason (with when it was checked and what to do) shows as text below it, read once in
+  // order by everyone — a note would read it twice to screen readers (round 23).
   if (doc.personalData) {
     return (
-      <ExplainedBadge
-        variant="warning"
-        size="sm"
-        className="gap-1"
-        focusable
-        note={`Not used in answers: ${personalDataReasonText(doc.personalData.kinds)}.`}
-      >
+      <Badge as="span" variant="warning" size="sm" className="gap-1">
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         {personalDataLabel(doc.personalData.kinds)}
-      </ExplainedBadge>
+      </Badge>
     );
   }
   // The check could not finish, or a long file's check still goes on: checked again by itself —
@@ -493,7 +500,9 @@ export const DocumentationList = ({
                     doc.processingError &&
                     (doc.personalDataUnchecked ? (
                       <div className="p-2 mt-2 text-sm text-muted-foreground bg-muted rounded">
-                        {doc.processingError}
+                        {doc.personalDataCheckContinues === true
+                          ? CHECK_CONTINUES_DOC_NOTE
+                          : doc.processingError}
                       </div>
                     ) : (
                       <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
