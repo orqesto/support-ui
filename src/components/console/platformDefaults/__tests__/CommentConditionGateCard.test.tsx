@@ -236,6 +236,52 @@ describe('CommentConditionGateCard', () => {
       expect(screen.getByText('Nur wenn der Kunde zahlt')).toBeInTheDocument();
       expect(screen.getByText('c-2')).toBeInTheDocument();
     });
+    it('renders the same id twice without a React key warning', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const item = { id: 'c-9', lang: 'en', comment: 'Twice' };
+        state = base([
+          run('failed', {
+            wrong: { ...wrong, missed: { count: 2, items: [item, item] } },
+          }),
+        ]);
+        show();
+        await button();
+        expect(screen.getAllByText('Twice')).toHaveLength(2);
+        const keyWarnings = error.mock.calls.filter((args) =>
+          args.some((arg) => String(arg).includes('same key'))
+        );
+        expect(keyWarnings).toHaveLength(0);
+      } finally {
+        error.mockRestore();
+      }
+    });
+    it('lets a long unbroken comment wrap inside the card', async () => {
+      const long = 'x'.repeat(300);
+      state = base([
+        run('failed', {
+          wrong: {
+            ...wrong,
+            missed: { count: 1, items: [{ id: 'c-7', lang: 'en', comment: long }] },
+          },
+        }),
+      ]);
+      show();
+      await button();
+      // jsdom has no layout: the wrapping rule is the class that sets overflow-wrap:anywhere.
+      expect(screen.getByText(long)).toHaveClass('[overflow-wrap:anywhere]');
+    });
+    it('shows how long a finished run took, and a dash while it runs', async () => {
+      state = base([
+        run('passed', { finishedAt: '2026-12-09T10:04:01.000Z' }),
+        run('running', { model: 'other-model', startedAt: '2026-12-09T11:00:00.000Z' }),
+      ]);
+      show();
+      await screen.findByText('Duration');
+      expect(screen.getByText('4 min 1 s')).toBeInTheDocument();
+      const runningRow = screen.getByText('openai / other-model').closest('tr');
+      expect(runningRow?.querySelectorAll('td')[9]).toHaveTextContent('-');
+    });
     it('shows nothing extra for a run stored before the lists existed', async () => {
       state = base([run('failed', { caught: 0.5, wronglyCut: 0.2 })]);
       show();
