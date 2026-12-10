@@ -48,8 +48,13 @@ export const botTextsService = {
     };
   },
 
-  save: async (key: BotTextKey, language: string, text: string): Promise<void> => {
-    await apiClient.put(`${BASE}/${key}/${language}`, { text });
+  /** Returns the source the backend gives the saved text (an offer saved as the built-in text is built_in). */
+  save: async (key: BotTextKey, language: string, text: string): Promise<BotTextSource> => {
+    const response = await apiClient.put<ApiResponse<{ source?: BotTextSource }>>(
+      `${BASE}/${key}/${language}`,
+      { text }
+    );
+    return response.data.data?.source === 'built_in' ? 'built_in' : 'workspace';
   },
 
   /** Back to the built-in text for this language. */

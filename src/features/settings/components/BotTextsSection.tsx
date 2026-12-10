@@ -13,6 +13,7 @@ import {
   botTextsService,
   type BotText,
   type BotTextKey,
+  type BotTextSource,
 } from '@/services/botTexts.service';
 
 const LANGUAGE_OPTIONS = [
@@ -180,11 +181,11 @@ export const BotTextsSection = () => {
       return rest;
     });
   /** A save went through: show its text until the refetch replaces the data (or fails). */
-  const showSaved = (key: BotTextKey, language: string, text: string) =>
+  const showSaved = (key: BotTextKey, language: string, text: string, source: BotTextSource) =>
     setData((prev) => ({
       ...prev,
       texts: prev.texts.map((row) =>
-        row.key === key && row.language === language ? { ...row, text, source: 'workspace' } : row
+        row.key === key && row.language === language ? { ...row, text, source } : row
       ),
     }));
   const [offerBusy, setOfferBusy] = useState(false);
@@ -271,8 +272,8 @@ export const BotTextsSection = () => {
             // refetch fails the card shows what was just saved with no "Unsaved changes" mark.
             onSave={async (text) => {
               const failure = await write(async () => {
-                await botTextsService.save(key, language, text);
-                showSaved(key, language, text);
+                const source = await botTextsService.save(key, language, text);
+                showSaved(key, language, text, source);
               });
               if (failure === null) clearDraft(`${key}:${language}`);
               return failure;

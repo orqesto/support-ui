@@ -65,7 +65,20 @@ vi.mock('@/lib/api-client', () => ({
         }
       } else {
         const [, , , key, language] = url.split('/');
-        api.rows.set(`${key}:${language}`, String(body['text']));
+        const text = String(body['text']);
+        api.rows.set(`${key}:${language}`, text);
+        // Like the backend PUT: data.source follows the GET rule.
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: {
+              key,
+              language,
+              text,
+              source: text === builtIn(String(key), String(language)) ? 'built_in' : 'workspace',
+            },
+          },
+        });
       }
       return Promise.resolve({ data: { success: true, data: {} } });
     },
@@ -396,6 +409,25 @@ describe('BotTextsSection', () => {
     expect(save.getAttribute('aria-disabled') === 'true' || save.hasAttribute('disabled')).toBe(
       true
     );
+  });
+
+  it('a save the backend calls built-in shows "Built-in" even when the refresh fails', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    const cardEl = card('No answer');
+    fireEvent.change(within(cardEl).getByRole('textbox'), { target: { value: 'Mine first' } });
+    fireEvent.click(within(cardEl).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(within(cardEl).getByText('Your text')).toBeTruthy());
+    api.getError = Object.assign(new Error('Server error'), {
+      response: { status: 500, data: {} },
+    });
+    fireEvent.change(within(cardEl).getByRole('textbox'), {
+      target: { value: builtIn('no_answer', 'en') },
+    });
+    fireEvent.click(within(cardEl).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Saved, but the texts could not be refreshed/)).toBeTruthy();
+    expect(within(cardEl).getByText('Built-in')).toBeTruthy();
+    expect(within(cardEl).queryByText('Your text')).toBeNull();
   });
 
   it('decline not in use yet: the decline card says so, and its text can still be edited and saved', async () => {
