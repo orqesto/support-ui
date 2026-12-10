@@ -58,6 +58,7 @@ const plainBadgeAndReason = (label: string, reason: string) => {
   const badge = screen.getByText(label);
   expect(badge).not.toHaveAttribute('aria-describedby');
   expect(badge).not.toHaveAttribute('tabindex');
+  expect(badge.tagName).not.toBe('BUTTON');
   expect(document.querySelectorAll('.sr-only')).toHaveLength(0);
   const box = screen.getByText(
     (_, el) =>
@@ -321,8 +322,13 @@ describe('DocumentationList — round 19: badges explained, and "Not yet checked
     );
     expect(screen.getByText('Ready')).toBeInTheDocument();
     const badge = screen.getByText('Not yet checked');
-    // No visible note says it: the badge keeps its explanation for keyboard and screen readers.
-    expect(badge).toHaveAttribute('tabindex', '0');
+    // No visible note says it: the badge keeps its explanation for keyboard and screen readers —
+    // round 24: as a real button (a toggletip trigger), not a tabIndex on a role="note" span.
+    expect(badge.tagName).toBe('BUTTON');
+    expect(badge).toHaveAttribute('type', 'button');
+    expect(badge).not.toHaveAttribute('role');
+    expect(badge).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('button', { name: 'Not yet checked' })).toBe(badge);
     // Round 23: true for a document stored before the check too, not only one added without AI.
     const words =
       'Not checked for personal data yet (stored before the check, or added while no AI was set up). It is used in answers and checked automatically.';
@@ -499,7 +505,7 @@ describe('DocumentationSettings — round 23: a "Being checked" document refresh
     });
   afterEach(() => vi.useRealTimers());
 
-  it('polls the list while a check continues, shows Ready when it ends, then stops', async () => {
+  it('polls the list while a check continues (every 15 s), shows Ready when it ends, then stops', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     listDocumentation.mockResolvedValue([continuing()]);
     renderSettings();
@@ -508,7 +514,10 @@ describe('DocumentationSettings — round 23: a "Being checked" document refresh
     listDocumentation.mockResolvedValue([
       doc({ status: 'ready', personalData: null, processingError: null }),
     ]);
+    // Round 24: only a continuing check left — not the 3 s pace of an upload being processed.
     await vi.advanceTimersByTimeAsync(3100);
+    expect(listDocumentation.mock.calls.length).toBe(before);
+    await vi.advanceTimersByTimeAsync(12_000);
     expect(listDocumentation.mock.calls.length).toBeGreaterThan(before);
     expect(await screen.findByText('Ready')).toBeInTheDocument();
     expect(screen.queryByText('Being checked')).toBeNull();
@@ -516,6 +525,19 @@ describe('DocumentationSettings — round 23: a "Being checked" document refresh
     const settled = listDocumentation.mock.calls.length;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listDocumentation.mock.calls.length).toBe(settled);
+  });
+
+  it('CONTROL: an upload still processing beside it keeps the 3 s pace', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    listDocumentation.mockResolvedValue([
+      continuing(),
+      doc({ id: 2, status: 'processing', personalData: null, processingError: null }),
+    ]);
+    renderSettings();
+    expect(await screen.findByText('Being checked')).toBeInTheDocument();
+    const before = listDocumentation.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(listDocumentation.mock.calls.length).toBeGreaterThan(before);
   });
 
   it('CONTROL: a document that could not be checked (not continuing) is not polled', async () => {

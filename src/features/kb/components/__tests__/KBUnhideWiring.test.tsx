@@ -198,7 +198,7 @@ describe('the drawer says the personal-data state in words (keyboard, touch, scr
       handlers()
     );
     const badge = screen.getByText('Could not be checked yet');
-    expect(badge).toHaveAttribute('tabindex', '0');
+    expect(badge.tagName).toBe('BUTTON');
     expect(document.getElementById(badge.getAttribute('aria-describedby') ?? '')).toHaveTextContent(
       'The personal-data check could not run yet'
     );

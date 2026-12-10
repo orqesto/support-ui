@@ -267,11 +267,13 @@ export const undoKbQuestion = async (suggestionId: number): Promise<KbUndoResult
     const failure = err as ErrorLike | null | undefined;
     if (failure?.status !== 409) throw err;
     const body = failure.data ?? {};
-    const message = typeof body.error === 'string' ? body.error : 'This answer cannot be undone.';
+    const serverMessage = typeof body.error === 'string' ? body.error : '';
     if (body.code === 'UNDO_BLOCKED') {
       const blocked = Array.isArray(body.blocked) ? (body.blocked as KbUndoBlock[]) : [];
-      return { refused: 'blocked', blocked, message };
+      // '' when the server sent no words: the screen then makes its own (kbAnswerUndo).
+      return { refused: 'blocked', blocked, message: serverMessage };
     }
+    const message = serverMessage || 'This answer cannot be undone.';
     return { refused: UNDO_REFUSALS[String(body.code)] ?? 'other', message };
   }
 };

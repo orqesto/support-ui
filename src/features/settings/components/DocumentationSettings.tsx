@@ -31,6 +31,10 @@ const DocumentFileViewer = lazy(
 
 /** Reads that follow an upload being processed. */
 const FOLLOW: FollowOptions = { duringIdle: true };
+/** How often an upload being processed is followed. */
+const PROCESSING_POLL_MS = 3000;
+/** How often a document whose personal-data check goes on by itself is followed. */
+const CHECK_CONTINUES_POLL_MS = 15000;
 
 const isConfluenceDoc = (doc: Documentation): boolean =>
   doc.externalSource?.split(':')[0] === 'confluence';
@@ -203,11 +207,18 @@ export const DocumentationSettings = ({
     void fetchProgress();
     void loadDocumentation(false, FOLLOW);
   }, [fetchProgress, loadDocumentation]);
-  useVisiblePolling(followProcessing, processingDocIds !== '' || checkContinues, 3000, {
-    immediate: false,
-    whenHidden: true,
-    work: true,
-  });
+  // 3 s while an upload is processing (its progress moves); a check that goes on by itself runs
+  // for minutes, so a document only "Being checked" is asked every 15 s.
+  useVisiblePolling(
+    followProcessing,
+    processingDocIds !== '' || checkContinues,
+    processingDocIds !== '' ? PROCESSING_POLL_MS : CHECK_CONTINUES_POLL_MS,
+    {
+      immediate: false,
+      whenHidden: true,
+      work: true,
+    }
+  );
   useEffect(() => {
     void fetchProgress();
   }, [fetchProgress]);

@@ -91,7 +91,7 @@ describe('KBStatusBadge personal data', () => {
       show({ approved: false, hidden: true, personalData: unreadable }, compact);
       const badge = screen.getByText(/Could not be checked/);
       // Round 21: the explanation is keyboard-reachable on the card and table too.
-      expect(badge).toHaveAttribute('tabindex', '0');
+      expect(badge.tagName).toBe('BUTTON');
       expect(badge).not.toHaveTextContent(/Personal data|Contains/);
       expect(noteOf(badge)).toContain(
         'Not used in answers: the text could not be checked for personal data. Shorten or simplify it and try again'
@@ -269,6 +269,7 @@ describe('KBStatusBadge personal data', () => {
       const badge = screen.getByText(label);
       expect(document.querySelectorAll('.sr-only')).toHaveLength(0);
       expect(badge).not.toHaveAttribute('tabindex');
+      expect(badge.tagName).not.toBe('BUTTON');
       expect(badge).not.toHaveAttribute('aria-describedby');
     }
   });
