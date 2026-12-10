@@ -142,6 +142,27 @@ describe('BotTextsSection', () => {
     );
   });
 
+  it('keeps an unsaved draft per language, marks the card, and clears the mark on save', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    const box = () => within(card('No answer')).getByRole('textbox');
+    expect(within(card('No answer')).queryByText('Unsaved changes')).toBeNull();
+    fireEvent.change(box(), { target: { value: 'My English draft' } });
+    expect(within(card('No answer')).getByText('Unsaved changes')).toBeTruthy();
+    await chooseOption(screen.getByRole('combobox', { name: 'Language' }), /Deutsch|German/);
+    expect(box()).toHaveProperty('value', 'Built-in no_answer de');
+    expect(within(card('No answer')).queryByText('Unsaved changes')).toBeNull();
+    await chooseOption(screen.getByRole('combobox', { name: 'Language' }), /English/);
+    expect(box()).toHaveProperty('value', 'My English draft');
+    expect(within(card('No answer')).getByText('Unsaved changes')).toBeTruthy();
+    fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(within(card('No answer')).queryByText('Unsaved changes')).toBeNull()
+    );
+    expect(box()).toHaveProperty('value', 'My English draft');
+    expect(api.puts).toHaveLength(1);
+  });
+
   it('Save sends the trimmed text for the language shown, then refetches', async () => {
     render(<BotTextsSection />);
     await ready();

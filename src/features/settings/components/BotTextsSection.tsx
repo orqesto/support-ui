@@ -71,6 +71,8 @@ const TextCard = ({
   label,
   help,
   entry,
+  draft: draftOverride,
+  onDraft,
   children,
   onSave,
   onReset,
@@ -78,12 +80,16 @@ const TextCard = ({
   label: string;
   help: string;
   entry: BotText | undefined;
+  /** The unsaved draft kept by the section (per key and language); undefined = no edit. */
+  draft: string | undefined;
+  onDraft: (text: string) => void;
   children?: React.ReactNode;
   onSave: (text: string) => Promise<string | null>;
   onReset: () => Promise<string | null>;
 }) => {
   const current = entry?.text ?? '';
-  const [draft, setDraft] = useState(current);
+  const draft = draftOverride ?? current;
+  const unsaved = draft.trim() !== current.trim();
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const problem = textProblem(draft);
@@ -108,6 +114,9 @@ const TextCard = ({
                 {entry.source === 'workspace' ? 'Your text' : 'Built-in'}
               </Badge>
             )}
+            {unsaved && (
+              <span className="text-xs font-normal text-muted-foreground">Unsaved changes</span>
+            )}
           </CardTitle>
           <p className="text-sm text-muted-foreground">{help}</p>
         </CardHeader>
@@ -120,7 +129,7 @@ const TextCard = ({
             disabled={working}
             aria-invalid={shownProblem ? true : undefined}
             aria-describedby={describedBy || undefined}
-            onChange={(ev) => setDraft(ev.target.value)}
+            onChange={(ev) => onDraft(ev.target.value)}
           />
           {shownProblem && (
             <p id={problemId} className="text-sm text-destructive">
@@ -163,6 +172,13 @@ export const BotTextsSection = () => {
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
   const [data, setData] = useState<Loaded>({ offerEnabled: false, declineInUse: false, texts: [] });
   const [language, setLanguage] = useState('en');
+  /** Unsaved drafts by "key:language", so switching the language never drops them. */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const clearDraft = (id: string) =>
+    setDrafts((prev) => {
+      const { [id]: _gone, ...rest } = prev;
+      return rest;
+    });
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
 
@@ -237,13 +253,20 @@ export const BotTextsSection = () => {
         const entry = data.texts.find((row) => row.key === key && row.language === language);
         return (
           <TextCard
-            // A new stored text (after a save, a reset or another language) restarts the draft.
-            key={`${key}:${language}:${entry?.source}:${entry?.text}`}
+            key={`${key}:${language}`}
             label={label}
             help={help}
             entry={entry}
+            draft={drafts[`${key}:${language}`]}
+            onDraft={(text) => setDrafts((prev) => ({ ...prev, [`${key}:${language}`]: text }))}
+            // The draft stays after a save: once the refetch lands it equals the stored text, and
+            // if the refetch fails the card keeps showing what was just saved.
             onSave={(text) => write(() => botTextsService.save(key, language, text))}
-            onReset={() => write(() => botTextsService.reset(key, language))}
+            onReset={async () => {
+              const failure = await write(() => botTextsService.reset(key, language));
+              if (failure === null) clearDraft(`${key}:${language}`);
+              return failure;
+            }}
           >
             {key === 'out_of_scope_decline' && !data.declineInUse && (
               <Alert variant="info">{DECLINE_NOT_IN_USE}</Alert>
