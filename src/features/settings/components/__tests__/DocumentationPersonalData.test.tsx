@@ -177,7 +177,7 @@ describe('DocumentationList — a document held back for personal data', () => {
     expect(screen.getByRole('button', { name: 'Download file' })).toBeInTheDocument();
   });
 
-  it('CONTROL: a document failed for another reason keeps Failed, its error, and no View content', () => {
+  it('CONTROL: a document failed for another reason keeps Failed and its error; a manager may open it (backend rule)', () => {
     renderList(
       [doc({ personalData: null, processingError: 'No text content extracted from file' })],
       true
@@ -185,7 +185,43 @@ describe('DocumentationList — a document held back for personal data', () => {
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText('Error: No text content extracted from file')).toBeInTheDocument();
     expect(screen.queryByText('Contains personal data')).toBeNull();
+    // Round 21: View content follows the same rule as Download (documentReaderGate).
+    expect(screen.getByRole('button', { name: 'View content' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download file' })).toBeInTheDocument();
+  });
+
+  it('without the permission: neither View content nor Download on a not-ready document', () => {
+    renderList(
+      [doc({ personalData: null, processingError: 'No text content extracted from file' })],
+      false
+    );
     expect(screen.queryByRole('button', { name: 'View content' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download file' })).toBeNull();
+  });
+});
+
+describe('DocumentationList — a document the check could not finish (round 21)', () => {
+  const REASON =
+    'Not saved: it could not be checked for personal data (the AI check did not answer). It is checked again automatically.';
+
+  it('reads "Could not be checked yet" with the reason as a note, never Failed or Error', () => {
+    renderList(
+      [doc({ personalData: null, personalDataUnchecked: true, processingError: REASON })],
+      true
+    );
+    const badge = screen.getByText('Could not be checked yet');
+    expect(badge).toHaveAttribute('tabindex', '0');
+    expect(noteEl(badge)).toHaveTextContent(REASON);
+    expect(screen.queryByText('Failed')).toBeNull();
+    expect(screen.queryByText(/^Error:/)).toBeNull();
+    expect(screen.getByText(REASON, NOT_SR)).not.toHaveClass('text-destructive');
+  });
+
+  it('personal-data kind "unchecked" says the AI did not answer: nothing to change', () => {
+    renderList([doc({ personalData: { kinds: ['unchecked'], checkedAt: CHECKED_AT } })], true);
+    expect(noteEl(screen.getByText('Could not be checked'))).toHaveTextContent(
+      'Not used in answers: the text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later.'
+    );
   });
 });
 
@@ -245,19 +281,19 @@ describe('DocumentationList — round 19: badges explained, and "Not yet checked
 describe('DocumentationList — a document the check could not read', () => {
   const unreadable = () => doc({ personalData: { kinds: ['unreadable'], checkedAt: CHECKED_AT } });
 
-  it('says it could not be read, never "Contains personal data"', () => {
+  it('says it could not be checked, never "Contains personal data"', () => {
     renderList([unreadable()], true);
-    const badge = screen.getByText('Could not be read');
+    const badge = screen.getByText('Could not be checked');
     // The shield is decoration: the words say it.
     expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(noteEl(badge)).toHaveTextContent(
-      'Not used in answers: its text could not be read through for the personal-data check.'
+      'Not used in answers: the text could not be checked for personal data. Shorten or simplify it and try again.'
     );
     expect(screen.queryByText(/Contains personal data/)).toBeNull();
     expect(screen.queryByText(/about an identifiable person/)).toBeNull();
     expect(
-      screen.getByText(/its text could not be read through for the personal-data check/, NOT_SR)
-    ).toHaveTextContent(/check \(checked on .+\)\./);
+      screen.getByText(/the text could not be checked for personal data/, NOT_SR)
+    ).toHaveTextContent(/try again \(checked on .+\)\./);
   });
 
   it('CONTROL: "unreadable" beside a real kind is personal data, with that kind', () => {
@@ -268,7 +304,7 @@ describe('DocumentationList — a document the check could not read', () => {
     expect(noteEl(screen.getByText('Contains personal data'))).toHaveTextContent(
       'Not used in answers: it contains member ID about an identifiable person.'
     );
-    expect(screen.queryByText('Could not be read')).toBeNull();
+    expect(screen.queryByText('Could not be checked')).toBeNull();
     // Mixed: the personal-data advice stays.
     expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
     expect(screen.queryByText(/Upload a readable copy/)).toBeNull();

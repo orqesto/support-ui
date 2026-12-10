@@ -184,6 +184,7 @@ export const KBStatusBadge = ({
     const { kinds } = entry.personalData;
     return (
       <ExplainedBadge
+        focusable
         variant="warning"
         className={`gap-1 ${wrapCls}`}
         note={heldForPersonalDataNote(entry.personalData)}
@@ -203,6 +204,7 @@ export const KBStatusBadge = ({
   if (unchecked?.held && entry.hidden) {
     return (
       <ExplainedBadge
+        focusable
         variant="warning"
         className={`gap-1 ${wrapCls}`}
         note={couldNotCheckNote(true, unchecked.retryAt)}
@@ -232,6 +234,7 @@ export const KBStatusBadge = ({
   // "Could not be checked yet" before "Not yet checked", as the drawer's note (personalDataNoteOf).
   const notYetChecked = unchecked ? (
     <ExplainedBadge
+      focusable
       variant="secondary"
       className={wrapCls}
       note={couldNotCheckNote(false, unchecked.retryAt)}
@@ -239,7 +242,7 @@ export const KBStatusBadge = ({
       Could not be checked yet
     </ExplainedBadge>
   ) : entry.personalDataWaiting ? (
-    <ExplainedBadge variant="secondary" className={wrapCls} note={NOT_YET_CHECKED_NOTE}>
+    <ExplainedBadge variant="secondary" className={wrapCls} focusable note={NOT_YET_CHECKED_NOTE}>
       Not yet checked
     </ExplainedBadge>
   ) : null;

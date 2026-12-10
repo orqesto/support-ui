@@ -51,6 +51,11 @@ export type Documentation = {
    * before the check). Used in answers until the check reaches it. Absent on an older backend.
    */
   personalDataWaiting?: boolean;
+  /**
+   * Could not be checked for personal data yet (failed: the AI did not answer, its answer could not
+   * be read, or the run's time ran out); `processingError` says which. Absent on an older backend.
+   */
+  personalDataUnchecked?: boolean;
 };
 
 /** What the backend's personal-data check found in a document it holds back. */

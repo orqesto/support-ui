@@ -132,6 +132,14 @@ const getStatusBadge = (doc: Documentation) => {
       </ExplainedBadge>
     );
   }
+  // The check could not finish: checked again by itself — not an error.
+  if (doc.status === 'failed' && doc.personalDataUnchecked) {
+    return (
+      <ExplainedBadge variant="secondary" size="sm" focusable note={doc.processingError ?? ''}>
+        Could not be checked yet
+      </ExplainedBadge>
+    );
+  }
   switch (doc.status) {
     case 'ready':
       return (
@@ -184,9 +192,9 @@ export const DocumentationList = ({
    * only for whoever may open held documents — the backend serves no other user a document's file
    * unless it is ready (404).
    */
+  const mayOpen = (doc: Documentation): boolean => doc.status === 'ready' || canOpenHeldDocuments;
   const mayDownload = (doc: Documentation): boolean =>
-    doc.externalSource?.split(':')[0] !== 'confluence' &&
-    (doc.status === 'ready' || canOpenHeldDocuments);
+    doc.externalSource?.split(':')[0] !== 'confluence' && mayOpen(doc);
   // Source facet (All / Uploaded / Confluence) + free-text search. Together they define the
   // "visible" docs, which drive both the list and the bulk Select-All (so bulk works on any
   // facet, not just All).
@@ -477,17 +485,23 @@ export const DocumentationList = ({
                         : 'An admin who manages AI settings can open it and fix it.'}
                     </div>
                   ) : (
-                    doc.processingError && (
+                    doc.processingError &&
+                    (doc.personalDataUnchecked ? (
+                      <div className="p-2 mt-2 text-sm text-muted-foreground bg-muted rounded">
+                        {doc.processingError}
+                      </div>
+                    ) : (
                       <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
                         Error: {doc.processingError}
                       </div>
-                    )
+                    ))
                   )}
                 </div>
               </div>
 
               <div className="flex gap-2 flex-shrink-0 ml-4">
-                {(doc.status === 'ready' || (doc.personalData && canOpenHeldDocuments)) && (
+                {/* Managers (`manage_ai_prompts`) may open any not-ready document (backend documentReaderGate). */}
+                {mayOpen(doc) && (
                   <Button
                     variant="ghost"
                     size="sm"

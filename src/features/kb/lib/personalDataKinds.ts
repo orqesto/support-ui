@@ -15,10 +15,12 @@ const KIND_WORDS: Record<string, string> = {
 };
 
 /**
- * The kind the backend gives when its scan could not read the text through: not a kind of
- * personal data, so it is worded on its own (`personalDataReasonText`), never listed with them.
+ * The kinds the backend gives when the check could not finish — `unreadable`: its pattern scan
+ * could not finish on the text; `unchecked`: the AI check did not answer. Not kinds of personal
+ * data, so they are worded on their own (`personalDataReasonText`), never listed with them.
  */
 const UNREADABLE = 'unreadable';
+const NOT_A_KIND = [UNREADABLE, 'unchecked'];
 
 /** The kinds as the backend sent them: anything but a list of strings reads as none. */
 const kindsOf = (kinds: readonly string[]): string[] =>
@@ -27,7 +29,7 @@ const kindsOf = (kinds: readonly string[]): string[] =>
 /** "date of birth, health details" — each kind once, in the order given; never "unreadable". */
 export const personalDataKindsText = (kinds: readonly string[]): string => {
   const words = kindsOf(kinds)
-    .filter((kind) => kind !== UNREADABLE)
+    .filter((kind) => !NOT_A_KIND.includes(kind))
     .map((kind) =>
       Object.hasOwn(KIND_WORDS, kind) ? KIND_WORDS[kind] : KIND_WORDS.personalDetails
     );
@@ -41,23 +43,26 @@ export const personalDataKindsText = (kinds: readonly string[]): string => {
  */
 export const isUnreadableOnly = (kinds: readonly string[]): boolean => {
   const list = kindsOf(kinds);
-  return list.length > 0 && list.every((kind) => kind === UNREADABLE);
+  return list.length > 0 && list.every((kind) => NOT_A_KIND.includes(kind));
 };
 
 /**
- * Why it is held, as a clause after "Not used in answers: ": "it contains date of birth about an
- * identifiable person", or — when the scan only says it could not read the text — "its text could
- * not be read through for the personal-data check".
+ * Why it is held, as a clause after "Not used in answers: " — the backend's wordings
+ * (kbPersonalDataReasons): the kinds found, or why the check could not finish.
  */
 export const personalDataReasonText = (kinds: readonly string[]): string =>
   isUnreadableOnly(kinds)
-    ? 'its text could not be read through for the personal-data check'
+    ? `the text could not be checked for personal data${
+        kindsOf(kinds).includes(UNREADABLE)
+          ? '. Shorten or simplify it and try again'
+          : ': the AI check did not answer. Nothing in the text needs to change; try again later'
+      }`
     : `it contains ${personalDataKindsText(kinds)} about an identifiable person`;
 
-/** The badge label for a held document or entry: "Could not be read" when that is all it says. */
+/** The badge label for a held document or entry: "Could not be checked" when that is all it says. */
 export const personalDataLabel = (kinds: readonly string[], short = false): string =>
   isUnreadableOnly(kinds)
-    ? 'Could not be read'
+    ? 'Could not be checked'
     : short
       ? 'Personal data'
       : 'Contains personal data';

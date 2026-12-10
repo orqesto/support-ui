@@ -84,15 +84,17 @@ describe('KBStatusBadge personal data', () => {
     expect(noteOf(badge)).toContain('member ID');
   });
 
-  it('only "unreadable": says it could not be read, never "Contains personal data"', () => {
+  it('only "unreadable": says it could not be checked, never "Contains personal data"', () => {
     const unreadable = { kinds: ['unreadable'], checkedAt: '2026-12-09T10:00:00Z' };
     for (const compact of [false, true]) {
       document.body.innerHTML = '';
       show({ approved: false, hidden: true, personalData: unreadable }, compact);
-      const badge = screen.getByText(/Could not be read/);
+      const badge = screen.getByText(/Could not be checked/);
+      // Round 21: the explanation is keyboard-reachable on the card and table too.
+      expect(badge).toHaveAttribute('tabindex', '0');
       expect(badge).not.toHaveTextContent(/Personal data|Contains/);
       expect(noteOf(badge)).toContain(
-        'Not used in answers: its text could not be read through for the personal-data check'
+        'Not used in answers: the text could not be checked for personal data. Shorten or simplify it and try again'
       );
     }
   });
@@ -106,7 +108,7 @@ describe('KBStatusBadge personal data', () => {
     expect(screen.getByText(/Contains personal data/)).toHaveTextContent(
       'Contains personal data (date of birth)'
     );
-    expect(screen.queryByText(/Could not be read/)).toBeNull();
+    expect(screen.queryByText(/Could not be checked/)).toBeNull();
   });
 
   it('held AND detached from its case: the personal-data badge, not "detached"', () => {
@@ -278,8 +280,13 @@ describe('personal-data notes', () => {
 
   it('"unreadable" is worded on its own, not as a kind "about an identifiable person"', () => {
     expect(personalDataReasonText(['unreadable'])).toBe(
-      'its text could not be read through for the personal-data check'
+      'the text could not be checked for personal data. Shorten or simplify it and try again'
     );
+    // Round 21: the AI did not answer — nothing in the text to change.
+    expect(personalDataReasonText(['unchecked'])).toBe(
+      'the text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later'
+    );
+    expect(personalDataKindsText(['unchecked', 'memberId'])).toBe('member ID');
     expect(personalDataKindsText(['unreadable', 'dateOfBirth'])).toBe('date of birth');
     expect(personalDataReasonText(['dateOfBirth', 'unreadable'])).toBe(
       'it contains date of birth about an identifiable person'
