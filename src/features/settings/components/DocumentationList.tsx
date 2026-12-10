@@ -22,12 +22,13 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/config';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { daysSince, formatStaleAge, isStale, KB_STALE_AFTER_DAYS } from '@/lib/kbStaleness';
 import { formatDate } from '@/lib/utils';
 import {
@@ -112,28 +113,58 @@ const heldDocumentAdvice = (kinds: readonly string[], confluence: boolean): stri
           : 'Remove it from the file and upload it again.'
       } Open it to see what to fix.`;
 
+/**
+ * A personal-data badge explained for everyone: a tooltip on hover and keyboard focus, and the
+ * same words inside it for screen readers.
+ */
+const ExplainedBadge = ({
+  note,
+  variant,
+  children,
+}: {
+  note: string;
+  variant: 'warning' | 'secondary';
+  children: ReactNode;
+}) => (
+  <Tooltip content={note}>
+    <Badge variant={variant} size="sm" className="gap-1" tabIndex={0}>
+      {children}
+      <span className="sr-only">. {note}</span>
+    </Badge>
+  </Tooltip>
+);
+
+/** A ready document the personal-data check has not reached (no AI set up when it was added). */
+const NOT_YET_CHECKED_DOC_NOTE =
+  'Added while no AI was set up, so it has not been checked for personal data yet. It is used in answers and checked automatically once AI is set up.';
+
 const getStatusBadge = (doc: Documentation) => {
   // Held back for personal data: its own state, not the generic "Failed".
   if (doc.personalData) {
     return (
-      <Badge
+      <ExplainedBadge
         variant="warning"
-        size="sm"
-        className="gap-1"
-        title={`Not used in answers: ${personalDataReasonText(doc.personalData.kinds)}.`}
+        note={`Not used in answers: ${personalDataReasonText(doc.personalData.kinds)}.`}
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         {personalDataLabel(doc.personalData.kinds)}
-      </Badge>
+      </ExplainedBadge>
     );
   }
   switch (doc.status) {
     case 'ready':
       return (
-        <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-success bg-success-muted rounded-full">
-          <CheckCircle className="w-3 h-3" />
-          Ready
-        </span>
+        <>
+          <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-success bg-success-muted rounded-full">
+            <CheckCircle className="w-3 h-3" />
+            Ready
+          </span>
+          {doc.personalDataWaiting === true && (
+            <ExplainedBadge variant="secondary" note={NOT_YET_CHECKED_DOC_NOTE}>
+              Not yet checked
+            </ExplainedBadge>
+          )}
+        </>
       );
     case 'processing':
       return (

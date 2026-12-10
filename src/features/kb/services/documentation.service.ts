@@ -46,6 +46,11 @@ export type Documentation = {
    * used in answers): the kinds found and when. null or absent for any other document.
    */
   personalData?: DocumentPersonalData | null;
+  /**
+   * Not checked for personal data yet: a `ready` document added while no AI was set up (or stored
+   * before the check). Used in answers until the check reaches it. Absent on an older backend.
+   */
+  personalDataWaiting?: boolean;
 };
 
 /** What the backend's personal-data check found in a document it holds back. */

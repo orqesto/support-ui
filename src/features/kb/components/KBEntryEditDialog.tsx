@@ -112,8 +112,13 @@ const OpenEditDialog = ({
     try {
       const response = await kbService.update(entry.id, saveBody());
       // Merged over the entry, not in its place: a field the answer lacks (an older backend sends
-      // no personal-data state) keeps what the entry had; a field it has wins.
-      if (response.success && response.data) onSaved({ ...entry, ...response.data });
+      // no personal-data state) keeps what the entry had; a field it has wins. Except what the
+      // edit itself ends and the answer (the saved row) never carries: the system's own change
+      // and its pending decision — a cached "Undo clean-up" would offer what the server refuses.
+      if (response.success && response.data) {
+        const { autoChange: _autoChange, pendingDecision: _pendingDecision, ...kept } = entry;
+        onSaved({ ...kept, ...response.data });
+      }
     } catch (error) {
       setEditError(
         getErrorBody(error)?.code === FOLLOWS_MAILBOX_CODE

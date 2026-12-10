@@ -116,7 +116,7 @@ export const KBEntryCard = ({
               AI-drafted
             </Badge>
           )}
-          <KBStatusBadge entry={entry} className="shrink-0" shortPersonalData />
+          <KBStatusBadge entry={entry} className="shrink-0" personalDataWithoutKinds />
         </div>
 
         <div className="mb-2 flex flex-wrap gap-1">

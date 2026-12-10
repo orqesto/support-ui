@@ -246,7 +246,7 @@ describe('Unhide takes the personal-data state the backend sends (as the edit re
 });
 
 describe('the card keeps the personal-data badge short', () => {
-  it('a held entry on the card reads "Personal data", the kinds in the title', () => {
+  it('a held entry on the card reads "Contains personal data", the kinds in the title', () => {
     sites.card(
       {
         ...hiddenEntry,
@@ -254,8 +254,8 @@ describe('the card keeps the personal-data badge short', () => {
       },
       handlers()
     );
-    const badge = screen.getByText('Personal data');
-    expect(screen.queryByText(/Contains personal data/)).toBeNull();
+    const badge = screen.getByText('Contains personal data');
+    expect(badge).not.toHaveTextContent('(date of birth)');
     expect(badge.closest('[title]')?.getAttribute('title')).toContain('date of birth');
   });
 });

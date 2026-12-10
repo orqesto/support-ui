@@ -53,7 +53,7 @@ export const KBStatusBadge = ({
   className = '',
   withProvenance = true,
   compact = false,
-  shortPersonalData = false,
+  personalDataWithoutKinds = false,
 }: {
   entry: KBEntry;
   pendingLabel?: string;
@@ -62,8 +62,11 @@ export const KBStatusBadge = ({
   withProvenance?: boolean;
   /** Short labels for the table's narrow Status column; the full wording moves to `title`. */
   compact?: boolean;
-  /** The personal-data badge's short label only (the card, where the long one squeezes the title). */
-  shortPersonalData?: boolean;
+  /**
+   * The personal-data badge says "Contains personal data" without the kinds (the card, where the
+   * list squeezes the title); the kinds stay in its title, its screen-reader text and the drawer.
+   */
+  personalDataWithoutKinds?: boolean;
 }) => {
   // One-word labels never wrap; the longer ones ("merged into #KB-208", "Auto duplicate") do not
   // fit the table's Status column on one line, so they may wrap — on a `rounded-md` tag, never
@@ -187,9 +190,11 @@ export const KBStatusBadge = ({
         title={heldForPersonalDataNote(entry.personalData)}
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-        {compact || shortPersonalData || isUnreadableOnly(kinds)
+        {compact || isUnreadableOnly(kinds)
           ? personalDataLabel(kinds, true)
-          : `${personalDataLabel(kinds)} (${personalDataKindsText(kinds)})`}
+          : personalDataWithoutKinds
+            ? personalDataLabel(kinds)
+            : `${personalDataLabel(kinds)} (${personalDataKindsText(kinds)})`}
         <Explained note={heldForPersonalDataNote(entry.personalData)} />
       </Badge>
     );
@@ -224,14 +229,10 @@ export const KBStatusBadge = ({
       </Badge>
     );
   }
-  // Saved with no AI set up and not checked yet, or the check could not run on an entry it did
-  // not hold: shown beside whatever state it is in.
-  const notYetChecked = entry.personalDataWaiting ? (
-    <Badge variant="secondary" className={wrapCls} title={NOT_YET_CHECKED_NOTE}>
-      Not yet checked
-      <Explained note={NOT_YET_CHECKED_NOTE} />
-    </Badge>
-  ) : unchecked ? (
+  // The check could not run on an entry it did not hold, or saved with no AI set up and not
+  // checked yet: shown beside whatever state it is in.
+  // "Could not be checked yet" before "Not yet checked", as the drawer's note (personalDataNoteOf).
+  const notYetChecked = unchecked ? (
     <Badge
       variant="secondary"
       className={wrapCls}
@@ -239,6 +240,11 @@ export const KBStatusBadge = ({
     >
       Could not be checked yet
       <Explained note={couldNotCheckNote(false, unchecked.retryAt)} />
+    </Badge>
+  ) : entry.personalDataWaiting ? (
+    <Badge variant="secondary" className={wrapCls} title={NOT_YET_CHECKED_NOTE}>
+      Not yet checked
+      <Explained note={NOT_YET_CHECKED_NOTE} />
     </Badge>
   ) : null;
   if (entry.hidden) {

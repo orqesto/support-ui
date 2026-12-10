@@ -313,4 +313,17 @@ describe('Saving an edit keeps the entry’s personal-data state', () => {
       personalDataUnchecked: held.personalDataUnchecked,
     });
   });
+
+  it('the system’s own change and its pending decision do not survive the edit (no stale Undo clean-up)', async () => {
+    patchAnswer = (body) => ok({ ...brochure, ...(body as object) });
+    const saved = openEditor({
+      ...brochure,
+      autoChange: { kind: 'cleaned' } as unknown as KBEntry['autoChange'],
+      pendingDecision: { kind: 'hide' } as unknown as KBEntry['pendingDecision'],
+    });
+    await saveTitle(saved);
+    expect(saved[0].title).toBe('Brochure 2026');
+    expect(saved[0].autoChange).toBeUndefined();
+    expect(saved[0].pendingDecision).toBeUndefined();
+  });
 });

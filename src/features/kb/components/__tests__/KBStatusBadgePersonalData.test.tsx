@@ -35,14 +35,14 @@ const cleanupAndShow = (fields: Record<string, unknown>) => {
   document.body.innerHTML = '';
   return show(fields);
 };
-const show = (fields: Record<string, unknown>, compact = false, shortPersonalData = false) =>
+const show = (fields: Record<string, unknown>, compact = false, withoutKinds = false) =>
   render(
     <MemoryRouter>
       <KBStatusBadge
         entry={{ ...base, ...fields } as unknown as KBEntry}
         withProvenance={false}
         compact={compact}
-        shortPersonalData={shortPersonalData}
+        personalDataWithoutKinds={withoutKinds}
       />
     </MemoryRouter>
   );
@@ -125,15 +125,29 @@ describe('KBStatusBadge personal data', () => {
     expect(screen.getByText('detached (case removed)')).toBeInTheDocument();
   });
 
-  it('the card asks for the short label: "Personal data", the kinds in the title', () => {
+  it('the card asks for the owner\'s words without the kinds: "Contains personal data", the kinds in the title and the screen-reader text', () => {
     show(
       { approved: false, hidden: true, personalData: { kinds: ['memberId'], checkedAt: '' } },
       false,
       true
     );
-    const badge = screen.getByText('Personal data');
-    expect(badge).not.toHaveTextContent('Contains');
+    const badge = screen.getByText('Contains personal data');
+    expect(badge).not.toHaveTextContent('(member ID)');
     expect(badge.closest('[title]')?.getAttribute('title')).toContain('member ID');
+    expect(badge.querySelector('.sr-only')).toHaveTextContent('member ID');
+  });
+
+  it('the badge and the drawer agree: "Could not be checked yet" wins over "Not yet checked"', () => {
+    const fields = {
+      approved: true,
+      hidden: false,
+      personalDataWaiting: true,
+      personalDataUnchecked: { held: false, retryAt: null },
+    };
+    show(fields);
+    expect(screen.getByText('Could not be checked yet')).toBeInTheDocument();
+    expect(screen.queryByText('Not yet checked')).toBeNull();
+    expect(personalDataNoteOf(fields)).toContain('could not run yet');
   });
 
   it('CONTROL: personalData on an entry a person has since shown again reads by its own state', () => {

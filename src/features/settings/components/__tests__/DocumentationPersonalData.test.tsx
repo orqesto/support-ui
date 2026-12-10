@@ -45,6 +45,8 @@ const { DocumentationSettings } = await import('../DocumentationSettings');
 const { personalDataKindsText } = await import('@/features/kb/shell');
 
 const CHECKED_AT = '2026-12-09T18:00:00.000Z';
+/** The visible note, not the badge's screen-reader copy of it. */
+const NOT_SR = { ignore: '.sr-only, script, style' };
 
 const doc = (over: Partial<Documentation> = {}): Documentation =>
   ({
@@ -121,18 +123,17 @@ describe('DocumentationList — a document held back for personal data', () => {
   it('shows its own badge with the kinds, not the generic Failed', () => {
     renderList([doc()], true);
     const badge = screen.getByText('Contains personal data');
-    expect(badge.closest('[title]')).toHaveAttribute(
-      'title',
+    expect(badge.querySelector('.sr-only')).toHaveTextContent(
       'Not used in answers: it contains date of birth, health details about an identifiable person.'
     );
     expect(screen.queryByText('Failed')).toBeNull();
     // The reason in words, not the raw error string.
     expect(
-      screen.getByText(/it contains date of birth, health details about an identifiable/)
+      screen.getByText(/it contains date of birth, health details about an identifiable/, NOT_SR)
     ).toBeInTheDocument();
     // When it was checked, in the same words as on a KB entry.
     expect(
-      screen.getByText(/it contains date of birth, health details about an identifiable/)
+      screen.getByText(/it contains date of birth, health details about an identifiable/, NOT_SR)
     ).toHaveTextContent(/person \(checked on .+\)\./);
     expect(screen.queryByText(/^Error:/)).toBeNull();
     expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
@@ -185,6 +186,41 @@ describe('DocumentationList — a document held back for personal data', () => {
   });
 });
 
+describe('DocumentationList — round 19: badges explained, and "Not yet checked"', () => {
+  it('the personal-data badge opens its explanation on keyboard focus (a Tooltip, not a title)', async () => {
+    renderList([doc()], true);
+    const badge = screen.getByText('Contains personal data');
+    expect(badge).toHaveAttribute('tabindex', '0');
+    expect(badge).not.toHaveAttribute('title');
+    fireEvent.focus(badge);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Not used in answers: it contains date of birth, health details about an identifiable person.'
+    );
+  });
+
+  it('a ready document with no check yet reads "Not yet checked", explained', async () => {
+    renderList(
+      [doc({ status: 'ready', processingError: null, personalData: null, personalDataWaiting: true })],
+      true
+    );
+    expect(screen.getByText('Ready')).toBeInTheDocument();
+    const badge = screen.getByText('Not yet checked');
+    expect(badge.querySelector('.sr-only')).toHaveTextContent(/not been checked for personal data/);
+    fireEvent.focus(badge);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/once AI is set up/);
+  });
+
+  it('CONTROL: a checked ready document (or an older backend) says nothing more', () => {
+    renderList(
+      [doc({ status: 'ready', processingError: null, personalData: null, personalDataWaiting: false })],
+      true
+    );
+    renderList([doc({ id: 8, status: 'ready', processingError: null, personalData: null })], true);
+    expect(screen.getAllByText('Ready')).toHaveLength(2);
+    expect(screen.queryByText('Not yet checked')).toBeNull();
+  });
+});
+
 describe('DocumentationList — a document the check could not read', () => {
   const unreadable = () => doc({ personalData: { kinds: ['unreadable'], checkedAt: CHECKED_AT } });
 
@@ -193,14 +229,13 @@ describe('DocumentationList — a document the check could not read', () => {
     const badge = screen.getByText('Could not be read');
     // The shield is decoration: the words say it.
     expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(badge.closest('[title]')).toHaveAttribute(
-      'title',
+    expect(badge.querySelector('.sr-only')).toHaveTextContent(
       'Not used in answers: its text could not be read through for the personal-data check.'
     );
     expect(screen.queryByText(/Contains personal data/)).toBeNull();
     expect(screen.queryByText(/about an identifiable person/)).toBeNull();
     expect(
-      screen.getByText(/its text could not be read through for the personal-data check/)
+      screen.getByText(/its text could not be read through for the personal-data check/, NOT_SR)
     ).toHaveTextContent(/check \(checked on .+\)\./);
   });
 
@@ -209,8 +244,7 @@ describe('DocumentationList — a document the check could not read', () => {
       [doc({ personalData: { kinds: ['unreadable', 'memberId'], checkedAt: CHECKED_AT } })],
       true
     );
-    expect(screen.getByText('Contains personal data').closest('[title]')).toHaveAttribute(
-      'title',
+    expect(screen.getByText('Contains personal data').querySelector('.sr-only')).toHaveTextContent(
       'Not used in answers: it contains member ID about an identifiable person.'
     );
     expect(screen.queryByText('Could not be read')).toBeNull();
