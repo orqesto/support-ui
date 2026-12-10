@@ -102,6 +102,14 @@ export const CommentConditionGateCard = () => {
   // Without a version from the backend (older BE), nothing reads as older.
   const isOlder = (item: { promptVersion?: string }) =>
     Boolean(state?.promptVersion) && item.promptVersion !== state?.promptVersion;
+  // The run the server judges a switch-on by: the newest FINISHED run of the model on the
+  // current prompt (a running or stale run, or one of an older prompt, does not count).
+  const judged = new Map<string, GateRun>();
+  for (const run of runs) {
+    const key = `${run.provider}/${run.model}`;
+    const finished = run.status !== 'running' && run.status !== 'stale';
+    if (finished && !isOlder(run) && !judged.has(key)) judged.set(key, run);
+  }
   const isTrusted = (run: { provider: string; model: string }) =>
     Boolean(state?.trusted.some((entry) => sameModel(entry, run) && !isOlder(entry)));
   return (
@@ -159,9 +167,13 @@ export const CommentConditionGateCard = () => {
                 </thead>
                 <tbody>
                   {runs.map((run) => {
-                    const offer =
-                      newest.get(`${run.provider}/${run.model}`) === run && run.status === 'passed';
+                    const key = `${run.provider}/${run.model}`;
                     const older = isOlder(run);
+                    const passed = run.status === 'passed';
+                    // Enabled where the server would allow trust; the newest run of an older
+                    // prompt still shows its (disabled) switch, so the reason is visible.
+                    const offer =
+                      passed && (judged.get(key) === run || (older && newest.get(key) === run));
                     return (
                       <tr key={`${run.provider}/${run.model}/${run.startedAt}`}>
                         <td>{`${run.provider} / ${run.model}`}</td>

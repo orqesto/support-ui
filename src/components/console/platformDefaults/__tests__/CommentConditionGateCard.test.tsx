@@ -348,4 +348,38 @@ describe('CommentConditionGateCard', () => {
       expect(screen.queryByText('older prompt')).not.toBeInTheDocument();
     });
   });
+
+  describe('which run offers the switch (as the server decides)', () => {
+    it('a stale newest run does not hide the switch of an older passing run', async () => {
+      state = base([
+        run('stale', { startedAt: '2026-12-09T12:00:00.000Z' }),
+        run('passed', { caught: 0.99, wronglyCut: 0.03 }),
+      ]);
+      show();
+      await button();
+      const toggle = screen.getByRole('switch', { name: 'Trust gpt-4o-mini' });
+      expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    it('CONTROL: a newer finished failed run still withholds the switch', async () => {
+      state = base([
+        run('failed', { startedAt: '2026-12-09T12:00:00.000Z', caught: 0.5, wronglyCut: 0.2 }),
+        run('passed', { caught: 0.99, wronglyCut: 0.03 }),
+      ]);
+      show();
+      await button();
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    });
+    it('a newer run of an older prompt does not hide the switch of a current passing run', async () => {
+      state = base([
+        run('passed', { startedAt: '2026-12-09T12:00:00.000Z', promptVersion: 'v-old' }),
+        run('passed', { caught: 0.99, wronglyCut: 0.03 }),
+      ]);
+      show();
+      await button();
+      const enabled = screen
+        .getAllByRole('switch', { name: 'Trust gpt-4o-mini' })
+        .filter((toggle) => toggle.getAttribute('aria-disabled') !== 'true');
+      expect(enabled).toHaveLength(1);
+    });
+  });
 });
