@@ -25,6 +25,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { useState } from 'react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
 import { ExplainedBadge } from '@/components/shared/ExplainedBadge';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -97,15 +98,17 @@ const getDocumentTypeBadge = (type: DocumentType) => {
 };
 
 /**
- * What a manager does about a held document. Held only because its text could not be read for
- * the check: there is no found personal data to remove, so the advice is a readable copy (a new
- * upload, or the next sync of a page, is checked again). Any real kind beside it keeps "remove it".
+ * What a manager does about a held document. Held only because the check could not finish on its
+ * text (the backend's scan: the text is too complex for it — "shorten or simplify it"): there is no
+ * found personal data to remove, so the advice is a shorter or simpler text (a new upload, or the
+ * next sync of a changed page, is checked again; an unchanged page keeps its answer). Any real kind
+ * beside it keeps "remove it".
  */
 const heldDocumentAdvice = (kinds: readonly string[], confluence: boolean): string =>
   isUnreadableOnly(kinds)
     ? confluence
-      ? 'The next sync checks it again.'
-      : 'Upload a readable copy of the file; a new upload is checked again.'
+      ? 'Shorten or simplify the page in Confluence; the next sync checks it again.'
+      : 'Upload a shorter or simpler version of the file; a new upload is checked again.'
     : `${
         confluence
           ? 'Remove it from the page in Confluence; the next sync checks it again.'
@@ -132,12 +135,14 @@ const getStatusBadge = (doc: Documentation) => {
       </ExplainedBadge>
     );
   }
-  // The check could not finish: checked again by itself — not an error.
+  // The check could not finish, or a long file's check still goes on: checked again by itself —
+  // not an error. No note on the badge: the reason shows once, as text, below it (read in order
+  // by everyone; a note would repeat it as a tooltip and as screen-reader text).
   if (doc.status === 'failed' && doc.personalDataUnchecked) {
     return (
-      <ExplainedBadge variant="secondary" size="sm" focusable note={doc.processingError ?? ''}>
-        Could not be checked yet
-      </ExplainedBadge>
+      <Badge as="span" variant="secondary" size="sm">
+        {doc.personalDataCheckContinues === true ? 'Being checked' : 'Could not be checked yet'}
+      </Badge>
     );
   }
   switch (doc.status) {

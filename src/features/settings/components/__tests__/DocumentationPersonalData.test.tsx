@@ -204,17 +204,60 @@ describe('DocumentationList — a document the check could not finish (round 21)
   const REASON =
     'Not saved: it could not be checked for personal data (the AI check did not answer). It is checked again automatically.';
 
-  it('reads "Could not be checked yet" with the reason as a note, never Failed or Error', () => {
+  it('reads "Could not be checked yet" with the reason shown ONCE, never Failed or Error', () => {
     renderList(
       [doc({ personalData: null, personalDataUnchecked: true, processingError: REASON })],
       true
     );
-    const badge = screen.getByText('Could not be checked yet');
-    expect(badge).toHaveAttribute('tabindex', '0');
-    expect(noteEl(badge)).toHaveTextContent(REASON);
+    expect(screen.getByText('Could not be checked yet')).toBeInTheDocument();
     expect(screen.queryByText('Failed')).toBeNull();
     expect(screen.queryByText(/^Error:/)).toBeNull();
     expect(screen.getByText(REASON, NOT_SR)).not.toHaveClass('text-destructive');
+    // Round 22: once — visible text read in order; no tooltip or screen-reader copy beside it.
+    expect(screen.getAllByText(REASON)).toHaveLength(1);
+  });
+
+  it('round 22: a held document waiting for AI is "Could not be checked yet", never Failed', () => {
+    const held =
+      'Not saved: it was held back before and waits for its personal-data check (no AI is set up). It is checked again automatically.';
+    renderList(
+      [doc({ personalData: null, personalDataUnchecked: true, processingError: held })],
+      true
+    );
+    expect(screen.getByText('Could not be checked yet')).toBeInTheDocument();
+    expect(screen.queryByText('Failed')).toBeNull();
+    expect(screen.queryByText(/^Error:/)).toBeNull();
+  });
+
+  it('round 22: a long file whose check goes on reads "Being checked", not "could not be checked"', () => {
+    const going =
+      'Not saved: it is still being checked for personal data (a long file: the check goes on by itself).';
+    renderList(
+      [
+        doc({
+          personalData: null,
+          personalDataUnchecked: true,
+          personalDataCheckContinues: true,
+          processingError: going,
+        }),
+      ],
+      true
+    );
+    expect(screen.getByText('Being checked')).toBeInTheDocument();
+    expect(screen.queryByText('Could not be checked yet')).toBeNull();
+    expect(screen.getAllByText(going)).toHaveLength(1);
+  });
+
+  it('round 22: kind "unreadableAnswer" says the AI\'s answer could not be read — not a kind found, not "did not answer"', () => {
+    renderList(
+      [doc({ personalData: { kinds: ['unreadableAnswer'], checkedAt: CHECKED_AT } })],
+      true
+    );
+    expect(noteEl(screen.getByText('Could not be checked'))).toHaveTextContent(
+      "Not used in answers: the text could not be checked for personal data: the AI's answer about it could not be read. Nothing in the text needs to change; try again later."
+    );
+    expect(screen.queryByText(/personal details/)).toBeNull();
+    expect(screen.queryByText(/did not answer/)).toBeNull();
   });
 
   it('personal-data kind "unchecked" says the AI did not answer: nothing to change', () => {
@@ -307,14 +350,17 @@ describe('DocumentationList — a document the check could not read', () => {
     expect(screen.queryByText('Could not be checked')).toBeNull();
     // Mixed: the personal-data advice stays.
     expect(screen.getByText(/Remove it from the file and upload it again\./)).toBeInTheDocument();
-    expect(screen.queryByText(/Upload a readable copy/)).toBeNull();
+    expect(screen.queryByText(/shorter or simpler version/)).toBeNull();
   });
 
-  it('advice fits: upload a readable copy, never "remove it" (nothing was found to remove)', () => {
+  it('advice fits the server: a shorter or simpler version, never "remove it" or "a readable copy"', () => {
     renderList([unreadable()], true);
     expect(
-      screen.getByText(/Upload a readable copy of the file; a new upload is checked again\./)
+      screen.getByText(
+        /Upload a shorter or simpler version of the file; a new upload is checked again\./
+      )
     ).toBeInTheDocument();
+    expect(screen.queryByText(/readable copy/)).toBeNull();
     expect(screen.queryByText(/Remove it from/)).toBeNull();
     expect(screen.queryByText(/what to fix/)).toBeNull();
   });
@@ -330,7 +376,11 @@ describe('DocumentationList — a document the check could not read', () => {
       ],
       true
     );
-    expect(screen.getByText(/The next sync checks it again\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Shorten or simplify the page in Confluence; the next sync checks it again\./
+      )
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Remove it from the page/)).toBeNull();
   });
 });

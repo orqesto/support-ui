@@ -16,11 +16,13 @@ const KIND_WORDS: Record<string, string> = {
 
 /**
  * The kinds the backend gives when the check could not finish — `unreadable`: its pattern scan
- * could not finish on the text; `unchecked`: the AI check did not answer. Not kinds of personal
- * data, so they are worded on their own (`personalDataReasonText`), never listed with them.
+ * could not finish on the text; `unchecked`: the AI check did not answer; `unreadableAnswer`: the
+ * AI answered, but its answer about the text could not be read. Not kinds of personal data, so
+ * they are worded on their own (`personalDataReasonText`), never listed with them.
  */
 const UNREADABLE = 'unreadable';
-const NOT_A_KIND = [UNREADABLE, 'unchecked'];
+const UNREADABLE_ANSWER = 'unreadableAnswer';
+const NOT_A_KIND = [UNREADABLE, 'unchecked', UNREADABLE_ANSWER];
 
 /** The kinds as the backend sent them: anything but a list of strings reads as none. */
 const kindsOf = (kinds: readonly string[]): string[] =>
@@ -55,7 +57,9 @@ export const personalDataReasonText = (kinds: readonly string[]): string =>
     ? `the text could not be checked for personal data${
         kindsOf(kinds).includes(UNREADABLE)
           ? '. Shorten or simplify it and try again'
-          : ': the AI check did not answer. Nothing in the text needs to change; try again later'
+          : kindsOf(kinds).includes(UNREADABLE_ANSWER)
+            ? ": the AI's answer about it could not be read. Nothing in the text needs to change; try again later"
+            : ': the AI check did not answer. Nothing in the text needs to change; try again later'
       }`
     : `it contains ${personalDataKindsText(kinds)} about an identifiable person`;
 

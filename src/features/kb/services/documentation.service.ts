@@ -53,9 +53,15 @@ export type Documentation = {
   personalDataWaiting?: boolean;
   /**
    * Could not be checked for personal data yet (failed: the AI did not answer, its answer could not
-   * be read, or the run's time ran out); `processingError` says which. Absent on an older backend.
+   * be read, the run's time ran out, a long file's check goes on, or a held document waits for AI
+   * to be set up); `processingError` says which. Absent on an older backend.
    */
   personalDataUnchecked?: boolean;
+  /**
+   * A long file whose check is still going on by itself (`personalDataUnchecked` is true too):
+   * "Being checked", not "could not be checked". Absent on an older backend.
+   */
+  personalDataCheckContinues?: boolean;
 };
 
 /** What the backend's personal-data check found in a document it holds back. */
