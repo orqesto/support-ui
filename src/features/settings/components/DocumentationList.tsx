@@ -22,13 +22,12 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/config';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
-import { Badge } from '@/components/ui/Badge';
+import { ExplainedBadge } from '@/components/shared/ExplainedBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { Tooltip } from '@/components/ui/Tooltip';
 import { daysSince, formatStaleAge, isStale, KB_STALE_AFTER_DAYS } from '@/lib/kbStaleness';
 import { formatDate } from '@/lib/utils';
 import {
@@ -113,27 +112,6 @@ const heldDocumentAdvice = (kinds: readonly string[], confluence: boolean): stri
           : 'Remove it from the file and upload it again.'
       } Open it to see what to fix.`;
 
-/**
- * A personal-data badge explained for everyone: a tooltip on hover and keyboard focus, and the
- * same words inside it for screen readers.
- */
-const ExplainedBadge = ({
-  note,
-  variant,
-  children,
-}: {
-  note: string;
-  variant: 'warning' | 'secondary';
-  children: ReactNode;
-}) => (
-  <Tooltip content={note}>
-    <Badge variant={variant} size="sm" className="gap-1" tabIndex={0}>
-      {children}
-      <span className="sr-only">. {note}</span>
-    </Badge>
-  </Tooltip>
-);
-
 /** A ready document the personal-data check has not reached (no AI set up when it was added). */
 const NOT_YET_CHECKED_DOC_NOTE =
   'Added while no AI was set up, so it has not been checked for personal data yet. It is used in answers and checked automatically once AI is set up.';
@@ -144,6 +122,9 @@ const getStatusBadge = (doc: Documentation) => {
     return (
       <ExplainedBadge
         variant="warning"
+        size="sm"
+        className="gap-1"
+        focusable
         note={`Not used in answers: ${personalDataReasonText(doc.personalData.kinds)}.`}
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
@@ -160,7 +141,7 @@ const getStatusBadge = (doc: Documentation) => {
             Ready
           </span>
           {doc.personalDataWaiting === true && (
-            <ExplainedBadge variant="secondary" note={NOT_YET_CHECKED_DOC_NOTE}>
+            <ExplainedBadge variant="secondary" size="sm" focusable note={NOT_YET_CHECKED_DOC_NOTE}>
               Not yet checked
             </ExplainedBadge>
           )}
@@ -245,9 +226,7 @@ export const DocumentationList = ({
           <div className="flex gap-2 items-center">
             {selectedDocs.size > 0 && (
               <>
-                <span className="text-sm text-muted-foreground">
-                  {selectedDocs.size} selected
-                </span>
+                <span className="text-sm text-muted-foreground">{selectedDocs.size} selected</span>
                 <Button variant="destructive" size="sm" onClick={() => onBulkDelete(visibleIds)}>
                   <Trash2 className="mr-2 w-4 h-4" />
                   Delete Selected
@@ -367,8 +346,8 @@ export const DocumentationList = ({
                 highlightDocId === doc.id
                   ? 'ring-2 ring-primary bg-primary/5 border-primary/40'
                   : selectedDocs.has(doc.id)
-                  ? 'bg-primary-muted border-primary-line'
-                  : ''
+                    ? 'bg-primary-muted border-primary-line'
+                    : ''
               }`}
             >
               <div className="flex gap-3 items-start flex-1 min-w-0">
@@ -427,13 +406,17 @@ export const DocumentationList = ({
                     {doc.timesReferenced > 0 && (
                       <span className="inline-flex gap-1 items-center font-medium text-muted-foreground">
                         <BarChart3 className="w-3 h-3" />
-                        Used {doc.timesReferenced}{' '}
-                        {doc.timesReferenced === 1 ? 'time' : 'times'}
+                        Used {doc.timesReferenced} {doc.timesReferenced === 1 ? 'time' : 'times'}
                       </span>
                     )}
-                    <span>Uploaded <span className="font-mono">{formatDate(doc.createdAt)}</span></span>
+                    <span>
+                      Uploaded <span className="font-mono">{formatDate(doc.createdAt)}</span>
+                    </span>
                     {doc.lastReferencedAt && (
-                      <span>Last used <span className="font-mono">{formatDate(doc.lastReferencedAt)}</span></span>
+                      <span>
+                        Last used{' '}
+                        <span className="font-mono">{formatDate(doc.lastReferencedAt)}</span>
+                      </span>
                     )}
                     {/*
                       The same fact the notification carries, said where the document lives.
@@ -475,12 +458,11 @@ export const DocumentationList = ({
                           style={{ width: `${docProgress[doc.id].percentage}%` }}
                         />
                       </div>
-                      {docProgress[doc.id].current !== undefined &&
-                        docProgress[doc.id].total && (
-                          <p className="text-xs text-muted-foreground">
-                            {docProgress[doc.id].current} / {docProgress[doc.id].total} chunks
-                          </p>
-                        )}
+                      {docProgress[doc.id].current !== undefined && docProgress[doc.id].total && (
+                        <p className="text-xs text-muted-foreground">
+                          {docProgress[doc.id].current} / {docProgress[doc.id].total} chunks
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -494,10 +476,12 @@ export const DocumentationList = ({
                         ? heldDocumentAdvice(doc.personalData.kinds, isConfluenceDoc(doc))
                         : 'An admin who manages AI settings can open it and fix it.'}
                     </div>
-                  ) : doc.processingError && (
-                    <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
-                      Error: {doc.processingError}
-                    </div>
+                  ) : (
+                    doc.processingError && (
+                      <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
+                        Error: {doc.processingError}
+                      </div>
+                    )
                   )}
                 </div>
               </div>
@@ -536,7 +520,11 @@ export const DocumentationList = ({
                       // Absolute API origin: a relative /api/... resolves against the FE host,
                       // and on deployments where the console and the API live on different
                       // subdomains that returns the SPA's index.html, not the file.
-                      window.open(`${API_BASE_URL}/api/documentation/download/${filename}`, '_blank', 'noopener,noreferrer');
+                      window.open(
+                        `${API_BASE_URL}/api/documentation/download/${filename}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      );
                     }}
                     title="Download file"
                     aria-label="Download file"

@@ -45,6 +45,7 @@ export const Tooltip = ({
   delayDuration = 200,
   className = 'inline-flex',
   quietFocus = false,
+  wrap = false,
 }: TooltipProps) => {
   const [isVisible, setIsVisible] = useState(false);
   // The unshifted anchor from the trigger; `shiftX` is the edge clamp applied on top of it.
@@ -103,7 +104,8 @@ export const Tooltip = ({
   // out. (Measuring the current box and nudging `coords` again did not converge where the box never
   // moves, e.g. jsdom's 0×0 layout: +4 px per render until "Maximum update depth exceeded".) The tip
   // is `whitespace-nowrap`, so its width does not depend on where it is placed, and the
-  // `translate(-50%, …)` of top/bottom puts its left edge at `anchor - width / 2`.
+  // `translate(-50%, …)` of top/bottom puts its left edge at `anchor - width / 2`. A `wrap` tip is
+  // `w-max` with a viewport cap, so its width does not depend on its position either.
   useLayoutEffect(() => {
     if (!isVisible || !tooltipRef.current || !coords) return;
     if (side !== 'top' && side !== 'bottom') {
@@ -144,7 +146,7 @@ export const Tooltip = ({
           <span
             ref={tooltipRef}
             role="tooltip"
-            className={getTooltipClasses(side, size)}
+            className={getTooltipClasses(side, size, wrap)}
             style={{
               position: 'fixed',
               top: coords.top,

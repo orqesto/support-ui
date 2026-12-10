@@ -102,7 +102,11 @@ describe('kbService.unhide through the real api-client', () => {
   it('PATCHes /entries/:id/unhide and reports the state the backend restored', async () => {
     wire.restore();
     wire = installTransport(apiClient, () => ok({ id: 7, approved: true }));
-    await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: true, personalDataState: {} });
+    await expect(kbService.unhide(7)).resolves.toEqual({
+      outcome: 'unhidden',
+      approved: true,
+      personalDataState: {},
+    });
     expect(wire.requests[0]).toMatchObject({
       method: 'PATCH',
       path: '/api/knowledge-base/entries/7/unhide',
@@ -130,7 +134,11 @@ describe('kbService.unhide through the real api-client', () => {
   it('no `approved` in the answer ⇒ null (the caller re-reads), never a guess', async () => {
     wire.restore();
     wire = installTransport(apiClient, () => ok(null));
-    await expect(kbService.unhide(7)).resolves.toEqual({ outcome: 'unhidden', approved: null, personalDataState: {} });
+    await expect(kbService.unhide(7)).resolves.toEqual({
+      outcome: 'unhidden',
+      approved: null,
+      personalDataState: {},
+    });
   });
 });
 
@@ -246,7 +254,18 @@ describe('Unhide takes the personal-data state the backend sends (as the edit re
 });
 
 describe('the card keeps the personal-data badge short', () => {
-  it('a held entry on the card reads "Contains personal data", the kinds in the title', () => {
+  it('round 20: the header wraps on a narrow screen, the title keeps its room', () => {
+    sites.card(
+      { ...hiddenEntry, personalDataUnchecked: { held: false, retryAt: null } },
+      handlers()
+    );
+    const title = screen.getByRole('heading', { name: 'Where is my refund?' });
+    // jsdom has no layout: the classes that let several badges go to the next line.
+    expect(title.parentElement).toHaveClass('flex-wrap');
+    expect(title).toHaveClass('flex-1', 'min-w-[8rem]');
+  });
+
+  it('a held entry on the card reads "Contains personal data", the kinds in its note', () => {
     sites.card(
       {
         ...hiddenEntry,
@@ -256,6 +275,8 @@ describe('the card keeps the personal-data badge short', () => {
     );
     const badge = screen.getByText('Contains personal data');
     expect(badge).not.toHaveTextContent('(date of birth)');
-    expect(badge.closest('[title]')?.getAttribute('title')).toContain('date of birth');
+    expect(badge.parentElement?.querySelector(':scope > .sr-only')).toHaveTextContent(
+      'date of birth'
+    );
   });
 });

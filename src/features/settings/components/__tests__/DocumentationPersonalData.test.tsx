@@ -47,6 +47,9 @@ const { personalDataKindsText } = await import('@/features/kb/shell');
 const CHECKED_AT = '2026-12-09T18:00:00.000Z';
 /** The visible note, not the badge's screen-reader copy of it. */
 const NOT_SR = { ignore: '.sr-only, script, style' };
+/** A badge's description (round 20): the note beside it, named by aria-describedby — read once. */
+const noteEl = (badge: HTMLElement) =>
+  document.getElementById(badge.getAttribute('aria-describedby') ?? '');
 
 const doc = (over: Partial<Documentation> = {}): Documentation =>
   ({
@@ -123,7 +126,7 @@ describe('DocumentationList — a document held back for personal data', () => {
   it('shows its own badge with the kinds, not the generic Failed', () => {
     renderList([doc()], true);
     const badge = screen.getByText('Contains personal data');
-    expect(badge.querySelector('.sr-only')).toHaveTextContent(
+    expect(noteEl(badge)).toHaveTextContent(
       'Not used in answers: it contains date of birth, health details about an identifiable person.'
     );
     expect(screen.queryByText('Failed')).toBeNull();
@@ -192,6 +195,10 @@ describe('DocumentationList — round 19: badges explained, and "Not yet checked
     const badge = screen.getByText('Contains personal data');
     expect(badge).toHaveAttribute('tabindex', '0');
     expect(badge).not.toHaveAttribute('title');
+    // Round 20: a focusable note (a span, not a role-less div), its words not inside it too.
+    expect(badge).toHaveAttribute('role', 'note');
+    expect(badge.tagName).toBe('SPAN');
+    expect(badge).not.toHaveTextContent('Not used in answers');
     fireEvent.focus(badge);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Not used in answers: it contains date of birth, health details about an identifiable person.'
@@ -200,19 +207,33 @@ describe('DocumentationList — round 19: badges explained, and "Not yet checked
 
   it('a ready document with no check yet reads "Not yet checked", explained', async () => {
     renderList(
-      [doc({ status: 'ready', processingError: null, personalData: null, personalDataWaiting: true })],
+      [
+        doc({
+          status: 'ready',
+          processingError: null,
+          personalData: null,
+          personalDataWaiting: true,
+        }),
+      ],
       true
     );
     expect(screen.getByText('Ready')).toBeInTheDocument();
     const badge = screen.getByText('Not yet checked');
-    expect(badge.querySelector('.sr-only')).toHaveTextContent(/not been checked for personal data/);
+    expect(noteEl(badge)).toHaveTextContent(/not been checked for personal data/);
     fireEvent.focus(badge);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/once AI is set up/);
   });
 
   it('CONTROL: a checked ready document (or an older backend) says nothing more', () => {
     renderList(
-      [doc({ status: 'ready', processingError: null, personalData: null, personalDataWaiting: false })],
+      [
+        doc({
+          status: 'ready',
+          processingError: null,
+          personalData: null,
+          personalDataWaiting: false,
+        }),
+      ],
       true
     );
     renderList([doc({ id: 8, status: 'ready', processingError: null, personalData: null })], true);
@@ -229,7 +250,7 @@ describe('DocumentationList — a document the check could not read', () => {
     const badge = screen.getByText('Could not be read');
     // The shield is decoration: the words say it.
     expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(badge.querySelector('.sr-only')).toHaveTextContent(
+    expect(noteEl(badge)).toHaveTextContent(
       'Not used in answers: its text could not be read through for the personal-data check.'
     );
     expect(screen.queryByText(/Contains personal data/)).toBeNull();
@@ -244,7 +265,7 @@ describe('DocumentationList — a document the check could not read', () => {
       [doc({ personalData: { kinds: ['unreadable', 'memberId'], checkedAt: CHECKED_AT } })],
       true
     );
-    expect(screen.getByText('Contains personal data').querySelector('.sr-only')).toHaveTextContent(
+    expect(noteEl(screen.getByText('Contains personal data'))).toHaveTextContent(
       'Not used in answers: it contains member ID about an identifiable person.'
     );
     expect(screen.queryByText('Could not be read')).toBeNull();

@@ -31,6 +31,9 @@ const base = {
   rejectedAt: null,
 };
 afterEach(() => vi.useRealTimers());
+/** A badge's explanation: the one screen-reader note beside it (round 20: no title, read once). */
+const noteOf = (badge: HTMLElement): string =>
+  badge.parentElement?.querySelector(':scope > .sr-only')?.textContent ?? '';
 const cleanupAndShow = (fields: Record<string, unknown>) => {
   document.body.innerHTML = '';
   return show(fields);
@@ -56,7 +59,7 @@ describe('KBStatusBadge personal data', () => {
     });
     const badge = screen.getByText(/Contains personal data/);
     expect(badge).toHaveTextContent('Contains personal data (health details, date of birth)');
-    const title = badge.closest('[title]')?.getAttribute('title') ?? '';
+    const title = noteOf(badge);
     expect(title).toContain(
       'Not used in answers: it contains health details, date of birth about an identifiable person (checked on '
     );
@@ -67,8 +70,9 @@ describe('KBStatusBadge personal data', () => {
     );
     expect(title).not.toContain('then approve it');
     expect(screen.queryByText('Hidden')).toBeNull();
-    // The same words for screen readers, inside the badge (a title is not read reliably).
-    expect(badge).toHaveTextContent(title);
+    // Round 20: the words are read ONCE — the note beside the badge, no title on it as well.
+    expect(badge).not.toHaveAttribute('title');
+    expect(badge).not.toHaveTextContent(title);
   });
 
   it('held, in the narrow table column: a short label, the kinds in the title', () => {
@@ -77,7 +81,7 @@ describe('KBStatusBadge personal data', () => {
       true
     );
     const badge = screen.getByText('Personal data');
-    expect(badge.closest('[title]')?.getAttribute('title')).toContain('member ID');
+    expect(noteOf(badge)).toContain('member ID');
   });
 
   it('only "unreadable": says it could not be read, never "Contains personal data"', () => {
@@ -87,7 +91,7 @@ describe('KBStatusBadge personal data', () => {
       show({ approved: false, hidden: true, personalData: unreadable }, compact);
       const badge = screen.getByText(/Could not be read/);
       expect(badge).not.toHaveTextContent(/Personal data|Contains/);
-      expect(badge.closest('[title]')?.getAttribute('title')).toContain(
+      expect(noteOf(badge)).toContain(
         'Not used in answers: its text could not be read through for the personal-data check'
       );
     }
@@ -133,8 +137,8 @@ describe('KBStatusBadge personal data', () => {
     );
     const badge = screen.getByText('Contains personal data');
     expect(badge).not.toHaveTextContent('(member ID)');
-    expect(badge.closest('[title]')?.getAttribute('title')).toContain('member ID');
-    expect(badge.querySelector('.sr-only')).toHaveTextContent('member ID');
+    expect(noteOf(badge)).toContain('member ID');
+    expect(noteOf(badge)).toContain('member ID');
   });
 
   it('the badge and the drawer agree: "Could not be checked yet" wins over "Not yet checked"', () => {
@@ -163,9 +167,8 @@ describe('KBStatusBadge personal data', () => {
   ])('saved with no AI set up: "%s" plus "Not yet checked"', (state, fields) => {
     show({ ...fields, personalDataWaiting: true });
     expect(screen.getByText(state)).toBeInTheDocument();
-    expect(screen.getByText('Not yet checked')).toHaveAttribute(
-      'title',
-      expect.stringContaining('checked automatically once AI is set up')
+    expect(noteOf(screen.getByText('Not yet checked'))).toContain(
+      'checked automatically once AI is set up'
     );
   });
 
@@ -176,7 +179,7 @@ describe('KBStatusBadge personal data', () => {
       personalDataUnchecked: { held: true, retryAt: '2099-12-09T12:00:00Z' },
     });
     const badge = screen.getByText('Could not be checked yet');
-    const title = badge.closest('[title]')?.getAttribute('title') ?? '';
+    const title = noteOf(badge);
     expect(title).toContain('out of answers until a retry checks it');
     expect(title).toContain(new Date('2099-12-09T12:00:00Z').toLocaleString());
     expect(screen.queryByText('Hidden')).toBeNull();
@@ -195,19 +198,47 @@ describe('KBStatusBadge personal data', () => {
       personalDataUnchecked: { held: false, retryAt: null },
     });
     expect(screen.getByText('Hidden')).toBeInTheDocument();
-    expect(screen.getByText('Could not be checked yet')).toHaveAttribute(
-      'title',
+    expect(noteOf(screen.getByText('Could not be checked yet'))).toBe(
       'The personal-data check could not run yet: the AI did not answer. It is retried automatically.'
     );
   });
 
-  it('the explanation is in the badge for screen readers, on every personal-data badge', () => {
-    show({ hidden: false, personalDataUnchecked: { held: false, retryAt: null } });
-    const chip = screen.getByText('Could not be checked yet');
-    expect(chip).toHaveTextContent(chip.getAttribute('title') ?? 'missing title');
-    cleanupAndShow({ hidden: false, personalDataWaiting: true });
-    const waiting = screen.getByText('Not yet checked');
-    expect(waiting).toHaveTextContent(waiting.getAttribute('title') ?? 'missing title');
+  it('the explanation is read once for screen readers, on every personal-data badge (round 20)', () => {
+    for (const [label, fields] of [
+      [
+        'Could not be checked yet',
+        { hidden: false, personalDataUnchecked: { held: false, retryAt: null } },
+      ],
+      ['Not yet checked', { hidden: false, personalDataWaiting: true }],
+      [
+        'Could not be checked yet',
+        { hidden: true, approved: false, personalDataUnchecked: { held: true, retryAt: null } },
+      ],
+      [
+        'Contains personal data (member ID)',
+        { hidden: true, approved: false, personalData: { kinds: ['memberId'], checkedAt: '' } },
+      ],
+    ] as const) {
+      cleanupAndShow(fields);
+      const badge = screen.getByText(label);
+      const note = noteOf(badge);
+      expect(note.length).toBeGreaterThan(20);
+      // Not a title as well (read as its description: twice), not inside the badge's own text.
+      expect(document.querySelectorAll('[title]')).toHaveLength(0);
+      expect(badge.textContent).not.toContain(note);
+      expect(document.querySelectorAll('.sr-only')).toHaveLength(1);
+    }
+  });
+
+  it('round 20: hidden, detached AND held because the check could not run: the check\'s badge, not "detached"', () => {
+    show({
+      approved: false,
+      hidden: true,
+      consolidation: { state: 'detached', caseId: 9, caseExists: true },
+      personalDataUnchecked: { held: true, retryAt: null },
+    });
+    expect(screen.getByText('Could not be checked yet')).toBeInTheDocument();
+    expect(screen.queryByText(/detached/)).toBeNull();
   });
 
   it("CONTROL: an older backend (neither field): today's badges only", () => {

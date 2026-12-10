@@ -99,8 +99,9 @@ export const KBEntryCard = ({
       {/* Content */}
       <div className="flex-1 min-w-0">
         {/* Header */}
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <h3 className="font-display font-medium text-sm truncate">
+        {/* Wraps on a narrow screen: several badges go to the next line, the title keeps its room. */}
+        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-2">
+          <h3 className="flex-1 min-w-[8rem] font-display font-medium text-sm truncate">
             <Highlight text={entry.title} terms={searchTerms} mode="anywhere" />
           </h3>
           {/* Approving an entry makes it retrievable ground truth for future AI

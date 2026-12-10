@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
+import { ExplainedBadge } from '@/components/shared/ExplainedBadge';
 import { Badge } from '@/components/ui/Badge';
 import {
   caseHref,
@@ -10,7 +11,11 @@ import {
 } from '@/features/kb/lib/kbConsolidation';
 import { KBApprovalBadge } from './KBApprovalProvenance';
 import { Short } from '@/features/kb/components/KbPendingDecisionBadge';
-import { AUTO_SUPERSEDED_NOTE, formatPurgeDate, isAutoSupersededReject } from '@/features/kb/lib/kbRejection';
+import {
+  AUTO_SUPERSEDED_NOTE,
+  formatPurgeDate,
+  isAutoSupersededReject,
+} from '@/features/kb/lib/kbRejection';
 import {
   isUnreadableOnly,
   personalDataKindsText,
@@ -22,12 +27,6 @@ import {
   NOT_YET_CHECKED_NOTE,
 } from '@/features/kb/lib/personalDataNotes';
 import type { KBEntry } from '@/features/kb/services/kb.service';
-
-/**
- * A personal-data badge's explanation: its `title` (a mouse hover) and the same words inside it for
- * screen readers. Keyboard and touch users read it in the entry drawer (KBEntryDetail).
- */
-const Explained = ({ note }: { note: string }) => <span className="sr-only">. {note}</span>;
 
 /**
  * Status words are the agent words of KB engine §8 (`KB_FILTER_STATUS_LABEL`): Live, Not live
@@ -184,10 +183,10 @@ export const KBStatusBadge = ({
   if (entry.personalData && entry.hidden) {
     const { kinds } = entry.personalData;
     return (
-      <Badge
+      <ExplainedBadge
         variant="warning"
         className={`gap-1 ${wrapCls}`}
-        title={heldForPersonalDataNote(entry.personalData)}
+        note={heldForPersonalDataNote(entry.personalData)}
       >
         <ShieldAlert className="w-3 h-3" aria-hidden="true" />
         {compact || isUnreadableOnly(kinds)
@@ -195,8 +194,22 @@ export const KBStatusBadge = ({
           : personalDataWithoutKinds
             ? personalDataLabel(kinds)
             : `${personalDataLabel(kinds)} (${personalDataKindsText(kinds)})`}
-        <Explained note={heldForPersonalDataNote(entry.personalData)} />
-      </Badge>
+      </ExplainedBadge>
+    );
+  }
+  const unchecked = entry.personalDataUnchecked ?? null;
+  // Held because the check could not run: its own state, not a person's "Hidden" — before
+  // "detached", like personal data: a detached entry it holds stays out for the check.
+  if (unchecked?.held && entry.hidden) {
+    return (
+      <ExplainedBadge
+        variant="warning"
+        className={`gap-1 ${wrapCls}`}
+        note={couldNotCheckNote(true, unchecked.retryAt)}
+      >
+        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+        Could not be checked yet
+      </ExplainedBadge>
     );
   }
   // Detached is a HIDDEN state (the backend sends it only while hidden). An entry shown again
@@ -214,38 +227,21 @@ export const KBStatusBadge = ({
       </Badge>
     );
   }
-  const unchecked = entry.personalDataUnchecked ?? null;
-  // Held because the check could not run: its own state, not a person's "Hidden".
-  if (unchecked?.held && entry.hidden) {
-    return (
-      <Badge
-        variant="warning"
-        className={`gap-1 ${wrapCls}`}
-        title={couldNotCheckNote(true, unchecked.retryAt)}
-      >
-        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-        Could not be checked yet
-        <Explained note={couldNotCheckNote(true, unchecked.retryAt)} />
-      </Badge>
-    );
-  }
   // The check could not run on an entry it did not hold, or saved with no AI set up and not
   // checked yet: shown beside whatever state it is in.
   // "Could not be checked yet" before "Not yet checked", as the drawer's note (personalDataNoteOf).
   const notYetChecked = unchecked ? (
-    <Badge
+    <ExplainedBadge
       variant="secondary"
       className={wrapCls}
-      title={couldNotCheckNote(false, unchecked.retryAt)}
+      note={couldNotCheckNote(false, unchecked.retryAt)}
     >
       Could not be checked yet
-      <Explained note={couldNotCheckNote(false, unchecked.retryAt)} />
-    </Badge>
+    </ExplainedBadge>
   ) : entry.personalDataWaiting ? (
-    <Badge variant="secondary" className={wrapCls} title={NOT_YET_CHECKED_NOTE}>
+    <ExplainedBadge variant="secondary" className={wrapCls} note={NOT_YET_CHECKED_NOTE}>
       Not yet checked
-      <Explained note={NOT_YET_CHECKED_NOTE} />
-    </Badge>
+    </ExplainedBadge>
   ) : null;
   if (entry.hidden) {
     return (

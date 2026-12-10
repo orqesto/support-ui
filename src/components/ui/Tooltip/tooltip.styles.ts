@@ -6,7 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 // the `side` variant carries no class-level effect — it exists only to keep
 // the typed prop on TooltipProps for the JS positioning logic to consume.
 export const tooltipVariants = cva(
-  'z-[9999] text-background bg-foreground/95 rounded shadow-md whitespace-nowrap pointer-events-none transition-opacity duration-150',
+  'z-[9999] text-background bg-foreground/95 rounded shadow-md pointer-events-none transition-opacity duration-150',
   {
     variants: {
       side: {
@@ -14,6 +14,12 @@ export const tooltipVariants = cva(
         bottom: '',
         left: '',
         right: '',
+      },
+      // A long note wraps at a width that never depends on where the tip sits (so the edge clamp
+      // in Tooltip.tsx stays one measurement): max-content, capped to the viewport.
+      wrap: {
+        true: 'w-max max-w-[min(20rem,calc(100vw-8px))] whitespace-normal',
+        false: 'whitespace-nowrap',
       },
       size: {
         sm: 'text-[11px] px-2 py-1',
@@ -24,6 +30,7 @@ export const tooltipVariants = cva(
     defaultVariants: {
       side: 'top',
       size: 'md',
+      wrap: false,
     },
   }
 );
@@ -32,5 +39,6 @@ export type TooltipVariantsType = VariantProps<typeof tooltipVariants>;
 
 export const getTooltipClasses = (
   side?: TooltipVariantsType['side'],
-  size?: TooltipVariantsType['size']
-) => tooltipVariants({ side, size });
+  size?: TooltipVariantsType['size'],
+  wrap?: TooltipVariantsType['wrap']
+) => tooltipVariants({ side, size, wrap });
