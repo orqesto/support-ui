@@ -36,6 +36,26 @@ const groupTitle = (label: string, group: GateWrongGroup): string =>
 
 const count = (size: number) => size.toLocaleString('en-US');
 
+/** How long a finished run took ("4 min 1 s"); a dash while it runs or without an end time. */
+const durationOf = (run: { startedAt: string; finishedAt?: string }): string => {
+  if (!run.finishedAt) return '-';
+  const ms = Date.parse(run.finishedAt) - Date.parse(run.startedAt);
+  if (!Number.isFinite(ms) || ms < 0) return '-';
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
+};
+
+/** Each item with a unique row key: an id can repeat in a stored list, so its occurrence counts. */
+const keyedById = <T extends { id: string }>(items: T[]) => {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const occurrence = (seen.get(item.id) ?? 0) + 1;
+    seen.set(item.id, occurrence);
+    return { item, rowKey: `${item.id}#${occurrence}` };
+  });
+};
+
 /** Collapsed list of the items the model got wrong in one set of its newest run. */
 const WrongItems = ({ wrong, title }: { wrong?: GateWrong; title: string }) => {
   if (!wrong) return null;
@@ -47,11 +67,11 @@ const WrongItems = ({ wrong, title }: { wrong?: GateWrong; title: string }) => {
         <div key={key} className="mt-2">
           <p className="font-medium">{groupTitle(label, wrong[key])}</p>
           <ul>
-            {wrong[key].items.map((item) => (
-              <li key={item.id} className="flex gap-2">
+            {keyedById(wrong[key].items).map(({ item, rowKey }) => (
+              <li key={rowKey} className="flex gap-2">
                 <span className="font-mono">{item.id}</span>
                 <span className="text-muted-foreground">{item.lang}</span>
-                <span>{item.comment}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item.comment}</span>
               </li>
             ))}
           </ul>
@@ -162,6 +182,7 @@ export const CommentConditionGateCard = () => {
                     <th>Errors</th>
                     <th>Tokens</th>
                     <th>Started</th>
+                    <th>Duration</th>
                     <th>Trust</th>
                   </tr>
                 </thead>
@@ -192,6 +213,7 @@ export const CommentConditionGateCard = () => {
                         <td>{run.errors ?? '-'}</td>
                         <td>{run.tokens ?? '-'}</td>
                         <td>{new Date(run.startedAt).toLocaleString()}</td>
+                        <td>{durationOf(run)}</td>
                         <td>
                           {offer && (
                             <Toggle
