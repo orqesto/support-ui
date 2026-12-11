@@ -94,6 +94,11 @@ describe('the draft card says what became of an automatic reply', () => {
     expect(card().className).toMatch(/border-warning-line/);
   });
 
+  it('held for confidence with no stored score or bar: still says below the auto-send bar', () => {
+    show({ answer: ANSWER, source: 'documentation', heldReason: 'low_confidence' });
+    expect(screen.getByText('Held · below the auto-send bar')).toBeInTheDocument();
+  });
+
   // 2026-11-25: held for confidence AND on a restricted topic — both, the topic first.
   it('held for confidence on a restricted topic: the topic, then the bar', () => {
     show({
@@ -110,7 +115,7 @@ describe('the draft card says what became of an automatic reply', () => {
     expect(badge.className).toMatch(/border-warning-line/);
   });
 
-  it('held for confidence on a restricted topic, no score stored: the topic and the reason words', () => {
+  it('held for confidence on a restricted topic, no score stored: the topic and the bar', () => {
     show({
       answer: ANSWER,
       heldReason: 'low_confidence',
@@ -118,7 +123,7 @@ describe('the draft card says what became of an automatic reply', () => {
     });
     expect(
       screen.getByText(
-        'Held · restricted topic (Medical or health advice) · the AI was not sure enough of its answer'
+        'Held · restricted topic (Medical or health advice) · below the auto-send bar'
       )
     ).toBeInTheDocument();
   });

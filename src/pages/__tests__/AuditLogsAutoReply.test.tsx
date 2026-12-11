@@ -505,7 +505,7 @@ describe('Audit Logs — what the newer records say in the row', () => {
     expect(
       texts.some((text) =>
         text.includes(
-          'Allowed because it passed the check every automatic reply goes through (confidence 93%, needed 90%).'
+          'Allowed because it passed the check every automatic reply goes through (above the auto-send bar).'
         )
       )
     ).toBe(true);
@@ -608,7 +608,7 @@ describe('Audit Logs — what the newer records say in the row', () => {
       'href',
       '/settings#integrations/chat-widgets?widget=5&chat=902'
     );
-    expect(row.textContent).toContain('(confidence 91%)');
+    expect(row.textContent).toContain('(above the auto-send bar)');
   });
 
   it('a reply that was sent but could not be recorded says so', async () => {

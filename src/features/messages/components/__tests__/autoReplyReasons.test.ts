@@ -309,14 +309,14 @@ describe('the review flags the fixed rules set have labels', () => {
 });
 
 describe('why a sent reply was allowed', () => {
-  it('says the check passed, with the numbers when stored (both 0–1)', () => {
+  it('says the check passed, with no numbers, only that it was above the bar when a confidence is stored (0–1)', () => {
     expect(allowedByWords({ gate: 'passed', confidence: 0.93, threshold: 0.9 })).toBe(
-      'it passed the check every automatic reply goes through (confidence 93%, needed 90%)'
+      'it passed the check every automatic reply goes through (above the auto-send bar)'
     );
     expect(allowedByWords({ gate: 'passed' })).toBe(
       'it passed the check every automatic reply goes through'
     );
-    // A number that is not on the 0–1 scale is not guessed at: no number is shown.
+    // A number that is not on the 0–1 scale is not guessed at: no bar claim is made.
     expect(allowedByWords({ gate: 'passed', confidence: 93 })).toBe(
       'it passed the check every automatic reply goes through'
     );

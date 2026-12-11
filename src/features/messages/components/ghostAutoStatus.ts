@@ -46,10 +46,7 @@ export const autoStatusText = (
     // Also on a restricted topic (2026-11-25): the topic first — it matters more than the score.
     const topic =
       status.restrictedTopic !== undefined ? `restricted topic (${status.restrictedTopic}) · ` : '';
-    if (option.confidence !== undefined && status.threshold !== undefined) {
-      return `Held · ${topic}below the auto-send bar`;
-    }
-    if (topic) return `Held · ${topic}${autoReplyReasonWords(status.reason)}`;
+    return `Held · ${topic}below the auto-send bar`;
   }
   return `Held · ${phraseWords(status) ?? autoReplyReasonWords(status.reason) ?? 'held for a person'}`;
 };

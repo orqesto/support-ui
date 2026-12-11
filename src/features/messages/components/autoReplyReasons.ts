@@ -287,23 +287,21 @@ export const reasonFilterQuery = (reason: string | undefined): string | undefine
 
 /**
  * Why a SENT reply was allowed to go (`allowedBy` on the record and on the reply's event):
- * `passed` = the check every automatic reply passes let it through, with the confidence and the
- * threshold when stored (both 0–1); `fixed_text` = nobody's model wrote it — a keyword rule's or a
+ * `passed` = the check every automatic reply passes let it through, with "above the auto-send bar"
+ * when a confidence (0–1) is stored; `fixed_text` = nobody's model wrote it — a keyword rule's or a
  * receipt confirmation's text is the team's own (`byTeam`), a bot's fixed line is just fixed.
  * Null when the record does not say.
  */
 export const allowedByWords = (allowedBy: unknown, byTeam = false): string | null => {
   if (!allowedBy || typeof allowedBy !== 'object') return null;
-  const { gate, confidence, threshold } = allowedBy as Record<string, unknown>;
+  const { gate, confidence } = allowedBy as Record<string, unknown>;
   if (gate === 'fixed_text')
     return byTeam
       ? 'a fixed text written by your team, sent as it is'
       : 'a fixed text, not written by the AI';
   if (gate !== 'passed') return null;
-  const percent = (value: unknown): string | null =>
-    typeof value === 'number' && value >= 0 && value <= 1 ? `${Math.round(value * 100)}%` : null;
-  const sure = percent(confidence);
-  const needed = percent(threshold);
-  const numbers = sure ? ` (confidence ${sure}${needed ? `, needed ${needed}` : ''})` : '';
+  // No percentages (they read ~95 % on everything): only that it was above the bar, when stored.
+  const onScale = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 1;
+  const numbers = onScale(confidence) ? ' (above the auto-send bar)' : '';
   return `it passed the check every automatic reply goes through${numbers}`;
 };
