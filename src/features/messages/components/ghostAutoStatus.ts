@@ -8,8 +8,6 @@ import type { GhostOption } from './messageDetailConstants';
  */
 export type GhostTone = 'ai' | 'would_send' | 'held';
 
-const percent = (value: number): string => `${Math.round(value * 100)}%`;
-
 const own = (table: Record<string, string>, code: string | undefined): string | null =>
   code !== undefined && Object.prototype.hasOwnProperty.call(table, code) ? table[code] : null;
 
@@ -49,7 +47,7 @@ export const autoStatusText = (
     const topic =
       status.restrictedTopic !== undefined ? `restricted topic (${status.restrictedTopic}) · ` : '';
     if (option.confidence !== undefined && status.threshold !== undefined) {
-      return `Held · ${topic}confidence ${percent(option.confidence)} below ${percent(status.threshold)}`;
+      return `Held · ${topic}below the auto-send bar`;
     }
     if (topic) return `Held · ${topic}${autoReplyReasonWords(status.reason)}`;
   }

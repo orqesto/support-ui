@@ -224,7 +224,12 @@ describe('P3 — KB tab: suggested reply card and the entries saved from this th
       <AiTabPanel
         message={baseMessage({
           metadata: {
-            suggestedAnswer: { answer: 'Docs answer.', source: 'documentation', confidence: 0.91 },
+            suggestedAnswer: {
+              answer: 'Docs answer.',
+              source: 'documentation',
+              confidence: 0.91,
+              coverage: 'covered',
+            },
           },
         } as unknown as Partial<Message>)}
         onGhostClick={noop}
@@ -234,8 +239,10 @@ describe('P3 — KB tab: suggested reply card and the entries saved from this th
     // Toggle buttons in a named group — not tabs, which promise arrow keys and a tabpanel.
     expect(screen.queryByRole('tablist')).toBeNull();
     const group = await screen.findByRole('group', { name: 'Suggestion source' });
-    const docs = within(group).getByRole('button', { name: 'DOCS 91%' });
-    const past = within(group).getByRole('button', { name: 'PAST REPLY 82% → j.nowak@example.net' });
+    const docs = within(group).getByRole('button', { name: 'DOCS Answers the question' });
+    const past = within(group).getByRole('button', {
+      name: 'PAST REPLY 82% → j.nowak@example.net',
+    });
     // The explicit name is the pill's visible words — the two cannot drift apart.
     for (const pill of [docs, past]) expect(pill.getAttribute('aria-label')).toBe(pill.textContent);
     expect(docs.getAttribute('aria-pressed')).toBe('true');

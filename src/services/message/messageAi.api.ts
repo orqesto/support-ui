@@ -65,6 +65,8 @@ export const messageAiApi = {
         aiResponse?: {
           text: string;
           confidence: number;
+          /** Whether the draft answers the question (answer check); absent = none ran. */
+          coverage?: 'covered' | 'partly';
           provider: string;
           /** 'none': written from documentation of which no section answers the question. */
           knowledgeAnswer?: 'none';
@@ -174,7 +176,7 @@ export const messageAiApi = {
         leftOut?: string[];
         /** Only sent when true: the draft may still mention something from the note's background. */
         leakWarning?: boolean;
-        /** Task 13 renders this; typed here only. */
+        /** Whether the draft answers the question; absent = no answer check ran. */
         coverage?: 'covered' | 'partly';
         aiConfigured?: boolean;
         /**

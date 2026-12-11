@@ -65,6 +65,7 @@ type KBSourceRef = {
 type SuggestedAnswer = {
   answer: string;
   confidence?: number;
+  coverage?: 'covered' | 'partly';
   source?:
     | 'documentation'
     // The backend's agent draft written from knowledge-base entries only (2026-11-16).
@@ -381,8 +382,7 @@ export function AiTabPanel({
     options.push({
       id: 'suggested',
       label: ghost?.label ?? 'AI',
-      // "87% · not sent": an automatic reply that did not arrive is kept as this draft. A keyword
-      // rule's kept reply names its rule first (`Keyword rule "Returns"`), never "AI".
+      // "Answers the question · not sent": an unsent automatic reply is kept as this draft; a rule's names it first.
       sublabel: suggestionSublabelOf(suggestedAnswer),
       answer: suggestedAnswer.answer,
       type: ghost?.type ?? 'similar',

@@ -51,6 +51,7 @@ import { logger } from '@/lib/logger';
 import { SEARCH_CUT_SHORT_COPY, searchCutShort } from '@/lib/searchCutShort';
 import { AnswerPreview } from '@/features/messages/components/AnswerPreview';
 import { DraftConfidence } from '@/features/messages/components/DraftConfidence';
+import { coverageOf, type DraftCoverage } from '@/features/messages/components/draftCoverage';
 import { StaleAnswerConfirm } from '@/features/messages/components/StaleAnswerConfirm';
 import {
   type SimilarMessage,
@@ -145,6 +146,7 @@ export const SimilarMessagesDialog = ({
   const [noAnswerReason, setNoAnswerReason] = useState<string | null>(null);
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [aiConfidence, setAiConfidence] = useState<number>(0);
+  const [aiCoverage, setAiCoverage] = useState<DraftCoverage | undefined>();
   const [aiKnowledgeAnswer, setAiKnowledgeAnswer] = useState<'none' | undefined>();
   // What the knowledge base does not answer: for the draft shown, or for the question when no
   // draft could be written ('sources-unusable'). Empty from a backend that predates it.
@@ -200,6 +202,7 @@ export const SimilarMessagesDialog = ({
           setNoAnswerReason(response.data?.reason ?? null);
           setAiResponse(response.data?.aiResponse?.text ?? null);
           setAiConfidence(response.data?.aiResponse?.confidence ?? 0);
+          setAiCoverage(coverageOf(response.data?.aiResponse?.coverage));
           setAiKnowledgeAnswer(response.data?.aiResponse?.knowledgeAnswer);
           setDraftNotCovered(topicList(response.data?.aiResponse?.notCovered));
           setNoAnswerNotCovered(topicList(response.data?.notCovered));
@@ -356,7 +359,7 @@ export const SimilarMessagesDialog = ({
                     <Sparkles className="w-5 h-5 text-ai" />
                     <h3 className="font-display text-base font-semibold">AI-Generated Response</h3>
                   </div>
-                  <DraftConfidence confidence={aiConfidence} knowledgeAnswer={aiKnowledgeAnswer} />
+                  <DraftConfidence coverage={aiCoverage} knowledgeAnswer={aiKnowledgeAnswer} />
                 </div>
                 {draftNotCovered.length > 0 && (
                   <p className="mb-3 text-[11px] text-warning" data-testid="ai-draft-not-covered">

@@ -65,7 +65,7 @@ describe("a keyword rule's kept reply", () => {
   it('CONTROL: a model-written draft keeps "AI suggestion"', () => {
     const option = toGhostOption(AI_DRAFT);
     expect(option?.label).toBe('DOCS');
-    expect(ghostCaption(option!)).toBe('AI suggestion · 90%');
+    expect(ghostCaption(option!)).toBe('AI suggestion');
   });
 
   it('is offered in the AI tab with AI drafts off, as RULE with its rule named', async () => {
