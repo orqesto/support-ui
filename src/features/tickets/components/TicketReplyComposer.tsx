@@ -1,3 +1,5 @@
+/* eslint-disable max-lines -- one cohesive composer; the AI-draft note notices put it 4 lines over. */
+import { AiDraftNoteNotices, type DraftNoteInfo } from '@/components/shared/AiDraftNoteNotices';
 import { TicketComposerTools, useInsertTemplate } from './ticketComposerTools';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Paperclip, X } from 'lucide-react';
@@ -167,6 +169,7 @@ export const TicketReplyComposer = ({
     across a second Generate, so Undo always reaches their words — as the thread composer's.
   */
   const [beforeAi, setBeforeAi] = useState<string | null>(null);
+  const [draftNote, setDraftNote] = useState<DraftNoteInfo | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [sending, setSending] = useState(false);
@@ -284,7 +287,8 @@ export const TicketReplyComposer = ({
     setComposing,
     setError,
     setNotice,
-    apply: (html) => {
+    apply: (html, note) => {
+      setDraftNote(note);
       setBeforeAi((prev) => prev ?? draft);
       setEditor(html);
     },
@@ -653,6 +657,8 @@ export const TicketReplyComposer = ({
         </p>
       )}
       {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+      {/* Only while the AI draft is in the box: undo and a ticket change end it. */}
+      <AiDraftNoteNotices info={beforeAi !== null ? draftNote : null} />
       {error && <p className="text-sm text-destructive">{error}</p>}
       {refused.length > 0 && (
         <ul className="space-y-0.5" aria-label="Threads given no draft">

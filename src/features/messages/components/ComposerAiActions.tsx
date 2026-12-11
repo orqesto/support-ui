@@ -1,3 +1,5 @@
+import { AiDraftNoteNotices } from '@/components/shared/AiDraftNoteNotices';
+import { readDraftNote, type DraftNoteInfo } from '@/lib/aiDraftNote';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RotateCcw, Sparkles, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -108,6 +110,8 @@ type Applied = {
   searchCutShort?: boolean;
   /** Where the team stands on the email answered — only copied, not listed, a colleague's. */
   envelope?: EnvelopeSummary | null;
+  /** What the draft says about the agent's note (guided presses); null when nothing to show. */
+  noteInfo?: DraftNoteInfo | null;
 };
 
 export function ComposerAiActions({
@@ -271,6 +275,7 @@ export function ComposerAiActions({
         groundedInKb: response.data?.groundedInKb,
         searchCutShort: searchCutShort(response),
         envelope: readEnvelope(response.data?.envelope),
+        noteInfo: readDraftNote(response.data, mode === 'guided' && input.trim() !== ''),
       });
       onApplied?.(composerAiSource(mode), {
         text: html,
@@ -460,6 +465,7 @@ export function ComposerAiActions({
           Not covered by the knowledge base: {notCovered.join('; ')}
         </p>
       )}
+      {!busy && <AiDraftNoteNotices info={applied?.noteInfo ?? null} />}
       {error && (
         <p className="basis-full order-last text-[12px] text-destructive" role="alert">
           {error}

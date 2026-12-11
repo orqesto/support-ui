@@ -1,3 +1,4 @@
+import { readDraftNote, type DraftNoteInfo } from '@/lib/aiDraftNote';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Check,
@@ -81,7 +82,9 @@ export const draftTicketUpdate = async (
   ticketId: number,
   draft: string,
   blank: boolean
-): Promise<{ html: string; fromKnowledgeBase: boolean } | { notice: string }> => {
+): Promise<
+  { html: string; fromKnowledgeBase: boolean; note: DraftNoteInfo | null } | { notice: string }
+> => {
   const notes = blank ? undefined : editorHtmlToText(draft).trim() || undefined;
   const result = await ticketRepliesService.composeUpdate(ticketId, notes);
   if (!result.text) {
@@ -103,6 +106,7 @@ export const draftTicketUpdate = async (
     html: normalizeEditorHtml(answerToEditorHtml(result.text)),
     // With nothing in the KB the update is written from the agent's notes alone.
     fromKnowledgeBase: result.sources.length > 0,
+    note: readDraftNote(result, notes !== undefined),
   };
 };
 
@@ -116,7 +120,7 @@ export const useGenerateTicketUpdate = (input: {
   setComposing: (on: boolean) => void;
   setError: (text: string | null) => void;
   setNotice: (text: string | null) => void;
-  apply: (html: string) => void;
+  apply: (html: string, note: DraftNoteInfo | null) => void;
 }) => {
   const { ticketId, currentTicket, draft, blank, setComposing, setError, setNotice, apply } = input;
   const isAdmin = useIsWorkspaceAdmin();
@@ -132,7 +136,7 @@ export const useGenerateTicketUpdate = (input: {
         setNotice(result.notice);
         return;
       }
-      apply(result.html);
+      apply(result.html, result.note);
       setNotice(
         result.fromKnowledgeBase
           ? 'Draft written from the ticket and the knowledge base — check it before sending.'

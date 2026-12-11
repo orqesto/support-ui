@@ -168,6 +168,14 @@ export const messageAiApi = {
         notCovered?: string[];
         /** Why no text came back on purpose: `not-asked-of-us` = only on Cc, nothing asked of us. */
         reason?: 'not-asked-of-us' | (string & {});
+        /** Guided presses: `unchecked` = the note was not split, it went to the writer whole. */
+        noteCheck?: 'split' | 'unchecked';
+        /** Guided presses: lines of the note kept out of the draft (≤ 120 chars each). */
+        leftOut?: string[];
+        /** Only sent when true: the draft may still mention something from the note's background. */
+        leakWarning?: boolean;
+        /** Task 13 renders this; typed here only. */
+        coverage?: 'covered' | 'partly';
         aiConfigured?: boolean;
         /**
          * Where the team stands on the email being answered (only copied, not listed, a colleague's).
@@ -195,13 +203,15 @@ export const messageAiApi = {
   }> | null> => {
     try {
       const response = await apiClient.get<
-        ApiResponse<Array<{
+        ApiResponse<
+          Array<{
             id: number;
             name: string;
             type: string;
             emailProvider?: 'microsoft' | null;
             addresses?: unknown;
-          }>>
+          }>
+        >
       >('/api/messages/compose/sources');
       if (!Array.isArray(response.data.data)) return [];
       return response.data.data.map(({ addresses, ...source }) =>
