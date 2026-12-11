@@ -47,7 +47,7 @@ type KBEntryEditDialogProps = {
   /** True once `entry` is the detail route's FULL text (not the list's cut). */
   detailLoaded: boolean;
   onClose: () => void;
-  /** The entry as the server saved it. */
+  /** The entry as the server saved it, over the entry edited (a field it lacks keeps its value). */
   onSaved: (entry: KBEntry) => void;
 };
 
@@ -111,7 +111,14 @@ const OpenEditDialog = ({
     setSaving(true);
     try {
       const response = await kbService.update(entry.id, saveBody());
-      if (response.success && response.data) onSaved(response.data);
+      // Merged over the entry, not in its place: a field the answer lacks (an older backend sends
+      // no personal-data state) keeps what the entry had; a field it has wins. Except what the
+      // edit itself ends and the answer (the saved row) never carries: the system's own change
+      // and its pending decision — a cached "Undo clean-up" would offer what the server refuses.
+      if (response.success && response.data) {
+        const { autoChange: _autoChange, pendingDecision: _pendingDecision, ...kept } = entry;
+        onSaved({ ...kept, ...response.data });
+      }
     } catch (error) {
       setEditError(
         getErrorBody(error)?.code === FOLLOWS_MAILBOX_CODE

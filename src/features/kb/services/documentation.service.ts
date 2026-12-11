@@ -41,7 +41,31 @@ export type Documentation = {
   // A synced page's place in its source, titles top down ([space, …parents, page]). null on
   // uploads and on a backend that does not send it (normalised by `sourcePathOf`).
   sourcePath?: string[] | null;
+  /**
+   * Set when the backend's personal-data check holds the document back (status `failed`, not
+   * used in answers): the kinds found and when. null or absent for any other document.
+   */
+  personalData?: DocumentPersonalData | null;
+  /**
+   * Not checked for personal data yet: a `ready` document added while no AI was set up (or stored
+   * before the check). Used in answers until the check reaches it. Absent on an older backend.
+   */
+  personalDataWaiting?: boolean;
+  /**
+   * Could not be checked for personal data yet (failed: the AI did not answer, its answer could not
+   * be read, the run's time ran out, a long file's check goes on, or a held document waits for AI
+   * to be set up); `processingError` says which. Absent on an older backend.
+   */
+  personalDataUnchecked?: boolean;
+  /**
+   * A long file whose check is still going on by itself (`personalDataUnchecked` is true too):
+   * "Being checked", not "could not be checked". Absent on an older backend.
+   */
+  personalDataCheckContinues?: boolean;
 };
+
+/** What the backend's personal-data check found in a document it holds back. */
+export type DocumentPersonalData = { kinds: string[]; checkedAt: string };
 
 /** `sourcePath` as the backend sent it, or null when absent or not a list of titles. */
 export const sourcePathOf = (raw: unknown): string[] | null => {

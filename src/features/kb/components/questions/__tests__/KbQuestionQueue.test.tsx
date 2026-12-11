@@ -517,6 +517,45 @@ describe('Undo after an answer (F4b)', () => {
     expect(screen.getByText(/#KB-3 is no longer in that case/)).toBeInTheDocument();
   });
 
+  it("round 24: a personal-data block shows the server's words and names the entry, never 'cannot be put back'", async () => {
+    const undone = await answerKeep(changedOne);
+    // Words the screen would not make itself: proves they are the server's, shown as sent.
+    const words = 'Nothing was undone: the server explains it in its own words.';
+    state.undoResult = {
+      refused: 'blocked',
+      message: words,
+      blocked: [{ entryId: 7, publicId: 'KB-7', reason: 'personal_data' }],
+    };
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText(`${words} Entry: #KB-7.`)).toBeInTheDocument();
+    expect(screen.queryByText(/cannot be put back/)).toBeNull();
+    expect(undone).not.toHaveBeenCalled();
+  });
+
+  it('round 24: with no server words, a mixed list says both reasons in the same words', async () => {
+    await answerKeep(changedOne);
+    state.undoResult = {
+      refused: 'blocked',
+      message: '',
+      blocked: [
+        { entryId: 12, publicId: 'KB-12', reason: 'changed_after' },
+        {
+          entryId: 7,
+          publicId: 'KB-7',
+          reason: 'personal_data',
+          unreadable: true,
+          notChecked: 'waitingForAi',
+        },
+      ],
+    };
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(
+      await screen.findByText(
+        'Nothing was undone: some entries changed after this answer, and the text it would put back could not be checked for personal data: no AI is set up in this workspace. It is checked once AI is set up. Entries: #KB-12, #KB-7.'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('200: one call, the question is back first and counted again', async () => {
     const undone = await answerKeep(changedOne);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));

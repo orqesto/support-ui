@@ -265,3 +265,65 @@ describe('The entry number in the drawer', () => {
     expect(await screen.findByText('#2212')).toBeTruthy();
   });
 });
+
+describe('Saving an edit keeps the entry’s personal-data state', () => {
+  const held: KBEntry = {
+    ...brochure,
+    hidden: true,
+    approved: false,
+    personalData: { kinds: ['dateOfBirth'], checkedAt: '2026-12-01T09:00:00.000Z' },
+    personalDataWaiting: false,
+    personalDataUnchecked: { held: true, retryAt: null },
+  };
+  const saveTitle = async (saved: KBEntry[]) => {
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Brochure 2026' } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saved.length).toBe(1));
+  };
+
+  it('an answer WITH the fields: they win over what the entry had', async () => {
+    patchAnswer = (body) =>
+      ok({
+        ...brochure,
+        ...(body as object),
+        hidden: true,
+        personalData: null,
+        personalDataWaiting: true,
+        personalDataUnchecked: null,
+      });
+    const saved = openEditor(held);
+    await saveTitle(saved);
+    expect(saved[0]).toMatchObject({
+      title: 'Brochure 2026',
+      personalData: null,
+      personalDataWaiting: true,
+      personalDataUnchecked: null,
+    });
+  });
+
+  it('an answer WITHOUT them (an older backend): the entry keeps its state', async () => {
+    // The old answer: the row's own columns, no personal-data fields at all.
+    patchAnswer = (body) => ok({ ...brochure, ...(body as object), hidden: true });
+    const saved = openEditor(held);
+    await saveTitle(saved);
+    expect(saved[0]).toMatchObject({
+      title: 'Brochure 2026',
+      personalData: held.personalData,
+      personalDataWaiting: false,
+      personalDataUnchecked: held.personalDataUnchecked,
+    });
+  });
+
+  it('the system’s own change and its pending decision do not survive the edit (no stale Undo clean-up)', async () => {
+    patchAnswer = (body) => ok({ ...brochure, ...(body as object) });
+    const saved = openEditor({
+      ...brochure,
+      autoChange: { kind: 'cleaned' } as unknown as KBEntry['autoChange'],
+      pendingDecision: { kind: 'hide' } as unknown as KBEntry['pendingDecision'],
+    });
+    await saveTitle(saved);
+    expect(saved[0].title).toBe('Brochure 2026');
+    expect(saved[0].autoChange).toBeUndefined();
+    expect(saved[0].pendingDecision).toBeUndefined();
+  });
+});

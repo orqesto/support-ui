@@ -173,6 +173,43 @@ describe('undoKbQuestion', () => {
       refused: 'blocked',
       blocked: [{ entryId: 5, reason: 'changed_after' }],
     });
+    // Round 24: a personal-data block keeps its fields and the server's words…
+    refuse({
+      error:
+        'Nothing was undone: the text it would put back could not be checked for personal data.',
+      code: 'UNDO_BLOCKED',
+      blocked: [
+        {
+          entryId: 7,
+          publicId: 'KB-7',
+          reason: 'personal_data',
+          unreadable: true,
+          notChecked: 'unreadable',
+        },
+      ],
+    });
+    expect(await undoKbQuestion(9)).toEqual({
+      refused: 'blocked',
+      message:
+        'Nothing was undone: the text it would put back could not be checked for personal data.',
+      blocked: [
+        {
+          entryId: 7,
+          publicId: 'KB-7',
+          reason: 'personal_data',
+          unreadable: true,
+          notChecked: 'unreadable',
+        },
+      ],
+    });
+    // …and none sent is '' (the screen words it), never a generic line shown as the reason.
+    refuse({ code: 'UNDO_BLOCKED', blocked: [] });
+    expect(await undoKbQuestion(9)).toEqual({ refused: 'blocked', blocked: [], message: '' });
+    refuse({ code: 'QUESTION_ALREADY_UNDONE' });
+    expect(await undoKbQuestion(9)).toEqual({
+      refused: 'already_undone',
+      message: 'This answer cannot be undone.',
+    });
     refuse({ error: 'x', code: 'QUESTION_ALREADY_UNDONE' });
     expect(await undoKbQuestion(9)).toMatchObject({ refused: 'already_undone' });
     refuse({ error: 'x', code: 'SOMETHING_NEW' });

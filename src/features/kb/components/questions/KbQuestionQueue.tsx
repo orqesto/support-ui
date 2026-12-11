@@ -205,7 +205,7 @@ export const KbQuestionQueue = ({
         onUndone?.(undoable.question);
         setUndoable(null);
       } else if (result.refused === 'blocked') {
-        setUndoError(undoBlockedText(result.blocked));
+        setUndoError(undoBlockedText(result.blocked, result.message));
       } else if (result.refused === 'other') {
         // An unknown refusal: the server's own words say more than a generic line.
         setUndoError(result.message || UNDO_REFUSAL_TEXT.other);

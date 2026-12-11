@@ -37,6 +37,14 @@ const NOT_A_SUBSCRIPTION_GATE: ReadonlySet<string> = new Set([
   ...AI_REFUSAL_CODES,
 ]);
 
+/**
+ * 5xx codes whose `error` is written for the person and says what to do: shown as sent, not
+ * masked as "A server error occurred". PERSONAL_DATA_CHECK_NOT_RECORDED: a KB write refused (503)
+ * because its "not yet checked for personal data" record could not be written — "Not saved: …
+ * Try again." Nothing internal is in it.
+ */
+const SHOWN_5XX_CODES: ReadonlySet<string> = new Set(['PERSONAL_DATA_CHECK_NOT_RECORDED']);
+
 declare module 'axios' {
   interface AxiosRequestConfig {
     /**
@@ -621,9 +629,13 @@ export const handleResponseError = async (error: unknown): Promise<unknown> => {
     const rawMessage = errorData.error ?? errorData.message ?? baseError.message ?? 'Unknown error';
     const status = error.response.status ?? 0;
 
-    // 5xx errors hide internal details; client errors pass through user-facing messages
+    // 5xx errors hide internal details; client errors pass through user-facing messages. A 5xx
+    // whose code says its words are written for the person (SHOWN_5XX_CODES) shows them.
+    const code = (errorData as { code?: unknown }).code;
+    const shown5xx =
+      typeof code === 'string' && SHOWN_5XX_CODES.has(code) && typeof errorData.error === 'string';
     const errorMessage =
-      status >= 500 ? 'A server error occurred. Please try again later.' : rawMessage;
+      status >= 500 && !shown5xx ? 'A server error occurred. Please try again later.' : rawMessage;
 
     // Name the rejected field ON THE MESSAGE. 37 catch blocks in this app render
     // `err instanceof Error ? err.message : fallback` — SecretField's inline rejection, the

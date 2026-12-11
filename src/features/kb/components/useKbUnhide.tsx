@@ -31,7 +31,7 @@ export const useKbUnhide = ({
         setApproveInsteadId(id);
         return false;
       }
-      const { approved } = result;
+      const { approved, personalDataState } = result;
       // Back to what it was before it was hidden. Unhide also ends "detached", as Approve does
       // (BE kbEntryState), so a later Hide reads "Hidden", not "detached from case".
       setEntries((prev) =>
@@ -43,6 +43,11 @@ export const useKbUnhide = ({
                 ...(approved !== null ? { approved } : {}),
                 consolidation:
                   entry.consolidation?.state === 'detached' ? undefined : entry.consolidation,
+                // A person showed it again: a "could not be checked yet" hold no longer applies.
+                personalDataUnchecked: null,
+                // What the backend says now (as the edit response): "not yet checked" etc. shown
+                // without a reload. A field it did not send (an older backend) keeps the above.
+                ...personalDataState,
               }
             : entry
         )

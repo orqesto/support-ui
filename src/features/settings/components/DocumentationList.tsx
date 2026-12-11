@@ -19,16 +19,26 @@ import {
   Power,
   PowerOff,
   Square,
+  ShieldAlert,
 } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/config';
 import { useState } from 'react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
+import { ExplainedBadge } from '@/components/shared/ExplainedBadge';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { daysSince, formatStaleAge, isStale, KB_STALE_AFTER_DAYS } from '@/lib/kbStaleness';
 import { formatDate } from '@/lib/utils';
-import type { Documentation, DocumentType, DocumentationProgress } from '@/features/kb/shell';
+import {
+  isUnreadableOnly,
+  personalDataLabel,
+  personalDataReasonText,
+  type Documentation,
+  type DocumentType,
+  type DocumentationProgress,
+} from '@/features/kb/shell';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 
 type DocumentationListProps = {
@@ -43,6 +53,11 @@ type DocumentationListProps = {
   onViewContent: (doc: Documentation) => void;
   onToggleEnabled: (doc: Documentation) => void;
   onDeleteClick: (id: number) => void;
+  /**
+   * May this user open a document the personal-data check holds back (the backend serves its
+   * content to `manage_ai_prompts` only)? Without it the badge and the reason still show.
+   */
+  canOpenHeldDocuments?: boolean;
 };
 
 const formatFileSize = (bytes: number): string => {
@@ -82,14 +97,75 @@ const getDocumentTypeBadge = (type: DocumentType) => {
   );
 };
 
-const getStatusBadge = (status: string) => {
-  switch (status) {
+/**
+ * What a manager does about a held document. Held only because the check could not finish on its
+ * text (the backend's scan: the text is too complex for it — "shorten or simplify it"): there is no
+ * found personal data to remove, so the advice is a shorter or simpler text (a new upload, or the
+ * next sync of a changed page, is checked again; an unchanged page keeps its answer). Any real kind
+ * beside it keeps "remove it".
+ */
+const heldDocumentAdvice = (kinds: readonly string[], confluence: boolean): string =>
+  isUnreadableOnly(kinds)
+    ? confluence
+      ? 'Shorten or simplify the page in Confluence; the next sync checks it again.'
+      : 'Upload a shorter or simpler version of the file; a new upload is checked again.'
+    : `${
+        confluence
+          ? 'Remove it from the page in Confluence; the next sync checks it again.'
+          : 'Remove it from the file and upload it again.'
+      } Open it to see what to fix.`;
+
+/**
+ * A ready document the personal-data check has not reached: stored before the check existed, or
+ * added while no AI was set up (BE personalDataWaitingOf: `ready` with no record). It stays in
+ * answers (they read every `ready` document) until the one-time check reaches it.
+ */
+const NOT_YET_CHECKED_DOC_NOTE =
+  'Not checked for personal data yet (stored before the check, or added while no AI was set up). It is used in answers and checked automatically.';
+
+/**
+ * A long file whose check goes on by itself (`personalDataCheckContinues`): in the FE's words, not
+ * the server's "Not saved: …" — it is not used in answers (only `ready` documents are) until checked.
+ */
+const CHECK_CONTINUES_DOC_NOTE =
+  'Large file: the personal-data check continues in parts; it is not used in answers until checked.';
+
+const getStatusBadge = (doc: Documentation) => {
+  // Held back for personal data: its own state, not the generic "Failed". No note on the badge:
+  // the reason (with when it was checked and what to do) shows as text below it, read once in
+  // order by everyone — a note would read it twice to screen readers (round 23).
+  if (doc.personalData) {
+    return (
+      <Badge as="span" variant="warning" size="sm" className="gap-1">
+        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+        {personalDataLabel(doc.personalData.kinds)}
+      </Badge>
+    );
+  }
+  // The check could not finish, or a long file's check still goes on: checked again by itself —
+  // not an error. No note on the badge: the reason shows once, as text, below it (read in order
+  // by everyone; a note would repeat it as a tooltip and as screen-reader text).
+  if (doc.status === 'failed' && doc.personalDataUnchecked) {
+    return (
+      <Badge as="span" variant="secondary" size="sm">
+        {doc.personalDataCheckContinues === true ? 'Being checked' : 'Could not be checked yet'}
+      </Badge>
+    );
+  }
+  switch (doc.status) {
     case 'ready':
       return (
-        <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-success bg-success-muted rounded-full">
-          <CheckCircle className="w-3 h-3" />
-          Ready
-        </span>
+        <>
+          <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-success bg-success-muted rounded-full">
+            <CheckCircle className="w-3 h-3" />
+            Ready
+          </span>
+          {doc.personalDataWaiting === true && (
+            <ExplainedBadge variant="secondary" size="sm" focusable note={NOT_YET_CHECKED_DOC_NOTE}>
+              Not yet checked
+            </ExplainedBadge>
+          )}
+        </>
       );
     case 'processing':
       return (
@@ -121,7 +197,16 @@ export const DocumentationList = ({
   onViewContent,
   onToggleEnabled,
   onDeleteClick,
+  canOpenHeldDocuments = false,
 }: DocumentationListProps) => {
+  /**
+   * A file to download: not a synced page; one that is not ready (held, failed, still processing)
+   * only for whoever may open held documents — the backend serves no other user a document's file
+   * unless it is ready (404).
+   */
+  const mayOpen = (doc: Documentation): boolean => doc.status === 'ready' || canOpenHeldDocuments;
+  const mayDownload = (doc: Documentation): boolean =>
+    doc.externalSource?.split(':')[0] !== 'confluence' && mayOpen(doc);
   // Source facet (All / Uploaded / Confluence) + free-text search. Together they define the
   // "visible" docs, which drive both the list and the bulk Select-All (so bulk works on any
   // facet, not just All).
@@ -161,9 +246,7 @@ export const DocumentationList = ({
           <div className="flex gap-2 items-center">
             {selectedDocs.size > 0 && (
               <>
-                <span className="text-sm text-muted-foreground">
-                  {selectedDocs.size} selected
-                </span>
+                <span className="text-sm text-muted-foreground">{selectedDocs.size} selected</span>
                 <Button variant="destructive" size="sm" onClick={() => onBulkDelete(visibleIds)}>
                   <Trash2 className="mr-2 w-4 h-4" />
                   Delete Selected
@@ -283,8 +366,8 @@ export const DocumentationList = ({
                 highlightDocId === doc.id
                   ? 'ring-2 ring-primary bg-primary/5 border-primary/40'
                   : selectedDocs.has(doc.id)
-                  ? 'bg-primary-muted border-primary-line'
-                  : ''
+                    ? 'bg-primary-muted border-primary-line'
+                    : ''
               }`}
             >
               <div className="flex gap-3 items-start flex-1 min-w-0">
@@ -323,7 +406,7 @@ export const DocumentationList = ({
                         <DepartmentBadge key={deptId} departmentId={deptId} size="sm" />
                       ))
                     )}
-                    {getStatusBadge(doc.status)}
+                    {getStatusBadge(doc)}
                     {!doc.enabled && (
                       <span className="inline-flex gap-1 items-center px-2 py-1 text-xs font-medium text-warning bg-warning-muted rounded-full">
                         <PowerOff className="w-3 h-3" />
@@ -343,13 +426,17 @@ export const DocumentationList = ({
                     {doc.timesReferenced > 0 && (
                       <span className="inline-flex gap-1 items-center font-medium text-muted-foreground">
                         <BarChart3 className="w-3 h-3" />
-                        Used {doc.timesReferenced}{' '}
-                        {doc.timesReferenced === 1 ? 'time' : 'times'}
+                        Used {doc.timesReferenced} {doc.timesReferenced === 1 ? 'time' : 'times'}
                       </span>
                     )}
-                    <span>Uploaded <span className="font-mono">{formatDate(doc.createdAt)}</span></span>
+                    <span>
+                      Uploaded <span className="font-mono">{formatDate(doc.createdAt)}</span>
+                    </span>
                     {doc.lastReferencedAt && (
-                      <span>Last used <span className="font-mono">{formatDate(doc.lastReferencedAt)}</span></span>
+                      <span>
+                        Last used{' '}
+                        <span className="font-mono">{formatDate(doc.lastReferencedAt)}</span>
+                      </span>
                     )}
                     {/*
                       The same fact the notification carries, said where the document lives.
@@ -391,25 +478,44 @@ export const DocumentationList = ({
                           style={{ width: `${docProgress[doc.id].percentage}%` }}
                         />
                       </div>
-                      {docProgress[doc.id].current !== undefined &&
-                        docProgress[doc.id].total && (
-                          <p className="text-xs text-muted-foreground">
-                            {docProgress[doc.id].current} / {docProgress[doc.id].total} chunks
-                          </p>
-                        )}
+                      {docProgress[doc.id].current !== undefined && docProgress[doc.id].total && (
+                        <p className="text-xs text-muted-foreground">
+                          {docProgress[doc.id].current} / {docProgress[doc.id].total} chunks
+                        </p>
+                      )}
                     </div>
                   )}
 
-                  {doc.processingError && (
-                    <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
-                      Error: {doc.processingError}
+                  {doc.personalData ? (
+                    <div className="p-2 mt-2 text-sm text-warning bg-warning-muted rounded">
+                      Not used in answers: {personalDataReasonText(doc.personalData.kinds)} (checked
+                      on <span className="font-mono">{formatDate(doc.personalData.checkedAt)}</span>
+                      ).{' '}
+                      {/* What to do: for whoever may open it and fix it; others are told who can. */}
+                      {canOpenHeldDocuments
+                        ? heldDocumentAdvice(doc.personalData.kinds, isConfluenceDoc(doc))
+                        : 'An admin who manages AI settings can open it and fix it.'}
                     </div>
+                  ) : (
+                    doc.processingError &&
+                    (doc.personalDataUnchecked ? (
+                      <div className="p-2 mt-2 text-sm text-muted-foreground bg-muted rounded">
+                        {doc.personalDataCheckContinues === true
+                          ? CHECK_CONTINUES_DOC_NOTE
+                          : doc.processingError}
+                      </div>
+                    ) : (
+                      <div className="p-2 mt-2 text-sm text-destructive bg-destructive-muted rounded border border-destructive-line">
+                        Error: {doc.processingError}
+                      </div>
+                    ))
                   )}
                 </div>
               </div>
 
               <div className="flex gap-2 flex-shrink-0 ml-4">
-                {doc.status === 'ready' && (
+                {/* Managers (`manage_ai_prompts`) may open any not-ready document (backend documentReaderGate). */}
+                {mayOpen(doc) && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -432,7 +538,8 @@ export const DocumentationList = ({
                 >
                   <Power className="w-4 h-4" />
                 </Button>
-                {doc.externalSource?.split(':')[0] !== 'confluence' && (
+                {/* A held file is served only to whoever may open it (same rule as View content). */}
+                {mayDownload(doc) && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -441,7 +548,11 @@ export const DocumentationList = ({
                       // Absolute API origin: a relative /api/... resolves against the FE host,
                       // and on deployments where the console and the API live on different
                       // subdomains that returns the SPA's index.html, not the file.
-                      window.open(`${API_BASE_URL}/api/documentation/download/${filename}`, '_blank', 'noopener,noreferrer');
+                      window.open(
+                        `${API_BASE_URL}/api/documentation/download/${filename}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      );
                     }}
                     title="Download file"
                     aria-label="Download file"

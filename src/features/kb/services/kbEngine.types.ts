@@ -277,12 +277,29 @@ export type KbRollbackResult = {
 
 // ── Undo an answer (POST /questions/:suggestionId/undo) ─────────────────────────────────────
 
-export type KbUndoBlockReason = 'changed_after' | 'gone' | 'text_redacted' | 'not_in_case';
-export type KbUndoBlock = { entryId: number; publicId: string | null; reason: KbUndoBlockReason };
+export type KbUndoBlockReason =
+  | 'changed_after'
+  | 'gone'
+  | 'text_redacted'
+  | 'not_in_case'
+  /** The text the undo would put back (or an original it makes visible) holds personal data. */
+  | 'personal_data';
+/** Why a `personal_data` block's text could not be checked (the backend's `NotCheckedWhy`). */
+export type KbUndoNotChecked = 'unreadable' | 'unchecked' | 'unreadableAnswer' | 'waitingForAi';
+export type KbUndoBlock = {
+  entryId: number;
+  publicId: string | null;
+  reason: KbUndoBlockReason;
+  /** `personal_data` only: the text could not be checked, nothing was found in it. */
+  unreadable?: boolean;
+  /** `personal_data` with `unreadable`: why it could not be checked. */
+  notChecked?: KbUndoNotChecked;
+};
 
 /** All or nothing: either the question is open again, or a 409 says why, as a value. */
 export type KbUndoResult =
   | { reopened: true; restored: Array<{ entryId: number; publicId: string | null }> }
+  /** `message`: the server's words, '' when it sent none. */
   | { refused: 'blocked'; blocked: KbUndoBlock[]; message: string }
   | {
       refused: 'not_answered' | 'already_undone' | 'other';

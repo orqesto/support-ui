@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { bulkDeleteSummary } from '@/features/settings/components/bulkDeleteSummary';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import {
   documentationService,
@@ -16,6 +17,7 @@ import {
   type FollowOptions,
 } from '@/features/kb/shell';
 import { logger } from '@/lib/logger';
+import { Permission } from '@/types/roles';
 import { readDocumentationLink } from '@/lib/documentationLink';
 
 // The previews load only when a document is opened: the shared file viewer for an uploaded
@@ -29,6 +31,10 @@ const DocumentFileViewer = lazy(
 
 /** Reads that follow an upload being processed. */
 const FOLLOW: FollowOptions = { duringIdle: true };
+/** How often an upload being processed is followed. */
+const PROCESSING_POLL_MS = 3000;
+/** How often a document whose personal-data check goes on by itself is followed. */
+const CHECK_CONTINUES_POLL_MS = 15000;
 
 const isConfluenceDoc = (doc: Documentation): boolean =>
   doc.externalSource?.split(':')[0] === 'confluence';
@@ -56,6 +62,8 @@ export const DocumentationSettings = ({
   onDocsCountChange,
   compact = false,
 }: DocumentationSettingsProps = {}) => {
+  // A document held back for personal data: the backend serves its content to managers only.
+  const canOpenHeldDocuments = usePermissions().hasPermission(Permission.MANAGE_AI_PROMPTS);
   const [docs, setDocs] = useState<Documentation[]>([]);
   const [stats, setStats] = useState<{
     totalDocs: number;
@@ -187,16 +195,30 @@ export const DocumentationSettings = ({
     }
   }, [processingDocIds]);
 
+  // A long file whose personal-data check goes on by itself is `failed` with
+  // `personalDataCheckContinues` ("Being checked"): followed like one still processing, so it
+  // turns Ready (or held) without a reload. Its progress is not asked: only processing has one.
+  const checkContinues = docs.some(
+    (doc) => doc.status === 'failed' && doc.personalDataCheckContinues === true
+  );
+
   // An upload being processed is work: followed in a hidden or idle tab too (an hour at most).
   const followProcessing = useCallback(() => {
     void fetchProgress();
     void loadDocumentation(false, FOLLOW);
   }, [fetchProgress, loadDocumentation]);
-  useVisiblePolling(followProcessing, processingDocIds !== '', 3000, {
-    immediate: false,
-    whenHidden: true,
-    work: true,
-  });
+  // 3 s while an upload is processing (its progress moves); a check that goes on by itself runs
+  // for minutes, so a document only "Being checked" is asked every 15 s.
+  useVisiblePolling(
+    followProcessing,
+    processingDocIds !== '' || checkContinues,
+    processingDocIds !== '' ? PROCESSING_POLL_MS : CHECK_CONTINUES_POLL_MS,
+    {
+      immediate: false,
+      whenHidden: true,
+      work: true,
+    }
+  );
   useEffect(() => {
     void fetchProgress();
   }, [fetchProgress]);
@@ -550,6 +572,7 @@ export const DocumentationSettings = ({
             onToggleAll={handleToggleAll}
             onBulkDelete={handleBulkDeleteRequest}
             onViewContent={handleViewContent}
+            canOpenHeldDocuments={canOpenHeldDocuments}
             onToggleEnabled={handleToggleEnabled}
             onDeleteClick={handleDeleteClick}
           />
