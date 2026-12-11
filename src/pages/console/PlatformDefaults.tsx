@@ -56,6 +56,11 @@ export const PlatformDefaults = () => {
           <KbCaptureCard kb={query.data.kb} />
           <AiDraftsCard drafts={query.data.drafts} />
           <CommentConditionGateCard />
+          <CommentConditionGateCard
+            kind="note_split"
+            title="Guided note split check"
+            description="When an agent presses AI draft with a note, the note is split into what to say to the customer and what is coaching for the writer. This split is WARNING-ONLY until a model passes Run test on this deployment: until then it only raises a warning and changes no draft. A model is trusted only after it passes a fixed test (0 facts dropped, coaching caught and say parts kept both at least 95 %, on the test notes and on a second set) and an admin switches it on. Trust applies to the current test only: a changed test needs a new passing run."
+          />
           <CustomApiHealthCard customApi={query.data.customApi} />
           <AnalysisHourlyCard analysisHourly={query.data.analysisHourly} />
           <FreeStarterCard />
