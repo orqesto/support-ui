@@ -292,7 +292,11 @@ export function MessagePanelTabs({
                 ]
               : []),
             { id: 'kb', label: 'KB', badge: kbBadge },
-            { id: 'attachments', label: 'Files', badge: attachments?.length ?? 0 },
+            {
+              id: 'attachments',
+              label: 'Files',
+              badge: attachments?.filter((att) => !att.signature).length ?? 0,
+            },
             { id: 'activity', label: 'Activity', badge: 0 },
             // Hold notes are listed but not counted (owner, 2026-11-09): they record an event.
             {
