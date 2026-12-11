@@ -598,7 +598,7 @@ describe('Audit Logs — what the newer records say in the row', () => {
           chatSessionId: 902,
           chatWidgetId: 5,
           reason: 'answered',
-          allowedBy: { gate: 'passed', confidence: 0.91 },
+          allowedBy: { gate: 'passed', confidence: 0.5 },
         }),
         entity: 'chat_session',
       },
@@ -608,7 +608,10 @@ describe('Audit Logs — what the newer records say in the row', () => {
       'href',
       '/settings#integrations/chat-widgets?widget=5&chat=902'
     );
-    expect(row.textContent).toContain('(above the auto-send bar)');
+    // Chat has no auto-send bar: a stored 50 is not "above the bar", and no percent is shown.
+    expect(row.textContent).toContain('passed the check every automatic reply goes through');
+    expect(row.textContent).not.toContain('auto-send bar');
+    expect(row.textContent).not.toMatch(/\d+\s*%/);
   });
 
   it('a reply that was sent but could not be recorded says so', async () => {

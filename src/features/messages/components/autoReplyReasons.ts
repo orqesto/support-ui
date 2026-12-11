@@ -292,7 +292,11 @@ export const reasonFilterQuery = (reason: string | undefined): string | undefine
  * receipt confirmation's text is the team's own (`byTeam`), a bot's fixed line is just fixed.
  * Null when the record does not say.
  */
-export const allowedByWords = (allowedBy: unknown, byTeam = false): string | null => {
+export const allowedByWords = (
+  allowedBy: unknown,
+  byTeam = false,
+  barApplies = true
+): string | null => {
   if (!allowedBy || typeof allowedBy !== 'object') return null;
   const { gate, confidence } = allowedBy as Record<string, unknown>;
   if (gate === 'fixed_text')
@@ -302,6 +306,7 @@ export const allowedByWords = (allowedBy: unknown, byTeam = false): string | nul
   if (gate !== 'passed') return null;
   // No percentages (they read ~95 % on everything): only that it was above the bar, when stored.
   const onScale = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 1;
-  const numbers = onScale(confidence) ? ' (above the auto-send bar)' : '';
+  // Only an email auto-reply has an auto-send bar; a website chat's stored number is not one.
+  const numbers = barApplies && onScale(confidence) ? ' (above the auto-send bar)' : '';
   return `it passed the check every automatic reply goes through${numbers}`;
 };

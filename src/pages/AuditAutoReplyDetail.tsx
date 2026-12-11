@@ -89,7 +89,9 @@ export function AuditAutoReplyDetail({
     path === 'keyword_rule' ||
     path === 'acknowledgment' ||
     text(details, 'source') === 'keyword_rule';
-  const allowed = held ? null : allowedByWords(details?.['allowedBy'], byTeam);
+  // The auto-send bar exists for email replies only; a website chat has none.
+  const isEmail = text(details, 'channel') === 'email';
+  const allowed = held ? null : allowedByWords(details?.['allowedBy'], byTeam, isEmail);
   // A website chat's own page: the widget's Chats, opened on this chat (when the record names
   // both), else the widgets' list.
   const widgetId = details?.['chatWidgetId'];
