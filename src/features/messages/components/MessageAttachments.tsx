@@ -104,9 +104,17 @@ export const MessageAttachments = ({
   /** Index into `viewerItems` of the file open in the viewer; null = closed. */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   // The same viewer the thread opens, stepping through this tab's files in the tab's order.
-  const viewerItems = useMemo(() => attachments.map((att) => attachmentItem(att)), [attachments]);
+  // List order: normal files first, then the signature images (the API sends them mixed).
+  const ordered = useMemo(
+    () => [
+      ...attachments.filter((att) => !att.signature),
+      ...attachments.filter((att) => att.signature),
+    ],
+    [attachments]
+  );
+  const viewerItems = useMemo(() => ordered.map((att) => attachmentItem(att)), [ordered]);
   const openViewer = (att: Attachment) => {
-    const index = attachments.findIndex((candidate) => candidate.id === att.id);
+    const index = ordered.findIndex((candidate) => candidate.id === att.id);
     if (index !== -1) setViewerIndex(index);
   };
   const rowRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -180,8 +188,8 @@ export const MessageAttachments = ({
     return <p className="py-4 text-[11px] text-center text-muted-foreground">No attachments</p>;
   }
 
-  const rows = attachments.filter((att) => !att.signature);
-  const signatureRows = attachments.filter((att) => att.signature);
+  const rows = ordered.filter((att) => !att.signature);
+  const signatureRows = ordered.filter((att) => att.signature);
   const renderRow = (att: Attachment) => {
     const origin = attachmentOrigin(att, eventsById);
     return (

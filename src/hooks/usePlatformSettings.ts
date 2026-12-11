@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/lib/toast';
-import { commentConditionGateKey } from '@/services/commentConditionGate';
+import { gateKey } from '@/services/commentConditionGate';
 import {
   platformSettingsService,
   type DefaultStorageInput,
@@ -88,11 +88,12 @@ export const useUpdatePlatformAi = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: ManagedAiInput) => platformSettingsService.updateAi(input),
-    // The comment condition card shows the platform model this save may change.
+    // The model-gate cards show the platform model this save may change.
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: KEY }),
-        qc.invalidateQueries({ queryKey: commentConditionGateKey }),
+        qc.invalidateQueries({ queryKey: gateKey('comment_condition') }),
+        qc.invalidateQueries({ queryKey: gateKey('note_split') }),
       ]),
     onError: (error: unknown) => toast.failure('save the Managed AI defaults', error),
   });

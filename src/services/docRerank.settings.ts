@@ -37,7 +37,7 @@ export const readDocRerank = (raw: unknown): DocRerankSetting | undefined => {
  * `readDocRerank`. Absent on a backend that predates the switch. */
 export type ShortTextLanguageSetting = DocRerankSetting;
 
-/** The boolean switches of GET `drafts`; each absent on a backend that predates it. */
+/** The extra blocks of GET `drafts` (switches and bounded limits); each absent on a backend that predates it. */
 export type DraftToggles = {
   /** The re-ranking step's switch; absent ⇒ the card says it arrives later. */
   docRerank?: DocRerankSetting;
@@ -58,7 +58,7 @@ export type DraftTogglesIn = {
   signatureImages?: SignatureImagesInput;
 };
 
-/** Both boolean switches of `drafts`, each present only when the backend sends it. */
+/** The extra blocks of `drafts` (switches and bounded limits), each present only when the backend sends it. */
 export const readDraftToggles = (raw: Record<string, unknown>): DraftToggles => {
   const docRerank = readDocRerank(raw.docRerank);
   const shortTextLanguage = readDocRerank(raw.shortTextLanguage);

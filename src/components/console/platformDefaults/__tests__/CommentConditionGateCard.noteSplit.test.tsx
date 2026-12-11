@@ -62,7 +62,7 @@ const show = () =>
       <CommentConditionGateCard
         kind="note_split"
         title="Guided note split check"
-        description="Fix 1 is WARNING-ONLY until a model passes this test."
+        description="Until a model is trusted (it passes this test and an admin switches it on), the note check only warns."
       />
     </QueryClientProvider>
   );
@@ -89,7 +89,7 @@ describe('CommentConditionGateCard kind="note_split"', () => {
       url: '/api/admin/platform/model-gates/note_split',
     });
     expect(screen.getByText('Guided note split check')).toBeInTheDocument();
-    expect(screen.getByText(/WARNING-ONLY/)).toBeInTheDocument();
+    expect(screen.getByText(/only warns/)).toBeInTheDocument();
   });
 
   it('trusts through the kind trust route', async () => {

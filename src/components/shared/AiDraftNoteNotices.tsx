@@ -13,8 +13,10 @@ export const LEAK_WARNING_COPY =
  * "not covered" notice beside it: a fragment of `<p>`s the parent's flex row wraps onto lines.
  */
 export function AiDraftNoteNotices({ info }: { info: DraftNoteInfo | null }) {
-  const [open, setOpen] = useState(false);
+  // Open for ONE draft: a new draft's info is a new object, so it starts collapsed.
+  const [openFor, setOpenFor] = useState<DraftNoteInfo | null>(null);
   if (!info) return null;
+  const open = openFor === info;
   const [first, ...rest] = info.leftOut;
   return (
     <>
@@ -30,7 +32,7 @@ export function AiDraftNoteNotices({ info }: { info: DraftNoteInfo | null }) {
               type="button"
               className="text-left underline-offset-2 hover:underline"
               aria-expanded={open}
-              onClick={() => setOpen((on) => !on)}
+              onClick={() => setOpenFor(open ? null : info)}
             >
               {open
                 ? `Left out as internal: ${info.leftOut.join('; ')}`

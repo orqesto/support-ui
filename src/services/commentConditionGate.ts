@@ -110,11 +110,3 @@ export const setGateTrust = async (
   );
   return normalise(res.data.data);
 };
-
-export const getCommentConditionGate = () => getGate('comment_condition');
-export const startCommentConditionRun = () => startGateRun('comment_condition');
-export const setCommentConditionTrust = (input: {
-  provider: string;
-  model: string;
-  trusted: boolean;
-}) => setGateTrust('comment_condition', input);
