@@ -5,6 +5,11 @@ import {
   type KeywordMeaningMatchInput,
   type KeywordMeaningMatchSetting,
 } from './keywordMeaningMatch.settings';
+import {
+  readSignatureImages,
+  type SignatureImagesInput,
+  type SignatureImagesSettings,
+} from './signatureImages.settings';
 
 /**
  * The documentation re-ranking step's switch (`ai.doc_rerank`, on by default): one small model
@@ -32,7 +37,7 @@ export const readDocRerank = (raw: unknown): DocRerankSetting | undefined => {
  * `readDocRerank`. Absent on a backend that predates the switch. */
 export type ShortTextLanguageSetting = DocRerankSetting;
 
-/** The boolean switches of GET `drafts`; each absent on a backend that predates it. */
+/** The extra blocks of GET `drafts` (switches and bounded limits); each absent on a backend that predates it. */
 export type DraftToggles = {
   /** The re-ranking step's switch; absent ⇒ the card says it arrives later. */
   docRerank?: DocRerankSetting;
@@ -40,6 +45,8 @@ export type DraftToggles = {
   shortTextLanguage?: ShortTextLanguageSetting;
   /** Keyword rules answering by meaning; absent ⇒ its card says it arrives later. */
   keywordMeaningMatch?: KeywordMeaningMatchSetting;
+  /** What counts as a signature image (`ai.signature_images`); absent ⇒ the card says so. */
+  signatureImages?: SignatureImagesSettings;
 };
 /** The same switches in PUT /settings/drafts. */
 export type DraftTogglesIn = {
@@ -47,16 +54,20 @@ export type DraftTogglesIn = {
   shortTextLanguage?: boolean;
   /** Any non-empty subset of the switch and the cap. */
   keywordMeaningMatch?: KeywordMeaningMatchInput;
+  /** Any non-empty subset of the four limits. */
+  signatureImages?: SignatureImagesInput;
 };
 
-/** Both boolean switches of `drafts`, each present only when the backend sends it. */
+/** The extra blocks of `drafts` (switches and bounded limits), each present only when the backend sends it. */
 export const readDraftToggles = (raw: Record<string, unknown>): DraftToggles => {
   const docRerank = readDocRerank(raw.docRerank);
   const shortTextLanguage = readDocRerank(raw.shortTextLanguage);
   const keywordMeaningMatch = readKeywordMeaningMatch(raw.keywordMeaningMatch);
+  const signatureImages = readSignatureImages(raw.signatureImages);
   return {
     ...(docRerank ? { docRerank } : {}),
     ...(shortTextLanguage ? { shortTextLanguage } : {}),
     ...(keywordMeaningMatch ? { keywordMeaningMatch } : {}),
+    ...(signatureImages ? { signatureImages } : {}),
   };
 };

@@ -1,5 +1,6 @@
 import type { DraftSourceRef } from '../DraftSource';
 import DOMPurify from 'dompurify';
+import { coverageLabel, coverageOf, type DraftCoverage } from '../draftCoverage';
 import { liftLinks } from '@/lib/liftLinks';
 import {
   isKeywordRuleDraft,
@@ -154,8 +155,10 @@ export type GhostOption = {
   answer: string;
   label: string;
   type: 'lead' | 'documentation' | 'similar';
-  /** 0..1, only when the writer stored one (auto-reply and lead paths; agent saves do not). */
+  /** 0..1, only when the writer stored one (auto-reply and lead paths; agent saves do not). Not shown: the caption uses `coverage`. */
   confidence?: number;
+  /** The backend's answer check (absent on held, lead and keyword drafts and older backends). */
+  coverage?: DraftCoverage;
   /** The KB document the answer came from, only when the writer stored its title. */
   sourceTitle?: string;
   /**
@@ -245,6 +248,8 @@ export const autoStatusOf = (sa: {
 export type SuggestedAnswerMeta = {
   answer: string;
   confidence?: number;
+  /** Whether the draft answers the question (BE draftCoverage); absent = no check ran. */
+  coverage?: DraftCoverage;
   source?: string;
   foundAt?: string;
   /** Lead-qualification answers carry their KB documents' titles here. */
@@ -299,6 +304,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
     sa.confidence <= 1
       ? sa.confidence
       : undefined;
+  const coverage = coverageOf(sa.coverage);
   const autoStatus = autoStatusOf(sa);
   if (isKeywordRuleDraft(sa)) {
     const name = typeof sa.keywordRule?.name === 'string' ? sa.keywordRule.name.trim() : '';
@@ -331,6 +337,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
     // Only where it is not the type's default (insertSourceOf): a KB-written draft.
     ...(isKb ? { insertSource: 'knowledge_base' as const } : {}),
     ...(confidence !== undefined ? { confidence } : {}),
+    ...(coverage ? { coverage } : {}),
     ...(sourceTitle ? { sourceTitle } : {}),
     ...(autoStatus ? { autoStatus } : {}),
     ...(docSource ? { docSource } : {}),
@@ -338,13 +345,13 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
 }
 
 /**
- * The ghost's caption: "AI suggestion · 87% · Returns policy" (v3), each part only when known. A
+ * The ghost's caption: "AI suggestion · Answers the question · Returns policy" (v3), each part only when known. A
  * keyword rule's kept reply reads `Keyword rule "Returns"`: nobody's model wrote it.
  */
 export const ghostCaption = (
   option: Pick<
     GhostOption,
-    'confidence' | 'sourceTitle' | 'ruleName' | 'ruleKnowledge' | 'autoStatus'
+    'coverage' | 'sourceTitle' | 'ruleName' | 'ruleKnowledge' | 'autoStatus'
   >
 ): string =>
   [
@@ -355,13 +362,8 @@ export const ghostCaption = (
       : option.autoStatus?.question
         ? 'AI question for missing details'
         : 'AI suggestion',
-    // A rule's knowledge answer says what the percentage is of: "KB 90%".
-    [
-      option.ruleKnowledge ?? null,
-      option.confidence !== undefined ? `${Math.round(option.confidence * 100)}%` : null,
-    ]
-      .filter(Boolean)
-      .join(' ') || null,
+    // A rule's knowledge answer says what it came from ("KB"); an AI draft whether it answers.
+    option.ruleKnowledge ?? coverageLabel(option.coverage) ?? null,
     option.sourceTitle ?? null,
   ]
     .filter((part): part is string => part !== null)

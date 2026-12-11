@@ -47,6 +47,10 @@ export type ComposedUpdate = {
   sources: Array<{ id: number; title?: string }>;
   /** Why there is no text (e.g. a token limit), when the server says. */
   reason?: string;
+  /** Guided presses only (absent for generate and from an older backend). */
+  noteCheck?: 'split' | 'unchecked';
+  leftOut?: string[];
+  leakWarning?: boolean;
 };
 
 /** The preview shows at most this many recipients. */
@@ -257,7 +261,14 @@ export const ticketRepliesService = {
    */
   async composeUpdate(ticketId: number, instructions?: string): Promise<ComposedUpdate> {
     const res = await apiClient.post<
-      ApiResponse<{ text?: string | null; sources?: ComposedUpdate['sources']; reason?: string }>
+      ApiResponse<{
+        text?: string | null;
+        sources?: ComposedUpdate['sources'];
+        reason?: string;
+        noteCheck?: 'split' | 'unchecked';
+        leftOut?: string[];
+        leakWarning?: boolean;
+      }>
     >(`/api/tickets/${ticketId}/compose-update`, {
       mode: instructions ? 'guided' : 'generate',
       ...(instructions ? { instructions } : {}),
@@ -267,6 +278,9 @@ export const ticketRepliesService = {
       text: typeof data?.text === 'string' ? data.text : null,
       sources: data?.sources ?? [],
       ...(data?.reason ? { reason: data.reason } : {}),
+      ...(data?.noteCheck ? { noteCheck: data.noteCheck } : {}),
+      ...(Array.isArray(data?.leftOut) ? { leftOut: data.leftOut } : {}),
+      ...(data?.leakWarning === true ? { leakWarning: true } : {}),
     };
   },
 };

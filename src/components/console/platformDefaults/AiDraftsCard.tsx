@@ -14,6 +14,12 @@ import {
   type AgentNoteFactsInput,
   type AgentNoteFactsSettings,
 } from '@/services/agentNoteFacts.settings';
+import {
+  SIGNATURE_IMAGES_FIELDS,
+  type SignatureImagesField,
+  type SignatureImagesInput,
+  type SignatureImagesSettings,
+} from '@/services/signatureImages.settings';
 import type {
   DocRerankSetting,
   DraftPipelineMode,
@@ -51,6 +57,32 @@ export const AGENT_NOTE_FACTS_LABELS: Record<AgentNoteFactsField, { label: strin
       help: 'How long the list of left-out facts given to the redraft may be.',
     },
   };
+
+export const SIGNATURE_IMAGES_NOT_DEPLOYED =
+  'The signature image limits arrive with the next backend release.';
+
+/** Each limit of the signature-image rule, in the words an operator decides by. */
+export const SIGNATURE_IMAGES_LABELS: Record<
+  SignatureImagesField,
+  { label: string; help: string }
+> = {
+  repeatConversations: {
+    label: 'Same image on this many conversations',
+    help: 'The same file on this many conversations of a workspace is a signature, not something the customer sent. Lower hides more images.',
+  },
+  minInlinePerMail: {
+    label: 'Inline images that make a signature',
+    help: 'With fewer inline images in one mail only a repeat counts. With this many or more, a small image is a signature.',
+  },
+  maxLogoBytes: {
+    label: 'Largest logo (bytes)',
+    help: 'A smaller inline image in such a mail is a logo. Must not be larger than the next limit.',
+  },
+  maxSignatureBytes: {
+    label: 'Largest Outlook-named signature image (bytes)',
+    help: 'A smaller Outlook-named inline image is a signature. A larger one (a pasted screenshot) counts only by repeat.',
+  },
+};
 
 /** What each pipeline is, in the words an operator decides by. */
 export const DRAFT_PIPELINE_LABELS: Record<DraftPipelineMode, string> = {
@@ -263,6 +295,86 @@ const asNumber = (text: string): number | null => {
   return text.trim() !== '' && Number.isFinite(value) ? value : null;
 };
 
+/**
+ * `ai.signature_images`: what counts as a signature image (a logo or banner in a mail footer), so
+ * the AI does not read it as something the customer sent. Four whole-number limits, saved on their
+ * own (PUT /settings/drafts `{ signatureImages }`, only the fields that changed).
+ */
+const SignatureImagesFields = ({
+  limits,
+  saving,
+  onSave,
+}: {
+  limits: SignatureImagesSettings;
+  saving: boolean;
+  onSave: (changed: SignatureImagesInput) => Promise<unknown>;
+}) => {
+  const { texts, setTexts, isSame } = useReseededTexts<SignatureImagesField>(
+    signatureTexts(limits),
+    { numeric: SIGNATURE_IMAGES_FIELDS }
+  );
+  const errors: Partial<Record<SignatureImagesField, string>> = {};
+  const changed: SignatureImagesInput = {};
+  for (const field of SIGNATURE_IMAGES_FIELDS) {
+    if (isSame(field, texts[field], String(limits[field].value))) continue;
+    const { min, max } = limits[field];
+    const value = asNumber(texts[field]);
+    if (value === null || !Number.isInteger(value) || value < min || value > max) {
+      errors[field] = `Enter a whole number from ${min} to ${max}.`;
+    } else {
+      changed[field] = value;
+    }
+  }
+  // The server refuses a logo cap above the signature cap: say it here, from what would be saved.
+  const logo = changed.maxLogoBytes ?? limits.maxLogoBytes.value;
+  const signature = changed.maxSignatureBytes ?? limits.maxSignatureBytes.value;
+  if (!errors.maxLogoBytes && !errors.maxSignatureBytes && logo > signature) {
+    errors.maxLogoBytes = 'The logo limit must be not larger than the signature limit.';
+  }
+  const hasError = Object.keys(errors).length > 0;
+  const nothingChanged = Object.keys(changed).length === 0;
+
+  return (
+    <div className="pt-3 space-y-3 border-t border-border">
+      <p className="text-sm text-muted-foreground">
+        Signature images: which inline images in a mail are a logo or banner in the footer. They are
+        not shown to the AI as something the customer sent.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SIGNATURE_IMAGES_FIELDS.map((field) => (
+          <div key={field} className="space-y-1">
+            <Input
+              type="number"
+              min={limits[field].min}
+              max={limits[field].max}
+              step={1}
+              label={SIGNATURE_IMAGES_LABELS[field].label}
+              value={texts[field]}
+              error={errors[field]}
+              onChange={(event) =>
+                setTexts((current) => ({ ...current, [field]: event.target.value }))
+              }
+            />
+            <p className="text-xs text-muted-foreground">{SIGNATURE_IMAGES_LABELS[field].help}</p>
+            <SourceBadge source={limits[field].source} envLabel="Server setting" />
+          </div>
+        ))}
+      </div>
+      <Button
+        disabled={saving || nothingChanged || hasError}
+        onClick={() => void onSave(changed).catch(() => undefined)}
+      >
+        Save signature images
+      </Button>
+    </div>
+  );
+};
+
+const signatureTexts = (limits: SignatureImagesSettings): Record<SignatureImagesField, string> =>
+  Object.fromEntries(
+    SIGNATURE_IMAGES_FIELDS.map((field) => [field, String(limits[field].value)])
+  ) as Record<SignatureImagesField, string>;
+
 const TITLE = 'AI drafts';
 
 /**
@@ -427,6 +539,21 @@ export const AiDraftsCard = ({ drafts }: { drafts: DraftSettings | undefined }) 
         ) : (
           <p className="pt-3 text-sm border-t text-muted-foreground border-border">
             {AGENT_NOTE_FACTS_NOT_DEPLOYED}
+          </p>
+        )}
+        {drafts.signatureImages ? (
+          <SignatureImagesFields
+            limits={drafts.signatureImages}
+            saving={save.isPending}
+            onSave={(changed) =>
+              save
+                .mutateAsync({ signatureImages: changed })
+                .then(() => toast.success('Signature images saved. Applies within a minute.'))
+            }
+          />
+        ) : (
+          <p className="pt-3 text-sm border-t text-muted-foreground border-border">
+            {SIGNATURE_IMAGES_NOT_DEPLOYED}
           </p>
         )}
         {drafts.noReplyCheck ? (

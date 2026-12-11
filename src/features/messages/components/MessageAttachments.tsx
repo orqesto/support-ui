@@ -3,6 +3,7 @@ import { ArrowDownLeft, Download, Eye, FileText, Image, Video, Volume2 } from 'l
 import { relativeTime } from './messageDetailConstants';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { FileViewer } from '@/components/shared/fileViewer/FileViewer';
 import { attachmentItem, isViewable } from '@/components/shared/fileViewer/fileViewerModel';
 import { apiClient } from '@/lib/api-client';
@@ -103,9 +104,17 @@ export const MessageAttachments = ({
   /** Index into `viewerItems` of the file open in the viewer; null = closed. */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   // The same viewer the thread opens, stepping through this tab's files in the tab's order.
-  const viewerItems = useMemo(() => attachments.map((att) => attachmentItem(att)), [attachments]);
+  // List order: normal files first, then the signature images (the API sends them mixed).
+  const ordered = useMemo(
+    () => [
+      ...attachments.filter((att) => !att.signature),
+      ...attachments.filter((att) => att.signature),
+    ],
+    [attachments]
+  );
+  const viewerItems = useMemo(() => ordered.map((att) => attachmentItem(att)), [ordered]);
   const openViewer = (att: Attachment) => {
-    const index = attachments.findIndex((candidate) => candidate.id === att.id);
+    const index = ordered.findIndex((candidate) => candidate.id === att.id);
     if (index !== -1) setViewerIndex(index);
   };
   const rowRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -179,109 +188,121 @@ export const MessageAttachments = ({
     return <p className="py-4 text-[11px] text-center text-muted-foreground">No attachments</p>;
   }
 
-  return (
-    <div>
-      {attachments.map((att) => {
-        const origin = attachmentOrigin(att, eventsById);
-        return (
-          // v4 `.filerow`: icon tile, bold name, "size · who · when", and Preview / Download as
-          // always-visible icon buttons — hover-only actions were unreachable by touch and hidden
-          // from anyone scanning the list.
-          <div
-            key={att.id}
-            ref={(el) => {
-              if (el) rowRefs.current.set(att.id, el);
-              else rowRefs.current.delete(att.id);
-            }}
-            data-testid="file-row"
-            className={`flex items-center gap-2.5 mb-1.5 py-2 pl-2.5 pr-2 rounded-lg border bg-card transition-colors ${
-              activeHighlight === att.id
-                ? 'border-primary-line ring-1 ring-primary/30'
-                : 'border-border'
-            }`}
-          >
-            {/* Thumbnail or icon */}
-            <div className="w-7 h-7 rounded-[7px] flex-shrink-0 grid place-items-center bg-sunken overflow-hidden">
-              {isImage(att.mimeType) && !brokenThumbnails.has(att.id) ? (
-                <img
-                  src={getDownloadUrl(att, selectedOrganizationId)}
-                  alt={att.originalFilename}
-                  className="w-full h-full object-cover"
-                  // Fall back to the file icon rather than a broken-image glyph. The thread chip
-                  // has always done this; the FILES tab had no handler at all, so any 404 — a
-                  // file missing from storage, or the FE reaching prod before the org-in-path
-                  // attachment route does (this repo deploys `main` on push, the backend ships on
-                  // a tag) — rendered a broken frame instead of degrading.
-                  onError={() => setBrokenThumbnails((previous) => new Set(previous).add(att.id))}
-                />
-              ) : (
-                <FileIcon mimeType={att.mimeType} />
-              )}
-            </div>
+  const rows = ordered.filter((att) => !att.signature);
+  const signatureRows = ordered.filter((att) => att.signature);
+  const renderRow = (att: Attachment) => {
+    const origin = attachmentOrigin(att, eventsById);
+    return (
+      // v4 `.filerow`: icon tile, bold name, "size · who · when", and Preview / Download as
+      // always-visible icon buttons — hover-only actions were unreachable by touch and hidden
+      // from anyone scanning the list.
+      <div
+        key={att.id}
+        ref={(el) => {
+          if (el) rowRefs.current.set(att.id, el);
+          else rowRefs.current.delete(att.id);
+        }}
+        data-testid="file-row"
+        className={`flex items-center gap-2.5 mb-1.5 py-2 pl-2.5 pr-2 rounded-lg border bg-card transition-colors ${
+          activeHighlight === att.id
+            ? 'border-primary-line ring-1 ring-primary/30'
+            : 'border-border'
+        }`}
+      >
+        {/* Thumbnail or icon */}
+        <div className="w-7 h-7 rounded-[7px] flex-shrink-0 grid place-items-center bg-sunken overflow-hidden">
+          {isImage(att.mimeType) && !brokenThumbnails.has(att.id) ? (
+            <img
+              src={getDownloadUrl(att, selectedOrganizationId)}
+              alt={att.originalFilename}
+              className="w-full h-full object-cover"
+              // Fall back to the file icon rather than a broken-image glyph. The thread chip
+              // has always done this; the FILES tab had no handler at all, so any 404 — a
+              // file missing from storage, or the FE reaching prod before the org-in-path
+              // attachment route does (this repo deploys `main` on push, the backend ships on
+              // a tag) — rendered a broken frame instead of degrading.
+              onError={() => setBrokenThumbnails((previous) => new Set(previous).add(att.id))}
+            />
+          ) : (
+            <FileIcon mimeType={att.mimeType} />
+          )}
+        </div>
 
-            {/* Name + meta */}
-            <div className="flex flex-col flex-1 min-w-0 leading-[1.3]">
-              {isViewable(att.mimeType, att.originalFilename) ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openViewer(att)}
-                  title="Preview"
-                  className="block p-0 w-full h-auto text-left font-sans text-[12.5px] font-medium truncate leading-[1.3] hover:bg-transparent hover:underline"
-                >
-                  {att.originalFilename}
-                </Button>
-              ) : (
-                <b className="text-[12.5px] font-medium truncate">{att.originalFilename}</b>
-              )}
-              <span className="text-[11px] text-muted-foreground flex items-center gap-1 min-w-0">
-                <span className="flex-shrink-0">{formatFileSize(att.size)}</span>
-                {origin ? (
-                  <span className="truncate" data-testid="file-origin">
-                    {[origin.who, relativeTime(origin.when)]
-                      .filter(Boolean)
-                      .map((part) => ` · ${part}`)
-                      .join('')}
-                  </span>
-                ) : (
-                  <>
-                    <span className="text-border">·</span>
-                    {/* No owning event to read (see `attachmentOrigin`) ⇒ what this row has
-                        always said. The endpoint sends no direction of its own. */}
-                    <span className="inline-flex items-center gap-0.5 text-success">
-                      <ArrowDownLeft className="w-2.5 h-2.5" />
-                      Received
-                    </span>
-                  </>
-                )}
-              </span>
-            </div>
-
-            {isViewable(att.mimeType, att.originalFilename) && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Preview ${att.originalFilename}`}
-                onClick={() => openViewer(att)}
-                title="Preview"
-                className={FILE_ACTION}
-              >
-                <Eye className="w-3.5 h-3.5" />
-              </Button>
-            )}
+        {/* Name + meta */}
+        <div className="flex flex-col flex-1 min-w-0 leading-[1.3]">
+          {isViewable(att.mimeType, att.originalFilename) ? (
             <Button
               variant="ghost"
-              size="icon"
-              aria-label={`Download ${att.originalFilename}`}
-              onClick={() => void handleDownload(att)}
-              title="Download"
-              className={FILE_ACTION}
+              size="sm"
+              onClick={() => openViewer(att)}
+              title="Preview"
+              className="block p-0 w-full h-auto text-left font-sans text-[12.5px] font-medium truncate leading-[1.3] hover:bg-transparent hover:underline"
             >
-              <Download className="w-3.5 h-3.5" />
+              {att.originalFilename}
             </Button>
-          </div>
-        );
-      })}
+          ) : (
+            <b className="text-[12.5px] font-medium truncate">{att.originalFilename}</b>
+          )}
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1 min-w-0">
+            <span className="flex-shrink-0">{formatFileSize(att.size)}</span>
+            {origin ? (
+              <span className="truncate" data-testid="file-origin">
+                {[origin.who, relativeTime(origin.when)]
+                  .filter(Boolean)
+                  .map((part) => ` · ${part}`)
+                  .join('')}
+              </span>
+            ) : (
+              <>
+                <span className="text-border">·</span>
+                {/* No owning event to read (see `attachmentOrigin`) ⇒ what this row has
+                        always said. The endpoint sends no direction of its own. */}
+                <span className="inline-flex items-center gap-0.5 text-success">
+                  <ArrowDownLeft className="w-2.5 h-2.5" />
+                  Received
+                </span>
+              </>
+            )}
+          </span>
+        </div>
+
+        {isViewable(att.mimeType, att.originalFilename) && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Preview ${att.originalFilename}`}
+            onClick={() => openViewer(att)}
+            title="Preview"
+            className={FILE_ACTION}
+          >
+            <Eye className="w-3.5 h-3.5" />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Download ${att.originalFilename}`}
+          onClick={() => void handleDownload(att)}
+          title="Download"
+          className={FILE_ACTION}
+        >
+          <Download className="w-3.5 h-3.5" />
+        </Button>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      {rows.map(renderRow)}
+      {signatureRows.length > 0 && (
+        <Disclosure
+          title={`Signature images (${signatureRows.length})`}
+          summary="Logos and banners from the sender's signature"
+        >
+          {signatureRows.map(renderRow)}
+        </Disclosure>
+      )}
 
       {viewerIndex !== null && viewerItems.length > 0 && (
         <FileViewer

@@ -65,13 +65,30 @@ describe('SimilarMessagesDialog — a draft the documentation does not answer', 
     expect(screen.queryByText('Very Confident')).toBeNull();
   });
 
-  it('CONTROL: without the mark the percentage is shown as before', async () => {
+  it('no percent shown: without a coverage mark there is no label and no percent', async () => {
     getSuggestedAnswer.mockResolvedValue(answer({}));
     renderDialog();
     await screen.findByText(DRAFT);
-    expect(screen.getByText('95%')).toBeVisible();
-    expect(screen.getByText('Very Confident')).toBeVisible();
+    expect(screen.queryByText(/95\s*%/)).toBeNull();
+    expect(screen.queryByText('Very Confident')).toBeNull();
+    expect(screen.queryByTestId('draft-coverage')).toBeNull();
     expect(screen.queryByTestId('draft-no-answer')).toBeNull();
+  });
+
+  it('answers label: coverage "covered" says the draft answers the question', async () => {
+    getSuggestedAnswer.mockResolvedValue(answer({ coverage: 'covered' }));
+    renderDialog();
+    await screen.findByText(DRAFT);
+    expect(screen.getByTestId('draft-coverage')).toHaveTextContent(/^Answers the question$/);
+    expect(screen.queryByText(/95\s*%/)).toBeNull();
+  });
+
+  it('partly label: coverage "partly" says the draft partly answers the question', async () => {
+    getSuggestedAnswer.mockResolvedValue(answer({ coverage: 'partly' }));
+    renderDialog();
+    await screen.findByText(DRAFT);
+    expect(screen.getByTestId('draft-coverage')).toHaveTextContent(/^Partly answers the question$/);
+    expect(screen.queryByText(/95\s*%/)).toBeNull();
   });
 
   it('the draft can still be used', async () => {

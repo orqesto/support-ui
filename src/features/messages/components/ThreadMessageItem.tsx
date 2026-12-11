@@ -198,12 +198,14 @@ function ThreadMessageItemView({
       />
     </div>
   );
+  // Signature logos and banners are not files the customer sent: the Files tab hides them too.
+  const chipAttachments = attachments.filter((att) => !att.signature);
   const attachmentRow = (onAgent: boolean) =>
-    attachments.length > 0 && (
+    chipAttachments.length > 0 && (
       <div
         className={`flex flex-wrap gap-1.5 mt-[9px] pt-[9px] border-t ${onAgent ? 'border-agent-hair' : 'border-hair'}`}
       >
-        {attachments.map((att) => (
+        {chipAttachments.map((att) => (
           <ThreadAttachmentChip
             key={att.id}
             attachment={att}

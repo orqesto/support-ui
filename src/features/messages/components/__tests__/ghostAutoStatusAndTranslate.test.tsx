@@ -81,7 +81,7 @@ describe('the draft card says what became of an automatic reply', () => {
     expect(screen.getByText('Keyword rule "Hours"')).toBeInTheDocument();
   });
 
-  it('held for confidence: the score and the bar, in the warning colour', () => {
+  it('held for confidence: below the auto-send bar, no percentages, in the warning colour', () => {
     show({
       answer: ANSWER,
       source: 'documentation',
@@ -89,13 +89,18 @@ describe('the draft card says what became of an automatic reply', () => {
       heldReason: 'low_confidence',
       heldThreshold: 0.9,
     });
-    const badge = screen.getByText('Held · confidence 82% below 90%');
+    const badge = screen.getByText('Held · below the auto-send bar');
     expect(badge.className).toMatch(/border-warning-line/);
     expect(card().className).toMatch(/border-warning-line/);
   });
 
+  it('held for confidence with no stored score or bar: still says below the auto-send bar', () => {
+    show({ answer: ANSWER, source: 'documentation', heldReason: 'low_confidence' });
+    expect(screen.getByText('Held · below the auto-send bar')).toBeInTheDocument();
+  });
+
   // 2026-11-25: held for confidence AND on a restricted topic — both, the topic first.
-  it('held for confidence on a restricted topic: the topic, then the score and the bar', () => {
+  it('held for confidence on a restricted topic: the topic, then the bar', () => {
     show({
       answer: ANSWER,
       source: 'documentation',
@@ -105,12 +110,12 @@ describe('the draft card says what became of an automatic reply', () => {
       heldRestrictedTopic: 'Medical or health advice',
     });
     const badge = screen.getByText(
-      'Held · restricted topic (Medical or health advice) · confidence 82% below 90%'
+      'Held · restricted topic (Medical or health advice) · below the auto-send bar'
     );
     expect(badge.className).toMatch(/border-warning-line/);
   });
 
-  it('held for confidence on a restricted topic, no score stored: the topic and the reason words', () => {
+  it('held for confidence on a restricted topic, no score stored: the topic and the bar', () => {
     show({
       answer: ANSWER,
       heldReason: 'low_confidence',
@@ -118,7 +123,7 @@ describe('the draft card says what became of an automatic reply', () => {
     });
     expect(
       screen.getByText(
-        'Held · restricted topic (Medical or health advice) · the AI was not sure enough of its answer'
+        'Held · restricted topic (Medical or health advice) · below the auto-send bar'
       )
     ).toBeInTheDocument();
   });

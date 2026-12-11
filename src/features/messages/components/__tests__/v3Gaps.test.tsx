@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { describeResolved } from '../MessageActionStrip';
 import { nearMissSentence } from '../MessageDetailHeader';
-import { ghostCaption, toGhostOption } from '../messageDetailConstants';
+import { ghostCaption, toGhostOption, type SuggestedAnswerMeta } from '../messageDetailConstants';
 import { languageName } from '@/lib/languageName';
 import { customerSince, lifetimeLabel, ContactFactRows } from '@/features/contacts';
 import type { ContactProfile } from '@/types/api';
@@ -88,32 +88,38 @@ describe('nearMissSentence — the routing hint names the teams', () => {
   });
 });
 
-describe('ghost caption — "AI suggestion · 87% · Returns policy"', () => {
-  it('carries the confidence and the KB title when the writer stored them', () => {
-    const option = toGhostOption({
-      answer: 'x',
-      source: 'lead_qualification_kb',
-      confidence: 0.87,
-      kbSources: [{ type: 'documentation', title: 'Returns policy' }],
-    });
-    expect(ghostCaption(option!)).toBe('AI suggestion · 87% · Returns policy');
+describe('ghost caption — "AI suggestion · Answers the question · Returns policy"', () => {
+  const lead = {
+    answer: 'x',
+    source: 'lead_qualification_kb',
+    kbSources: [{ type: 'documentation', title: 'Returns policy' }],
+  };
+
+  it('answers label: carries the coverage and the KB title when the writer stored them', () => {
+    const option = toGhostOption({ ...lead, confidence: 0.87, coverage: 'covered' });
+    expect(ghostCaption(option!)).toBe('AI suggestion · Answers the question · Returns policy');
   });
 
-  it('⛔ absent confidence is omitted, never "0%"; absent title is omitted', () => {
-    const option = toGhostOption({ answer: 'x', source: 'documentation' });
-    expect(ghostCaption(option!)).toBe('AI suggestion');
+  it('partly label: says the draft partly answers the question', () => {
+    const option = toGhostOption({ answer: 'x', coverage: 'partly' });
+    expect(ghostCaption(option!)).toBe('AI suggestion · Partly answers the question');
   });
 
-  it('a real 0 is a real value and is shown', () => {
-    expect(ghostCaption(toGhostOption({ answer: 'x', confidence: 0 })!)).toBe('AI suggestion · 0%');
+  it('no percent shown: a stored confidence is never printed, absent coverage adds nothing', () => {
+    expect(ghostCaption(toGhostOption({ ...lead, confidence: 0.87 })!)).toBe(
+      'AI suggestion · Returns policy'
+    );
+    expect(ghostCaption(toGhostOption({ answer: 'x', confidence: 0 })!)).toBe('AI suggestion');
+    expect(ghostCaption(toGhostOption({ answer: 'x', source: 'documentation' })!)).toBe(
+      'AI suggestion'
+    );
   });
 
-  it.each([[87], [-0.2], [Number.NaN]])(
-    'drops an out-of-range confidence (%s) rather than printing it',
-    (confidence) => {
-      expect(ghostCaption(toGhostOption({ answer: 'x', confidence })!)).toBe('AI suggestion');
-    }
-  );
+  it.each([['high'], [87], [null]])('ignores an unknown coverage value (%s)', (coverage) => {
+    expect(
+      ghostCaption(toGhostOption({ answer: 'x', coverage } as unknown as SuggestedAnswerMeta)!)
+    ).toBe('AI suggestion');
+  });
 });
 
 describe('languageName', () => {
@@ -148,9 +154,7 @@ describe('contact facts — Since / Lifetime', () => {
   });
 
   it('lifetime names the open count only when the backend sends it', () => {
-    expect(lifetimeLabel({ messageCount: 14, openCount: 1 } as never)).toBe(
-      '14 threads · 1 open'
-    );
+    expect(lifetimeLabel({ messageCount: 14, openCount: 1 } as never)).toBe('14 threads · 1 open');
     expect(lifetimeLabel({ messageCount: 1 } as never)).toBe('1 thread');
     expect(lifetimeLabel(undefined)).toBeNull();
   });
@@ -185,7 +189,7 @@ describe('contact facts — Since / Lifetime', () => {
 });
 
 describe('wiring: the ghost bubble prints the caption', () => {
-  it('shows "AI suggestion · 87% · Returns policy", not the type again', () => {
+  it('shows "AI suggestion · Answers the question · Returns policy", not the type again', () => {
     render(
       <MessageGhostBubble
         aiLoading={false}
@@ -194,6 +198,7 @@ describe('wiring: the ghost bubble prints the caption', () => {
           answer: 'Hi Marta',
           source: 'lead_qualification_kb',
           confidence: 0.87,
+          coverage: 'covered',
           kbSources: [{ type: 'documentation', title: 'Returns policy' }],
         })}
         autoReply={undefined}
@@ -205,7 +210,7 @@ describe('wiring: the ghost bubble prints the caption', () => {
         onShowAlternatives={() => {}}
       />
     );
-    expect(screen.getByText('AI suggestion · 87% · Returns policy')).toBeTruthy();
+    expect(screen.getByText('AI suggestion · Answers the question · Returns policy')).toBeTruthy();
   });
 });
 

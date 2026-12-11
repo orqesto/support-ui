@@ -33,7 +33,9 @@ const renderPanel = (suggestion: Record<string, unknown>) => {
     createdAt: '2026-11-21T10:00:00Z',
     needsHumanReview: true,
     needsReviewReason: 'send_failed',
-    metadata: { suggestedAnswer: { answer: STORED, confidence: 0.87, ...suggestion } },
+    metadata: {
+      suggestedAnswer: { answer: STORED, confidence: 0.87, coverage: 'covered', ...suggestion },
+    },
   } as unknown as Message;
   render(
     <MemoryRouter>
@@ -44,8 +46,8 @@ const renderPanel = (suggestion: Record<string, unknown>) => {
 
 describe('AiTabPanel — the kept draft of an automatic reply that did not arrive', () => {
   it.each([
-    ['failed', '87% · not sent'],
-    ['uncertain', '87% · may not have been delivered'],
+    ['failed', 'Answers the question · not sent'],
+    ['uncertain', 'Answers the question · may not have been delivered'],
   ])('notSent: %s is said on the draft', async (notSent, sublabel) => {
     renderPanel({ notSent });
     expect(await screen.findByText(STORED)).toBeInTheDocument();
@@ -57,16 +59,20 @@ describe('AiTabPanel — the kept draft of an automatic reply that did not arriv
     renderPanel({ notSent: 'some_new_mark' });
     expect(await screen.findAllByText(STORED)).toHaveLength(2);
     expect(screen.queryByText(/not sent|may not have been delivered|some_new_mark/)).toBeNull();
-    expect(screen.getAllByText('87%', { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Answers the question', { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.queryByText('87%', { exact: false })).toBeNull();
   });
 
   it('a reply that passed every check in check-only mode says it would have been sent', async () => {
     renderPanel({ wouldSend: true });
     expect(await screen.findByText(STORED)).toBeInTheDocument();
     expect(
-      screen.getByText('87% · Checked and would have been sent automatically — check-only mode', {
-        exact: false,
-      })
+      screen.getByText(
+        'Answers the question · Checked and would have been sent automatically — check-only mode',
+        {
+          exact: false,
+        }
+      )
     ).toBeInTheDocument();
   });
 

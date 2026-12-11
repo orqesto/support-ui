@@ -102,4 +102,8 @@ export type MessageMetadata = {
 // services + components that used to each declare their own). It is the generated
 // backend contract (18 fields, no phantom `messageId`/`isOutgoing`) with `metadata`
 // narrowed to the richer AttachmentMetadata the UI renders.
-export type Attachment = Omit<ApiAttachment, 'metadata'> & { metadata?: AttachmentMetadata | null };
+export type Attachment = Omit<ApiAttachment, 'metadata'> & {
+  metadata?: AttachmentMetadata | null;
+  /** A logo or banner from the customer's mail signature; absent = false (only the message endpoint sends it). */
+  signature?: boolean;
+};

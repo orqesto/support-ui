@@ -97,7 +97,7 @@ describe('ThreadMessageItem — a reply sent automatically', () => {
       />
     );
     expect(mark()?.getAttribute('title')).toContain(
-      'Allowed because it passed the check every automatic reply goes through (confidence 93%, needed 90%).'
+      'Allowed because it passed the check every automatic reply goes through (above the auto-send bar).'
     );
   });
 

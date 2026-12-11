@@ -6,10 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Toggle } from '@/components/ui/Toggle';
 import { toast } from '@/lib/toast';
 import {
-  commentConditionGateKey,
-  getCommentConditionGate,
-  setCommentConditionTrust,
-  startCommentConditionRun,
+  gateKey,
+  getGate,
+  setGateTrust,
+  startGateRun,
+  type GateKind,
   type GateRun,
   type GateWrong,
   type GateWrongGroup,
@@ -23,11 +24,46 @@ const sameModel = (
   right: { provider: string; model: string }
 ) => left.provider === right.provider && left.model === right.model;
 
-const WRONG_GROUPS = [
-  ['missed', 'Missed the condition'],
-  ['wronglyCut', 'Cut without a condition'],
-  ['unreadable', 'No answer'],
-] as const;
+type GroupKey = keyof GateWrong;
+
+/** Per kind: the lists a run's wrong answers fall in, and the words the console uses for them. */
+const WRONG_GROUPS: Record<GateKind, readonly (readonly [GroupKey, string])[]> = {
+  comment_condition: [
+    ['missed', 'Missed the condition'],
+    ['wronglyCut', 'Cut without a condition'],
+    ['unreadable', 'No answer'],
+  ],
+  note_split: [
+    ['missed', 'Coaching not caught'],
+    ['wronglyCut', 'Facts wrongly dropped'],
+    ['sayCut', 'Say parts cut'],
+    ['unreadable', 'No answer'],
+  ],
+};
+
+/** The table columns of the run rows, per kind: the same numbers, named for what they measure. */
+const COLUMNS: Record<
+  GateKind,
+  { caught: string; cut: string; kept?: string; hCaught: string; hCut: string }
+> = {
+  comment_condition: {
+    caught: 'Caught',
+    cut: 'Wrongly cut',
+    hCaught: 'Held-out caught',
+    hCut: 'Held-out cut',
+  },
+  note_split: {
+    caught: 'Coaching caught',
+    cut: 'Facts wrongly dropped',
+    kept: 'Say parts kept',
+    hCaught: 'Held-out coaching caught',
+    hCut: 'Held-out facts wrongly dropped',
+  },
+};
+
+const DEFAULT_TITLE = 'Comment condition check';
+const DEFAULT_DESCRIPTION =
+  "A model is trusted to judge whether an agent's comment sets a condition only after it passes a fixed test and an admin switches it on. Models that are not trusted keep the current behaviour. Trust applies to the current prompt only: a prompt change needs a new passing run.";
 
 const groupTitle = (label: string, group: GateWrongGroup): string =>
   group.items.length < group.count
@@ -57,17 +93,30 @@ const keyedById = <T extends { id: string }>(items: T[]) => {
 };
 
 /** Collapsed list of the items the model got wrong in one set of its newest run. */
-const WrongItems = ({ wrong, title }: { wrong?: GateWrong; title: string }) => {
+const WrongItems = ({
+  wrong,
+  title,
+  kind,
+}: {
+  wrong?: GateWrong;
+  title: string;
+  kind: GateKind;
+}) => {
   if (!wrong) return null;
-  const total = WRONG_GROUPS.reduce((sum, [key]) => sum + wrong[key].count, 0);
+  // A list this run did not write (sayCut on an older run) is left out, never shown as zero.
+  const groups = WRONG_GROUPS[kind].flatMap(([key, label]) => {
+    const group = wrong[key];
+    return group ? [[key, label, group] as const] : [];
+  });
+  const total = groups.reduce((sum, [, , group]) => sum + group.count, 0);
   return (
     <details className="text-sm">
       <summary className="cursor-pointer">{`${title} (${total})`}</summary>
-      {WRONG_GROUPS.map(([key, label]) => (
+      {groups.map(([key, label, group]) => (
         <div key={key} className="mt-2">
-          <p className="font-medium">{groupTitle(label, wrong[key])}</p>
+          <p className="font-medium">{groupTitle(label, group)}</p>
           <ul>
-            {keyedById(wrong[key].items).map(({ item, rowKey }) => (
+            {keyedById(group.items).map(({ item, rowKey }) => (
               <li key={rowKey} className="flex gap-2">
                 <span className="font-mono">{item.id}</span>
                 <span className="text-muted-foreground">{item.lang}</span>
@@ -81,17 +130,27 @@ const WrongItems = ({ wrong, title }: { wrong?: GateWrong; title: string }) => {
   );
 };
 
-export const CommentConditionGateCard = () => {
+export const CommentConditionGateCard = ({
+  kind = 'comment_condition',
+  title = DEFAULT_TITLE,
+  description = DEFAULT_DESCRIPTION,
+}: {
+  kind?: GateKind;
+  title?: string;
+  description?: string;
+}) => {
   const client = useQueryClient();
+  const queryKey = gateKey(kind);
+  const columns = COLUMNS[kind];
   const query = useQuery({
-    queryKey: commentConditionGateKey,
-    queryFn: getCommentConditionGate,
+    queryKey,
+    queryFn: () => getGate(kind),
     refetchInterval: (current) =>
       current.state.data?.runs.some((run) => run.status === 'running') ? POLL_MS : false,
   });
-  const refresh = () => client.invalidateQueries({ queryKey: commentConditionGateKey });
+  const refresh = () => client.invalidateQueries({ queryKey });
   const start = useMutation({
-    mutationFn: startCommentConditionRun,
+    mutationFn: () => startGateRun(kind),
     onSuccess: refresh,
     onError: (error) => {
       toast.failure('start the test run', error);
@@ -99,8 +158,9 @@ export const CommentConditionGateCard = () => {
     },
   });
   const trust = useMutation({
-    mutationFn: setCommentConditionTrust,
-    onSuccess: (state) => client.setQueryData(commentConditionGateKey, state),
+    mutationFn: (input: { provider: string; model: string; trusted: boolean }) =>
+      setGateTrust(kind, input),
+    onSuccess: (state) => client.setQueryData(queryKey, state),
     onError: (error) => {
       toast.failure('change the trust switch', error);
       void refresh();
@@ -137,26 +197,27 @@ export const CommentConditionGateCard = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5" />
-          Comment condition check
+          {title}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          A model is trusted to judge whether an agent&apos;s comment sets a condition only after it
-          passes a fixed test and an admin switches it on. Models that are not trusted keep the
-          current behaviour. Trust applies to the current prompt only: a prompt change needs a new
-          passing run.
-        </p>
+        <p className="text-sm text-muted-foreground">{description}</p>
         {query.isError && (
           <p className="text-sm text-destructive">The state could not be loaded.</p>
         )}
         {state && (
           <>
-            <p className="text-sm">
-              {`Bar: ${count(state.fixtureSize)} test comments: caught ≥ 97 %, cut ≤ 8 %`}
-              {state.heldoutSize > 0 &&
-                ` · ${count(state.heldoutSize)} new comments: caught ≥ 97 %, cut ≤ 12 %`}
-            </p>
+            {kind === 'note_split' ? (
+              <p className="text-sm">
+                {`Bar: ${count(state.fixtureSize)} test notes${state.heldoutSize > 0 ? ` and ${count(state.heldoutSize)} new notes` : ''}, each set on its own: 0 facts dropped, coaching caught ≥ 95 %, say parts kept ≥ 95 %`}
+              </p>
+            ) : (
+              <p className="text-sm">
+                {`Bar: ${count(state.fixtureSize)} test comments: caught ≥ 97 %, cut ≤ 8 %`}
+                {state.heldoutSize > 0 &&
+                  ` · ${count(state.heldoutSize)} new comments: caught ≥ 97 %, cut ≤ 12 %`}
+              </p>
+            )}
             <p className="text-sm">
               Platform model:{' '}
               {state.platformModel
@@ -175,10 +236,12 @@ export const CommentConditionGateCard = () => {
                   <tr className="text-left text-muted-foreground">
                     <th>Model</th>
                     <th>Status</th>
-                    <th>Caught</th>
-                    <th>Wrongly cut</th>
-                    <th>Held-out caught</th>
-                    <th>Held-out cut</th>
+                    <th>{columns.caught}</th>
+                    <th>{columns.cut}</th>
+                    {columns.kept && <th>{columns.kept}</th>}
+                    <th>{columns.hCaught}</th>
+                    <th>{columns.hCut}</th>
+                    {columns.kept && <th>{`Held-out ${columns.kept.toLowerCase()}`}</th>}
                     <th>Errors</th>
                     <th>Tokens</th>
                     <th>Started</th>
@@ -208,8 +271,10 @@ export const CommentConditionGateCard = () => {
                         </td>
                         <td>{percent(run.caught)}</td>
                         <td>{percent(run.wronglyCut)}</td>
+                        {columns.kept && <td>{percent(run.sayKept)}</td>}
                         <td>{percent(run.heldout?.caught)}</td>
                         <td>{percent(run.heldout?.wronglyCut)}</td>
+                        {columns.kept && <td>{percent(run.heldout?.sayKept)}</td>}
                         <td>{run.errors ?? '-'}</td>
                         <td>{run.tokens ?? '-'}</td>
                         <td>{new Date(run.startedAt).toLocaleString()}</td>
@@ -239,8 +304,8 @@ export const CommentConditionGateCard = () => {
                 {(run.wrong ?? run.heldout?.wrong) && (
                   <p className="text-sm">{`${run.provider} / ${run.model}`}</p>
                 )}
-                <WrongItems wrong={run.wrong} title="Wrong answers" />
-                <WrongItems wrong={run.heldout?.wrong} title="Held-out wrong answers" />
+                <WrongItems kind={kind} wrong={run.wrong} title="Wrong answers" />
+                <WrongItems kind={kind} wrong={run.heldout?.wrong} title="Held-out wrong answers" />
               </div>
             ))}
             <div>

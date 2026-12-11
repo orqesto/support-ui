@@ -154,7 +154,7 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
     wouldSend: true,
   };
   const DOCS_RULE = { ...KB_RULE, source: 'documentation', referencedChunks: [7] };
-  const pillWords = `RULE Keyword rule "Returns" · KB 90% · ${SUGGESTION_WOULD_SEND}`;
+  const pillWords = `RULE Keyword rule "Returns" · KB · ${SUGGESTION_WOULD_SEND}`;
   const withDrafts = async (off: boolean, run: () => Promise<void>) => {
     aiDrafts.off = off;
     try {
@@ -173,17 +173,17 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
   it('a rule reply written from the documentation: DOCS 90%', async () => {
     await renderCard(DOCS_RULE);
     expect(statusPill()).toHaveTextContent(
-      `RULE Keyword rule "Returns" · DOCS 90% · ${SUGGESTION_WOULD_SEND}`
+      `RULE Keyword rule "Returns" · DOCS · ${SUGGESTION_WOULD_SEND}`
     );
   });
 
   it("the thread's ghost: RULE, the rule's name, KB 90% — and counted as knowledge", () => {
     const option = toGhostOption(KB_RULE)!;
     expect(option.label).toBe('RULE');
-    expect(ghostCaption(option)).toBe('Keyword rule "Returns" · KB 90%');
+    expect(ghostCaption(option)).toBe('Keyword rule "Returns" · KB');
     expect(insertSourceOf(option)).toBe('knowledge_base');
     const docs = toGhostOption(DOCS_RULE)!;
-    expect(ghostCaption(docs)).toBe('Keyword rule "Returns" · DOCS 90%');
+    expect(ghostCaption(docs)).toBe('Keyword rule "Returns" · DOCS');
     expect(insertSourceOf(docs)).toBe('documentation');
   });
 
@@ -292,8 +292,8 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
   it("CONTROL: the same answer with no rule is the AI's: labelled AI, hidden with drafts off", async () => {
     const { keywordRule: _rule, ...aiDraft } = KB_RULE;
     await renderCard(aiDraft);
-    expect(statusPill()).toHaveTextContent(`AI 90% · ${SUGGESTION_WOULD_SEND}`);
-    expect(ghostCaption(toGhostOption(aiDraft)!)).toBe('AI suggestion · 90%');
+    expect(statusPill()).toHaveTextContent(`AI ${SUGGESTION_WOULD_SEND}`);
+    expect(ghostCaption(toGhostOption(aiDraft)!)).toBe('AI suggestion');
     const message = { id: 9002, metadata: { suggestedAnswer: aiDraft } } as unknown as Message;
     expect(renderHook(() => useGhostOption(message, false)).result.current.ghostOption).toBeNull();
   });

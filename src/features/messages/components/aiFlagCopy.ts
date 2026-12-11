@@ -1,4 +1,5 @@
 import type { ContradictionCheckMetadata } from '@/types/ai';
+import { coverageLabel } from './draftCoverage';
 import { isKeywordRuleDraft, ruleKnowledgeOf } from './keywordRuleDraft';
 
 /**
@@ -110,14 +111,14 @@ export const suggestionNotSentNote = (mark: unknown): string | null =>
 export const SUGGESTION_WOULD_SEND =
   'Checked and would have been sent automatically — check-only mode';
 
-/** The stored draft's pill beside "AI": "87%", "87% · not sent", "not sent", or nothing. */
+/** The stored draft's pill beside "AI": "Answers the question", "… · not sent", "not sent", or nothing. */
 export const suggestionSublabel = (
-  confidence: unknown,
+  coverage: unknown,
   notSent: unknown,
   wouldSend?: unknown
 ): string | undefined =>
   [
-    typeof confidence === 'number' && confidence ? `${Math.round(confidence * 100)}%` : null,
+    coverageLabel(coverage) ?? null,
     suggestionNotSentNote(notSent),
     wouldSend === true ? SUGGESTION_WOULD_SEND : null,
   ]
@@ -127,24 +128,22 @@ export const suggestionSublabel = (
 /**
  * The same, from the stored draft itself. A keyword rule's kept reply (keywordRuleDraft.ts) names
  * its rule first — `Keyword rule "Returns"` — as the thread's ghost does: never called the AI's.
- * A "Template + KB" rule's reply says what its percentage is of: `… · KB 90% · …`.
+ * A "Template + KB" rule's reply says what its answer came from: `… · KB · …`.
  */
 export const suggestionSublabelOf = (draft: {
-  confidence?: unknown;
+  coverage?: unknown;
   notSent?: unknown;
   wouldSend?: unknown;
   source?: unknown;
   keywordRule?: unknown;
 }): string | undefined => {
-  const rest = suggestionSublabel(draft.confidence, draft.notSent, draft.wouldSend);
+  const rest = suggestionSublabel(draft.coverage, draft.notSent, draft.wouldSend);
   if (!isKeywordRuleDraft(draft)) return rest;
   const rule = draft.keywordRule as { name?: unknown } | null | undefined;
   const name = typeof rule?.name === 'string' ? rule.name.trim() : '';
   const named = name ? `Keyword rule "${name}"` : 'Keyword rule';
   const knowledge = ruleKnowledgeOf(draft);
-  // `rest` opens with the percentage when there is one: "KB 90% · …", else "KB · …".
-  const hasPercent = typeof draft.confidence === 'number' && !!draft.confidence;
-  const tail = knowledge ? [knowledge, rest].filter(Boolean).join(hasPercent ? ' ' : ' · ') : rest;
+  const tail = knowledge ? [knowledge, rest].filter(Boolean).join(' · ') : rest;
   return tail ? `${named} · ${tail}` : named;
 };
 
