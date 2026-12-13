@@ -48,7 +48,9 @@ candidate QA is looking at. Use the deploy workflow's `workflow_dispatch` with
 
 2. **Cut a release candidate → staging**
    ```bash
-   npm run ship:rc            # ship:rc:minor / ship:rc:major for bigger bumps
+   npm run ship:rc            # level from the commit types since the last release (scripts/version-level.sh):
+                              # feat → minor, `!` or BREAKING CHANGE → major, else patch.
+                              # ship:rc:minor / ship:rc:major override it
    ```
    Merges your branch into `staging`, bumps the version, deploys to **https://staging.odly.ai**.
    Wait ~3 min (FE) / ~12 min (BE) for CI.

@@ -1,13 +1,15 @@
 #!/bin/bash
 set -e
 
-TYPE=${1:-patch}
+TYPE=${1:-auto}
 
-if [[ "$TYPE" != "patch" && "$TYPE" != "minor" && "$TYPE" != "major" ]]; then
-  echo "Usage: ./scripts/release.sh [patch|minor|major]"
+if [[ "$TYPE" != "auto" && "$TYPE" != "patch" && "$TYPE" != "minor" && "$TYPE" != "major" ]]; then
+  echo "Usage: ./scripts/release.sh [auto|patch|minor|major]"
   exit 1
 fi
 
+# auto: the level the commits since the last release call for (scripts/version-level.sh).
+if [ "$TYPE" = "auto" ]; then TYPE="$(./scripts/version-level.sh HEAD)"; fi
 npm version $TYPE --no-git-tag-version
 
 VERSION=$(node -p "require('./package.json').version")
