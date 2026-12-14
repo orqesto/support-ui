@@ -26,6 +26,12 @@ export type KbQaPairInput = {
   answerMessageId: number;
   question: string;
   answer: string;
+  /**
+   * The entry's title as the agent edited it (the thread's subject can name the customer): the
+   * backend checks this one instead of the thread's, and an empty one saves the default title. A
+   * backend without it ignores the field and keeps the thread's subject.
+   */
+  subject?: string;
 };
 
 export type KbPromoteOutcome = {
