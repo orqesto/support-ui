@@ -14,7 +14,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
 import { subscribeToEvent, unsubscribeFromEvent } from '@/lib/socketManager';
-import { getConvUrlId } from '@/lib/messageHelpers';
+import { getConvUrlId, parseSender } from '@/lib/messageHelpers';
 import { isHoldReasonCleared } from '@/lib/holdNote';
 import { formatDate, formatDay } from '@/lib/utils';
 import { isInFlight } from '@/features/tickets/services/ticketReplies.service';
@@ -557,7 +557,9 @@ export const TicketThreads = ({
                       </span>
                       {name && (
                         <span className="flex-1 min-w-0 text-[12.5px] truncate text-muted-foreground">
-                          {emailLabel(row.requesterEmail)}
+                          {/* The address alone: a website chat's requester can arrive as
+                              "Name <addr>", and the name is already shown beside it. */}
+                          {emailLabel(parseSender(row.requesterEmail).address)}
                         </span>
                       )}
                     </span>
