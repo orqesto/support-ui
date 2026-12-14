@@ -27,6 +27,7 @@ import {
 } from './noReplyNeeded';
 import { messageService, type AiDraft } from '@/services/message.service';
 import { answerToEditorHtml, COMPOSER_AI_TOOL, LABEL } from './messageDetailConstants';
+import { notCoveredLead } from './draftCoverage';
 
 /**
  * AI drafting for the reply composer — ONE input: the reply editor itself.
@@ -127,6 +128,8 @@ export function ComposerAiActions({
   // What the knowledge base does not answer, from the last compose-reply — with a draft or
   // without one. Empty from a backend that predates it.
   const [notCovered, setNotCovered] = useState<string[]>([]);
+  // Its lead: "Also not in the knowledge base" when the answer check said the draft answers.
+  const [notCoveredLeadText, setNotCoveredLeadText] = useState(notCoveredLead(undefined));
   const [applied, setApplied] = useState<Applied | null>(null);
   // The agent's text as it was BEFORE the first draft replaced it. Undo must always be
   // available — an AI rewrite that destroys what someone typed is the one failure that makes
@@ -252,6 +255,7 @@ export function ComposerAiActions({
       }
       if (!text) {
         setNotCovered(notCoveredNow);
+        setNotCoveredLeadText(notCoveredLead(undefined));
         setError('Nothing could be drafted. Add a note in the editor saying what to cover.');
         return;
       }
@@ -267,6 +271,7 @@ export function ComposerAiActions({
       setPrevious(restoreTo);
       setComposer(html);
       setNotCovered(notCoveredNow);
+      setNotCoveredLeadText(notCoveredLead(response.data?.coverage));
       setApplied({
         mode,
         input,
@@ -462,7 +467,7 @@ export function ComposerAiActions({
           className="basis-full order-last text-[11px] text-warning"
           data-testid="ai-draft-not-covered"
         >
-          Not covered by the knowledge base: {notCovered.join('; ')}
+          {notCoveredLeadText}: {notCovered.join('; ')}
         </p>
       )}
       {!busy && <AiDraftNoteNotices info={applied?.noteInfo ?? null} />}

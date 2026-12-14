@@ -51,7 +51,11 @@ import { logger } from '@/lib/logger';
 import { SEARCH_CUT_SHORT_COPY, searchCutShort } from '@/lib/searchCutShort';
 import { AnswerPreview } from '@/features/messages/components/AnswerPreview';
 import { DraftConfidence } from '@/features/messages/components/DraftConfidence';
-import { coverageOf, type DraftCoverage } from '@/features/messages/components/draftCoverage';
+import {
+  coverageOf,
+  notCoveredLead,
+  type DraftCoverage,
+} from '@/features/messages/components/draftCoverage';
 import { StaleAnswerConfirm } from '@/features/messages/components/StaleAnswerConfirm';
 import {
   type SimilarMessage,
@@ -363,7 +367,7 @@ export const SimilarMessagesDialog = ({
                 </div>
                 {draftNotCovered.length > 0 && (
                   <p className="mb-3 text-[11px] text-warning" data-testid="ai-draft-not-covered">
-                    Not covered by the knowledge base: {draftNotCovered.join('; ')}
+                    {notCoveredLead(aiCoverage)}: {draftNotCovered.join('; ')}
                   </p>
                 )}
 
