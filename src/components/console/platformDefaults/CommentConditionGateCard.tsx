@@ -321,10 +321,19 @@ export const CommentConditionGateCard = ({
                       key={`${entry.provider}/${entry.model}`}
                       className="flex items-center gap-2"
                     >
-                      <span>
-                        {`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}
-                        {isOlder(entry) && ' (older prompt, not in use)'}
-                      </span>
+                      <div>
+                        <span>
+                          {`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}
+                          {isOlder(entry) && ' (older prompt, not in use)'}
+                        </span>
+                        {entry.decisions && (
+                          <p className="text-xs text-muted-foreground">
+                            {`Since trust: ${count(entry.decisions.judged)} judge calls · condition found in ${count(entry.decisions.condition)} · no answer ${count(entry.decisions.noAnswer)}`}
+                            {(entry.decisions.refused ?? 0) > 0 &&
+                              ` · not sent (AI budget or claim error) ${count(entry.decisions.refused ?? 0)}`}
+                          </p>
+                        )}
+                      </div>
                       {/* Switching off never depends on the newest run: a trusted model whose
                           latest run failed, errored or went stale must still be revocable. */}
                       <Button

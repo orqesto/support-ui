@@ -169,6 +169,56 @@ describe('CommentConditionGateCard', () => {
     );
   });
 
+  describe('decision counts since trust', () => {
+    const trustedEntry = (model: string, extra: Record<string, unknown> = {}) => ({
+      provider: 'openai',
+      model,
+      by: 7,
+      at: '2026-12-08T10:00:00.000Z',
+      promptVersion: 'v-now',
+      ...extra,
+    });
+
+    it('shows each trusted entry its own counts, with thousands separators', async () => {
+      state = {
+        ...base([]),
+        trusted: [
+          trustedEntry('model-a', {
+            decisions: {
+              judged: 12345,
+              condition: 4321,
+              noCondition: 7900,
+              noAnswer: 124,
+              refused: 1500,
+            },
+          }),
+          trustedEntry('model-b', {
+            decisions: { judged: 3, condition: 1, noCondition: 2, noAnswer: 0, refused: 0 },
+          }),
+        ],
+      };
+      show();
+      await button();
+      const items = screen.getAllByRole('listitem');
+      expect(items[0]).toHaveTextContent(
+        'Since trust: 12,345 judge calls · condition found in 4,321 · no answer 124 · not sent (AI budget or claim error) 1,500'
+      );
+      expect(items[1]).toHaveTextContent(
+        'Since trust: 3 judge calls · condition found in 1 · no answer 0'
+      );
+      // refused 0: no "not sent" part.
+      expect(items[1]).not.toHaveTextContent('not sent');
+    });
+
+    it('shows no count line when the field is absent', async () => {
+      state = { ...base([]), trusted: [trustedEntry('model-a')] };
+      show();
+      await button();
+      expect(screen.getByRole('listitem')).toHaveTextContent('model-a');
+      expect(screen.queryByText(/Since trust/)).not.toBeInTheDocument();
+    });
+  });
+
   it('applies the PUT result to the card without a refetch', async () => {
     state = base([run('passed', { caught: 0.99, wronglyCut: 0.03 })]);
     putResult = {
