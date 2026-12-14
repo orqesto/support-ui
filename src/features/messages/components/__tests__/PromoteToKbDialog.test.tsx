@@ -93,8 +93,33 @@ describe('PromoteToKbDialog', () => {
         answerMessageId: 12,
         question: 'Where is my order ABC-1268?',
         answer: 'It was returned to our warehouse and reshipped today.',
+        subject: 'ABC-1268 order return',
       },
     ]);
+  });
+
+  it("sends the agent's edited title (the subject), so a subject naming the customer can be fixed", async () => {
+    kbCandidates.mockResolvedValue([candidate({ subject: 'Refill for Jane Roe' })]);
+    renderDialog();
+
+    const title = await screen.findByLabelText(/title \(from the subject\)/i);
+    expect(title).toHaveValue('Refill for Jane Roe');
+    fireEvent.change(title, { target: { value: '  Refill timing  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /add to knowledge base/i }));
+
+    await waitFor(() => expect(promoteToKb).toHaveBeenCalled());
+    expect(promoteToKb.mock.calls[0][1][0].subject).toBe('Refill timing');
+  });
+
+  it('a thread with no subject sends an empty title (the backend saves its default)', async () => {
+    kbCandidates.mockResolvedValue([candidate({ subject: null })]);
+    renderDialog();
+
+    expect(await screen.findByLabelText(/title \(from the subject\)/i)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: /add to knowledge base/i }));
+
+    await waitFor(() => expect(promoteToKb).toHaveBeenCalled());
+    expect(promoteToKb.mock.calls[0][1][0].subject).toBe('');
   });
 
   it('shows a REFUSED pair in plain words with the server reason, and keeps the dialog open', async () => {

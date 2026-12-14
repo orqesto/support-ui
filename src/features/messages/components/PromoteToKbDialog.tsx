@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/Dialog';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Spinner } from '@/components/ui/Spinner';
 import { Textarea } from '@/components/ui/Textarea';
@@ -162,6 +163,7 @@ export const PromoteToKbDialog = ({ messageId, isOpen, onClose, onPromoted }: Pr
           answerMessageId: pair.answerMessageId,
           question: pair.question.trim(),
           answer: pair.answer.trim(),
+          subject: (pair.subject ?? '').trim(),
         }))
       );
       const { ids, outcome } = result;
@@ -244,6 +246,19 @@ export const PromoteToKbDialog = ({ messageId, isOpen, onClose, onPromoted }: Pr
                   pair.keep ? 'border-border' : 'border-dashed border-border opacity-60'
                 }`}
               >
+                <div className="space-y-1.5">
+                  {/* The entry's title. The thread's subject can name the customer, so it is
+                      editable like the rest, and only what is sent is checked. */}
+                  <Label htmlFor={`kb-s-${index}`}>Title (from the subject)</Label>
+                  <Input
+                    id={`kb-s-${index}`}
+                    value={pair.subject ?? ''}
+                    disabled={!pair.keep}
+                    maxLength={500}
+                    onChange={(event) => update(index, { subject: event.target.value })}
+                  />
+                </div>
+
                 <div className="flex gap-2 justify-between items-start">
                   <div className="flex-1 space-y-1.5">
                     <Label htmlFor={`kb-q-${index}`}>Question</Label>
