@@ -62,6 +62,11 @@ export type GateTrusted = {
   at: string;
   /** Trust applies to this prompt version only; absent = stored before versions (not in use). */
   promptVersion?: string;
+  /**
+   * comment_condition only: live counts of what this model decided on drafts on its prompt
+   * version (judged = the sum of the other three). Absent when the counts cannot be read.
+   */
+  decisions?: { judged: number; condition: number; noCondition: number; noAnswer: number };
 };
 
 export type CommentConditionGateState = {
