@@ -28,8 +28,9 @@ export type KbQaPairInput = {
   answer: string;
   /**
    * The entry's title as the agent edited it (the thread's subject can name the customer): the
-   * backend checks this one instead of the thread's, and an empty one saves the default title. A
-   * backend without it ignores the field and keeps the thread's subject.
+   * backend checks this one instead of the thread's, and an empty one saves the default title. An
+   * older backend drops the field: the agent's edited title is LOST there and the thread's subject
+   * is checked and stored, so the backend change ships first.
    */
   subject?: string;
 };
