@@ -350,6 +350,16 @@ describe('SimilarMessagesDialog — what the knowledge base does not cover', () 
     );
   });
 
+  it('a draft judged as answering the question keeps the topics but drops "Not covered"', async () => {
+    draft({ coverage: 'covered', notCovered: ['reason ordering stopped working'] });
+    renderDialog();
+    const line = await screen.findByTestId('ai-draft-not-covered');
+    expect(line).toHaveTextContent(
+      'Also not in the knowledge base: reason ordering stopped working'
+    );
+    expect(line).not.toHaveTextContent('Not covered');
+  });
+
   it('control: a draft without notCovered shows no note', async () => {
     draft({});
     renderDialog();

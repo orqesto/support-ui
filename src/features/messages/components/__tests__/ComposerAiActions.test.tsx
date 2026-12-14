@@ -12,6 +12,7 @@ const composeReply = vi.fn<
       groundedInKb?: boolean;
       envelope?: unknown;
       notCovered?: string[];
+      coverage?: string;
       reason?: string;
     };
     /** The press record (BE pressTimingHttp.ts): `timing.searchCutShort` lists stopped reads. */
@@ -695,6 +696,16 @@ describe('ComposerAiActions — what the knowledge base does not cover', () => {
     expect(await screen.findByTestId('ai-draft-not-covered')).toHaveTextContent(
       'Not covered by the knowledge base: pickup at a delivery point; return label'
     );
+  });
+
+  it.each([
+    ['covered', 'Also not in the knowledge base: why'],
+    ['partly', 'Not covered by the knowledge base: why'],
+  ])('coverage %s sets the topic line lead', async (coverage, line) => {
+    composeReply.mockResolvedValue({ data: { text: 'Yes.', coverage, notCovered: ['why'] } });
+    render(<Host initial="<p></p>" />);
+    pressDraft();
+    expect(await screen.findByTestId('ai-draft-not-covered')).toHaveTextContent(line);
   });
 
   it('no draft at all still names what the knowledge base does not answer', async () => {
