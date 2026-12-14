@@ -65,6 +65,7 @@
   var contactBusy = false;
   var contactError = '';
   var contactName = '';
+  var contactNameRequired = false; // the server's `contactFields.name === 'required'`
   var contactEmail = '';
 
   // ─── Styles ──────────────────────────────────────────────────────────
@@ -415,7 +416,7 @@
             markEscalated();
             offerVerificationAfterHandoff();
           }
-          applyAskContact(data.askContact);
+          applyAskContact(data.askContact, data.contactFields);
         } else {
           messages.push({
             role: 'assistant',
@@ -444,6 +445,7 @@
     submitLabel: 'Send',
     dismissLabel: 'No thanks',
     invalidEmailText: 'Please enter a valid email address.',
+    nameRequiredText: 'Please enter your name.',
     errorText: 'We could not save that right now. Please try again.',
     savedText: 'Thanks, we have your email address.',
     confirmFirstText: 'We can connect you with the team once your email is confirmed.',
@@ -456,8 +458,10 @@
     return (texts && typeof texts[key] === 'string' && texts[key]) || CONTACT_DEFAULTS[key];
   }
 
-  // `askContact` is absent when the server's flag is off: treated like null.
-  function applyAskContact(value) {
+  // `askContact` is absent when nothing is asked (the widget's own loop sends it only to ask for
+  // a missing name): treated like null.
+  function applyAskContact(value, fields) {
+    contactNameRequired = !!(fields && fields.name === 'required');
     if (value === 'required') {
       handOverPending = true;
       contactMode = 'required';
@@ -475,6 +479,11 @@
     var name = contactName.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       contactError = contactText('invalidEmailText');
+      renderKeepingDraft();
+      return;
+    }
+    if (contactNameRequired && !name) {
+      contactError = contactText('nameRequiredText');
       renderKeepingDraft();
       return;
     }
@@ -497,7 +506,7 @@
       .then(function (res) {
         contactBusy = false;
         if (!res.ok) {
-          contactError = res.status === 400 ? contactText('invalidEmailText') : contactText('errorText');
+          contactError = res.status === 400 ? (res.data.code === 'name_required' ? contactText('nameRequiredText') : contactText('invalidEmailText')) : contactText('errorText');
           renderKeepingDraft();
           return;
         }
@@ -547,7 +556,8 @@
     nameInput.className = 'odly-contact-field odly-contact-name';
     nameInput.type = 'text';
     nameInput.setAttribute('autocomplete', 'name');
-    nameInput.placeholder = contactText('namePlaceholder');
+    nameInput.placeholder = contactText('namePlaceholder') + (contactNameRequired ? ' *' : '');
+    if (contactNameRequired) nameInput.required = true;
     nameInput.value = contactName;
     nameInput.addEventListener('input', function () { contactName = nameInput.value; });
     box.appendChild(nameInput);
@@ -755,7 +765,7 @@
         verifyThenEscalate = false;
         verifyError = '';
         contactEmail = '';
-        applyAskContact('required');
+        applyAskContact('required', contactNameRequired ? { name: 'required' } : null);
         renderChat();
       };
       row.appendChild(change);
@@ -826,7 +836,7 @@
             offerVerificationAfterHandoff();
           }
           // As after a message: a pending hand-over asks for the contact form.
-          applyAskContact(data.askContact);
+          applyAskContact(data.askContact, data.contactFields);
         } else {
           messages.push({
             role: 'assistant',
@@ -860,7 +870,11 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         isLoading = false;
-        if (data.verificationRequired) {
+        if (data.code === 'name_required') {
+          // The widget collects the name: the contact form (name required) completes the hand-over.
+          applyAskContact(data.askContact, data.contactFields);
+          messages.push({ role: 'assistant', content: data.error || contactText('nameRequiredText') });
+        } else if (data.verificationRequired) {
           // The server waits for the confirmed address: the chat stays with the bot; "Connect"
           // offers the code again, and the offer can reopen the form to change the address.
           if (typeof data.hasEmail === 'boolean') hasEmail = data.hasEmail;
