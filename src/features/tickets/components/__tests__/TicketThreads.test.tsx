@@ -22,9 +22,11 @@ vi.mock('@/features/tickets/services/ticketThreads.service', () => ({
 vi.mock('@/services/message.service', () => ({ messageService: { getThreads } }));
 // A backend without ticket replies: the list behaves exactly as before (no boxes, no reply box).
 // The reply box itself is covered in TicketReplyComposer.test.tsx.
+// A test can set `replyState.data` to a backend WITH ticket replies.
+const replyState = vi.hoisted(() => ({ data: { unavailable: true } as unknown }));
 vi.mock('@/features/tickets/services/ticketReplies.service', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  ticketRepliesService: { repliesOfTicket: () => Promise.resolve({ unavailable: true }), send: vi.fn() },
+  ticketRepliesService: { repliesOfTicket: () => Promise.resolve(replyState.data), send: vi.fn() },
 }));
 vi.mock('@/hooks/useCurrentOrgCode', () => ({ useCurrentOrgCode: () => 'ACME' }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -58,6 +60,8 @@ const renderList = (onCountChange = vi.fn()) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  replyState.data = { unavailable: true };
+  perms.manage = true;
   threadsOfTicket.mockResolvedValue({ unavailable: false, rows: [], hiddenCount: 0 });
   getThreads.mockResolvedValue({
     // The real shape: the sender is on the THREAD row; latestMessage carries requesterEmail only.
@@ -72,6 +76,27 @@ beforeEach(() => {
 });
 
 describe('TicketThreads', () => {
+  it('a website chat whose requester arrives as "Name <addr>" shows the name once and the bare address', async () => {
+    replyState.data = {
+      unavailable: false,
+      replies: [],
+      unreachable: [],
+      names: [{ conversationId: 11, firstName: 'Jane', customerName: 'Jane Visitor' }],
+      maxThreads: 50,
+    };
+    threadsOfTicket.mockResolvedValue({
+      unavailable: false,
+      rows: [thread({ channel: 'chat', requesterEmail: 'Jane Visitor <jane@example.com>' })],
+      hiddenCount: 0,
+    });
+    // View-only: the names still show, and the reply box (which would call the network) does not.
+    perms.manage = false;
+    renderList();
+    expect(await screen.findByText('jane@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Jane Visitor')).toBeInTheDocument();
+    expect(screen.queryByText('Jane Visitor <jane@example.com>')).not.toBeInTheDocument();
+  });
+
   it('keeps what the old list said — channel, sender, subject, a link — and reports the count', async () => {
     const onCountChange = vi.fn();
     threadsOfTicket.mockResolvedValue({
