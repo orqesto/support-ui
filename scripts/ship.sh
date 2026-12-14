@@ -7,7 +7,9 @@
 #   ship.sh prod               release the CURRENT (RC) version to prod — NO bump
 #   ship.sh hotfix [level]     bump + release straight from main, merge back to staging
 #
-# level = patch (default) | minor | major
+# level = auto (default) | patch | minor | major
+#   auto reads the commit types since the last release (scripts/version-level.sh): any
+#   breaking change (`feat!:`, `BREAKING CHANGE:`) → major, any `feat:` → minor, else patch.
 #
 # Version lifecycle (RC model): `ship:rc` bumps the version ONCE and deploys it to
 # staging.odly.ai. Iterate with `ship:staging` (re-test the SAME version, no bump). When
@@ -29,7 +31,7 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 
 TARGET="${1:-}"
-LEVEL="${2:-patch}"
+LEVEL="${2:-auto}"
 PROD_URL="https://hub.odly.ai"
 
 die(){ echo "❌ $*" >&2; exit 1; }
@@ -37,6 +39,10 @@ die(){ echo "❌ $*" >&2; exit 1; }
 # .planning/ notes) are intentionally not committed and are fine.
 require_clean(){ [ -z "$(git status --porcelain --untracked-files=no)" ] || die "Uncommitted changes to tracked files — commit or stash first."; }
 confirm(){ read -r -p "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ] || die "Aborted."; }
+
+case "$LEVEL" in auto|patch|minor|major) ;; *) die "level must be auto, patch, minor or major (got '$LEVEL')";; esac
+# resolve_level <rev>...: turn "auto" into the level the commits since the last release call for.
+resolve_level(){ [ "$LEVEL" = auto ] || return 0; LEVEL="$(./scripts/version-level.sh "$@")"; }
 
 # `git pull` honours `pull.rebase`, which is set true in these repos. That turns what
 # should be a fast-forward into a rebase, and when the local branch is BEHIND the remote
@@ -98,6 +104,8 @@ case "$TARGET" in
 
   rc)
     require_clean
+    git fetch --quiet origin staging
+    resolve_level origin/staging HEAD
     confirm "Cut a $LEVEL release candidate and deploy it to staging?"
     br="$(git branch --show-current)"
     git checkout staging
@@ -129,6 +137,8 @@ case "$TARGET" in
 
   hotfix)
     require_clean
+    git fetch --quiet origin main
+    resolve_level origin/main "$(git rev-parse --verify --quiet main || echo origin/main)"
     confirm "HOTFIX: bump $LEVEL and release straight from main to PRODUCTION?"
     git checkout main && sync_ff main
     ./scripts/release.sh "$LEVEL"     # bumps + releases (hotfix skips the RC/staging step)
@@ -140,6 +150,6 @@ case "$TARGET" in
     ;;
 
   *)
-    die "Usage: ship.sh <staging|rc|prod|hotfix> [patch|minor|major]"
+    die "Usage: ship.sh <staging|rc|prod|hotfix> [auto|patch|minor|major]"
     ;;
 esac

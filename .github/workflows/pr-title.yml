@@ -1,0 +1,40 @@
+# The PR title becomes the commit subject on a squash merge, and the release scripts read the
+# subjects to pick the next version (scripts/version-level.sh): `feat` → minor, `!` → major,
+# anything else → patch. This job makes sure the title says which. One shell step on the title
+# alone: no checkout, no npm, seconds per run.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: pr-title-${{ github.head_ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  title:
+    name: Title has a type
+    # A release promotion (staging → main) is not squashed into one subject.
+    if: github.head_ref != 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Check the PR title has a type
+        # A squash merge makes this title the commit subject, and the release scripts read the
+        # subjects to pick the version (scripts/version-level.sh): feat → minor, `!` → major,
+        # anything else → patch. A title with no type would hide a feature from that choice.
+        # A leading "DO NOT MERGE … — " hold marker is skipped.
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          t="$PR_TITLE"
+          case "$t" in "DO NOT MERGE"*"— "*) t="${t#*— }" ;; esac
+          if printf '%s' "$t" | grep -qE '^((feat|fix|perf|refactor|test|docs|chore|ci|build|revert|style)(\([^)]+\))?!?: .+|Revert ")'; then
+            echo "Type OK: $t"
+            exit 0
+          fi
+          echo "::error title=PR title has no type::Start the title with a type: feat: (new thing a user can see → minor version), fix:, perf:, refactor:, test:, docs:, chore:, ci: (→ patch). Add ! before the colon for a breaking change (→ major). A scope is optional: feat(kb): …"
+          exit 1
