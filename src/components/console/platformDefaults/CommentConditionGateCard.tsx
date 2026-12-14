@@ -328,7 +328,9 @@ export const CommentConditionGateCard = ({
                         </span>
                         {entry.decisions && (
                           <p className="text-xs text-muted-foreground">
-                            {`Since trust: ${count(entry.decisions.judged)} drafts judged · condition found in ${count(entry.decisions.condition)} · no answer ${count(entry.decisions.noAnswer)}`}
+                            {`Since trust: ${count(entry.decisions.judged)} judge calls · condition found in ${count(entry.decisions.condition)} · no answer ${count(entry.decisions.noAnswer)}`}
+                            {(entry.decisions.refused ?? 0) > 0 &&
+                              ` · skipped by AI budget ${count(entry.decisions.refused ?? 0)}`}
                           </p>
                         )}
                       </div>

@@ -184,10 +184,16 @@ describe('CommentConditionGateCard', () => {
         ...base([]),
         trusted: [
           trustedEntry('model-a', {
-            decisions: { judged: 12345, condition: 4321, noCondition: 7900, noAnswer: 124 },
+            decisions: {
+              judged: 12345,
+              condition: 4321,
+              noCondition: 7900,
+              noAnswer: 124,
+              refused: 1500,
+            },
           }),
           trustedEntry('model-b', {
-            decisions: { judged: 3, condition: 1, noCondition: 2, noAnswer: 0 },
+            decisions: { judged: 3, condition: 1, noCondition: 2, noAnswer: 0, refused: 0 },
           }),
         ],
       };
@@ -195,11 +201,13 @@ describe('CommentConditionGateCard', () => {
       await button();
       const items = screen.getAllByRole('listitem');
       expect(items[0]).toHaveTextContent(
-        'Since trust: 12,345 drafts judged · condition found in 4,321 · no answer 124'
+        'Since trust: 12,345 judge calls · condition found in 4,321 · no answer 124 · skipped by AI budget 1,500'
       );
       expect(items[1]).toHaveTextContent(
-        'Since trust: 3 drafts judged · condition found in 1 · no answer 0'
+        'Since trust: 3 judge calls · condition found in 1 · no answer 0'
       );
+      // refused 0: no budget part.
+      expect(items[1]).not.toHaveTextContent('skipped by AI budget');
     });
 
     it('shows no count line when the field is absent', async () => {
