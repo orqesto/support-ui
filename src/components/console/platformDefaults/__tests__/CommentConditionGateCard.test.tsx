@@ -201,13 +201,13 @@ describe('CommentConditionGateCard', () => {
       await button();
       const items = screen.getAllByRole('listitem');
       expect(items[0]).toHaveTextContent(
-        'Since trust: 12,345 judge calls · condition found in 4,321 · no answer 124 · skipped by AI budget 1,500'
+        'Since trust: 12,345 judge calls · condition found in 4,321 · no answer 124 · not sent (AI budget or claim error) 1,500'
       );
       expect(items[1]).toHaveTextContent(
         'Since trust: 3 judge calls · condition found in 1 · no answer 0'
       );
-      // refused 0: no budget part.
-      expect(items[1]).not.toHaveTextContent('skipped by AI budget');
+      // refused 0: no "not sent" part.
+      expect(items[1]).not.toHaveTextContent('not sent');
     });
 
     it('shows no count line when the field is absent', async () => {

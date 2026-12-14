@@ -65,8 +65,8 @@ export type GateTrusted = {
   /**
    * comment_condition only: live counts of this model's judge calls on its prompt version since it
    * was last switched on (judged = condition + noCondition + noAnswer; refused = calls not sent
-   * because the AI budget refused them, absent from an older backend). Absent when the counts
-   * cannot be read.
+   * because the AI budget refused their spend claim or the claim failed; absent from an older
+   * backend). Absent when the counts cannot be read.
    */
   decisions?: {
     judged: number;
