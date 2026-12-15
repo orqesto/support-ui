@@ -53,6 +53,25 @@ beforeEach(() => {
 });
 
 describe('SimilarMessagesDialog — a draft the documentation does not answer', () => {
+  it('explains when the documentation requires a human handoff and shows no draft', async () => {
+    getSuggestedAnswer.mockResolvedValue({
+      success: true,
+      data: {
+        mode: 'search-results',
+        reason: 'human-handoff',
+        sources: [],
+        searchPerformed: { documentation: true, tickets: true, messages: true },
+      },
+    });
+
+    renderDialog();
+
+    expect(
+      await screen.findByText(/knowledge base directs this case to a person/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(DRAFT)).toBeNull();
+  });
+
   it('says no answer was found instead of a percentage', async () => {
     getSuggestedAnswer.mockResolvedValue(answer({ knowledgeAnswer: 'none' }));
     renderDialog();

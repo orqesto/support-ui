@@ -125,7 +125,9 @@ export const messageAiApi = {
           /** The customer only said thanks (the stored verdict): search results only. */
           | 'no-reply-needed'
           /** Our workspace is only on Cc of an email that asks nothing of us: no draft written. */
-          | 'not-asked-of-us';
+          | 'not-asked-of-us'
+          /** The applicable knowledge-base guidance requires a human handoff. */
+          | 'human-handoff';
         /**
          * Only with `reason: 'sources-unusable'`: what the knowledge base did not answer, so no
          * draft was written. Older backends omit it.

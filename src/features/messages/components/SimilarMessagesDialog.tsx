@@ -114,6 +114,8 @@ const NO_ANSWER_COPY: Record<string, string> = {
   // Only on Cc, nothing asked of us: a content-free decline, so no not-covered line either.
   'not-asked-of-us':
     'Our team was only copied on this email and nothing in it is asked of us, so no reply was written. The matches below are for reference.',
+  'human-handoff':
+    'The knowledge base directs this case to a person, so no reply was drafted. Review the thread and complete the required lookup or action.',
   default: 'No reply was drafted for this message.',
 };
 
