@@ -117,6 +117,16 @@ export const KBEntryCard = ({
               AI-drafted
             </Badge>
           )}
+          {/* Saved as Odly's copy without personal data: the reviewer checks it read right. */}
+          {entry.metadata?.personalDataCleanedBy === 'odly' && (
+            <Badge
+              variant="secondary"
+              className="shrink-0"
+              title="Odly removed the personal data from this answer — check it reads right before approving."
+            >
+              Cleaned by Odly
+            </Badge>
+          )}
           <KBStatusBadge entry={entry} className="shrink-0" personalDataWithoutKinds />
         </div>
 
