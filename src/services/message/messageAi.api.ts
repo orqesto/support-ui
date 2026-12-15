@@ -256,6 +256,23 @@ export const messageAiApi = {
     return response.data;
   },
 
+  /**
+   * Re-write a keyword rule's kept draft (`metadata.suggestedAnswer`) from the rule as it is now —
+   * the draft was a snapshot of the rule at analysis time, so an edited, disabled or order-detail
+   * change left stale text on the thread (BE ruleDraftRefresh.ts). Suggestion only, never a send;
+   * the answer is announced and the open thread re-reads it. `refreshed: false` carries `reason`.
+   */
+  refreshRuleDraft: async (id: number) => {
+    const response = await apiClient.post<
+      ApiResponse<{
+        refreshed: boolean;
+        reason?: 'no_rule_draft' | 'rule_removed' | 'no_event' | 'unfillable';
+        suggestedAnswer?: unknown;
+      }>
+    >(`/api/messages/${id}/refresh-rule-draft`, {});
+    return response.data;
+  },
+
   saveSuggestedAnswer: async (
     id: number,
     suggestedAnswer: {

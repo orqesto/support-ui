@@ -31,6 +31,7 @@ import {
 import { DraftSource, draftSourceHref } from './DraftSource';
 import type { NoReplyKind } from './noReplyMarker';
 import { GHOST_TONE, autoStatusText, ghostToneOf } from './ghostAutoStatus';
+import { useRuleDraftRefresh } from './messageDetail/useRuleDraftRefresh';
 
 type Props = {
   aiLoading: boolean;
@@ -58,6 +59,8 @@ type Props = {
   alternativeCount: number;
   onGhostClick: (answer: string, source: string) => void;
   onShowAlternatives: () => void;
+  /** The thread's conversation id — enables "Refresh" on a rule draft badged `ruleChanged`. */
+  conversationId?: number;
 };
 
 /** No draft: why — the customer only thanked (`marked`), or nothing was found. */
@@ -98,6 +101,7 @@ export function MessageGhostBubble({
   alternativeCount,
   onGhostClick,
   onShowAlternatives,
+  conversationId,
 }: Props) {
   // The draft as translated for the agent to read (the insert stays the original), and the
   // draft it belongs to: a new draft shows its own text again.
@@ -106,6 +110,9 @@ export function MessageGhostBubble({
     text: string;
     offline?: OfflineMark;
   } | null>(null);
+  // A keyword rule's kept draft badged `ruleChanged`: the rule was edited since it was written —
+  // "Refresh" re-writes it from the rule as it is now (BE refresh-rule-draft).
+  const ruleDraft = useRuleDraftRefresh(conversationId ?? 0);
   const empty = !composer || composer === '<p></p>';
   const zoneOpen = empty && composerMode === 'reply' && !resolved && !answered;
   const showZone = !autoReply?.sent && zoneOpen;
@@ -203,6 +210,28 @@ export function MessageGhostBubble({
           )}
           {/* The pill already names the type; the caption carries what the pill cannot. */}
           <span>{ghostCaption(ghostOption)}</span>
+          {ghostOption.ruleChanged === true && conversationId !== undefined && (
+            <>
+              <span className="inline-flex items-center h-[17px] px-1.5 rounded-[5px] border border-warning/40 text-[9.5px] tracking-[0.05em] font-semibold text-warning">
+                Rule changed
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                isLoading={ruleDraft.refreshing}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void ruleDraft.refresh();
+                }}
+                className="p-0 h-auto text-[10.5px] font-display text-ai hover:text-ai/80 underline transition-colors"
+              >
+                Refresh
+              </Button>
+              {ruleDraft.failed && (
+                <span className="text-[10px] text-muted-foreground">refresh failed</span>
+              )}
+            </>
+          )}
           {alternativeCount > 1 && (
             <Button
               variant="ghost"
