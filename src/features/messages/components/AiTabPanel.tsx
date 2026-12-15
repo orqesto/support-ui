@@ -30,10 +30,13 @@ import {
   isPlainRuleDraft,
   type GhostInsertSource,
   type SuggestedAnswerMeta,
+  type StoredSuggestedAnswer,
+  type KBSourceRef,
 } from './messageDetailConstants';
 import { AnalysisDegradedHint, analysisInfoValue } from './AnalysisDegradedHint';
 import { suggestionSublabelOf } from './aiFlagCopy';
 import { writtenFromKbEntry } from './keywordRuleDraft';
+import { RuleDraftChangedNotice } from './RuleDraftChangedNotice';
 import { useIsWorkspaceAdmin } from '@/hooks/useIsWorkspaceAdmin';
 import { isNoEmailVisitor, senderLabel } from '@/lib/visitorEmail';
 
@@ -52,41 +55,6 @@ type Analysis = {
    * Newer backends only; such messages no longer get `needsMoreInfo`, so "Complete" would lie.
    */
   analysisDegraded?: boolean;
-};
-
-type KBSourceRef = {
-  type: string;
-  id: number;
-  title?: string;
-  similarity: number;
-  parentDocId?: number;
-};
-
-type SuggestedAnswer = {
-  answer: string;
-  confidence?: number;
-  coverage?: 'covered' | 'partly';
-  source?:
-    | 'documentation'
-    // The backend's agent draft written from knowledge-base entries only (2026-11-16).
-    | 'knowledge_base'
-    | 'similar_ticket'
-    | 'similar_message'
-    | 'lead_qualification'
-    | 'lead_qualification_kb';
-  similarMessageId?: number;
-  /** An automatic reply that did not arrive, kept as the draft: `failed` or `uncertain`. */
-  notSent?: string;
-  /** Check-only mode: this reply passed every check and was kept as the draft, not sent. */
-  wouldSend?: boolean;
-  /** Documentation-CHUNK ids — never a document id (see the DOCS option below). */
-  referencedChunks?: number[];
-  /** The uploaded document the DOCS answer came from (`documentation.id`); absent on older data. */
-  sourceDocumentId?: number;
-  documentationId?: number;
-  /** The knowledge-base ENTRY the answer came from (a rule's knowledge answer, an AI reply). */
-  referencedKBId?: number;
-  kbSources?: KBSourceRef[];
 };
 
 type AutoReply = { sent?: boolean };
@@ -200,7 +168,7 @@ export function AiTabPanel({
     A PLAIN keyword rule's kept reply is the team's own text, not a model's: offered either way.
     A rule's knowledge answer is model-written: hidden with drafts off like any other.
   */
-  const storedSuggestion = message.metadata?.suggestedAnswer as SuggestedAnswer | undefined;
+  const storedSuggestion = message.metadata?.suggestedAnswer as StoredSuggestedAnswer | undefined;
   const offerStored = isPlainRuleDraft(storedSuggestion) || (aiDraftsKnown && !aiDraftsOff);
   const suggestedAnswer = offerStored && !hideStoredDraft ? storedSuggestion : undefined;
   const autoReply = message.metadata?.autoReply as AutoReply | undefined;
@@ -512,6 +480,8 @@ export function AiTabPanel({
               </Button>
             )}
           </div>
+
+          {suggestedAnswer?.ruleChanged === true && <RuleDraftChangedNotice conversationId={message.id} />}
 
           {!aiConfigured && !aiDraftsOff && (
             <p className="text-[10.5px] leading-snug text-warning" data-testid="ai-off-note">

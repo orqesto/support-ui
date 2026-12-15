@@ -77,6 +77,7 @@ export const messageService = {
   getComposeSources: messageAiApi.getComposeSources,
   composePolish: messageAiApi.composePolish,
   reanalyze: messageAiApi.reanalyze,
+  refreshRuleDraft: messageAiApi.refreshRuleDraft,
   saveSuggestedAnswer: messageAiApi.saveSuggestedAnswer,
   getKBReferences: messageAiApi.getKBReferences,
   getActivity: messageActionsApi.getActivity,

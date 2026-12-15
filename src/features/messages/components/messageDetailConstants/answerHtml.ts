@@ -182,6 +182,8 @@ export type GhostOption = {
   autoStatus?: GhostAutoStatus;
   /** The document parts it was written from; absent on an older draft that stored no document. */
   docSource?: DraftSourceRef;
+  /** A keyword rule's draft whose rule changed since it was written — offer a refresh. */
+  ruleChanged?: boolean;
 };
 
 /**
@@ -274,10 +276,49 @@ export type SuggestedAnswerMeta = {
   /** A documentation answer: the document, and the ids of the parts (chunks) it used. */
   sourceDocumentId?: number;
   referencedChunks?: number[];
+  /**
+   * A keyword rule's kept draft whose rule was edited after it was written (BE
+   * ruleDraftRefresh `annotateRuleDraftForRead`): badged, offered a refresh. Absent on an older
+   * backend and on every other draft.
+   */
+  ruleChanged?: boolean;
 };
 
 /** A keyword rule's reply kept as the draft, plain or with a knowledge answer (keywordRuleDraft.ts). */
 export { isKeywordRuleDraft, isPlainRuleDraft };
+
+/** A knowledge-base source an answer names (lead-qualification drafts carry these). */
+export type KBSourceRef = {
+  type: string;
+  id: number;
+  title?: string;
+  similarity: number;
+  parentDocId?: number;
+};
+
+/** The stored `metadata.suggestedAnswer` as the AI tab reads it (a superset of SuggestedAnswerMeta). */
+export type StoredSuggestedAnswer = Omit<
+  SuggestedAnswerMeta,
+  'coverage' | 'kbSources' | 'source'
+> & {
+  coverage?: DraftCoverage;
+  source?:
+    | 'documentation'
+    // The backend's agent draft written from knowledge-base entries only (2026-11-16).
+    | 'knowledge_base'
+    | 'similar_ticket'
+    | 'similar_message'
+    | 'lead_qualification'
+    | 'lead_qualification_kb'
+    // Any other writer's source string still reads; the union keeps the known ones named.
+    | (string & {});
+  similarMessageId?: number;
+  /** An automatic reply that did not arrive, kept as the draft: `failed` or `uncertain`. */
+  notSent?: string;
+  /** The uploaded document the DOCS answer came from (`documentation.id`); absent on older data. */
+  documentationId?: number;
+  kbSources?: KBSourceRef[];
+};
 
 /** Both must be stored: an older draft has chunk ids only, and they are not document ids. */
 const docSourceOf = (sa: SuggestedAnswerMeta): DraftSourceRef | undefined => {
@@ -324,6 +365,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
             : 'keyword_rule',
       ...(confidence !== undefined ? { confidence } : {}),
       ...(autoStatus ? { autoStatus } : {}),
+      ...(sa.ruleChanged === true ? { ruleChanged: true } : {}),
     };
   }
   const docSource = docSourceOf(sa);

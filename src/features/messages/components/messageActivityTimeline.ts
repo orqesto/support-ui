@@ -396,7 +396,51 @@ function withheldLabel(details: Record<string, unknown> | null): string {
   return `${rule} matched${byMeaning ? ' by meaning' : ''} but its reply did not go out: ${why ?? WITHHELD_REASON_UNKNOWN}`;
 }
 
+/** Why a KB save found nothing, for the codes an agent can act on (BE CaptureSkipCode). */
+const KB_SKIP_WORDS: Record<string, string> = {
+  qa_personal_data: 'personal data',
+  qa_not_a_question: 'no question found',
+  qa_action_done: 'an action for one customer',
+  qa_none_found: 'no question and answer',
+  qa_kb_full: 'knowledge base full',
+};
+
+/** What a "Resolve & save" capture did (BE threadKbCaptureForReview.ts `ticket.kb_capture`). */
+const kbCaptureLabel = (details: Record<string, unknown> | null): string => {
+  const outcome = details?.['outcome'];
+  if (outcome === 'saved') {
+    const saved = Number(details?.['entriesSaved']);
+    const cleaned = Number(details?.['cleanedByOdly'] ?? 0) > 0;
+    const count = Number.isFinite(saved) ? ` ${saved}` : '';
+    return `Saved${count} to the knowledge base for approval${cleaned ? ' — personal data removed by Odly' : ''}`;
+  }
+  if (outcome === 'nothing_saved') {
+    const skipped = details?.['skipped'];
+    const counts =
+      skipped && typeof skipped === 'object' ? (skipped as Record<string, unknown>) : {};
+    // Only codes with words compete (a code with none never hides a known reason); a tie goes to
+    // the first in KB_SKIP_WORDS order.
+    const why = Object.keys(KB_SKIP_WORDS)
+      .filter((code) => Object.hasOwn(counts, code) && Number(counts[code]) > 0)
+      .sort((codeA, codeB) => Number(counts[codeB]) - Number(counts[codeA]))
+      .map((code) => KB_SKIP_WORDS[code])[0];
+    return `Nothing saved to the knowledge base${why ? `: ${why}` : ''}`;
+  }
+  if (outcome === 'failed') return 'Saving to the knowledge base failed';
+  if (outcome === 'reopened_before_capture') return 'Not saved: the thread was reopened';
+  return 'Knowledge base save recorded';
+};
+
 export function auditEntryLabel(action: string, details: Record<string, unknown> | null): string {
+  if (action === 'ticket.kb_capture') return kbCaptureLabel(details);
+  if (action === 'kb.promote') return 'Promoted to the knowledge base';
+  // The save to the KB runs after the resolve; its own entry says what it did.
+  if (action === 'ticket.resolve') {
+    const how = details?.['kbCapture'];
+    return how === 'queued' || how === 'background'
+      ? 'Resolved — saving to the knowledge base'
+      : 'Resolved';
+  }
   if (action === 'routing.decision') return routingDecisionLabel(details);
   if (action === 'message.auto_reply_sent') return autoReplySentLabel(details);
   if (action === 'message.auto_reply_withheld') return autoReplyWithheldLabel(details);

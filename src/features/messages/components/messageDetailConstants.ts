@@ -49,6 +49,8 @@ export type {
   GhostOption,
   GhostInsertSource,
   SuggestedAnswerMeta,
+  StoredSuggestedAnswer,
+  KBSourceRef,
 } from './messageDetailConstants/answerHtml';
 
 // ─── Types ────────────────────────────────────────────────────────────────────

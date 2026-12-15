@@ -93,8 +93,98 @@ describe('PromoteToKbDialog', () => {
         answerMessageId: 12,
         question: 'Where is my order ABC-1268?',
         answer: 'It was returned to our warehouse and reshipped today.',
+        subject: 'ABC-1268 order return',
       },
     ]);
+  });
+
+  it('a pair cleaned by Odly says so and is sent with cleanedByOdly, also after an edit', async () => {
+    kbCandidates.mockResolvedValue([
+      candidate({ subject: null, odlyCleaned: { removed: ['name', 'memberId'] } }),
+    ]);
+    renderDialog();
+
+    expect(
+      await screen.findByText('Personal data removed by Odly — check and save.')
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^question$/i), {
+      target: { value: 'Where is my order?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /add to knowledge base/i }));
+
+    await waitFor(() => expect(promoteToKb).toHaveBeenCalled());
+    expect(promoteToKb.mock.calls[0][1][0]).toMatchObject({
+      question: 'Where is my order?',
+      cleanedByOdly: true,
+    });
+  });
+
+  it('a pair Odly could not clean shows the reason and asks for an edit; no cleanedByOdly is sent', async () => {
+    kbCandidates.mockResolvedValue([
+      candidate({ personalData: 'contains personal data about an identifiable person (name)' }),
+    ]);
+    renderDialog();
+
+    expect(
+      await screen.findByText(
+        'Holds personal data: contains personal data about an identifiable person (name). Edit it before saving.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/removed by Odly/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /add to knowledge base/i }));
+
+    await waitFor(() => expect(promoteToKb).toHaveBeenCalled());
+    expect(promoteToKb.mock.calls[0][1][0]).not.toHaveProperty('cleanedByOdly');
+  });
+
+  it('a pair that could not be checked shows that reason, not "Holds personal data"', async () => {
+    kbCandidates.mockResolvedValue([
+      candidate({
+        personalData:
+          'the text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later.',
+        personalDataNotChecked: true,
+      }),
+    ]);
+    renderDialog();
+
+    expect(
+      await screen.findByText(
+        'The text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Holds personal data/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Edit it before saving/)).not.toBeInTheDocument();
+  });
+
+  it('a plain pair shows neither line', async () => {
+    renderDialog();
+    expect(await screen.findByDisplayValue('Where is my order ABC-1268?')).toBeInTheDocument();
+    expect(screen.queryByText(/removed by Odly/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Holds personal data/)).not.toBeInTheDocument();
+  });
+
+  it("sends the agent's edited title (the subject), so a subject naming the customer can be fixed", async () => {
+    kbCandidates.mockResolvedValue([candidate({ subject: 'Refill for Jane Roe' })]);
+    renderDialog();
+
+    const title = await screen.findByLabelText(/title \(from the subject\)/i);
+    expect(title).toHaveValue('Refill for Jane Roe');
+    fireEvent.change(title, { target: { value: '  Refill timing  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /add to knowledge base/i }));
+
+    await waitFor(() => expect(promoteToKb).toHaveBeenCalled());
+    expect(promoteToKb.mock.calls[0][1][0].subject).toBe('Refill timing');
+  });
+
+  it('a thread with no subject sends an empty title (the backend saves its default)', async () => {
+    kbCandidates.mockResolvedValue([candidate({ subject: null })]);
+    renderDialog();
+
+    expect(await screen.findByLabelText(/title \(from the subject\)/i)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: /add to knowledge base/i }));
+
+    await waitFor(() => expect(promoteToKb).toHaveBeenCalled());
+    expect(promoteToKb.mock.calls[0][1][0].subject).toBe('');
   });
 
   it('shows a REFUSED pair in plain words with the server reason, and keeps the dialog open', async () => {

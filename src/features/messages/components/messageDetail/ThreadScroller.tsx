@@ -204,6 +204,7 @@ export function ThreadScroller({
               setTab('kb');
               setPanelOpen(true);
             }}
+            conversationId={message.id}
           />
         )}
       </div>

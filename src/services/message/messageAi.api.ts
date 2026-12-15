@@ -125,7 +125,9 @@ export const messageAiApi = {
           /** The customer only said thanks (the stored verdict): search results only. */
           | 'no-reply-needed'
           /** Our workspace is only on Cc of an email that asks nothing of us: no draft written. */
-          | 'not-asked-of-us';
+          | 'not-asked-of-us'
+          /** The applicable knowledge-base guidance requires a human handoff. */
+          | 'human-handoff';
         /**
          * Only with `reason: 'sources-unusable'`: what the knowledge base did not answer, so no
          * draft was written. Older backends omit it.
@@ -251,6 +253,23 @@ export const messageAiApi = {
    */
   reanalyze: async (id: number) => {
     const response = await apiClient.post<ApiResponse<void>>(`/api/messages/${id}/analyze`, {});
+    return response.data;
+  },
+
+  /**
+   * Re-write a keyword rule's kept draft (`metadata.suggestedAnswer`) from the rule as it is now —
+   * the draft was a snapshot of the rule at analysis time, so an edited, disabled or order-detail
+   * change left stale text on the thread (BE ruleDraftRefresh.ts). Suggestion only, never a send;
+   * the answer is announced and the open thread re-reads it. `refreshed: false` carries `reason`.
+   */
+  refreshRuleDraft: async (id: number) => {
+    const response = await apiClient.post<
+      ApiResponse<{
+        refreshed: boolean;
+        reason?: 'no_rule_draft' | 'rule_removed' | 'no_event' | 'unfillable';
+        suggestedAnswer?: unknown;
+      }>
+    >(`/api/messages/${id}/refresh-rule-draft`, {});
     return response.data;
   },
 
