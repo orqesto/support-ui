@@ -49,31 +49,21 @@ export const describeQualityStatus = (
       text: 'The quality review is on but skipped every night: this workspace has no usable AI provider.',
     };
   }
-  if (coverage.entries === 0)
-    return { variant: 'default', text: 'There are no learned entries to check yet.' };
+  if (coverage.entries === 0) return { variant: 'default', text: 'There are no learned entries to check yet.' };
   const percent = Math.floor((coverage.checked / coverage.entries) * 100);
-  const parts = [
-    `Checked ${coverage.checked.toLocaleString('en')} of ${coverage.entries.toLocaleString('en')} learned entries (${percent}%).`,
-  ];
+  const parts = [`Checked ${coverage.checked.toLocaleString('en')} of ${coverage.entries.toLocaleString('en')} learned entries (${percent}%).`];
   if (coverage.notYet > 0) {
-    parts.push(
-      `${coverage.notYet.toLocaleString('en')} not checked yet — a few hundred are checked each night, the most used first.`
-    );
+    parts.push(`${coverage.notYet.toLocaleString('en')} not checked yet — a few hundred are checked each night, the most used first.`);
   }
   if (coverage.unassessed > 0) {
-    parts.push(
-      `${coverage.unassessed.toLocaleString('en')} could not be assessed by the AI and are skipped until edited.`
-    );
+    parts.push(`${coverage.unassessed.toLocaleString('en')} could not be assessed by the AI and are skipped until edited.`);
   }
   if (coverage.rewritesWaiting > 0) {
-    parts.push(
-      `${coverage.rewritesWaiting.toLocaleString('en')} rewrites are still to be written.`
-    );
+    parts.push(`${coverage.rewritesWaiting.toLocaleString('en')} rewrites are still to be written.`);
   }
   const stalled =
     coverage.notYet > 0 &&
-    (coverage.lastCheckedAt === null ||
-      now - new Date(coverage.lastCheckedAt).getTime() > QUALITY_STALL_DAYS * DAY_MS);
+    (coverage.lastCheckedAt === null || now - new Date(coverage.lastCheckedAt).getTime() > QUALITY_STALL_DAYS * DAY_MS);
   if (stalled) {
     parts.push(
       coverage.lastCheckedAt === null

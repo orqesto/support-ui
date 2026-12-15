@@ -137,6 +137,25 @@ describe('PromoteToKbDialog', () => {
     expect(promoteToKb.mock.calls[0][1][0]).not.toHaveProperty('cleanedByOdly');
   });
 
+  it('a pair that could not be checked shows that reason, not "Holds personal data"', async () => {
+    kbCandidates.mockResolvedValue([
+      candidate({
+        personalData:
+          'the text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later.',
+        personalDataNotChecked: true,
+      }),
+    ]);
+    renderDialog();
+
+    expect(
+      await screen.findByText(
+        'The text could not be checked for personal data: the AI check did not answer. Nothing in the text needs to change; try again later.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Holds personal data/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Edit it before saving/)).not.toBeInTheDocument();
+  });
+
   it('a plain pair shows neither line', async () => {
     renderDialog();
     expect(await screen.findByDisplayValue('Where is my order ABC-1268?')).toBeInTheDocument();

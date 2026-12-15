@@ -19,9 +19,7 @@ export const KbCaseActionConfirmText = ({
   originals: KbCaseOriginal[] | null;
 }) => {
   const lead =
-    action === 'unmerge'
-      ? 'This undoes the merge.'
-      : 'This is a merged case, so this undoes the merge.';
+    action === 'unmerge' ? 'This undoes the merge.' : 'This is a merged case, so this undoes the merge.';
   if (!originals) return <>{`${lead} ${unmergeConsequence(null)} and removes the merged entry.`}</>;
   if (!originals.length)
     return (

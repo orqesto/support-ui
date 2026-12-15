@@ -1,10 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import {
-  KB_FILTER_STATUS_LABEL,
-  type KbFilterStatus,
-} from '@/features/kb/components/KbStatusFilter';
+import { KB_FILTER_STATUS_LABEL, type KbFilterStatus } from '@/features/kb/components/KbStatusFilter';
 import { useKbStatusParam } from '@/features/kb/hooks/useKbStatusParam';
 import { liveDefaultStatus } from '@/features/kb/components/page/kbPageView';
 import { kbFindingFromSearch, withoutKbFinding } from '@/features/kb/lib/kbFinding';

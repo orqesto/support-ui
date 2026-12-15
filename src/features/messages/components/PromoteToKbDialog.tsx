@@ -249,6 +249,10 @@ export const PromoteToKbDialog = ({ messageId, isOpen, onClose, onPromoted }: Pr
               >
                 {pair.odlyCleaned ? (
                   <Alert variant="info">Personal data removed by Odly — check and save.</Alert>
+                ) : pair.personalData && pair.personalDataNotChecked ? (
+                  <Alert variant="warning">
+                    {pair.personalData.charAt(0).toUpperCase() + pair.personalData.slice(1)}
+                  </Alert>
                 ) : pair.personalData ? (
                   <Alert variant="warning">
                     Holds personal data: {pair.personalData}. Edit it before saving.

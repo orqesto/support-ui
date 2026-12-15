@@ -26,6 +26,12 @@ export type KbQaCandidate = {
   odlyCleaned?: { removed: string[] };
   /** The pair holds personal data Odly could not remove: the reason, in words. */
   personalData?: string;
+  /**
+   * `personalData` says the text could not be CHECKED (the AI did not answer, or not within the
+   * call's 40 s): the reason is shown as it is, not as personal data found. An older backend never
+   * sends it.
+   */
+  personalDataNotChecked?: boolean;
 };
 
 /** What the agent kept, after any edits. The ids identify which extracted pair it came from. */
@@ -73,8 +79,8 @@ export type KbPromoteResult = {
 
 export const kbPromoteService = {
   /**
-   * What this thread could contribute. Writes nothing and spends no AI call — the agent
-   * confirms first. 409 when the conversation is not resolved or closed.
+   * What this thread could contribute. Writes nothing; it runs the AI personal-data check and
+   * Odly's cleaning of flagged pairs (within 40 s) — the agent confirms first. 409 when the conversation is not resolved or closed.
    */
   candidates: async (messageId: number): Promise<KbQaCandidate[]> => {
     const response = await apiClient.post<ApiResponse<{ candidates: KbQaCandidate[] }>>(
