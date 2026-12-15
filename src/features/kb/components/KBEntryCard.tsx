@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { KbCleanedByOdlyBadge } from '@/features/kb/components/KbCleanedByOdlyBadge';
 import { KBStatusBadge } from './KBStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -117,16 +118,7 @@ export const KBEntryCard = ({
               AI-drafted
             </Badge>
           )}
-          {/* Saved as Odly's copy without personal data: the reviewer checks it read right. */}
-          {entry.metadata?.personalDataCleanedBy === 'odly' && (
-            <Badge
-              variant="secondary"
-              className="shrink-0"
-              title="Odly removed the personal data from this answer — check it reads right before approving."
-            >
-              Cleaned by Odly
-            </Badge>
-          )}
+          <KbCleanedByOdlyBadge entry={entry} className="shrink-0" />
           <KBStatusBadge entry={entry} className="shrink-0" personalDataWithoutKinds />
         </div>
 

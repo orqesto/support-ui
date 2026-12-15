@@ -48,6 +48,28 @@ describe('messageActivityTimeline — KB saves', () => {
     expect(nothing(undefined)).toBe('Nothing saved to the knowledge base');
   });
 
+  it('a code with no words never hides a known reason; a tie goes to the first known reason', () => {
+    const nothing = (skipped: Record<string, number>) =>
+      auditEntryLabel('ticket.kb_capture', { outcome: 'nothing_saved', skipped });
+    expect(nothing({ attachment_too_large: 2, qa_personal_data: 1 })).toBe(
+      'Nothing saved to the knowledge base: personal data'
+    );
+    expect(nothing({ qa_action_done: 1, qa_personal_data: 1 })).toBe(
+      'Nothing saved to the knowledge base: personal data'
+    );
+    expect(nothing({ constructor: 5 })).toBe('Nothing saved to the knowledge base');
+  });
+
+  it('malformed or unknown details never claim a save or print NaN', () => {
+    expect(auditEntryLabel('ticket.kb_capture', null)).toBe('Knowledge base save recorded');
+    expect(auditEntryLabel('ticket.kb_capture', { outcome: 'something_new' })).toBe(
+      'Knowledge base save recorded'
+    );
+    expect(auditEntryLabel('ticket.kb_capture', { outcome: 'saved', entriesSaved: 'abc' })).toBe(
+      'Saved to the knowledge base for approval'
+    );
+  });
+
   it('failed, reopened first, and a promote', () => {
     expect(auditEntryLabel('ticket.kb_capture', { outcome: 'failed' })).toBe(
       'Saving to the knowledge base failed'

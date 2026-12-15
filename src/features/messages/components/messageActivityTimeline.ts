@@ -409,21 +409,26 @@ const KB_SKIP_WORDS: Record<string, string> = {
 const kbCaptureLabel = (details: Record<string, unknown> | null): string => {
   const outcome = details?.['outcome'];
   if (outcome === 'saved') {
-    const saved = Number(details?.['entriesSaved'] ?? 0);
+    const saved = Number(details?.['entriesSaved']);
     const cleaned = Number(details?.['cleanedByOdly'] ?? 0) > 0;
-    return `Saved ${saved} to the knowledge base for approval${cleaned ? ' — personal data removed by Odly' : ''}`;
+    const count = Number.isFinite(saved) ? ` ${saved}` : '';
+    return `Saved${count} to the knowledge base for approval${cleaned ? ' — personal data removed by Odly' : ''}`;
   }
   if (outcome === 'nothing_saved') {
     const skipped = details?.['skipped'];
-    const top = Object.entries(
-      skipped && typeof skipped === 'object' ? (skipped as Record<string, number>) : {}
-    ).sort(([, countA], [, countB]) => countB - countA)[0]?.[0];
-    const why = top ? KB_SKIP_WORDS[top] : undefined;
+    const counts =
+      skipped && typeof skipped === 'object' ? (skipped as Record<string, unknown>) : {};
+    // Only codes with words compete (a code with none never hides a known reason); a tie goes to
+    // the first in KB_SKIP_WORDS order.
+    const why = Object.keys(KB_SKIP_WORDS)
+      .filter((code) => Object.hasOwn(counts, code) && Number(counts[code]) > 0)
+      .sort((codeA, codeB) => Number(counts[codeB]) - Number(counts[codeA]))
+      .map((code) => KB_SKIP_WORDS[code])[0];
     return `Nothing saved to the knowledge base${why ? `: ${why}` : ''}`;
   }
   if (outcome === 'failed') return 'Saving to the knowledge base failed';
   if (outcome === 'reopened_before_capture') return 'Not saved: the thread was reopened';
-  return 'Saved to the knowledge base';
+  return 'Knowledge base save recorded';
 };
 
 export function auditEntryLabel(action: string, details: Record<string, unknown> | null): string {

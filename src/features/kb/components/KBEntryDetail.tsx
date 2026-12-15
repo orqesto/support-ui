@@ -26,6 +26,7 @@ import { KbPendingDecisionBadge } from './KbPendingDecisionBadge';
 import { KB_DECISION_REVIEW_LABEL } from './KbDecisionDialog';
 import { reviewableDecision } from './kbWorkRowModel';
 import { KBApprovalProvenance } from './KBApprovalProvenance';
+import { KbCleanedByOdlyBadge } from '@/features/kb/components/KbCleanedByOdlyBadge';
 import { KBStatusBadge } from './KBStatusBadge';
 import { FormattedKBContent } from '@/components/shared/FormattedKBContent';
 import { logger } from '@/lib/logger';
@@ -249,6 +250,7 @@ export const KBEntryDetail = ({
                     AI-drafted
                   </Badge>
                 )}
+                <KbCleanedByOdlyBadge entry={displayEntry} />
                 <KBStatusBadge
                   entry={displayEntry}
                   pendingLabel="Not live yet"

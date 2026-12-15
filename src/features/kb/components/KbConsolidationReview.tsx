@@ -265,9 +265,7 @@ export const KbConsolidationReview = ({ suggestionId, onDecided }: Props) => {
         )}
         {typeof metrics.conversations === 'number' && (
           <Badge variant="secondary">
-            {metrics.conversations === 1
-              ? '1 thread'
-              : `${metrics.conversations} threads`}
+            {metrics.conversations === 1 ? '1 thread' : `${metrics.conversations} threads`}
           </Badge>
         )}
       </div>

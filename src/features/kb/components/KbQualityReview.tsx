@@ -290,7 +290,11 @@ export const KbQualityReview = ({ suggestionId, onDecided }: Props) => {
           {/* Keep is blocked on a stale entry too: it stamps the text that was REVIEWED, so on an
               entry edited since, "not suggested again" would be untrue (FE audit M4). */}
           <Tooltip content="The entry is fine — do not suggest this again unless it is edited">
-            <Button variant="outline" onClick={() => void keep()} disabled={acting || blocked !== null}>
+            <Button
+              variant="outline"
+              onClick={() => void keep()}
+              disabled={acting || blocked !== null}
+            >
               <X className="mr-1 w-4 h-4" />
               Keep as is
             </Button>
@@ -338,7 +342,9 @@ export const KbQualityOutcomeNotice = ({ outcome }: { outcome: KbQualityOutcome 
   }
   const { result } = outcome;
   const name =
-    typeof result.entryId === 'number' ? kbRef(result.publicId ?? null, result.entryId) : 'The entry';
+    typeof result.entryId === 'number'
+      ? kbRef(result.publicId ?? null, result.entryId)
+      : 'The entry';
   if (outcome.kind === 'expired') {
     return (
       <Alert variant="warning">
@@ -348,7 +354,12 @@ export const KbQualityOutcomeNotice = ({ outcome }: { outcome: KbQualityOutcome 
   }
   if (outcome.kind === 'unknown') {
     // A status this UI does not know: never claimed as done — the list says what is true.
-    return <Alert variant="warning">The server answered in a way this page does not recognise. Reload to see the entry’s current state.</Alert>;
+    return (
+      <Alert variant="warning">
+        The server answered in a way this page does not recognise. Reload to see the entry’s current
+        state.
+      </Alert>
+    );
   }
   if (outcome.kind === 'rejected') {
     return (
@@ -361,7 +372,9 @@ export const KbQualityOutcomeNotice = ({ outcome }: { outcome: KbQualityOutcome 
   return (
     <Alert variant="success">
       {name} was rewritten and approved.
-      {result.redactions ? ' Contact details were removed from the saved text — check it in the knowledge base.' : ''}
+      {result.redactions
+        ? ' Contact details were removed from the saved text — check it in the knowledge base.'
+        : ''}
     </Alert>
   );
 };
