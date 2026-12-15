@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { KbCleanedByOdlyBadge } from '@/features/kb/components/KbCleanedByOdlyBadge';
 import { KBStatusBadge } from './KBStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -117,6 +118,7 @@ export const KBEntryCard = ({
               AI-drafted
             </Badge>
           )}
+          <KbCleanedByOdlyBadge entry={entry} className="shrink-0" />
           <KBStatusBadge entry={entry} className="shrink-0" personalDataWithoutKinds />
         </div>
 

@@ -18,6 +18,20 @@ export type KbQaCandidate = {
   subject: string | null;
   questionFrom: string | null;
   answeredBy: string | null;
+  /**
+   * The personal-data check flagged this pair and Odly removed the personal data: `question` and
+   * `answer` are Odly's copy (`subject` null). The agent checks it and saves. An older backend
+   * never sends it.
+   */
+  odlyCleaned?: { removed: string[] };
+  /** The pair holds personal data Odly could not remove: the reason, in words. */
+  personalData?: string;
+  /**
+   * `personalData` says the text could not be CHECKED (the AI did not answer, or not within the
+   * call's 40 s): the reason is shown as it is, not as personal data found. An older backend never
+   * sends it.
+   */
+  personalDataNotChecked?: boolean;
 };
 
 /** What the agent kept, after any edits. The ids identify which extracted pair it came from. */
@@ -33,6 +47,8 @@ export type KbQaPairInput = {
    * is checked and stored, so the backend change ships first.
    */
   subject?: string;
+  /** The pair came as Odly's cleaned copy (also when the agent edited it): the entry is marked. */
+  cleanedByOdly?: boolean;
 };
 
 export type KbPromoteOutcome = {
@@ -63,8 +79,8 @@ export type KbPromoteResult = {
 
 export const kbPromoteService = {
   /**
-   * What this thread could contribute. Writes nothing and spends no AI call — the agent
-   * confirms first. 409 when the conversation is not resolved or closed.
+   * What this thread could contribute. Writes nothing; it runs the AI personal-data check and
+   * Odly's cleaning of flagged pairs (within 40 s) — the agent confirms first. 409 when the conversation is not resolved or closed.
    */
   candidates: async (messageId: number): Promise<KbQaCandidate[]> => {
     const response = await apiClient.post<ApiResponse<{ candidates: KbQaCandidate[] }>>(

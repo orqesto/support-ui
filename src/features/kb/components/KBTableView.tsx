@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
+import { KbCleanedByOdlyBadge } from '@/features/kb/components/KbCleanedByOdlyBadge';
 import { KBStatusBadge } from './KBStatusBadge';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -232,6 +233,7 @@ export const KBTableView = ({
                         AI
                       </Badge>
                     )}
+                    <KbCleanedByOdlyBadge entry={entry} />
                     <KBStatusBadge entry={entry} compact />
                   </div>
                   <KbPendingDecisionBadge
