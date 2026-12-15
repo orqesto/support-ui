@@ -18,6 +18,14 @@ export type KbQaCandidate = {
   subject: string | null;
   questionFrom: string | null;
   answeredBy: string | null;
+  /**
+   * The personal-data check flagged this pair and Odly removed the personal data: `question` and
+   * `answer` are Odly's copy (`subject` null). The agent checks it and saves. An older backend
+   * never sends it.
+   */
+  odlyCleaned?: { removed: string[] };
+  /** The pair holds personal data Odly could not remove: the reason, in words. */
+  personalData?: string;
 };
 
 /** What the agent kept, after any edits. The ids identify which extracted pair it came from. */
@@ -33,6 +41,8 @@ export type KbQaPairInput = {
    * is checked and stored, so the backend change ships first.
    */
   subject?: string;
+  /** The pair came as Odly's cleaned copy (also when the agent edited it): the entry is marked. */
+  cleanedByOdly?: boolean;
 };
 
 export type KbPromoteOutcome = {

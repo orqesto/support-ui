@@ -164,6 +164,7 @@ export const PromoteToKbDialog = ({ messageId, isOpen, onClose, onPromoted }: Pr
           question: pair.question.trim(),
           answer: pair.answer.trim(),
           subject: (pair.subject ?? '').trim(),
+          ...(pair.odlyCleaned ? { cleanedByOdly: true } : {}),
         }))
       );
       const { ids, outcome } = result;
@@ -246,6 +247,13 @@ export const PromoteToKbDialog = ({ messageId, isOpen, onClose, onPromoted }: Pr
                   pair.keep ? 'border-border' : 'border-dashed border-border opacity-60'
                 }`}
               >
+                {pair.odlyCleaned ? (
+                  <Alert variant="info">Personal data removed by Odly — check and save.</Alert>
+                ) : pair.personalData ? (
+                  <Alert variant="warning">
+                    Holds personal data: {pair.personalData}. Edit it before saving.
+                  </Alert>
+                ) : null}
                 <div className="space-y-1.5">
                   {/* The entry's title. The thread's subject can name the customer, so it is
                       editable like the rest, and only what is sent is checked. */}
