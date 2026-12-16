@@ -20,6 +20,8 @@ type Endpoint = Svc.CustomApiEndpoint;
 
 const list = vi.fn<() => Promise<Connection[]>>();
 const createEndpoint = vi.fn<(connectionId: number, input: unknown) => Promise<Connection>>();
+const updateEndpoint =
+  vi.fn<(connectionId: number, endpointId: number, input: unknown) => Promise<Connection>>();
 const sendTest = vi.fn<() => Promise<Svc.EndpointTestResult>>();
 let allowed = true;
 
@@ -33,6 +35,10 @@ vi.mock('@/features/custom-api/services/customApi.service', async () => {
       ...actual.customApiService,
       list: () => list(),
       createEndpoint: (connectionId: number, input: unknown) => createEndpoint(connectionId, input),
+      updateEndpoint: (connectionId: number, endpointId: number, input: unknown) =>
+        updateEndpoint(connectionId, endpointId, input),
+      // The unmount revert removes a lookup a Test created; never over the network here.
+      removeEndpoint: () => Promise.resolve(),
       sendTest: () => sendTest(),
     },
   };
@@ -130,6 +136,7 @@ beforeEach(() => {
   allowed = true;
   list.mockReset().mockResolvedValue([connection()]);
   createEndpoint.mockReset();
+  updateEndpoint.mockReset();
   sendTest.mockReset().mockResolvedValue({ outcome: { status: 'ok' }, paths: ['customer_id'] });
 });
 
@@ -248,6 +255,75 @@ describe('the lookup editor page', () => {
     renderAt('/settings/custom-apis/1/lookups/5');
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('where').textContent).toBe('/settings#integrations/custom-apis');
+  });
+
+  describe('owner 2026-12-16: the Telegram bot switch appears once the first Test saved the lookup', () => {
+    const SWITCH = /The Telegram bot may answer the order status/i;
+    /** A backend that knows the bot columns (an older one omits them and the switch stays hidden). */
+    const withBot = (over: Partial<Endpoint> = {}) =>
+      endpoint({
+        id: 42,
+        botAnswersStatus: false,
+        botStatusReply: null,
+        botNotFoundReply: null,
+        ...over,
+      });
+
+    const createByTest = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(
+        await screen.findByLabelText(/What should agents call this/i),
+        'Customer account'
+      );
+      await user.type(screen.getByLabelText(/Address in your system/i), '/customer?email={{value}');
+      // Typed, and saved by NO write: it is lost if the editor is remounted.
+      await user.type(screen.getByLabelText(/A value to try/i), 'g@shop.example');
+      expect(screen.queryByRole('switch', { name: SWITCH })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Test' }));
+      await waitFor(() =>
+        expect(screen.getByTestId('where').textContent).toBe('/settings/custom-apis/1/lookups/42')
+      );
+    };
+
+    it('shows the switch right after the first Test, and keeps what was typed', async () => {
+      list.mockResolvedValue([connection([])]);
+      createEndpoint.mockResolvedValue(connection([withBot()]));
+      const user = userEvent.setup();
+      renderAt('/settings/custom-apis/1/lookups/new');
+      await createByTest(user);
+
+      // RED: the page's `endpoint` stays undefined for a lookup created here ⇒ no switch.
+      expect(await screen.findByRole('switch', { name: SWITCH })).toBeInTheDocument();
+      // Control: the editor was not remounted — the unsaved test value and the form are intact.
+      expect(screen.getByLabelText(/A value to try/i)).toHaveProperty('value', 'g@shop.example');
+      expect(screen.getByLabelText(/What should agents call this/i)).toHaveProperty(
+        'value',
+        'Customer account'
+      );
+      expect(screen.getByRole('heading', { name: 'Add a lookup' })).toBeInTheDocument();
+      expect(list).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads what is missing for the bot from the lookup as the LAST Test saved it', async () => {
+      list.mockResolvedValue([connection([])]);
+      createEndpoint.mockResolvedValue(connection([withBot()]));
+      // The second press saves (PATCH); the stored lookup now takes a typed number.
+      updateEndpoint.mockResolvedValue(
+        connection([withBot({ parameterSource: 'manual', identityField: null })])
+      );
+      const user = userEvent.setup();
+      renderAt('/settings/custom-apis/1/lookups/new');
+      await createByTest(user);
+      await user.click(await screen.findByRole('switch', { name: SWITCH }));
+      expect(screen.getByText(/It must take “Something the agent types/)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Test' }));
+      await waitFor(() => expect(updateEndpoint).toHaveBeenCalledTimes(1));
+      // RED: keep the create's copy ⇒ the blocker the saved lookup no longer has stays listed.
+      await waitFor(() =>
+        expect(screen.queryByText(/It must take “Something the agent types/)).toBeNull()
+      );
+      expect(screen.getByText(/needs an example of one of your order numbers/)).toBeInTheDocument();
+    });
   });
 
   it('2026-10-14 — names the connection and its host at the top', async () => {

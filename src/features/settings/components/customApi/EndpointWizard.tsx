@@ -267,7 +267,7 @@ export const EndpointWizard = ({
     const savedId = override.id ?? endpointId;
     const nextDataPath = (override.dataPath ?? dataPath).trim();
     if (savedId) {
-      await customApiService.updateEndpoint(connection.id, savedId, {
+      const after = await customApiService.updateEndpoint(connection.id, savedId, {
         label: label.trim(),
         path: path.trim(),
         dataPath: nextDataPath === '' ? null : nextDataPath,
@@ -282,6 +282,7 @@ export const EndpointWizard = ({
         ...testParameterFields,
       });
       testRevert.markUpdated(savedId);
+      words.noteSaved(after, savedId);
       invalidateAvailability();
       return savedId;
     }
@@ -313,6 +314,7 @@ export const EndpointWizard = ({
       );
     if (!created) throw new Error('The lookup was created but the server did not return it.');
     setEndpointId(created.id);
+    words.noteSaved(updated, created.id);
     testRevert.markCreated(created.id);
     onCreated?.(created.id);
     return created.id;
