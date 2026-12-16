@@ -18,9 +18,21 @@ describe('suggested reply chip on the thread card (list + kanban)', () => {
   });
   it('a pick the check did not confirm: "Rule suggestion"', () => {
     expect(
-      suggestedReplyChip(msg({ source: 'keyword_rule', suggestedOnly: true }), thread(), false)
-        ?.label
+      suggestedReplyChip(
+        msg({ source: 'keyword_rule', suggestedOnly: true, declined: true }),
+        thread(),
+        false
+      )?.label
     ).toBe('Rule suggestion');
+  });
+  it('CONTROL: suggestedOnly + wouldSend without declined does not say the check did not confirm it', () => {
+    const chip = suggestedReplyChip(
+      msg({ source: 'keyword_rule', suggestedOnly: true, wouldSend: true }),
+      thread(),
+      false
+    );
+    expect(chip?.label).toBe('Rule reply ready');
+    expect(chip?.tooltip).not.toContain('did not confirm');
   });
   it('an AI draft: "Suggested reply"; hidden while AI drafts are off', () => {
     expect(suggestedReplyChip(msg({ source: 'ai', answer: 'x' }), thread(), false)?.label).toBe(

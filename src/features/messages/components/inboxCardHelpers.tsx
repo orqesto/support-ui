@@ -579,7 +579,7 @@ export const suggestedReplyChip = (
   aiDraftsOff: boolean
 ): AiState | null => {
   const draft = (message.metadata as Record<string, unknown> | undefined)?.suggestedAnswer as
-    | { source?: unknown; suggestedOnly?: unknown; keywordRule?: { name?: unknown } }
+    | { source?: unknown; declined?: unknown; keywordRule?: { name?: unknown } }
     | null
     | undefined;
   if (typeof draft !== 'object' || draft === null) return null;
@@ -589,7 +589,7 @@ export const suggestedReplyChip = (
   if (draft.source === 'keyword_rule') {
     const name = typeof draft.keywordRule?.name === 'string' ? draft.keywordRule.name : '';
     const rule = name ? `Keyword rule "${name}"` : 'A keyword rule';
-    return draft.suggestedOnly === true
+    return draft.declined === true
       ? {
           label: 'Rule suggestion',
           tooltip: `${rule} may fit — the check did not confirm it. Review before sending.`,
