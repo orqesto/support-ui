@@ -352,7 +352,11 @@ describe('2026-11-13 final review — Test fallback and Save', () => {
     open(withFallback);
     await user.type(tryEmail(), 'g@shop.example');
     await user.click(testFallback());
-    expect(await screen.findByText(/boom|Could not reach your system/)).toBeInTheDocument();
+    // No status on the error: our own call failed, so the text names the test, not the vendor.
+    expect(
+      await screen.findByText('The test did not finish because Odly did not answer. Try again.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Could not reach your system/)).toBeNull();
   });
 
   it('🔴 the outcome clears when the test email changes', async () => {

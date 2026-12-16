@@ -8,7 +8,7 @@ import {
   supportsFallback,
 } from './parameterFields';
 import { explainOutcome } from './RecordsPathField';
-import { getApiErrorMessage } from '@/lib/errorMessages';
+import { testFailureText, type TestStep } from './testFailure';
 
 type CustomApiConnection = EndpointWizardProps['connection'];
 type CustomApiEndpoint = NonNullable<EndpointWizardProps['endpoint']>;
@@ -110,13 +110,15 @@ export const useChain = (opts: {
   const onTest = async (email: string): Promise<string | null> => {
     ui.setBusy(true);
     ui.setError(null);
+    let step: TestStep = 'save';
     try {
       const id = await opts.ensureSaved();
+      step = 'test';
       const result = await opts.sendTest(opts.connection.id, id, email, chain.fallbackPath.trim());
       return describeFallbackTest(result, email);
     } catch (err) {
-      // Shown like the lookup's own Test shows a failure.
-      ui.setError(getApiErrorMessage(err) ?? 'Could not reach your system.');
+      // Shown like the lookup's own Test shows a failure, naming the half that failed.
+      ui.setError(testFailureText(step, err));
       return null;
     } finally {
       ui.setBusy(false);

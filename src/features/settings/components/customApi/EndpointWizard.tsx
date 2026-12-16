@@ -20,6 +20,7 @@ import { useRequestSettings } from './useRequestSettings';
 import { VALUE_PLACEHOLDER } from './parameterFields';
 import { useChain } from './useChainFallback';
 import { useTestRevert } from './useTestRevert';
+import { testFailureText, type TestStep } from './testFailure';
 import type { EndpointWizardProps } from './endpointWizardProps';
 import * as categoryField from './categoryField';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
@@ -31,7 +32,7 @@ import { Select } from '@/components/ui/Select';
 import { Spinner } from '@/components/ui/Spinner';
 import { Textarea } from '@/components/ui/Textarea';
 import { customApiService, type EndpointTestResult, type FieldPick, useInvalidateCustomApiAvailability } from '@/features/custom-api/shell';
-import { getApiErrorMessage, getErrorStatus } from '@/lib/errorMessages';
+import { getApiErrorMessage } from '@/lib/errorMessages';
 
 /**
  * Add or edit a LOOKUP, and pick what an agent sees — CA-5 Task 3.
@@ -320,6 +321,8 @@ export const EndpointWizard = ({
   const run = async (how: 'test' | 'paste') => {
     setBusy(true);
     setError(null);
+    // Which half a failure belongs to; the error text names it (testFailure.ts).
+    let step: TestStep = 'save';
     try {
       const attempt = (id: number) =>
         how === 'test'
@@ -327,6 +330,7 @@ export const EndpointWizard = ({
           : customApiService.shapeSample(connection.id, id, sample);
       const id = await ensureSaved();
       setSuggestedPathNote(null);
+      step = 'test';
       const result = await attempt(id);
       const suggested = result.outcome.suggestedDataPath;
       /*
@@ -338,27 +342,15 @@ export const EndpointWizard = ({
       if (suggested && dataPath.trim() === '') {
         setDataPath(suggested);
         setSuggestedPathNote(suggested);
+        step = 'save';
         await ensureSaved({ id, dataPath: suggested });
+        step = 'test';
         applyResult(await attempt(id));
       } else {
         applyResult(result);
       }
     } catch (err) {
-      /**
-       * ⛔ FE/BE SKEW, which this repo ships by design: a push to `main` deploys this frontend
-       * while the backend goes out on a tag, so this code WILL meet a backend that predates the
-       * paste route. That backend answers 404 for `/shape`, and "Could not reach your system"
-       * would blame the admin's vendor for our own deploy order — sending them to look at a
-       * tunnel that is working perfectly. Audit pass 6.
-       */
-      if (how === 'paste' && getErrorStatus(err) === 404) {
-        setError(
-          'Pasting a response is not available on this workspace yet — it needs the latest ' +
-            'version of Odly. Use Test for now, or ask us to update you.'
-        );
-      } else {
-        setError(getApiErrorMessage(err) ?? 'Could not reach your system.');
-      }
+      setError(testFailureText(step, err, how));
     } finally {
       setBusy(false);
     }
