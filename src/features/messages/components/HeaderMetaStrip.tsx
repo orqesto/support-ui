@@ -260,6 +260,7 @@ export function HeaderMetaStrip({
           type="thread"
           itemId={threadItemId}
           currentAssigneeId={message.assigneeId}
+          currentAssigneeName={message.assigneeName}
           departmentId={message.departmentId ?? null}
           onAssign={onAssign}
           beforeChange={(run) => guard('assign', run)}

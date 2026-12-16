@@ -1,4 +1,5 @@
-import type { CustomApiEndpoint } from '@/features/custom-api/shell';
+import { useState } from 'react';
+import type { CustomApiConnection, CustomApiEndpoint } from '@/features/custom-api/shell';
 import { BotStatusFields, useBotStatus } from './BotStatusFields';
 import type { EndpointInitial } from './endpointWizardProps';
 import { NoMatchHintField, useNoMatchHint } from './NoMatchHintField';
@@ -19,11 +20,21 @@ export const useAgentWords = (
   const noMatchHint = useNoMatchHint(endpoint, initial);
   // ODL-25 (2026-11-05): what the Telegram bot may tell a customer — the status, by number.
   const bot = useBotStatus(endpoint);
+  /**
+   * The lookup AS SAVED, which the bot block reads (its blockers are the backend's). ⛔ Not the
+   * page's `endpoint` prop: that stays undefined for a lookup the first Test created, because the
+   * editor is not remounted (the admin's unsaved fields would go), so the switch only appeared
+   * after Save and reopening (owner, 2026-12-16: it must appear after the first Test).
+   */
+  const [saved, setSaved] = useState(endpoint);
+  const noteSaved = (view: CustomApiConnection, id: number) =>
+    setSaved((before) => view.endpoints.find((one) => one.id === id) ?? before);
   return {
     reference,
     noMatchHint,
     bot,
-    endpoint,
+    endpoint: saved,
+    noteSaved,
     payload: { ...reference.payload, ...noMatchHint.payload, ...bot.payload },
   };
 };
@@ -31,9 +42,10 @@ export const useAgentWords = (
 export type AgentWords = ReturnType<typeof useAgentWords>;
 
 /**
- * ⛔ The hint appears once the lookup EXISTS (an edit, or after the first Test) — the same "later
- * step" rule as roles and formats: a new lookup starts with a name, an address and nothing else.
- * Hidden, its box is blank, so a new lookup is created with no hint (null) and loses nothing.
+ * ⛔ The hint and the bot switch appear once the lookup EXISTS (an edit, or after the first Test,
+ * which saves it) — the same "later step" rule as roles and formats: a new lookup starts with a
+ * name, an address and nothing else. Hidden, the hint's box is blank and the switch is off, so a
+ * new lookup is created with no hint (null), the bot off, and loses nothing.
  */
 export const AgentWordsFields = ({ words, saved }: { words: AgentWords; saved: boolean }) => (
   <>

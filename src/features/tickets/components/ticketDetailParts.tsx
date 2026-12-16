@@ -16,7 +16,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { Card } from '@/components/ui/Card';
 import { ExternalLink } from '@/components/ui/ExternalLink';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu';
-import type { Ticket } from '@/types';
+import type { Ticket, TicketStatus } from '@/types';
 
 /* Pieces of the ticket page's sidebar and chrome (Tickets v3), kept out of TicketDetail. */
 
@@ -26,6 +26,15 @@ export const PRIORITY_OPTIONS = [
   { value: 'high', label: 'High' },
   { value: 'critical', label: 'Critical' },
 ];
+
+/** The status picker's labels. */
+export const STATUS_LABELS: Record<TicketStatus, string> = {
+  pending: 'Pending',
+  open: 'Open',
+  in_progress: 'In Progress',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
 
 /** "20 Oct, 14:30" — the sidebar's dates. */
 export const shortStamp = (date: string) => {

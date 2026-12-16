@@ -2,37 +2,24 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { useBackendVersion } from '@/hooks/useBackendVersion';
+import { useStaleBundle, type BundleFreshness } from '@/hooks/useStaleBundle';
 
-type Drift = 'sync' | 'patch' | 'minor' | 'major' | 'unknown';
-
-const driftBetween = (left: string, right: string): Drift => {
-  const parse = (ver: string): [number, number, number] | null => {
-    const match = ver.match(/^(\d+)\.(\d+)\.(\d+)/);
-    return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
-  };
-  const lhs = parse(left);
-  const rhs = parse(right);
-  if (!lhs || !rhs) return 'unknown';
-  if (lhs[0] !== rhs[0]) return 'major';
-  if (lhs[1] !== rhs[1]) return 'minor';
-  if (lhs[2] !== rhs[2]) return 'patch';
-  return 'sync';
-};
-
-const dotColor: Record<Drift, string> = {
-  sync: 'bg-success',
-  patch: 'bg-success',
-  minor: 'bg-warning',
-  major: 'bg-destructive',
+// The dot says whether this tab still runs the deployed FE bundle (useStaleBundle: the entry
+// script it loaded against the one a fresh /index.html names). It does NOT compare the FE and BE
+// version numbers: the two repos bump their own counters (FE 1.1.x next to BE 1.2.x is a normal
+// pair), so a gap between them says nothing about this bundle. The popover lists both versions.
+const dotColor: Record<BundleFreshness, string> = {
+  current: 'bg-success',
+  stale: 'bg-warning',
+  checking: 'bg-muted-foreground/40',
   unknown: 'bg-muted-foreground/40',
 };
 
-const driftLabel: Record<Drift, string> = {
-  sync: 'In sync',
-  patch: 'Patch-level drift',
-  minor: 'Minor-version drift — FE bundle may be stale, try a hard refresh',
-  major: 'Major-version drift — FE bundle is stale, hard refresh required',
-  unknown: 'Checking…',
+const statusLabel: Record<BundleFreshness, string> = {
+  current: 'App up to date',
+  stale: 'A newer version of the app is deployed — hard refresh to load it',
+  checking: 'Checking…',
+  unknown: 'Could not check for a newer app version',
 };
 
 export const VersionStatus = () => {
@@ -46,7 +33,7 @@ export const VersionStatus = () => {
   const feSha = String(__GIT_SHA__);
   const feBuildTime = String(__BUILD_TIME__);
   const be = beVersion.data;
-  const drift: Drift = be ? driftBetween(feVersion, be.version) : 'unknown';
+  const status = useStaleBundle();
 
   // Portal escapes the sidebar's overflow-hidden, but then we need fixed
   // coords keyed off the trigger's bounding rect. Popover drops down from
@@ -80,10 +67,10 @@ export const VersionStatus = () => {
         variant="ghost"
         size="sm"
         onClick={() => setOpen((val) => !val)}
-        title={`${driftLabel[drift]} · click for details`}
+        title={`${statusLabel[status]} · click for details`}
         className="gap-1.5 px-1.5 py-1 h-auto rounded text-[10px] text-muted-foreground/60 hover:text-muted-foreground hover:bg-accent"
       >
-        <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${dotColor[drift]}`} aria-hidden />
+        <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${dotColor[status]}`} aria-hidden />
         <span className="font-mono">v{be?.version ?? feVersion}</span>
       </Button>
       {open && pos && createPortal(
@@ -95,8 +82,8 @@ export const VersionStatus = () => {
           className="fixed z-50 w-[220px] rounded-md border border-border bg-background shadow-lg p-3 text-[11px]"
         >
           <div className="flex items-center gap-2 mb-2 pb-2 border-b border-border">
-            <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${dotColor[drift]}`} aria-hidden />
-            <span className="text-foreground font-medium">{driftLabel[drift]}</span>
+            <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${dotColor[status]}`} aria-hidden />
+            <span className="text-foreground font-medium">{statusLabel[status]}</span>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-muted-foreground">
             <dt>Backend</dt>

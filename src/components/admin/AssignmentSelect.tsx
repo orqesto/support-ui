@@ -12,6 +12,12 @@ type AssignmentSelectProps = {
   type: 'message' | 'ticket' | 'thread';
   itemId: number | string; // threadId can be string
   currentAssigneeId?: number | null;
+  /**
+   * The current assignee's name, as the item read sends it (`assigneeName`). Shown when the
+   * assignee is not in the pickable list — a platform admin, a deactivated member, a list that has
+   * not loaded yet — so the box names who holds the item instead of reading "Select assignee".
+   */
+  currentAssigneeName?: string | null;
   skillFilter?: { key: string; value: string };
   /**
    * Wave 5 C-4: scope the picker to users in this dept. The BE enforces the
@@ -55,6 +61,7 @@ export const AssignmentSelect = ({
   type,
   itemId,
   currentAssigneeId,
+  currentAssigneeName,
   skillFilter,
   departmentId,
   onAssign,
@@ -68,6 +75,8 @@ export const AssignmentSelect = ({
   // Starts true: the list is fetched on mount, so the box is disabled until the first load ends.
   const [loading, setLoading] = useState(true);
   const [assigning, setAssigning] = useState(false);
+  // The last list read failed: an assignee missing from the (empty) list is then not "outside" it.
+  const [listFailed, setListFailed] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const autoFocused = useRef(false);
   // Where the focus was when the picker opened (its Claim button, or nothing): the focus moves in
@@ -90,7 +99,9 @@ export const AssignmentSelect = ({
         departmentId ?? undefined
       );
       setUsers(data);
+      setListFailed(false);
     } catch (error) {
+      setListFailed(true);
       logger.error('Failed to fetch assignable users:', error);
     } finally {
       setLoading(false);
@@ -129,8 +140,27 @@ export const AssignmentSelect = ({
     }
   };
 
+  // The assignee is not in the pickable list (the BE leaves out platform admins and deactivated
+  // members): without an option of their own the box would show the placeholder while someone holds
+  // the item. Shown, never offered as a pick (disabled). Not while the list loads — the box says
+  // "Loading..." then, and an empty list proves nothing. After a failed read the name still says who
+  // holds the item; with no name it says the list did not load, not that they are outside it.
+  const outsideName = currentAssigneeName?.trim() ?? '';
+  const fallbackLabel = listFailed ? 'Assigned (list did not load)' : 'Someone not in this list';
+  const assigneeOutsideList =
+    !loading && currentAssigneeId && !users.some((user) => user.id === currentAssigneeId)
+      ? [
+          {
+            value: String(currentAssigneeId),
+            label: outsideName === '' ? fallbackLabel : outsideName,
+            isDisabled: true,
+          },
+        ]
+      : [];
+
   const options = [
     { value: '', label: 'Unassigned' },
+    ...assigneeOutsideList,
     ...users.map((user) => {
       // Ineligible = not a member of this item's department (BE also rejects the
       // assign). Show them disabled with a reason rather than hiding them.

@@ -199,9 +199,12 @@ describe('no handler hides what the backend said', () => {
 
   const SINK =
     /\b(?:toast\.error|toast\.warning|setError|setErrorMessage|setFormError|setStatusMessage|showError|setSubmitError|setApiError)\s*\(/;
-  /** Ways a handler can put the backend's own words on screen. */
+  /**
+   * Ways a handler can put the backend's own words on screen. `testFailureText` is the custom-API
+   * Test's wrapper of `getApiErrorMessage` (it only names which step failed when there is none).
+   */
   const READS_THE_ERROR =
-    /getApiErrorMessage\(|apiErrorMessage\(|formatError\(|messageOf\(|describeError\(|instanceof Error|\.message\b/;
+    /getApiErrorMessage\(|apiErrorMessage\(|formatError\(|messageOf\(|describeError\(|testFailureText\(|instanceof Error|\.message\b/;
 
   /** Index of the character closing the group that opens at `start`. */
   const closes = (src: string, start: number, open: string, close: string): number => {

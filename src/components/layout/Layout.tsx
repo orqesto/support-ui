@@ -6,6 +6,7 @@ import {
   useMemo,
   useEffect,
   useCallback,
+  Suspense,
   type CSSProperties,
   type RefObject,
   type ReactNode,
@@ -59,7 +60,7 @@ import { OrganizationSwitcher } from './OrganizationSwitcher';
 import { WorkspaceBanner } from './WorkspaceBanner';
 import { DepartmentSwitcher } from './DepartmentSwitcher';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
-import { VersionStatus } from './VersionStatus';
+import { LazyVersionStatus } from './LazyVersionStatus';
 import { ThemeToggle } from './ThemeToggle';
 import { NotificationCenter } from './NotificationCenter';
 import { useSLANotifications } from '@/hooks/useSLANotifications';
@@ -527,7 +528,9 @@ const LayoutShell = ({ children }: LayoutProps) => {
                   </Link>
                 </h1>
                 <div className="self-end pb-1">
-                  <VersionStatus />
+                  <Suspense fallback={null}>
+                    <LazyVersionStatus />
+                  </Suspense>
                 </div>
               </div>
               <SidebarCollapseToggle className="hidden lg:flex" />

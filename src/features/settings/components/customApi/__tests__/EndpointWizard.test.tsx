@@ -826,7 +826,7 @@ describe('⛔ a saved lookup reaches the thread panel now, not in five minutes',
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Test' }));
     await waitFor(() => expect(createEndpoint).toHaveBeenCalledTimes(1));
-    await screen.findByText(/Could not reach your system/);
+    await screen.findByText(/Could not save this lookup, so it was not tested/);
     // ⛔ RED: invalidate before the write lands and a refused save still refetches.
     expect(invalidate).not.toHaveBeenCalled();
   });
