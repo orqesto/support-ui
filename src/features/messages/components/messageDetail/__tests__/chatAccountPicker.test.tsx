@@ -13,6 +13,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { chooseOption } from '@/test/chooseOption';
 import { chosenChatAccount } from '../replyFrom';
 import {
+  CHAT_ACCOUNTS_LOADING_NOTICE,
   CHAT_CHOOSE_ACCOUNT_NOTICE,
   CHAT_NO_EMAIL_ACCOUNT_NOTICE,
   CHAT_NO_SENDABLE_ACCOUNT_NOTICE,
@@ -150,19 +151,23 @@ describe('a website chat with no email account, when accounts are offered', () =
     expect(isOff(sendButton())).toBe(true);
   });
 
-  it('while the account list loads, no reply goes out and no notice shows', async () => {
+  it('while the account list loads, Send is off and says why (a tooltip, no banner)', async () => {
     svc.message.getReplyFrom = vi.fn(() => new Promise(() => {}));
     renderDetail(noAccountChat);
     await ready();
-    // The button carries no reason while the list is read (no notice, so no tooltip either), but
-    // nothing goes out: the reply would have no account and the backend would refuse it (409).
+    expect(isOff(sendButton())).toBe(true);
+    // `info`: no banner above the box; the reason is Send's tooltip.
+    expect(screen.queryByText(CHAT_ACCOUNTS_LOADING_NOTICE)).toBeNull();
+    expect(screen.queryByText(CHAT_NO_EMAIL_ACCOUNT_NOTICE)).toBeNull();
+    expect(screen.queryByText(CHAT_CHOOSE_ACCOUNT_NOTICE)).toBeNull();
+    fireEvent.focus(sendButton());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(CHAT_ACCOUNTS_LOADING_NOTICE);
+    // Nothing goes out either way: the reply would have no account and the backend would refuse it.
     fireEvent.click(sendButton());
     fireEvent.keyDown(screen.getByTestId('rich-text-editor'), { key: 'Enter', ctrlKey: true });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(svc.message.reply).not.toHaveBeenCalled();
     expect(svc.message.replyWithAttachments).not.toHaveBeenCalled();
-    expect(screen.queryByText(CHAT_NO_EMAIL_ACCOUNT_NOTICE)).toBeNull();
-    expect(screen.queryByText(CHAT_CHOOSE_ACCOUNT_NOTICE)).toBeNull();
   });
 
   it('a failed send retried from the same account keeps its key; another account gets a new one', async () => {

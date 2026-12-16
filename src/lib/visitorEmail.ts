@@ -36,6 +36,9 @@ export const VISITOR_NO_EMAIL_NOTICE =
 export const CHAT_CHOOSE_ACCOUNT_NOTICE =
   'This website chat has no email account yet. Choose the email account your reply goes from; later replies to this chat use it too.';
 
+/** Send's tooltip while that chat's accounts are read (`info`: no banner above the box). */
+export const CHAT_ACCOUNTS_LOADING_NOTICE = 'Loading email accounts…';
+
 /** The same chat, when the agent may send from none of the workspace's email accounts. */
 export const CHAT_NO_SENDABLE_ACCOUNT_NOTICE =
   'This website chat has no email account, and you cannot send from any connected email account, so a reply cannot be sent. An admin can connect one, or give your team access to one.';
@@ -111,9 +114,9 @@ export type ChatAccountState = 'loading' | null | { offered: number; chosen: boo
  *
  * A chat with no account whose reply box offers a choice of account (`account`, owner 2026-12-06):
  * the first reply may go from the account the agent chooses, so Send waits only for that choice —
- * no notice while the choice is read, a prompt until one is chosen. When the visitor left no email
- * either, choosing an account would not help: their notice is the one shown. No choice offered (or
- * `account` not given) ⇒ the account notice, as before.
+ * a reason on Send (no banner) while the choice is read, a prompt until one is chosen. When the
+ * visitor left no email either, choosing an account would not help: their notice is the one shown.
+ * No choice offered (or `account` not given) ⇒ the account notice, as before.
  */
 export const resolveChatReplyBlock = (
   message: { channel?: string | null; sender?: string | null; messageSourceId?: number | null },
@@ -121,17 +124,15 @@ export const resolveChatReplyBlock = (
   account?: ChatAccountState
 ): ComposerWindowState => {
   if (mode !== 'note' && message.channel === 'chat' && message.messageSourceId === null) {
-    const noAccount = (notice: string | null): ComposerWindowState => ({
-      blocked: true,
-      notice,
-      remaining: null,
+    const noAccount = (
+      notice: string,
       // `warning`, as for the missing address: nothing went wrong with this reply.
-      tone: notice === null ? 'none' : 'warning',
-    });
+      tone: ComposerWindowState['tone'] = 'warning'
+    ): ComposerWindowState => ({ blocked: true, notice, remaining: null, tone });
     if (account === undefined || account === null) return noAccount(CHAT_NO_EMAIL_ACCOUNT_NOTICE);
     const visitor = resolveVisitorNoEmailBlock(message, mode);
     if (visitor.blocked) return visitor;
-    if (account === 'loading') return noAccount(null);
+    if (account === 'loading') return noAccount(CHAT_ACCOUNTS_LOADING_NOTICE, 'info');
     if (account.offered === 0) return noAccount(CHAT_NO_SENDABLE_ACCOUNT_NOTICE);
     if (!account.chosen) return noAccount(CHAT_CHOOSE_ACCOUNT_NOTICE);
     return { blocked: false, notice: null, remaining: null, tone: 'none' };
