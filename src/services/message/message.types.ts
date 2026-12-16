@@ -322,8 +322,23 @@ export type ReplyCollision = {
   keepStoredFiles?: boolean;
 };
 
+/**
+ * A website chat with no email account to reply from: the accounts the agent may send its first
+ * reply from, and the chat widget's account as the preset (null = none, the agent picks). The reply
+ * names the chosen one (`messageSourceId`) and the backend saves it on the thread.
+ */
+export type ChatReplyAccount = {
+  sources: { id: number; name: string; address: string | null }[];
+  suggestedSourceId: number | null;
+};
+
 /** GET /api/messages/:id/reply-from: the reply composer's From picker (options main-first). */
-export type ReplyFrom = { options: string[]; defaultFrom: string | null };
+export type ReplyFrom = {
+  options: string[];
+  defaultFrom: string | null;
+  /** Absent or null: not a chat that needs an account (or a backend that does not send it). */
+  chatAccount?: ChatReplyAccount | null;
+};
 
 export type ReplyRecipients = {
   to?: string[];

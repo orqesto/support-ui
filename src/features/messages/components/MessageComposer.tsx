@@ -13,6 +13,7 @@ import { isBlankRichText } from '@/lib/stripHtml';
 import { TemplatePicker } from '@/components/shared/TemplatePicker';
 import { RecipientFields, replyToLabel } from './RecipientFields';
 import { ReplyFromPicker } from './messageDetail/ReplyFromPicker';
+import { ChatAccountPicker } from './messageDetail/ChatAccountPicker';
 import { useIsPhone } from './useIsPhone';
 import { TranslateButton } from '@/components/shared/TranslateButton';
 import { RestoredDraftNotice } from '@/components/shared/RestoredDraftNotice';
@@ -55,6 +56,7 @@ export function MessageComposer({
   participants,
   submitting,
   replyFrom,
+  chatAccount,
   onSend,
   richEditorRef,
   noteEditorRef,
@@ -373,6 +375,14 @@ export function MessageComposer({
             options={replyFrom.options}
             value={replyFrom.value}
             onChange={replyFrom.onChange}
+            disabled={submitting}
+          />
+        )}
+        {composerMode === 'reply' && chatAccount && !atRest && (
+          <ChatAccountPicker
+            sources={chatAccount.sources}
+            value={chatAccount.value}
+            onChange={chatAccount.onChange}
             disabled={submitting}
           />
         )}

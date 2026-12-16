@@ -4,12 +4,21 @@ import type { Message } from '@/types';
 import type { RichTextEditorHandle } from '@/components/shared/RichTextEditor';
 import { resolveComposerWindow } from '../whatsappWindowState';
 import { resolveReplyBlock } from '../replyBlockState';
-import { resolveChatReplyBlock } from '@/lib/visitorEmail';
+import {
+  resolveChatReplyBlock,
+  resolveVisitorNoEmailBlock,
+  type ChatAccountState,
+} from '@/lib/visitorEmail';
 import type { WhatsAppTemplate } from '../whatsappTemplates';
 import type { KeptSendKey } from './sendKey';
 import type { Setter } from './types';
 import type { FailedSend, ResendTarget, StillSending } from '../deliveryState';
-import { NO_REPLY_FROM, normaliseReplyFrom, type ReplyFromOptions } from './replyFrom';
+import {
+  chosenChatAccount,
+  NO_REPLY_FROM,
+  normaliseReplyFrom,
+  type ReplyFromOptions,
+} from './replyFrom';
 
 /** Files, send failures, the channel window, WhatsApp templates and the editor refs. */
 
@@ -106,7 +115,10 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
   const [replyFromRead, setReplyFromRead] = useState<{ id: number; from: ReplyFromOptions } | null>(
     null
   );
-  const asksReplyFrom = !message.channel || message.channel === 'email';
+  // …and a website chat with no email account: the same answer says which accounts its first
+  // reply may go from (chatAccount), preset to the widget's.
+  const chatNeedsAccount = message.channel === 'chat' && message.messageSourceId === null;
+  const asksReplyFrom = !message.channel || message.channel === 'email' || chatNeedsAccount;
   useEffect(() => {
     if (!asksReplyFrom) return;
     let current = true;
@@ -134,6 +146,29 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
     (address: string) => setFromPick({ scope: choiceScope, address }),
     [choiceScope]
   );
+  // The chat's account: the agent's pick for THIS thread, else the preset (chosenChatAccount).
+  const [accountPick, setAccountPick] = useState<{ id: number; sourceId: number } | null>(null);
+  const chatAccount = chatNeedsAccount ? (replyFrom.chatAccount ?? null) : null;
+  const chatAccountId = chosenChatAccount(
+    chatAccount,
+    accountPick?.id === message.id ? accountPick.sourceId : null
+  );
+  const setChatAccountChoice = useCallback(
+    (sourceId: number) => setAccountPick({ id: message.id, sourceId }),
+    [message.id]
+  );
+  const chatAccountState: ChatAccountState = !chatNeedsAccount
+    ? null
+    : replyFromRead?.id !== message.id
+      ? 'loading'
+      : chatAccount === null
+        ? null
+        : { offered: chatAccount.sources.length, chosen: chatAccountId !== undefined };
+  // The memo below reads the state; this names it by value (the object is rebuilt each render).
+  const chatAccountKey =
+    chatAccountState === null || chatAccountState === 'loading'
+      ? chatAccountState
+      : `${chatAccountState.offered}|${chatAccountState.chosen}`;
 
   useEffect(() => {
     if (!message.whatsappWindow) return;
@@ -150,7 +185,7 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
       // A website chat with no email account to reply from, or whose visitor left no email: read
       // from the thread's own record, so the block lifts by itself once a re-read brings the
       // address the visitor left.
-      const noChatReply = resolveChatReplyBlock(message, composerMode);
+      const noChatReply = resolveChatReplyBlock(message, composerMode, chatAccountState);
       return noChatReply.blocked
         ? noChatReply
         : resolveComposerWindow(message.whatsappWindow, composerMode);
@@ -169,6 +204,7 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
       message.messageSourceId,
       composerMode,
       windowTick,
+      chatAccountKey,
     ]
   );
   return {
@@ -221,6 +257,20 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
     setFromChoice,
     composerWindow,
     // No reply can be sent, whatever the composer's mode (useReplySend's guards).
-    noChatReply: resolveChatReplyBlock(message, 'reply').blocked,
+    noChatReply: resolveChatReplyBlock(message, 'reply', chatAccountState).blocked,
+    // A chat with no email account: the picker's accounts, what it shows, the setter (null = none).
+    chatAccountPicker:
+      // Not when the visitor left no email: no account would reach them.
+      chatAccount &&
+      chatAccount.sources.length > 0 &&
+      !resolveVisitorNoEmailBlock(message, 'reply').blocked
+        ? {
+            sources: chatAccount.sources,
+            value: chatAccountId ?? null,
+            onChange: setChatAccountChoice,
+          }
+        : null,
+    // The account the reply names (`messageSourceId`); undefined = none (not such a chat, or none chosen).
+    chatAccountId,
   };
 }

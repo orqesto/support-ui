@@ -25,12 +25,19 @@ export const postReply = (
     guard?: ReplyCollision;
     /** The From picker's address; absent = the server's default From. */
     fromAddress?: string;
+    /** A chat with no email account: the account its first reply goes from (ChatAccountPicker). */
+    messageSourceId?: number;
   }
 ): Promise<unknown> => {
   const { composer, selectedFiles, resolveInSend, aiSource, idempotencyKey, aiDraft } = reply;
-  const { recipients, assign, guard, fromAddress } = reply;
-  // Only when there is one: a reply without a From is posted exactly as before.
-  const from: [] | [string] = fromAddress === undefined ? [] : [fromAddress];
+  const { recipients, assign, guard, fromAddress, messageSourceId } = reply;
+  // Only when there is one: a reply without a From (or an account) is posted exactly as before.
+  const from: [fromAddress?: string, messageSourceId?: number] =
+    messageSourceId !== undefined
+      ? [fromAddress, messageSourceId]
+      : fromAddress === undefined
+        ? []
+        : [fromAddress];
   return selectedFiles.length > 0
     ? messageService.replyWithAttachments(
         threadId,

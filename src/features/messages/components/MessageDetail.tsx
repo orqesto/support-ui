@@ -716,6 +716,8 @@ export function MessageDetail({
               submitting={submitting}
               // From: the pick, else the preset — the replaced reply's From while resending one.
               replyFrom={composerReplyFrom(replyState, thread.threadMessages)}
+              // A website chat with no email account: the account its first reply goes from.
+              chatAccount={replyState.chatAccountPicker}
               // Ctrl+Shift+Enter (and the folded box's round Send) is always a plain Send: a keystroke never
               // resolves or saves to the KB — that takes the Send ▾ button, as resolving takes its
               // dialog (openResolveDialog). Notes post as before.

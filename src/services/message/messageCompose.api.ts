@@ -12,6 +12,7 @@ import type { ApiResponse } from '@/types';
 import type {
   AddressCoverage,
   AiDraft,
+  ChatReplyAccount,
   ReceivedAddresses,
   ReceivedAddressRow,
   ReplyAssignIntent,
@@ -31,8 +32,42 @@ export const normaliseReplyFrom = (raw: unknown): ReplyFrom => {
   const options = Array.isArray(data?.options)
     ? data.options.filter((address): address is string => typeof address === 'string')
     : [];
-  if (options.length === 0) return { options: [], defaultFrom: null };
-  return { options, defaultFrom: typeof data?.defaultFrom === 'string' ? data.defaultFrom : null };
+  const chatAccount = normaliseChatAccount(data?.chatAccount);
+  if (options.length === 0) return { options: [], defaultFrom: null, chatAccount };
+  return {
+    options,
+    defaultFrom: typeof data?.defaultFrom === 'string' ? data.defaultFrom : null,
+    chatAccount,
+  };
+};
+
+/**
+ * `chatAccount` as the composer reads it: entries without a numeric id dropped; a preset that is
+ * not one of them is no preset. Anything else (absent, an older backend) ⇒ null.
+ */
+const normaliseChatAccount = (raw: unknown): ChatReplyAccount | null => {
+  if (raw === null || typeof raw !== 'object') return null;
+  const data = raw as { sources?: unknown; suggestedSourceId?: unknown };
+  if (!Array.isArray(data.sources)) return null;
+  const sources = data.sources.flatMap((entry: unknown) => {
+    const source = (entry ?? {}) as { id?: unknown; name?: unknown; address?: unknown };
+    if (typeof source.id !== 'number' || !Number.isInteger(source.id)) return [];
+    return [
+      {
+        id: source.id,
+        name: typeof source.name === 'string' ? source.name : '',
+        address: typeof source.address === 'string' ? source.address : null,
+      },
+    ];
+  });
+  const suggested = data.suggestedSourceId;
+  return {
+    sources,
+    suggestedSourceId:
+      typeof suggested === 'number' && sources.some((source) => source.id === suggested)
+        ? suggested
+        : null,
+  };
 };
 
 export const messageComposeApi = {
@@ -55,10 +90,13 @@ export const messageComposeApi = {
      */
     saveToKb = false,
     /** The From picker's choice (an address of the thread's mailbox); absent = the server's default. */
-    fromAddress?: string
+    fromAddress?: string,
+    /** A chat with no email account: the account its first reply goes from (ChatReplyAccount). */
+    messageSourceId?: number
   ) => {
     const response = await apiClient.post<ApiResponse<void>>(`/api/messages/${id}/reply`, {
       ...(fromAddress && { fromAddress }),
+      ...(messageSourceId !== undefined && { messageSourceId }),
       // The agent's answer to the ownership prompt; omitted when nothing was asked.
       ...(assign && { assign }),
       // Omitted entirely for a template send: the server renders the body from the
@@ -128,11 +166,14 @@ export const messageComposeApi = {
     /** "Send, resolve & save to KB" — see `reply`. */
     saveToKb = false,
     /** The From picker's choice — see `reply`. */
-    fromAddress?: string
+    fromAddress?: string,
+    /** The chat's account choice — see `reply`. */
+    messageSourceId?: number
   ) => {
     const formData = new FormData();
     formData.append('content', content);
     if (fromAddress) formData.append('fromAddress', fromAddress);
+    if (messageSourceId !== undefined) formData.append('messageSourceId', String(messageSourceId));
     if (assign) formData.append('assign', assign);
     formData.append('resolve', String(resolve));
     if (saveToKb) formData.append('saveToKb', 'true');
@@ -289,7 +330,7 @@ export const messageComposeApi = {
       const response = await apiClient.get<ApiResponse<unknown>>(`/api/messages/${id}/reply-from`);
       return normaliseReplyFrom(response.data.data);
     } catch {
-      return { options: [], defaultFrom: null };
+      return { options: [], defaultFrom: null, chatAccount: null };
     }
   },
 
