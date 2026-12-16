@@ -558,6 +558,7 @@ export function AiTabPanel({
               className="text-[11px] leading-snug text-muted-foreground"
               data-testid="declined-why"
             >
+              <span className="sr-only">Why the check did not confirm it: </span>
               {activeOption.note}
             </p>
           )}

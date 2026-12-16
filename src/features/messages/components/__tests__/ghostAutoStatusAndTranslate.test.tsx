@@ -351,7 +351,7 @@ describe('the thread draft bubble for a rule the check did not confirm', () => {
       screen.getByText('Keyword rule "Hours" · not confirmed by the check')
     ).toBeInTheDocument();
     const why = screen.getByTestId('declined-why');
-    expect(why).toHaveTextContent('asks about refunds');
+    expect(why).toHaveTextContent('Why the check did not confirm it: asks about refunds');
   });
 
   it('control: a would-send suggestion (no declined) shows neither the warning nor a reason', () => {
