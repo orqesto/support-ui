@@ -1,6 +1,7 @@
 import type { DraftSourceRef } from '../DraftSource';
 import DOMPurify from 'dompurify';
 import { coverageLabel, coverageOf, type DraftCoverage } from '../draftCoverage';
+import { RULE_NOT_CONFIRMED } from '../aiFlagCopy';
 import { liftLinks } from '@/lib/liftLinks';
 import {
   isKeywordRuleDraft,
@@ -184,6 +185,10 @@ export type GhostOption = {
   docSource?: DraftSourceRef;
   /** A keyword rule's draft whose rule changed since it was written — offer a refresh. */
   ruleChanged?: boolean;
+  /** A keyword rule's reply the check did not confirm (BE `declined`): the caption warns. */
+  declined?: boolean;
+  /** The check's reason, shown under the caption; only with `declined`. */
+  declinedWhy?: string;
 };
 
 /**
@@ -260,6 +265,12 @@ export type SuggestedAnswerMeta = {
   keywordRule?: { id?: number; name?: string } | null;
   /** Check-only: the reply passed every check and was kept instead of sent. */
   wouldSend?: boolean;
+  /** A keyword rule's reply the meaning check did not confirm: kept as a suggestion, never sent. */
+  suggestedOnly?: boolean;
+  /** The meaning check declined this rule's reply (or a keyword hit was held): the warning shows. */
+  declined?: boolean;
+  /** The check's reason for that (BE keeps at most 200 characters). */
+  declinedWhy?: string;
   /** A held automatic reply: the review reason it was held with, and the confidence bar. */
   heldReason?: string;
   heldThreshold?: number;
@@ -366,6 +377,10 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
       ...(confidence !== undefined ? { confidence } : {}),
       ...(autoStatus ? { autoStatus } : {}),
       ...(sa.ruleChanged === true ? { ruleChanged: true } : {}),
+      ...(sa.declined === true ? { declined: true } : {}),
+      ...(sa.declined === true && sa.declinedWhy?.trim()
+        ? { declinedWhy: sa.declinedWhy.trim() }
+        : {}),
     };
   }
   const docSource = docSourceOf(sa);
@@ -393,7 +408,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
 export const ghostCaption = (
   option: Pick<
     GhostOption,
-    'coverage' | 'sourceTitle' | 'ruleName' | 'ruleKnowledge' | 'autoStatus'
+    'coverage' | 'sourceTitle' | 'ruleName' | 'ruleKnowledge' | 'autoStatus' | 'declined'
   >
 ): string =>
   [
@@ -407,6 +422,7 @@ export const ghostCaption = (
     // A rule's knowledge answer says what it came from ("KB"); an AI draft whether it answers.
     option.ruleKnowledge ?? coverageLabel(option.coverage) ?? null,
     option.sourceTitle ?? null,
+    option.ruleName !== undefined && option.declined === true ? RULE_NOT_CONFIRMED : null,
   ]
     .filter((part): part is string => part !== null)
     .join(' · ');

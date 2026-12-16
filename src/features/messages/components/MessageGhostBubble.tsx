@@ -263,6 +263,14 @@ export function MessageGhostBubble({
             />
           </div>
         </div>
+        {ghostOption.declinedWhy && (
+          <p
+            className="text-[11px] leading-snug text-muted-foreground text-right"
+            data-testid="declined-why"
+          >
+            {ghostOption.declinedWhy}
+          </p>
+        )}
         <div
           className={`rounded-xl px-[13px] py-[11px] border border-dashed ${tone.line} bg-transparent text-muted-foreground ${tone.hover} group-hover:text-foreground text-[13.5px] leading-[1.62] text-left whitespace-pre-line transition-colors ${PHONE_THREAD_BUBBLE}`}
         >

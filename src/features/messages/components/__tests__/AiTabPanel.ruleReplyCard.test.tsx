@@ -311,3 +311,51 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
     expect(insertSourceOf(toGhostOption(PLAIN_RULE)!)).toBe('keyword_rule');
   });
 });
+
+describe('suggested-reply card — a rule the meaning check did not confirm', () => {
+  const DECLINED = { ...PLAIN_RULE, wouldSend: undefined, suggestedOnly: true, declined: true };
+
+  it('says why on its own line under the pill', async () => {
+    const card = await renderCard({ ...DECLINED, declinedWhy: 'asks for a refund, not tracking' });
+    expect(within(card).getByText(/^RULE$/)).toBeInTheDocument();
+    expect(card).toHaveTextContent('Keyword rule "Returns" · not confirmed by the check');
+    const why = within(card).getByText('asks for a refund, not tracking');
+    expect(why.tagName).toBe('P');
+    expect(classesOf(why)).toContain('text-muted-foreground');
+    expect(why.parentElement).toBe(statusPillOf('RULE').parentElement!.parentElement);
+  });
+
+  it('control: suggestedOnly + wouldSend without declined shows no warning and no reason line', async () => {
+    const card = await renderCard({
+      ...PLAIN_RULE,
+      suggestedOnly: true,
+      declinedWhy: 'left over from an older draft',
+    });
+    expect(card).not.toHaveTextContent('not confirmed by the check');
+    expect(within(card).queryByTestId('declined-why')).not.toBeInTheDocument();
+  });
+
+  it("the thread's draft bubble caption carries the same warning (declined only)", () => {
+    expect(ghostCaption(toGhostOption(DECLINED)!)).toBe(
+      'Keyword rule "Returns" · not confirmed by the check'
+    );
+    expect(ghostCaption(toGhostOption({ ...DECLINED, declined: undefined })!)).toBe(
+      'Keyword rule "Returns"'
+    );
+    expect(
+      ghostCaption(toGhostOption({ ...PLAIN_RULE, suggestedOnly: true, declinedWhy: 'x' })!)
+    ).toBe('Keyword rule "Returns"');
+    // an AI draft never takes the words, whatever its record says
+    expect(
+      ghostCaption(
+        toGhostOption({ answer: 'Hi', source: 'documentation', declined: true } as never)!
+      )
+    ).not.toContain('not confirmed');
+  });
+
+  it('shows no empty line when the reason is missing or blank', async () => {
+    const card = await renderCard({ ...DECLINED, declinedWhy: '   ' });
+    expect(card).toHaveTextContent('not confirmed by the check');
+    expect(within(card).queryByTestId('declined-why')).not.toBeInTheDocument();
+  });
+});

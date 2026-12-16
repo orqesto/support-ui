@@ -341,3 +341,28 @@ describe('the missing-info question that was not sent shows on the card', () => 
     expect(screen.queryByText(/question that would have been sent|Held ·/)).toBeNull();
   });
 });
+
+describe('the thread draft bubble for a rule the check did not confirm', () => {
+  const RULE = { answer: ANSWER, source: 'keyword_rule', keywordRule: { id: 3, name: 'Hours' } };
+
+  it('warns in the caption and shows the check reason as visible text', () => {
+    show({ ...RULE, suggestedOnly: true, declined: true, declinedWhy: 'asks about refunds' });
+    expect(
+      screen.getByText('Keyword rule "Hours" · not confirmed by the check')
+    ).toBeInTheDocument();
+    const why = screen.getByTestId('declined-why');
+    expect(why).toHaveTextContent('asks about refunds');
+  });
+
+  it('control: a would-send suggestion (no declined) shows neither the warning nor a reason', () => {
+    show({ ...RULE, suggestedOnly: true, wouldSend: true, declinedWhy: 'stale' });
+    expect(screen.queryByText(/not confirmed by the check/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('declined-why')).not.toBeInTheDocument();
+  });
+
+  it('no reason line when the reason is blank', () => {
+    show({ ...RULE, suggestedOnly: true, declined: true, declinedWhy: '  ' });
+    expect(screen.getByText(/not confirmed by the check/)).toBeInTheDocument();
+    expect(screen.queryByTestId('declined-why')).not.toBeInTheDocument();
+  });
+});
