@@ -161,6 +161,7 @@ export const RowAssignee = ({ thread, size = 'row' }: Props) => {
             type="thread"
             itemId={thread.threadId}
             currentAssigneeId={msg.assigneeId}
+            currentAssigneeName={msg.assigneeName}
             departmentId={msg.departmentId ?? null}
             onAssign={handleAssigned}
             autoFocus

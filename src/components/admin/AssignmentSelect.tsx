@@ -12,6 +12,12 @@ type AssignmentSelectProps = {
   type: 'message' | 'ticket' | 'thread';
   itemId: number | string; // threadId can be string
   currentAssigneeId?: number | null;
+  /**
+   * The current assignee's name, as the item read sends it (`assigneeName`). Shown when the
+   * assignee is not in the pickable list — a platform admin, a deactivated member, a list that has
+   * not loaded yet — so the box names who holds the item instead of reading "Select assignee".
+   */
+  currentAssigneeName?: string | null;
   skillFilter?: { key: string; value: string };
   /**
    * Wave 5 C-4: scope the picker to users in this dept. The BE enforces the
@@ -55,6 +61,7 @@ export const AssignmentSelect = ({
   type,
   itemId,
   currentAssigneeId,
+  currentAssigneeName,
   skillFilter,
   departmentId,
   onAssign,
@@ -129,8 +136,25 @@ export const AssignmentSelect = ({
     }
   };
 
+  // The assignee is not in the pickable list (the BE leaves out platform admins and deactivated
+  // members; the list may still be loading): without an option of their own the box would show the
+  // placeholder while someone holds the item. Shown, never offered as a pick (disabled).
+  // A blank name reads as no name.
+  const outsideName = currentAssigneeName?.trim() ?? '';
+  const assigneeOutsideList =
+    currentAssigneeId && !users.some((user) => user.id === currentAssigneeId)
+      ? [
+          {
+            value: String(currentAssigneeId),
+            label: outsideName === '' ? 'Someone not in this list' : outsideName,
+            isDisabled: true,
+          },
+        ]
+      : [];
+
   const options = [
     { value: '', label: 'Unassigned' },
+    ...assigneeOutsideList,
     ...users.map((user) => {
       // Ineligible = not a member of this item's department (BE also rejects the
       // assign). Show them disabled with a reason rather than hiding them.
