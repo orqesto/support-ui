@@ -1,12 +1,10 @@
 # UI conventions
 
 <!-- docs-status
-verified-on: 2026-08-21
-verified-against: FE main e270f0b
-status: point-in-time
+verified-on: 2026-12-16
+verified-against: FE staging 7b0d6abe
+status: corrected
 -->
-
-> 📌 Not claim-verified in detail, but the component inventory in `../CLAUDE.md` was: it was missing `DataTable`. Check any inventory here against `src/components/ui/`.
 
 The app has a design system in **`src/components/ui/`**. Build all UI from it. This keeps the
 product visually consistent, correct in light **and** dark themes, and accessible — none of which
@@ -29,19 +27,26 @@ about interactive controls and styled primitives.
 
 | Instead of…                | Use                                                                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `<button>`                 | `Button` — `variant` (default/outline/ghost/destructive), `size` (sm/md), `isLoading`                  |
+| `<button>`                 | `Button` — `variant` (primary (default)/secondary/outline/ghost/destructive), `size` (sm/md/lg/icon), `isLoading`; `IconButton` for an icon alone |
 | `<input type="text">`      | `Input`                                                                                                |
 | a search field             | `SearchInput` — `value`, `onChange(value: string)`, optional `showSearchButton`, `onSearch`            |
-| `<select>`, any dropdown   | `Select` — `options`, `value`/`onChange(value)`; `multi`; `variant` default/chip/value; `size` sm/md/lg = Input |
+| `<select>`, any dropdown   | `Select` — `options`, `value`/`onChange(value)`; `multi`; `variant` default/chip/value/popover; `size` sm/md/lg = Input |
 | `<textarea>`               | `Textarea`                                                                                             |
-| a status/tag `<span>` pill | `Badge` — `variant`: default / success / warning / danger / secondary; `size`: sm/md/lg                |
-| a bordered `<div>` panel   | `Card` (+ `CardHeader`, `CardContent`, `CardTitle`, `CardDescription`); `padding` prop controls insets |
+| a status/tag `<span>` pill | `Badge` — `variant`: default / success / warning / danger / secondary / info / attention / note / pending / outline; `size`: sm/md/lg |
+| a bordered `<div>` panel   | `Card` (+ `CardHeader`, `CardContent`, `CardTitle`, `CardDescription`, `CardFooter`); `padding` prop controls insets |
 | a `<button>` wrapping a `Card` ("pick one") | `ChoiceCard` — `selected`, `onSelect`, `disabled`, `contentClassName`                |
 | a checkbox/switch          | `Toggle`                                                                                               |
 | a modal                    | `Dialog`, or `ConfirmDialog` / `AlertDialog` for confirmations                                         |
 | an inline notice           | `Alert`                                                                                                |
 | a spinner SVG              | `Spinner` — `size`, `className`                                                                        |
 | a tab row of `<button>`s   | `Tabs`                                                                                                 |
+
+The full set is the folders and files in `src/components/ui/`. On 2026-12-16: Alert, AlertDialog,
+Badge, BarSlider, Button (+ IconButton), Card, Checkbox, ChoiceCard, ConfigCard, ConfirmDialog,
+DataTable, DateRangePicker, Dialog, Disclosure, Drawer, DurationInput, ExternalLink, FilePicker,
+Highlight, Input, Kbd, Label, ListCard, LoadingOverlay, LoadingRing, Menu, Pagination,
+PasswordInput, Popover, Progress, ResizeHandle, SearchInput, SegmentedControl, Select, Spinner,
+Tabs, Textarea, Toggle, Tooltip, Typography, UserPhoto. Look there before you add one.
 
 ## Examples
 
@@ -111,13 +116,10 @@ yellow). The same split as `primary` / `primary-solid`.
 
 **Elevation, not one flat white:** `background` (the canvas) → `card` → `raised`
 (inputs, chips) → `sunken` (table heads, code). A message is a card ON the canvas, so
-it has its own `bubble` ground; a reply we wrote uses the `agent-*` family. Dark stack (widened
-2026-09-22 so a card reads as lying ON the canvas): canvas 12% · card 16% · raised 18% ·
-sunken 10% · bubble 19% · well 23%. The fills that sit ON a card were lifted with it (muted/secondary 21%, accent
-22%, hair 20%, raised 19%, input 22%, border 24%, border-strong 30%) — lifting only the card
-left chips at ΔE 1.2 from it, i.e. invisible. Measured, both themes: every text/ground pair
-≥4.5:1 (light `primary` 53→51% for it: links on muted/accent were 4.41). Enforced by
-`src/lib/__tests__/paletteContrast.test.ts`, which also checks fills stay apart from the card.
+it has its own `bubble` ground; a reply we wrote uses the `agent-*` family. In dark, the fills that sit
+ON a card must stay visibly apart from it, or chips disappear. Every text/ground pair must reach
+4.5:1 in both themes. `src/lib/__tests__/paletteContrast.test.ts` checks both; the values are in
+`src/index.css`.
 
 ### Two traps that have already cost real time
 
@@ -157,25 +159,7 @@ left nothing distinguishing `DEPT` from an order number.
 digits already advance equally; the class is for proportional faces. Figures set in mono
 are already tabular.
 
-## Conformance, as of 2026-09-22
-
-Measured on `feat/message-detail-v3-logic` (= `staging` + message-detail v3; the numbers below
-did not change in it):
-
-- **13** raw Tailwind palette classes, in **3** files — all deliberate: the categorical avatar
-  hues and documentation colour map (`inboxCardHelpers.tsx`, `DocumentationList.tsx`) and the
-  modal scrim (`Layout.tsx`). Was 1,179 before #449.
-- **36** `bg-white` / `text-white` / `text-black` / `bg-black` — white text on user-chosen label
-  and avatar colours (set inline from data) and scrims. Not a role; leave them.
-- **309** `font-display`, **293** `font-mono` usages. The shared `Button`, `Badge`, `CardTitle`,
-  `DialogTitle` and `Typography` heading/label variants carry Grotesk themselves.
-- "Needs Routing" is **neutral** (owner, 2026-09-21): a dashed outline on the list chip and
-  card badge, a strong-neutral sidebar count.
-
-⚠️ Known and not fixed: assignee initials on the categorical avatar palette measure
-**2.04–3.46:1** (white on the lighter hues). The palette is data, so this needs a decision.
-
-### If you migrate some of it
+## Moving old colour classes to tokens
 
 Two failure modes have bitten this work, both invisible to type-check and tests:
 
@@ -196,8 +180,9 @@ hidden automation tab pauses CSS transitions, which freezes measured colours mid
 - **Size** matches `Input`: `sm` 32px / `md` 40px (default) / `lg` 48px. Forms: default. Filter bars,
   toolbars, list headers: `size="sm"`.
 - **Variants**: `default` (form field), `chip` (status/priority chip in headers and cards), `value`
-  (compact sentence-case value in a meta row). `size` applies to `default`.
-- **Search** turns on by itself at 8+ options (`searchable` overrides).
+  (compact sentence-case value in a meta row), `popover` (a menu opened from your own trigger).
+  `size` applies to `default`.
+- **Search** turns on by itself at 8 or more options (`SEARCHABLE_FROM`); `searchable` overrides.
 - **Multi**: `multi value={string[]} onChange={(values) => …}` — checklist menu that stays open.
 - **Label** it: `label`, `aria-label`, or an `id` a `<Label htmlFor>` points at. Enforced by
   `src/test/selectsAreUnified.test.ts`, which also fails on a raw `<select>` or a direct `react-select`
@@ -208,8 +193,8 @@ hidden automation tab pauses CSS transitions, which freezes measured colours mid
 ## Disabled and loading Buttons keep keyboard focus
 
 A `Button` or `IconButton` that is `disabled` or `isLoading` is **never natively disabled**: a
-browser moves focus off a focused button that turns disabled (Chrome, staging, 2026-11-03), so a
-keyboard user lost their place on every Save. Instead it stays focusable (a Tab stop), is `aria-
+browser moves focus off a focused button that turns disabled, so a keyboard user lost their place
+on every Save. Instead it stays focusable (a Tab stop), is `aria-
 disabled`, carries `data-inactive`, looks as before (dimmed, no pointer events) and cancels its
 own click — mouse, Enter, Space, a form's implicit submit; it does not bubble to ancestors
 (capture listeners still see it). An explicit `disabled={false}` with `isLoading` stays clickable.
@@ -221,6 +206,6 @@ own click — mouse, Enter, Space, a form's implicit submit; it does not bubble 
 - Style an inactive Button with `data-[inactive]:…` (not `disabled:…`, which no longer matches).
 - Code that picks "enabled" controls must skip `[aria-disabled="true"]` too
   (`:not([disabled])` alone now matches a disabled Button).
-- Tests: `expect(el).toBeInactive()` / `.not.toBeInactive()` (disabled or aria-disabled). jest-dom's
+- Tests: `expect(el).toBeInactive()` / `.not.toBeInactive()` (`src/test/inactive.ts`; disabled or aria-disabled). jest-dom's
   `toBeDisabled` / `toBeEnabled` and `expect(el.disabled)` are forbidden by lint in tests —
   `.not.toBeDisabled()` passes on a Button that is out of use.

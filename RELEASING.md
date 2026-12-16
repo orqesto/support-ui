@@ -1,8 +1,8 @@
 # Releasing
 
 <!-- docs-status
-verified-on: 2026-08-27
-verified-against: FE main 2a09b7d
+verified-on: 2026-12-16
+verified-against: FE staging 7b0d6abe
 status: corrected
 -->
 
@@ -28,9 +28,10 @@ this repo `main` is production — merging there puts the change in front of use
 step. `staging` deploys `staging.odly.ai`, which runs the same build against the staging
 backend.
 
-This is convention, not enforcement: there is no branch protection on either branch, so the
-only thing standing between a mis-targeted PR and a production deploy is the person opening
-it. The PR template repeats the warning.
+The PR template repeats the warning, and the `PR Base Guard` workflow
+(`.github/workflows/pr-base-guard.yml`) fails a PR into `main` that does not come from
+`staging`, unless the PR carries the `direct-to-main` label (allowed, and recorded on the PR). It blocks the merge only if it is a required status check on `main`; that is a
+GitHub setting, not something this repo can show.
 
 ⚠️ `staging` is now the integration branch. It used to be a scratch slot for trying a branch
 out on `staging.odly.ai`; pushing an experiment there now would clobber whatever release
@@ -53,7 +54,6 @@ candidate QA is looking at. Use the deploy workflow's `workflow_dispatch` with
                               # ship:rc:minor / ship:rc:major override it
    ```
    Merges your branch into `staging`, bumps the version, deploys to **https://staging.odly.ai**.
-   Wait ~3 min (FE) / ~12 min (BE) for CI.
 
 3. **Test on staging** — https://staging.odly.ai.
 
@@ -79,19 +79,19 @@ candidate QA is looking at. Use the deploy workflow's `workflow_dispatch` with
 | `ship:hotfix` | ⚠ urgent prod fix — **skips staging** | ✅ yes |
 
 ## Under the hood
-- **Staging** auto-deploys on any push to the `staging` branch. The FE build is rsynced to
-  `/var/www/frontend-staging` and served at `staging.odly.ai` (nginx same-origin proxies
-  `/api` to the staging backend). The API URL is baked in at build time (`VITE_API_URL`).
+- **Staging** auto-deploys on any push to the `staging` branch
+  (`.github/workflows/deploy-production.yml`). The API URL is baked in at build time
+  (`VITE_API_URL`).
 - **A push to `main` deploys BOTH sites** from that one commit, not production alone. That is
   deliberate (2026-08-19): when only the pushed branch deployed, every merge left
   `staging.odly.ai` serving older code than production — it drifted twice in a single day, and
   once a smoke test ran against a build that predated the feature under test.
-- **Both environments live on one host.** They differ by `DEPLOY_PATH` and `NGINX_CONF` only;
-  both rsync to `secrets.SSH_HOST` and both end in `nginx -t && systemctl reload nginx` there.
-  That is why the workflow holds a single `deploy-frontend` concurrency group: `ship:prod`
-  alone pushes `main` and then `staging` seconds apart, which is two runs against one box.
-- **Prod:** the **FE** deploys on push to `main` (no tag) → `/var/www/frontend` at
-  `hub.odly.ai`. The **BE** deploys on the `vX.Y.Z` tag `ship:prod` creates.
+- **Deploys run one at a time.** The workflow holds a single `deploy-frontend` concurrency
+  group: `ship:prod` alone pushes `main` and then `staging` seconds apart, which starts two
+  runs.
+- **Production waits for the full test suite.** A run that deploys production first runs
+  `npm test` on that commit; a staging-only run skips it.
+- **Prod:** the **FE** deploys on push to `main` (no tag) to `hub.odly.ai`. The **BE** deploys on the `vX.Y.Z` tag `ship:prod` creates.
 - `ship:prod` / `ship:hotfix` **block until prod actually serves the new build** (the FE
   check greps the deployed bundle for the release commit sha), so a failed deploy surfaces.
 - Guards: won't run with uncommitted tracked changes; `--ff-only` pulls; confirm prompt

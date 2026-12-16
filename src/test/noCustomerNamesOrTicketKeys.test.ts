@@ -36,7 +36,6 @@ const ALLOWED_KEY_CODES = new Set([
   'BRI',
   'BUILD',
   'COR',
-  'CTL', // docs/FE_OVERVIEW.md item ids (CTL-LOW-01), not ticket keys
   'D', // plan item ids in comments (D-ADM-1), not ticket keys
   'EX',
   'KAN',

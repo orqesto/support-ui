@@ -13,8 +13,8 @@ import { logger } from '@/lib/logger';
 import { isKbModeratedSuggestion } from '@/lib/learningSuggestionPermissions';
 
 // Polls the learning notifications + pending suggestions endpoints. No BE
-// WebSocket emit exists today; 60s poll is fine — the engine cron runs every
-// 5 min, so anything more frequent is wasted RTT. Re-fetches on dept-context
+// WebSocket emit exists today; 60s poll is fine — the learning engine runs as a
+// scheduled batch job, not per message, so polling more often is wasted RTT. Re-fetches on dept-context
 // change so multi-dept admins see scope-correct counts immediately.
 const POLL_MS = 60_000;
 
