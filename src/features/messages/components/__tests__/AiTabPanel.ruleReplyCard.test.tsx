@@ -311,3 +311,23 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
     expect(insertSourceOf(toGhostOption(PLAIN_RULE)!)).toBe('keyword_rule');
   });
 });
+
+describe('suggested-reply card — a rule the meaning check did not confirm', () => {
+  const DECLINED = { ...PLAIN_RULE, wouldSend: undefined, suggestedOnly: true };
+
+  it('says why on its own line under the pill', async () => {
+    const card = await renderCard({ ...DECLINED, declinedWhy: 'asks for a refund, not tracking' });
+    expect(within(card).getByText(/^RULE$/)).toBeInTheDocument();
+    expect(card).toHaveTextContent('Keyword rule "Returns" · not confirmed by the check');
+    const why = within(card).getByText('asks for a refund, not tracking');
+    expect(why.tagName).toBe('P');
+    expect(classesOf(why)).toContain('text-muted-foreground');
+    expect(why.parentElement).toBe(statusPillOf('RULE').parentElement!.parentElement);
+  });
+
+  it('shows no empty line when the reason is missing or blank', async () => {
+    const card = await renderCard({ ...DECLINED, declinedWhy: '   ' });
+    expect(card).toHaveTextContent('not confirmed by the check');
+    expect(within(card).queryByTestId('declined-why')).not.toBeInTheDocument();
+  });
+});

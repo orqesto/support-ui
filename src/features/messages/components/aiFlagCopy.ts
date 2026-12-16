@@ -125,6 +125,9 @@ export const suggestionSublabel = (
     .filter(Boolean)
     .join(' · ') || undefined;
 
+/** A keyword rule's kept reply the meaning check did not confirm: shown as a suggestion only. */
+export const RULE_NOT_CONFIRMED = 'not confirmed by the check';
+
 /**
  * The same, from the stored draft itself. A keyword rule's kept reply (keywordRuleDraft.ts) names
  * its rule first — `Keyword rule "Returns"` — as the thread's ghost does: never called the AI's.
@@ -136,9 +139,12 @@ export const suggestionSublabelOf = (draft: {
   wouldSend?: unknown;
   source?: unknown;
   keywordRule?: unknown;
+  suggestedOnly?: unknown;
 }): string | undefined => {
-  const rest = suggestionSublabel(draft.coverage, draft.notSent, draft.wouldSend);
-  if (!isKeywordRuleDraft(draft)) return rest;
+  const base = suggestionSublabel(draft.coverage, draft.notSent, draft.wouldSend);
+  if (!isKeywordRuleDraft(draft)) return base;
+  const rest =
+    draft.suggestedOnly === true ? [base, RULE_NOT_CONFIRMED].filter(Boolean).join(' · ') : base;
   const rule = draft.keywordRule as { name?: unknown } | null | undefined;
   const name = typeof rule?.name === 'string' ? rule.name.trim() : '';
   const named = name ? `Keyword rule "${name}"` : 'Keyword rule';

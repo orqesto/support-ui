@@ -94,10 +94,21 @@ const sourceTitle = (raw: string | undefined): string | undefined => {
 const kbEntryHref = (id: number | undefined): string | undefined =>
   id ? `/knowledge-base?id=${id}` : undefined;
 
+/** The check's reason for not confirming a rule's kept reply (trimmed; none when blank). */
+const declinedWhyOf = (draft: {
+  suggestedOnly?: unknown;
+  declinedWhy?: unknown;
+}): string | undefined => {
+  if (draft.suggestedOnly !== true || typeof draft.declinedWhy !== 'string') return undefined;
+  return draft.declinedWhy.trim() || undefined;
+};
+
 type ReplyOption = {
   id: string;
   label: string;
   sublabel?: string;
+  /** Why the check did not confirm a rule's kept reply: muted text under the pill. */
+  note?: string;
   answer: string;
   type: 'lead' | 'documentation' | 'similar';
   /** The source an insert reports, when it is not the type's default (a KB-written draft). */
@@ -352,6 +363,7 @@ export function AiTabPanel({
       label: ghost?.label ?? 'AI',
       // "Answers the question · not sent": an unsent automatic reply is kept as this draft; a rule's names it first.
       sublabel: suggestionSublabelOf(suggestedAnswer),
+      note: declinedWhyOf(suggestedAnswer),
       answer: suggestedAnswer.answer,
       type: ghost?.type ?? 'similar',
       ...(ghost?.insertSource ? { insertSource: ghost.insertSource } : {}),
@@ -367,7 +379,9 @@ export function AiTabPanel({
         : kbTwin?.documentationId,
       // With the document known, the first chunk the answer used says where in it to open.
       sourceHref: isDocs
-        ? documentationHref(suggestedAnswer.sourceDocumentId, { chunkId: suggestedAnswer.referencedChunks?.[0] })
+        ? documentationHref(suggestedAnswer.sourceDocumentId, {
+            chunkId: suggestedAnswer.referencedChunks?.[0],
+          })
         : kbEntryHref(kbTwin?.documentationId),
       messageId: suggestedAnswer.similarMessageId,
       content: matchingResult?.content,
@@ -481,7 +495,9 @@ export function AiTabPanel({
             )}
           </div>
 
-          {suggestedAnswer?.ruleChanged === true && <RuleDraftChangedNotice conversationId={message.id} />}
+          {suggestedAnswer?.ruleChanged === true && (
+            <RuleDraftChangedNotice conversationId={message.id} />
+          )}
 
           {!aiConfigured && !aiDraftsOff && (
             <p className="text-[10.5px] leading-snug text-warning" data-testid="ai-off-note">
@@ -535,6 +551,15 @@ export function AiTabPanel({
                 <PillText option={activeOption} />
               </span>
             </div>
+          )}
+
+          {activeOption?.note && (
+            <p
+              className="text-[11px] leading-snug text-muted-foreground"
+              data-testid="declined-why"
+            >
+              {activeOption.note}
+            </p>
           )}
 
           {activeOption && (

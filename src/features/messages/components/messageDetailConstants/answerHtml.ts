@@ -260,6 +260,10 @@ export type SuggestedAnswerMeta = {
   keywordRule?: { id?: number; name?: string } | null;
   /** Check-only: the reply passed every check and was kept instead of sent. */
   wouldSend?: boolean;
+  /** A keyword rule's reply the meaning check did not confirm: kept as a suggestion, never sent. */
+  suggestedOnly?: boolean;
+  /** The check's reason for that (BE keeps at most 200 characters). */
+  declinedWhy?: string;
   /** A held automatic reply: the review reason it was held with, and the confidence bar. */
   heldReason?: string;
   heldThreshold?: number;
