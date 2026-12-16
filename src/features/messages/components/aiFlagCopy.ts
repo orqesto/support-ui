@@ -139,12 +139,14 @@ export const suggestionSublabelOf = (draft: {
   wouldSend?: unknown;
   source?: unknown;
   keywordRule?: unknown;
+  /** Not the warning's key (order-lookup and refreshed would-send drafts have it too). */
   suggestedOnly?: unknown;
+  declined?: unknown;
 }): string | undefined => {
   const base = suggestionSublabel(draft.coverage, draft.notSent, draft.wouldSend);
   if (!isKeywordRuleDraft(draft)) return base;
   const rest =
-    draft.suggestedOnly === true ? [base, RULE_NOT_CONFIRMED].filter(Boolean).join(' · ') : base;
+    draft.declined === true ? [base, RULE_NOT_CONFIRMED].filter(Boolean).join(' · ') : base;
   const rule = draft.keywordRule as { name?: unknown } | null | undefined;
   const name = typeof rule?.name === 'string' ? rule.name.trim() : '';
   const named = name ? `Keyword rule "${name}"` : 'Keyword rule';

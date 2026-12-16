@@ -96,10 +96,10 @@ const kbEntryHref = (id: number | undefined): string | undefined =>
 
 /** The check's reason for not confirming a rule's kept reply (trimmed; none when blank). */
 const declinedWhyOf = (draft: {
-  suggestedOnly?: unknown;
+  declined?: unknown;
   declinedWhy?: unknown;
 }): string | undefined => {
-  if (draft.suggestedOnly !== true || typeof draft.declinedWhy !== 'string') return undefined;
+  if (draft.declined !== true || typeof draft.declinedWhy !== 'string') return undefined;
   return draft.declinedWhy.trim() || undefined;
 };
 
