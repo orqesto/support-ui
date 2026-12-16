@@ -15,6 +15,8 @@ export type HeldReply = {
   after: AfterSend;
   /** The From the picker showed when Send was pressed (null: no picker). */
   from: string | null;
+  /** A chat with no email account: the account chosen when Send was pressed (undefined: none). */
+  chatAccountId?: number;
 };
 
 /** A reply waiting for its thread's events (useReplySend's `waitingRef`). */

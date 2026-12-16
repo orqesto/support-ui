@@ -263,6 +263,7 @@ export function useReplySend({
             // Read now: nothing pressed during the wait can change what this reply does next.
             after: afterSendRef.current,
             from: shownReplyFrom(replyFrom, fromChoice, resendOf, threadMessages),
+            chatAccountId: replyState.chatAccountId,
           },
           timer: setTimeout(() => {
             if (waitingRef.current === null) return;
@@ -347,7 +348,8 @@ export function useReplySend({
         composerResendOf === undefined ? undefined : resendOf?.keepStoredFiles;
       // The From (replyFrom.ts): a resend always names the one the picker shows, a new reply only
       // one off the default; a thread with no addresses to pick never sends one. A reply that
-      // waited for its thread goes from the From shown when Send was pressed.
+      // waited for its thread goes from the From shown when Send was pressed — and, a chat with no
+      // email account, from the account chosen then (the record may get one meanwhile: a 409).
       const shown = held ? held.from : shownReplyFrom(replyFrom, fromChoice, resendOf, loaded);
       const fromAddress = replyFromToSend(replyFrom, shown, !!resendOfEventId);
       // Notes aren't emails — no idempotency needed, and a note must not read, register or clear
@@ -376,6 +378,7 @@ export function useReplySend({
                 keepStoredFiles ?? null,
                 // …and so is whom it comes from.
                 fromAddress ?? null,
+                (held ? held.chatAccountId : replyState.chatAccountId) ?? null,
               ])
             );
       // Not in the key's payload above: "Send anyway" is the same reply, so it keeps the key.
@@ -413,6 +416,7 @@ export function useReplySend({
             assign,
             guard,
             fromAddress,
+            messageSourceId: held ? held.chatAccountId : replyState.chatAccountId,
           });
         }
         // success — the next reply is a new logical send
@@ -617,6 +621,7 @@ export function useReplySend({
       liveRecipients,
       fromChoice,
       replyFrom,
+      replyState.chatAccountId,
       notLoaded,
       replyState.noChatReply,
       message.id,

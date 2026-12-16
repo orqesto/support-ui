@@ -1,4 +1,5 @@
 import type { MessageEvent } from '@/types';
+import type { ChatReplyAccount } from '@/services/message.service';
 import type { ResendTarget } from '../deliveryState';
 
 /**
@@ -8,9 +9,31 @@ import type { ResendTarget } from '../deliveryState';
  * `options: []` — a chat channel, a thread whose mailbox cannot be read, a backend without the
  * route: no picker, and no `fromAddress` is ever sent (the server refuses one there).
  */
-export type ReplyFromOptions = { options: string[]; defaultFrom: string | null };
+export type ReplyFromOptions = {
+  options: string[];
+  defaultFrom: string | null;
+  /** A website chat with no email account: the accounts its first reply may go from (else null). */
+  chatAccount?: ChatReplyAccount | null;
+};
 
-export const NO_REPLY_FROM: ReplyFromOptions = { options: [], defaultFrom: null };
+export const NO_REPLY_FROM: ReplyFromOptions = {
+  options: [],
+  defaultFrom: null,
+  chatAccount: null,
+};
+
+/**
+ * The account a chat's first reply goes from: the agent's pick while it is still offered, else the
+ * widget's account (the preset), else none — Send then waits for a pick. No choice ⇒ undefined.
+ */
+export const chosenChatAccount = (
+  chatAccount: ChatReplyAccount | null | undefined,
+  pick: number | null
+): number | undefined => {
+  if (!chatAccount) return undefined;
+  if (pick !== null && chatAccount.sources.some((source) => source.id === pick)) return pick;
+  return chatAccount.suggestedSourceId ?? undefined;
+};
 
 /** The service's one cleaning, re-read here too: a mocked or older answer may be anything. */
 export { normaliseReplyFrom } from '@/services/message/messageCompose.api';

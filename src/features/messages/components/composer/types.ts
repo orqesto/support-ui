@@ -1,6 +1,6 @@
 import type React from 'react';
 import type { RichTextEditorHandle } from '@/components/shared/RichTextEditor';
-import type { AiDraft } from '@/services/message.service';
+import type { AiDraft, ChatReplyAccount } from '@/services/message.service';
 import type { Message } from '@/types';
 import type { RecipientDraft } from '../RecipientFields';
 import type { SendAction } from '../ComposerSendButton';
@@ -52,6 +52,12 @@ export type MessageComposerProps = {
    * appears only with two addresses or more, in Reply mode.
    */
   replyFrom?: { options: string[]; value: string | null; onChange: (address: string) => void };
+  /** A website chat with no email account: the account its first reply goes from (ChatAccountPicker). */
+  chatAccount?: {
+    sources: ChatReplyAccount['sources'];
+    value: number | null;
+    onChange: (sourceId: number) => void;
+  } | null;
   /**
    * Reports which AI mode produced the text now in the composer (null when the
    * agent undoes back to their own text), so the send can be stamped with its

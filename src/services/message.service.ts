@@ -33,6 +33,7 @@ export type {
   ReplyAssignIntent,
   ReplyCollision,
   ReplyFrom,
+  ChatReplyAccount,
   ReplyRecipients,
   MessageThread,
   AiDraft,

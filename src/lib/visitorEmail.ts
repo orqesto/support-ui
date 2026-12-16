@@ -29,6 +29,20 @@ export const NO_EMAIL = 'no email';
 export const VISITOR_NO_EMAIL_NOTICE =
   'This visitor left no email address, so a reply cannot be sent. The chat asks them for one; when they leave it, it appears here and you can reply.';
 
+/**
+ * Above the reply box of a website chat with no email account, while the agent has not chosen the
+ * account its first reply goes from (the picker above the editor offers the ones they may use).
+ */
+export const CHAT_CHOOSE_ACCOUNT_NOTICE =
+  'This website chat has no email account yet. Choose the email account your reply goes from; later replies to this chat use it too.';
+
+/** Send's tooltip while that chat's accounts are read (`info`: no banner above the box). */
+export const CHAT_ACCOUNTS_LOADING_NOTICE = 'Loading email accounts…';
+
+/** The same chat, when the agent may send from none of the workspace's email accounts. */
+export const CHAT_NO_SENDABLE_ACCOUNT_NOTICE =
+  'This website chat has no email account, and you cannot send from any connected email account, so a reply cannot be sent. An admin can connect one, or give your team access to one.';
+
 /** Above the reply box of a website chat that has no email account to send a reply from. */
 export const CHAT_NO_EMAIL_ACCOUNT_NOTICE =
   'This website chat has no email account to send a reply from, so a reply cannot be sent. Chats started after an admin chooses the "Email account for replies" in the chat widget\'s settings can be replied to.';
@@ -83,6 +97,13 @@ export const resolveVisitorNoEmailBlock = (
 };
 
 /**
+ * What the reply box knows about choosing the account of a chat that has none (useReplyComposerState):
+ * `'loading'` while the choice is read; `null` when there is no choice (an older backend, or a read
+ * that failed); else how many accounts are offered and whether one is chosen (picked or preset).
+ */
+export type ChatAccountState = 'loading' | null | { offered: number; chosen: boolean };
+
+/**
  * Whether a reply to a website chat can go out at all. It is delivered by email, from the email
  * account the chat was handed over with (`messageSourceId`), to the address the visitor left.
  * The backend refuses (409) without either, checking the account first — so does this.
@@ -90,19 +111,31 @@ export const resolveVisitorNoEmailBlock = (
  * `messageSourceId` blocks only when it is `null`: absent means this record does not say (a list
  * shape or a backend that does not send it), and Send stays on — the backend's refusal is then
  * shown after Send, as before.
+ *
+ * A chat with no account whose reply box offers a choice of account (`account`, owner 2026-12-06):
+ * the first reply may go from the account the agent chooses, so Send waits only for that choice —
+ * a reason on Send (no banner) while the choice is read, a prompt until one is chosen. When the
+ * visitor left no email either, choosing an account would not help: their notice is the one shown.
+ * No choice offered (or `account` not given) ⇒ the account notice, as before.
  */
 export const resolveChatReplyBlock = (
   message: { channel?: string | null; sender?: string | null; messageSourceId?: number | null },
-  mode: 'reply' | 'note'
+  mode: 'reply' | 'note',
+  account?: ChatAccountState
 ): ComposerWindowState => {
   if (mode !== 'note' && message.channel === 'chat' && message.messageSourceId === null) {
-    return {
-      blocked: true,
-      notice: CHAT_NO_EMAIL_ACCOUNT_NOTICE,
-      remaining: null,
+    const noAccount = (
+      notice: string,
       // `warning`, as for the missing address: nothing went wrong with this reply.
-      tone: 'warning',
-    };
+      tone: ComposerWindowState['tone'] = 'warning'
+    ): ComposerWindowState => ({ blocked: true, notice, remaining: null, tone });
+    if (account === undefined || account === null) return noAccount(CHAT_NO_EMAIL_ACCOUNT_NOTICE);
+    const visitor = resolveVisitorNoEmailBlock(message, mode);
+    if (visitor.blocked) return visitor;
+    if (account === 'loading') return noAccount(CHAT_ACCOUNTS_LOADING_NOTICE, 'info');
+    if (account.offered === 0) return noAccount(CHAT_NO_SENDABLE_ACCOUNT_NOTICE);
+    if (!account.chosen) return noAccount(CHAT_CHOOSE_ACCOUNT_NOTICE);
+    return { blocked: false, notice: null, remaining: null, tone: 'none' };
   }
   return resolveVisitorNoEmailBlock(message, mode);
 };
