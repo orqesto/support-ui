@@ -5,7 +5,9 @@ import { integrationsService } from '@/services/integrations.service';
 
 /** A mailbox or channel as a picker option (GET /api/integrations/message-sources). */
 export type MessageSourceOption = {
-  id: number;
+  /** `'chat'` = "Website chat", every website-chat thread (type 'widget'); offered by the backend
+   *  only in a workspace with a chat widget. The filter sends it as-is (`messageSourceId=chat`). */
+  id: number | 'chat';
   name: string;
   type: string;
   active: boolean;
