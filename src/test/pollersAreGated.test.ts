@@ -69,7 +69,12 @@ const RULES: Rule[] = [
       /(?<![.\w])fetch\s*\(|window\.fetch\s*\(|new XMLHttpRequest|new EventSource|sendBeacon\s*\(|new WebSocket\s*\(|serviceWorker\.register|\baxios\s*\.\s*(get|post|put|patch|delete|request|head)\b|\baxios\s*\(|axios\.create\s*\(/g,
     sample: 'fetch("/api/x")',
     // The client, and the session renewal (never asked for by an idle tab).
-    allowed: { 'lib/api-client.ts': 3 },
+    allowed: {
+      'lib/api-client.ts': 3,
+      // The app's own /index.html (same origin, not the API), on mount and on focus at most once
+      // per 5 minutes: focus means the person is back, so an idle tab asks nothing.
+      'hooks/useStaleBundle.ts': 1,
+    },
   },
   {
     what: 'a progress read allowed while idle',
@@ -97,6 +102,7 @@ const RULES: Rule[] = [
       'features/messages/components/messageDetail/useNoReplyNote.ts': 1,
       'features/messages/presence/usePresenceReporter.ts': 1, // socket only
       'hooks/useUnsentDraft.ts': 1, // saves to this browser
+      'hooks/useStaleBundle.ts': 1, // one /index.html read, at most every 5 minutes
     },
   },
 ];

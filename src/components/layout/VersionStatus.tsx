@@ -2,21 +2,24 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { useBackendVersion } from '@/hooks/useBackendVersion';
+import { useStaleBundle, type BundleFreshness } from '@/hooks/useStaleBundle';
 
-// The chip shows both versions and whether the backend answered. It does NOT compare them: the
-// FE and the BE are separate repos with their own release counters (each bumps patch / minor on
-// its own, from its own commits — FE 1.1.x next to BE 1.2.x is a normal pair), so a gap between
-// the two numbers says nothing about this browser running an old FE bundle.
-type Status = 'connected' | 'unknown';
-
-const dotColor: Record<Status, string> = {
-  connected: 'bg-success',
+// The dot says whether this tab still runs the deployed FE bundle (useStaleBundle: the entry
+// script it loaded against the one a fresh /index.html names). It does NOT compare the FE and BE
+// version numbers: the two repos bump their own counters (FE 1.1.x next to BE 1.2.x is a normal
+// pair), so a gap between them says nothing about this bundle. The popover lists both versions.
+const dotColor: Record<BundleFreshness, string> = {
+  current: 'bg-success',
+  stale: 'bg-warning',
+  checking: 'bg-muted-foreground/40',
   unknown: 'bg-muted-foreground/40',
 };
 
-const statusLabel: Record<Status, string> = {
-  connected: 'Backend connected',
-  unknown: 'Checking…',
+const statusLabel: Record<BundleFreshness, string> = {
+  current: 'App up to date',
+  stale: 'A newer version of the app is deployed — hard refresh to load it',
+  checking: 'Checking…',
+  unknown: 'Could not check for a newer app version',
 };
 
 export const VersionStatus = () => {
@@ -30,7 +33,7 @@ export const VersionStatus = () => {
   const feSha = String(__GIT_SHA__);
   const feBuildTime = String(__BUILD_TIME__);
   const be = beVersion.data;
-  const status: Status = be ? 'connected' : 'unknown';
+  const status = useStaleBundle();
 
   // Portal escapes the sidebar's overflow-hidden, but then we need fixed
   // coords keyed off the trigger's bounding rect. Popover drops down from

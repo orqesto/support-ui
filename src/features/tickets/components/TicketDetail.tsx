@@ -23,6 +23,7 @@ import { STATUS_DOT, StatusDot, plainText } from './list/ticketRowBits';
 import {
   JiraSection,
   PRIORITY_OPTIONS,
+  STATUS_LABELS,
   TicketMoreMenu,
   field,
   sectionTitle,
@@ -73,14 +74,6 @@ type TicketDetailProps = {
 
 /** Below this width the sidebar folds into a Details tab (the design's 860 px container query). */
 const SIDEBAR_MIN_WIDTH = 860;
-
-const STATUS_LABELS: Record<TicketStatus, string> = {
-  pending: 'Pending',
-  open: 'Open',
-  in_progress: 'In Progress',
-  resolved: 'Resolved',
-  closed: 'Closed',
-};
 
 export const TicketDetail = ({
   ticket,
@@ -372,6 +365,7 @@ export const TicketDetail = ({
               variant="value"
               itemId={ticket.id}
               currentAssigneeId={ticket.assigneeId}
+              currentAssigneeName={ticket.assigneeName}
               departmentId={ticket.departmentId ?? null}
               onAssign={onRefresh}
               beforeChange={(run) => guards.confirmIfWriting('assign', run)}

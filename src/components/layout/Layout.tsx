@@ -6,6 +6,7 @@ import {
   useMemo,
   useEffect,
   useCallback,
+  Suspense,
   type CSSProperties,
   type RefObject,
   type ReactNode,
@@ -59,7 +60,12 @@ import { OrganizationSwitcher } from './OrganizationSwitcher';
 import { WorkspaceBanner } from './WorkspaceBanner';
 import { DepartmentSwitcher } from './DepartmentSwitcher';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
-import { VersionStatus } from './VersionStatus';
+import { lazyWithReload } from '@/lib/lazyWithReload';
+// Its own chunk: the chip (and its /index.html freshness check) is not needed to draw the page,
+// so it stays out of the main bundle every page loads first.
+const VersionStatus = lazyWithReload(() =>
+  import('./VersionStatus').then((mod) => ({ default: mod.VersionStatus }))
+);
 import { ThemeToggle } from './ThemeToggle';
 import { NotificationCenter } from './NotificationCenter';
 import { useSLANotifications } from '@/hooks/useSLANotifications';
@@ -527,7 +533,9 @@ const LayoutShell = ({ children }: LayoutProps) => {
                   </Link>
                 </h1>
                 <div className="self-end pb-1">
-                  <VersionStatus />
+                  <Suspense fallback={null}>
+                    <VersionStatus />
+                  </Suspense>
                 </div>
               </div>
               <SidebarCollapseToggle className="hidden lg:flex" />
