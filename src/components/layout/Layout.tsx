@@ -60,12 +60,7 @@ import { OrganizationSwitcher } from './OrganizationSwitcher';
 import { WorkspaceBanner } from './WorkspaceBanner';
 import { DepartmentSwitcher } from './DepartmentSwitcher';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
-import { lazyWithReload } from '@/lib/lazyWithReload';
-// Its own chunk: the chip (and its /index.html freshness check) is not needed to draw the page,
-// so it stays out of the main bundle every page loads first.
-const VersionStatus = lazyWithReload(() =>
-  import('./VersionStatus').then((mod) => ({ default: mod.VersionStatus }))
-);
+import { LazyVersionStatus } from './LazyVersionStatus';
 import { ThemeToggle } from './ThemeToggle';
 import { NotificationCenter } from './NotificationCenter';
 import { useSLANotifications } from '@/hooks/useSLANotifications';
@@ -534,7 +529,7 @@ const LayoutShell = ({ children }: LayoutProps) => {
                 </h1>
                 <div className="self-end pb-1">
                   <Suspense fallback={null}>
-                    <VersionStatus />
+                    <LazyVersionStatus />
                   </Suspense>
                 </div>
               </div>
