@@ -319,10 +319,33 @@ describe('suggested-reply card — a rule the meaning check did not confirm', ()
     const card = await renderCard({ ...DECLINED, declinedWhy: 'asks for a refund, not tracking' });
     expect(within(card).getByText(/^RULE$/)).toBeInTheDocument();
     expect(card).toHaveTextContent('Keyword rule "Returns" · not confirmed by the check');
-    const why = within(card).getByText('asks for a refund, not tracking');
+    const why = within(card).getByTestId('declined-why');
     expect(why.tagName).toBe('P');
     expect(classesOf(why)).toContain('text-muted-foreground');
-    expect(why.parentElement).toBe(statusPillOf('RULE').parentElement!.parentElement);
+    // Screen readers hear where the line comes from, not only the bare reason.
+    expect(why).toHaveTextContent(
+      'Why the check did not confirm it: asks for a refund, not tracking'
+    );
+    expect(classesOf(within(why).getByText(/^Why the check did not confirm it:/))).toContain(
+      'sr-only'
+    );
+    // The reason follows the status pill in the document.
+    expect(
+      statusPillOf('RULE').compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('several options (a selector instead of one pill): the reason shows for the declined rule, not after switching', async () => {
+    const card = await renderCard({ ...DECLINED, declinedWhy: 'asks for a refund, not tracking' }, [
+      KB_MATCH,
+    ]);
+    expect(within(card).getByTestId('declined-why')).toHaveTextContent(
+      'Why the check did not confirm it: asks for a refund, not tracking'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^KB/ }));
+    expect(within(card).queryByTestId('declined-why')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^RULE Keyword rule "Returns"/ }));
+    expect(within(card).getByTestId('declined-why')).toBeInTheDocument();
   });
 
   it('control: suggestedOnly + wouldSend without declined shows no warning and no reason line', async () => {
