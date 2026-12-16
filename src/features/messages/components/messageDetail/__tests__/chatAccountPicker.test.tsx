@@ -11,6 +11,7 @@ import { MessageDetail } from '../../MessageDetail';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { chooseOption } from '@/test/chooseOption';
+import { chosenChatAccount } from '../replyFrom';
 import {
   CHAT_CHOOSE_ACCOUNT_NOTICE,
   CHAT_NO_EMAIL_ACCOUNT_NOTICE,
@@ -29,6 +30,7 @@ const noAccountChat = {
 
 type Call = unknown[];
 const accountOf = (call: Call | undefined) => call?.[13];
+const keyOf = (call: Call | undefined) => call?.[5];
 const type = (text: string) =>
   fireEvent.change(screen.getByTestId('rich-text-editor'), { target: { value: text } });
 const sendButton = () => screen.getByRole('button', { name: /^SEND/ });
@@ -146,6 +148,63 @@ describe('a website chat with no email account, when accounts are offered', () =
     await screen.findByText(VISITOR_NO_EMAIL_NOTICE);
     expect(picker()).toBeNull();
     expect(isOff(sendButton())).toBe(true);
+  });
+
+  it('while the account list loads, no reply goes out and no notice shows', async () => {
+    svc.message.getReplyFrom = vi.fn(() => new Promise(() => {}));
+    renderDetail(noAccountChat);
+    await ready();
+    // The button carries no reason while the list is read (no notice, so no tooltip either), but
+    // nothing goes out: the reply would have no account and the backend would refuse it (409).
+    fireEvent.click(sendButton());
+    fireEvent.keyDown(screen.getByTestId('rich-text-editor'), { key: 'Enter', ctrlKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(svc.message.reply).not.toHaveBeenCalled();
+    expect(svc.message.replyWithAttachments).not.toHaveBeenCalled();
+    expect(screen.queryByText(CHAT_NO_EMAIL_ACCOUNT_NOTICE)).toBeNull();
+    expect(screen.queryByText(CHAT_CHOOSE_ACCOUNT_NOTICE)).toBeNull();
+  });
+
+  it('a failed send retried from the same account keeps its key; another account gets a new one', async () => {
+    withChoice([SUPPORT, SALES], SALES.id);
+    svc.message.reply = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockResolvedValue({ success: true });
+    renderDetail(noAccountChat);
+    await ready();
+    await waitFor(() => expect(picker()).not.toBeNull());
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(svc.message.reply).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(isOff(sendButton())).toBe(false));
+    // Control: the same email again is a retry, so the backend can dedup it.
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(svc.message.reply).toHaveBeenCalledTimes(2));
+    const calls = svc.message.reply.mock.calls;
+    expect(keyOf(calls[1])).toBe(keyOf(calls[0]));
+    await waitFor(() => expect(isOff(sendButton())).toBe(false));
+    // From another account it is another email: an old key would be answered with the old send.
+    await chooseOption(picker()!, /^Support/);
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(svc.message.reply).toHaveBeenCalledTimes(3));
+    expect(accountOf(calls[2])).toBe(SUPPORT.id);
+    expect(keyOf(calls[2])).toEqual(expect.any(String));
+    expect(keyOf(calls[2])).not.toBe(keyOf(calls[0]));
+  });
+});
+
+describe('chosenChatAccount', () => {
+  const choice = { sources: [SUPPORT, SALES], suggestedSourceId: SALES.id };
+  it('a pick that is still offered wins over the preset', () => {
+    expect(chosenChatAccount(choice, SUPPORT.id)).toBe(SUPPORT.id);
+  });
+  it('a pick no longer offered (the list was read again) falls back to the preset', () => {
+    expect(chosenChatAccount(choice, 99)).toBe(SALES.id);
+    expect(chosenChatAccount({ sources: [SUPPORT], suggestedSourceId: null }, 99)).toBeUndefined();
+  });
+  it('no choice from the backend: none', () => {
+    expect(chosenChatAccount(null, SUPPORT.id)).toBeUndefined();
   });
 });
 
