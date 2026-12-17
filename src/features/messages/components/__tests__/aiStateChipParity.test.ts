@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/types';
 import type { MessageThread } from '@/services/message.service';
+import { createElement } from 'react';
+import { render } from '@testing-library/react';
 import { getAiState, getRiskSignals } from '../inboxCardHelpers';
+import { SignalMarks } from '../SignalMarks';
 import { NAMED_REVIEW_REASONS, NEEDS_REVIEW_REASON_LABELS } from '../aiFlagCopy';
 import {
   aiStateOptions,
@@ -117,6 +120,25 @@ describe('AI-state chips and filter options are one table', () => {
         const shown = getRiskSignals(messageOf(row)).some((signal) => signal.label === label);
         expect(shown, `${row.name}: ${value}`).toBe(row.marks.includes(value));
       }
+    }
+  });
+
+  it('shows the Keyword auto-reply mark, named like its option, exactly on the rows that have it', () => {
+    const label = optionFor('keyword_reply')?.label;
+    expect(label).toBe('Keyword auto-reply');
+    // Control: the fixture has rows with the mark and rows without.
+    expect(fixtures.some((row) => row.marks.includes('keyword_reply'))).toBe(true);
+    expect(fixtures.some((row) => !row.marks.includes('keyword_reply'))).toBe(true);
+    for (const row of fixtures) {
+      const keywordReply =
+        row.keywordReplyRuleId !== null && row.keywordReplyRuleName !== null
+          ? { ruleId: row.keywordReplyRuleId, ruleName: row.keywordReplyRuleName }
+          : null;
+      const message = { ...messageOf(row), keywordReply } as Message;
+      const { container, unmount } = render(createElement(SignalMarks, { message }));
+      const text = container.textContent;
+      unmount();
+      expect(text, row.name).toBe(row.marks.includes('keyword_reply') ? label : '');
     }
   });
 
