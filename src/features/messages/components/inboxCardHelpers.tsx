@@ -6,6 +6,7 @@ import { isJunkSpamCategory, isSpamThread } from '@/lib/spamVerdict';
 import { formatDuration } from '@/lib/utils';
 import type { ContradictionCheckMetadata, MessageAttachmentsAnalyzed } from '@/types/ai';
 import { readNoReplyMarker } from './noReplyMarker';
+import type { AiStateValue } from './aiStateOptions';
 import { notCustomerWorkMark } from './notCustomerWork';
 import {
   draftTooltipLead,
@@ -550,6 +551,8 @@ const computeSlaTone = (message: Message): SlaTone => {
  *                         for a backend that does not send it)
  */
 export type AiState = {
+  /** The AI filter value that lists exactly the threads showing this chip (aiStateOptions.ts). */
+  value: AiStateValue;
   label: string;
   tooltip: string;
 };
@@ -591,13 +594,22 @@ export const suggestedReplyChip = (
     const rule = name ? `Keyword rule "${name}"` : 'A keyword rule';
     return draft.declined === true
       ? {
+          value: 'rule_suggestion',
           label: 'Rule suggestion',
           tooltip: `${rule} may fit — the check did not confirm it. Review before sending.`,
         }
-      : { label: 'Rule reply ready', tooltip: `${rule} prepared a reply — review and send.` };
+      : {
+          value: 'rule_reply_ready',
+          label: 'Rule reply ready',
+          tooltip: `${rule} prepared a reply — review and send.`,
+        };
   }
   if (aiDraftsOff) return null;
-  return { label: 'Suggested reply', tooltip: 'AI prepared a draft reply — review and send.' };
+  return {
+    value: 'suggested_reply',
+    label: 'Suggested reply',
+    tooltip: 'AI prepared a draft reply — review and send.',
+  };
 };
 
 export const getAiState = (
@@ -630,21 +642,25 @@ export const getAiState = (
     // Partial answers name themselves too (2026-11-16): a follow-up is owed.
     const named = namedReviewReason(message);
     if (named) {
+      const value: AiStateValue = `review_reason:${named}`;
       return hasDraft
         ? {
+            value,
             label: `${NEEDS_REVIEW_REASON_LABELS[named]} · draft ready`,
             // A send-gate hold never invites sending the draft it held.
             tooltip: `${draftTooltipLead(named)} · ${why}`,
           }
-        : { label: NEEDS_REVIEW_REASON_LABELS[named], tooltip: why };
+        : { value, label: NEEDS_REVIEW_REASON_LABELS[named], tooltip: why };
     }
     if (hasDraft) {
       return {
+        value: 'review_draft',
         label: 'AI suggested',
         tooltip: `AI prepared a draft reply — review and send · ${why}`,
       };
     }
     return {
+      value: 'review',
       label: 'Needs review',
       tooltip: why,
     };
@@ -661,16 +677,18 @@ export const getAiState = (
     if (stage) {
       const stageLabel = stage.replace(/_/g, ' ');
       return {
+        value: 'lead',
         label: `Lead · ${stageLabel}`,
         tooltip: `Lead · stage: ${stageLabel}`,
       };
     }
-    return { label: 'Lead', tooltip: 'Lead' };
+    return { value: 'lead', label: 'Lead', tooltip: 'Lead' };
   }
   // Before "Auto-handled": that flag stays from any EARLIER email on the thread, the marker is about
   // the customer's latest ("thanks, that worked" after an auto-reply is the common case).
   if (noReplyNeededShown(message, thread)) {
     return {
+      value: 'no_reply_needed',
       label: 'No reply needed',
       tooltip: 'The customer only thanked or confirmed, so no AI draft was made.',
     };
@@ -679,6 +697,7 @@ export const getAiState = (
   // and filter are one rule (review of #980); the metadata for a backend that does not send it.
   if (message.botHandled ?? meta?.autoReply?.sent) {
     return {
+      value: 'bot_handled',
       label: 'Auto-handled',
       tooltip: 'AI sent an automated reply',
     };

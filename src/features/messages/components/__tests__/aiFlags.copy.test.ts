@@ -106,7 +106,11 @@ describe('card AI-state chip carries the reason in its tooltip', () => {
       msg({ needsHumanReview: true, needsReviewReason: 'plan_limit' }),
       thread
     );
-    expect(state).toEqual({ label: 'Needs review', tooltip: 'Needs review: Plan limit reached' });
+    expect(state).toEqual({
+      value: 'review',
+      label: 'Needs review',
+      tooltip: 'Needs review: Plan limit reached',
+    });
   });
 
   it('CONTROL — an older backend (no reason): the plain "Needs review"', () => {
@@ -115,8 +119,9 @@ describe('card AI-state chip carries the reason in its tooltip', () => {
 
   it('a lead reads "Lead", not "Qualified lead" — with its stage when there is one', () => {
     const lead = { isLead: true } as unknown as MessageThread;
-    expect(getAiState(msg({}), lead)).toEqual({ label: 'Lead', tooltip: 'Lead' });
+    expect(getAiState(msg({}), lead)).toEqual({ value: 'lead', label: 'Lead', tooltip: 'Lead' });
     expect(getAiState(msg({ metadata: { leadState: { stage: 'needs_budget' } } }), lead)).toEqual({
+      value: 'lead',
       label: 'Lead · needs budget',
       tooltip: 'Lead · stage: needs budget',
     });

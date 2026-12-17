@@ -39,7 +39,7 @@ const row = (over: Record<string, unknown> = {}) =>
 describe('list AI-state chip', () => {
   it('flood: the chip names it, the tooltip keeps the long explanation', () => {
     expect(getAiState(row({ needsHumanReview: true, needsReviewReason: 'flood' }), thread)).toEqual(
-      { label: FLOOD, tooltip: `Needs review: ${FLOOD_DETAIL}` }
+      { value: 'review_reason:flood', label: FLOOD, tooltip: `Needs review: ${FLOOD_DETAIL}` }
     );
   });
 
