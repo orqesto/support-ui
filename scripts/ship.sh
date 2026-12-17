@@ -62,16 +62,21 @@ sync_ff(){ git fetch --quiet origin "$1" && git merge --ff-only "origin/$1"; }
 # Since that component is lazy-loaded (FE #1101) its own chunk, VersionStatus-<hash>.js, holds
 # the sha and the entry chunk does not, so reading the entry alone never matched and every
 # release timed out with a false "could not confirm" (v1.2.0, 2026-12-17). Read the entry
-# first, then the VersionStatus chunk(s) it names. Renaming that component breaks this check.
+# first, then the VersionStatus chunk(s) it names. Renaming that component, or moving Layout /
+# LazyVersionStatus into a lazy chunk (then the entry no longer names it), makes this time out
+# again: it can fail to confirm, never confirm wrongly.
 fe_serves_sha(){
+  # Bash matching instead of `| grep -q`: under `set -o pipefail` grep -q exits at the first
+  # match, the writer (curl/printf) then fails on the closed pipe, and a match reads as a failure.
   local base="$1" sha="$2" idx entry body chunk
+  [ -n "$sha" ] || return 1
   idx="$(curl -s --max-time 10 "$base/" 2>/dev/null || true)"
-  entry="$(printf '%s' "$idx" | grep -oE '/assets/[^"]+\.js' | head -1)"
+  entry="$(printf '%s' "$idx" | grep -oE '/assets/[^"]+\.js' | head -1 || true)"
   [ -n "$entry" ] || return 1
   body="$(curl -s --max-time 12 "$base$entry" 2>/dev/null || true)"
-  printf '%s' "$body" | grep -q "$sha" && return 0
-  for chunk in $(printf '%s' "$body" | grep -oE 'VersionStatus-[A-Za-z0-9_-]+\.js' | sort -u); do
-    curl -s --max-time 12 "$base/assets/$chunk" 2>/dev/null | grep -q "$sha" && return 0
+  [[ "$body" == *"$sha"* ]] && return 0
+  for chunk in $(printf '%s' "$body" | grep -oE 'VersionStatus-[A-Za-z0-9_-]+\.js' | sort -u || true); do
+    [[ "$(curl -s --max-time 12 "$base/assets/$chunk" 2>/dev/null || true)" == *"$sha"* ]] && return 0
   done
   return 1
 }
