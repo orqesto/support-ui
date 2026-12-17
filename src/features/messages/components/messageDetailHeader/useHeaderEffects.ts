@@ -1,8 +1,17 @@
 import { useEffect, useRef } from 'react';
 import type React from 'react';
 import { subscribeToEvent, unsubscribeFromEvent } from '@/lib/socketManager';
+import { toast } from '@/lib/toast';
 import type { Message } from '@/types';
 import type { useHeaderFocusReturn } from '../useHeaderFocusReturn';
+
+/** Why a queued re-analysis ended without a result (`conversation:ai_reanalysis` failed `message`). */
+const FAILED_WORDS: Record<string, string> = {
+  quota: 'Reanalyse did not run: this workspace has no AI it can use right now.',
+  not_a_conversation: 'Reanalyse did not run: this thread is no longer available.',
+  in_spam: 'Reanalyse did not run: this thread is in the spam lane.',
+  no_inbound: 'Reanalyse did not run: the thread has no incoming message to analyse.',
+};
 
 /**
  * The "Reanalysing" badge's live state: re-read from the message on a thread switch, then owned by
@@ -48,6 +57,7 @@ export function useAiReanalysisSync({
       const ev = data as {
         conversationId?: number;
         state?: 'pending' | 'complete' | 'failed';
+        message?: string;
       };
       if (ev.conversationId !== message.id) return;
       if (ev.state === 'pending') {
@@ -55,7 +65,10 @@ export function useAiReanalysisSync({
         return;
       }
       if (ev.state === 'complete' || ev.state === 'failed') {
+        // A failed run (bulk or single) ends the in-flight badge too; `message` says why.
         setAiReanalysisInFlight(false);
+        if (ev.state === 'failed' && ev.message && FAILED_WORDS[ev.message])
+          toast.warning(FAILED_WORDS[ev.message]);
         onRefreshRef.current?.();
       }
     };

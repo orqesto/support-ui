@@ -254,7 +254,11 @@ export const messageAiApi = {
    * CUSTOMER's language, so an agent who doesn't read it needs a way to check.
    */
   reanalyze: async (id: number) => {
-    const response = await apiClient.post<ApiResponse<void>>(`/api/messages/${id}/analyze`, {});
+    // `data.reroute` is the team/category re-decision; an older backend sends none.
+    const response = await apiClient.post<ApiResponse<{ reroute?: { outcome: string; method: 'rules' | 'ai' | 'router' | 'keep' | null } } | void>>(
+      `/api/messages/${id}/analyze`,
+      {}
+    );
     return response.data;
   },
 

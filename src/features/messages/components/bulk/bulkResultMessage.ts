@@ -26,10 +26,13 @@ export const describeResult = (
   const parts: string[] = [];
   const applied = result.applied.length;
 
+  // Reanalyse only QUEUES the work: each thread shows its own result when its job finishes.
   parts.push(
     applied === 0
       ? `Nothing to ${ACTION_PHRASE[action]}`
-      : `${ACTION_LABEL[action]}: ${threads(applied)}`
+      : action === 'reanalyse'
+        ? `${ACTION_LABEL[action]}: ${threads(applied)} queued — each thread shows its result when it finishes`
+        : `${ACTION_LABEL[action]}: ${threads(applied)}`
   );
 
   // The queued half of "Resolve & save to KB": the threads are resolved NOW, the entries appear

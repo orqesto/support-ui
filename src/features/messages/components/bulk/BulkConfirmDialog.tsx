@@ -24,7 +24,7 @@ import {
 } from '@/services/assignment.service';
 import {
   ACTION_LABEL,
-  ACTION_PHRASE,
+  confirmSentence,
   describeScope,
   groupRefusals,
   NEEDS_INPUT,
@@ -137,7 +137,9 @@ export const BulkConfirmDialog = ({
           <p className="text-sm text-foreground">
             {eligible === 0
               ? 'None of the selected threads can take this action.'
-              : `This will ${unassigning ? 'unassign' : ACTION_PHRASE[action]} ${describeScope(eligible, selectedCount)}.`}
+              : unassigning
+                ? `This will unassign ${describeScope(eligible, selectedCount)}.`
+                : confirmSentence(action, eligible, selectedCount)}
           </p>
 
           {writingNote && eligible > 0 && (

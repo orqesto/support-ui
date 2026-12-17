@@ -37,6 +37,7 @@ import { useTabBadges } from './useTabBadges';
 import { TabBadge } from './TabBadge';
 import { STRIP_FADE, useStripFade } from './useStripFade';
 import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
+import { useRerouteNames } from '@/features/messages/hooks/useRerouteNames';
 import { isNoEmailVisitor } from '@/lib/visitorEmail';
 
 type LeadState = Parameters<typeof LeadQualificationPanel>[0]['leadState'];
@@ -157,6 +158,9 @@ export function MessagePanelTabs({
   const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null);
   // Lead UI only where lead qualification can run (`configured === false` ⇒ hidden).
   const leadsHidden = useLeadsHidden();
+  const rerouteNames = useRerouteNames(
+    messageActivity.some((entry) => entry.action === 'message.ai_reroute')
+  );
   const showLead = !!message.isLead && !leadsHidden;
   // The KB badge, and the options callback handed to AiTabPanel (memoised in the hook so its
   // identity stays stable — see AiTabPanel's fetch effect).
@@ -470,7 +474,7 @@ export function MessagePanelTabs({
           {tab === 'activity' && (
             // v4 `.actlist`: a 7px dot coloured by what happened (ACTIVITY_DOT), when, then words.
             <ul className="flex flex-col text-[12.5px]" data-testid="activity-list">
-              {buildTimeline(messageActivity, notes, noteActivityLog).map((item) => (
+              {buildTimeline(messageActivity, notes, noteActivityLog, rerouteNames).map((item) => (
                 <li
                   key={`${item.time}-${item.label}-${item.who}`}
                   data-kind={item.kind}

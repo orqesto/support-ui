@@ -6,6 +6,7 @@ import { getConvUrlId } from '@/lib/messageHelpers';
 import type { Message, TicketPriority, ThreadStatus } from '@/types';
 import { logger } from '@/lib/logger';
 import { toast } from '@/lib/toast';
+import { rerouteToast, type RerouteOutcomeWire } from './rerouteToast';
 import { showRouteLearningNote } from '@/lib/routingCopy';
 import { NOTIFICATION_COUNTS_KEY } from '@/hooks/useNotificationCounts';
 import { BE_STATUS_TO_COLUMN } from './headerStyles';
@@ -222,7 +223,10 @@ export function useHeaderActionHandlers({
   const handleReanalyze = useCallback(async () => {
     try {
       setReanalyzing(true);
-      await messageService.reanalyze(message.id);
+      const response = await messageService.reanalyze(message.id);
+      const data = response?.data as { reroute?: RerouteOutcomeWire } | undefined;
+      const outcome = rerouteToast(data?.reroute);
+      if (outcome) (outcome.tone === 'warning' ? toast.warning : toast.success)(outcome.text);
       onRefresh?.();
     } catch (err) {
       logger.error('Failed to reanalyze:', err);

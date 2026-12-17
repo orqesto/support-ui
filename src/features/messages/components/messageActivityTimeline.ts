@@ -47,6 +47,8 @@ const ACTION_LABEL: Record<string, string> = {
   'message.delete': 'Thread deleted',
   'message.compose_new': 'New message composed',
   'message.manual_route': 'Manually routed',
+  'message.ai_reroute': 'Team/category re-decided',
+  'message.reanalyse_requested': 'Reanalyse requested',
   'ticket.create': 'Ticket created',
   'ticket.resolve': 'Resolved',
   'ticket.reopen': 'Reopened',
@@ -78,6 +80,7 @@ const ACTION_KIND: Record<string, ActivityKind> = {
   'message.auto_reply_sent': 'ai',
   // An automatic answer that was held back (a keyword rule matched): same dot, it is its story.
   'message.auto_reply_withheld': 'ai',
+  'message.ai_reroute': 'ai',
   'message.compose_new': 'out',
 };
 
@@ -431,7 +434,46 @@ const kbCaptureLabel = (details: Record<string, unknown> | null): string => {
   return 'Knowledge base save recorded';
 };
 
-export function auditEntryLabel(action: string, details: Record<string, unknown> | null): string {
+/** Name lookups for a re-decided team/category (ids → names the app already loads). */
+export type RerouteNames = {
+  team: (id: number) => string | undefined;
+  category: (id: number) => string | undefined;
+};
+
+const REROUTE_METHOD_WORDS: Record<string, string> = {
+  rules: ' by the current rules',
+  ai: ' by AI',
+  router: ' by similarity to earlier threads',
+  keep: '',
+};
+
+const placeOf = (side: unknown, names: RerouteNames | undefined): string => {
+  const rec = (side && typeof side === 'object' ? side : {}) as Record<string, unknown>;
+  const team = typeof rec['departmentId'] === 'number' ? names?.team(rec['departmentId']) : undefined;
+  const category =
+    typeof rec['categoryId'] === 'number' ? names?.category(rec['categoryId']) : undefined;
+  return `${team ?? 'a team'} / ${category ?? 'no category'}`;
+};
+
+/** `message.ai_reroute`: "Team/category re-decided by AI: Billing / Invoices → Sales / Quotes". */
+export function aiRerouteLabel(
+  details: Record<string, unknown> | null,
+  names?: RerouteNames
+): string {
+  if (!details || (!details['from'] && !details['to'])) return 'Team/category re-decided';
+  const method = typeof details['method'] === 'string' ? details['method'] : '';
+  const how = Object.prototype.hasOwnProperty.call(REROUTE_METHOD_WORDS, method)
+    ? REROUTE_METHOD_WORDS[method]
+    : '';
+  return `Team/category re-decided${how}: ${placeOf(details['from'], names)} → ${placeOf(details['to'], names)}`;
+}
+
+export function auditEntryLabel(
+  action: string,
+  details: Record<string, unknown> | null,
+  names?: RerouteNames
+): string {
+  if (action === 'message.ai_reroute') return aiRerouteLabel(details, names);
   if (action === 'ticket.kb_capture') return kbCaptureLabel(details);
   if (action === 'kb.promote') return 'Promoted to the knowledge base';
   // The save to the KB runs after the resolve; its own entry says what it did.
@@ -592,13 +634,14 @@ const statusChangesShownByHoldNotes = (
 export function buildTimeline(
   activity: MessageActivityEntry[],
   notes: MessageNote[],
-  inSession: { label: string; who: string; time: string }[]
+  inSession: { label: string; who: string; time: string }[],
+  names?: RerouteNames
 ): TimelineItem[] {
   const shownByNote = statusChangesShownByHoldNotes(activity, notes);
   const fromAudit: TimelineItem[] = activity
     .filter((entry) => !shownByNote.has(entry))
     .map((entry) => ({
-      label: auditEntryLabel(entry.action, entry.details),
+      label: auditEntryLabel(entry.action, entry.details, names),
       time: entry.createdAt,
       who: entry.userEmail ?? 'System',
       kind: activityKindOf(entry.action),

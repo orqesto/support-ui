@@ -16,6 +16,7 @@ export const BULK_ACTIONS = [
   'create_ticket',
   'mark_read',
   'mark_unread',
+  'reanalyse',
 ] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
@@ -32,7 +33,10 @@ export type RefusalReason =
   | 'security_threat'
   | 'already_read'
   | 'already_unread'
-  | 'not_triage';
+  | 'not_triage'
+  | 'not_email'
+  | 'in_flight'
+  | 'quota';
 
 export type BulkPreview = {
   action: BulkAction;
@@ -64,6 +68,7 @@ export const ACTION_LABEL: Record<BulkAction, string> = {
   create_ticket: 'Create one ticket',
   mark_read: 'Mark read',
   mark_unread: 'Mark unread',
+  reanalyse: 'Reanalyse',
 };
 
 /**
@@ -91,6 +96,9 @@ export const REFUSAL_TEXT: Record<RefusalReason, string> = {
   already_read: 'already read',
   already_unread: 'already unread',
   not_triage: 'not in triage — read and unread apply to triage threads only',
+  not_email: 'not an email thread — only email threads are re-decided',
+  in_flight: 'already being reanalysed',
+  quota: 'this workspace has no AI it can use right now',
 };
 
 /** For a reason the server sends before this build knows its words (BE and FE ship apart). */
@@ -140,6 +148,7 @@ export const ACTION_PHRASE: Record<BulkAction, string> = {
   create_ticket: 'put under one new ticket',
   mark_read: 'mark as read',
   mark_unread: 'mark as unread',
+  reanalyse: 'reanalyse',
 };
 
 /**
@@ -154,4 +163,15 @@ export const NEEDS_INPUT: Record<BulkAction, 'title' | 'assignee' | null> = {
   create_ticket: 'title',
   mark_read: null,
   mark_unread: null,
+  reanalyse: null,
 };
+
+/**
+ * The sentence under the title in the confirm step. Reanalyse says what it overrides: the team and
+ * category are decided again with the current rules and, where trusted, AI — also where a person
+ * set them (owner decision 2026-12-17: every workspace, whatever the per-workspace switch).
+ */
+export const confirmSentence = (action: BulkAction, eligible: number, selected: number): string =>
+  action === 'reanalyse'
+    ? `Reanalyse ${eligible} ${eligible === 1 ? 'thread' : 'threads'}: their team and category are decided again with the current rules and, where trusted, AI — also where a person set them.`
+    : `This will ${ACTION_PHRASE[action]} ${describeScope(eligible, selected)}.`;
