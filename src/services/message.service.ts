@@ -63,6 +63,7 @@ export const messageService = {
   listWhatsAppTemplates: messageComposeApi.listWhatsAppTemplates,
   replyWithAttachments: messageComposeApi.replyWithAttachments,
   getReceivedAtOptions: messageComposeApi.getReceivedAtOptions,
+  getFilterSignals: messageComposeApi.getFilterSignals,
   getReceivedAddresses: messageComposeApi.getReceivedAddresses,
   composeNew: messageComposeApi.composeNew,
   getReplyFrom: messageComposeApi.getReplyFrom,

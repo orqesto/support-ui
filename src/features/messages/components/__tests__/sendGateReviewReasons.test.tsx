@@ -62,6 +62,7 @@ describe('send gate hold reasons → words', () => {
     expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
     expect(NAMED_REVIEW_REASONS).toContain(code);
     expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
+      value: `review_reason:${code}`,
       label,
       tooltip: `Needs review: ${detail}`,
     });
@@ -100,6 +101,7 @@ describe('send gate hold reasons → words', () => {
   it('send_failed names itself on the chip, with its existing label', () => {
     expect(NAMED_REVIEW_REASONS).toContain('send_failed');
     expect(getAiState(row({ needsReviewReason: 'send_failed' }), thread)).toEqual({
+      value: 'review_reason:send_failed',
       label: 'Send failed',
       tooltip: 'Needs review: Send failed',
     });
@@ -109,6 +111,7 @@ describe('send gate hold reasons → words', () => {
         thread
       )
     ).toEqual({
+      value: 'review_reason:send_failed',
       label: 'Send failed · draft ready',
       tooltip: 'AI prepared a draft reply — review and send · Needs review: Send failed',
     });
@@ -137,6 +140,7 @@ describe('a reply held because it only declined (blocked_gate)', () => {
 
   it('names itself on the list chip, with and without a stored draft', () => {
     expect(getAiState(held, thread)).toEqual({
+      value: 'review_reason:blocked_gate',
       label: 'Held by a send rule',
       tooltip: 'Needs review: Held by a send rule',
     });
@@ -231,6 +235,7 @@ describe("a keyword rule's reply that lacks the order details (rule_order_unreso
   it('names itself on the list chip and the badge, the tooltip points to the note', () => {
     expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
     expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
+      value: 'review_reason:rule_order_unresolved',
       label: 'Order details missing',
       tooltip: `Needs review: ${detail}`,
     });
@@ -258,6 +263,7 @@ describe('a reason this bundle does not know (a newer backend)', () => {
       expect(needsReviewReasonLabel(code)).toBeNull();
       expect(needsReviewTooltip(code)).toBe(fallback);
       expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
+        value: 'review',
         label: 'Needs review',
         tooltip: fallback,
       });

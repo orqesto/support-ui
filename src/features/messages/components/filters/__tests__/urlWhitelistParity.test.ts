@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   VALID_AGE_RANGES,
-  VALID_AI_STATES,
+  VALID_KB_OUTCOMES,
   VALID_LIFECYCLES,
   VALID_LINKED,
   VALID_NEGATE_KEYS,
@@ -21,6 +21,7 @@ import {
   VALID_QUEUES,
   VALID_READ,
   VALID_THREAD_STATUSES,
+  normalizeAiStateCsv,
 } from '@/features/messages/hooks/useMessagesUrlSync';
 import {
   NEGATABLE_KEYS,
@@ -40,7 +41,6 @@ const CASES: [FilterKey, readonly string[]][] = [
   ['queue', VALID_QUEUES],
   ['read', VALID_READ],
   ['priority', VALID_PRIORITIES],
-  ['aiState', VALID_AI_STATES],
   ['linked', VALID_LINKED],
   ['received', VALID_AGE_RANGES],
 ];
@@ -51,6 +51,30 @@ describe('filter schema ↔ URL whitelist parity', () => {
     expect(offered.length).toBeGreaterThan(0);
     const dropped = offered.filter((value) => !whitelist.includes(value));
     expect(dropped).toEqual([]);
+  });
+
+  // AI State is not a whitelist: its URL reading depends on the backend (normalizeAiStateCsv).
+  it('every AI State value survives the URL, on an older backend and on a new one', () => {
+    const allSignals = {
+      keywordReply: true,
+      kbOutcome: true,
+      mergedThreads: true,
+      alsoMatched: true,
+    };
+    const aiValues = (signals: typeof allSignals | null) =>
+      buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals })
+        .find((def) => def.key === 'aiState')
+        ?.options?.map((option) => option.value) ?? [];
+    const single = aiValues(null);
+    const multi = aiValues(allSignals);
+    expect(single.length).toBeGreaterThan(0);
+    for (const value of single) expect(normalizeAiStateCsv(value, false)).toBe(value);
+    for (const value of multi) expect(normalizeAiStateCsv(value, true)).toBe(value);
+    expect(normalizeAiStateCsv(multi.join(','), true)).toBe(multi.join(','));
+    const kb = buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals: allSignals })
+      .find((def) => def.key === 'kbOutcome')
+      ?.options?.map((option) => option.value);
+    expect(kb).toEqual(VALID_KB_OUTCOMES);
   });
 
   it('lifecycle accepts "open" — the value the Status control actually sends', () => {

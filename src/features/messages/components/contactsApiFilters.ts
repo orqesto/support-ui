@@ -1,5 +1,4 @@
 import { assigneeApiParams } from '@/features/messages/hooks/assigneeApiParams';
-import { legacyAiStateParam } from '@/features/messages/hooks/legacyAiStateParam';
 import { negateApiParam } from '@/features/messages/hooks/negateApiParam';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 
@@ -48,17 +47,20 @@ export function buildContactsApiFilters(filters: FilterState): Record<string, st
    * (`messageContactController`), so the boolean resolves here exactly as in the list.
    */
   Object.assign(filterObj, assigneeApiParams(filters.assigneeId));
-  // AI State exactly as the list sends it (threadApiFilters): the value (backend aiStatePredicate,
-  // the list's rule) and its negation — the per-state flags alone carried no negation, so a negated
-  // filter listed the opposite of the list view (review of #979). Plus the legacy flag when not
-  // negated, as the list does: an older backend without `aiState` still filters (FE/BE skew).
+  // AI State exactly as the list sends it (threadApiFilters): the value, a CSV the backend ORs
+  // (the list's rule), and its negation — the per-state flags alone carried no negation, so a
+  // negated filter listed the opposite of the list view (review of #979). The old flags are no
+  // longer sent: a CSV has no boolean form.
   const aiState = filters.aiState ?? 'all';
   if (aiState !== 'all') {
     filterObj.aiState = aiState;
     const negate = negateApiParam(filters.negate, ['aiState']);
     if (negate) filterObj.negate = negate;
-    else Object.assign(filterObj, legacyAiStateParam(aiState));
   }
+  // The marks and links, as the list sends them (each param once).
+  if (filters.kbOutcome && filters.kbOutcome !== 'all') filterObj.kbOutcome = filters.kbOutcome;
+  if (filters.hasMergedThreads) filterObj.hasMergedThreads = 'true';
+  if (filters.alsoMatchedTeam) filterObj.alsoMatchedTeam = 'true';
   if (filters.linked === 'has_ticket') filterObj.hasTicket = 'true';
   if (filters.linked === 'has_jira') filterObj.hasJiraTicket = 'true';
   if (filters.priority && filters.priority !== 'all') filterObj.priority = filters.priority;

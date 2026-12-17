@@ -1,5 +1,5 @@
 import { Plus, SlidersHorizontal, Search, X } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ViewPill } from '@/components/shared/ViewPill';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -22,7 +22,9 @@ import { useRecentSearches } from './useRecentSearches';
 import { useSavedViews } from './useSavedViews';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
-import { normalizeAiState } from '@/features/messages/hooks/useMessagesUrlSync';
+import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
+import { readFilterSignals } from '@/features/messages/hooks/readFilterSignals';
+import { reconcileSignalFilters } from './reconcileSignalFilters';
 import { useThreadViewCounts } from '@/features/messages/hooks/useThreadViewCounts';
 
 /**
@@ -32,13 +34,20 @@ import { useThreadViewCounts } from '@/features/messages/hooks/useThreadViewCoun
  * through the same `onFilterChange`, so URL sync, the query layer and the store are
  * untouched; only the way you reach a filter changed.
  */
-/** What applying a view writes. A view saved before "AI Suggested" was retired still names it. */
-const viewPatch = (view: SavedView): Partial<FilterState> => {
+/**
+ * What applying a view writes, for the backend that answers (`multi`: it sends `signals`). A view
+ * saved with `needs_review` still lists every review-flagged thread; one saved with several values
+ * keeps its first value an older backend knows (normalizeAiStateCsv).
+ */
+const viewPatch = (view: SavedView, multi: boolean): Partial<FilterState> => {
   const raw = (view.filters as { aiState?: string }).aiState;
   return raw === undefined
     ? view.filters
-    : { ...view.filters, aiState: normalizeAiState(raw) ?? 'all' };
+    : { ...view.filters, aiState: normalizeAiStateCsv(raw, multi) ?? 'all' };
 };
+
+const namesAiState = (view: SavedView): boolean =>
+  (view.filters as { aiState?: string }).aiState !== undefined;
 
 export const MessageFilterBar = ({
   filters,
@@ -123,6 +132,22 @@ export const MessageFilterBar = ({
     [userViews, isKanban]
   );
 
+  // Every signal on until the workspace's answer lands (`signalsState`); `null` is an older
+  // backend. A view naming an AI State waits for the answer, at most FILTER_SIGNALS_WAIT_MS (the
+  // read is the shared one already in flight, not a request of its own).
+  const signals = dynamic.signals ?? null;
+  const signalsState = dynamic.signalsState ?? 'known';
+  const multi = signals !== null;
+
+  // Once the answer is in, what was set before it (a link, a view, the stored filters) is made to
+  // fit it: an older backend keeps one AI State and none of the signal filters; a filter whose
+  // signal is off goes. Never on a failed read: that is every signal on.
+  useEffect(() => {
+    if (signalsState !== 'known') return;
+    const patch = reconcileSignalFilters(filters, signals);
+    if (patch) onFilterPatch(patch);
+  }, [signalsState, signals, filters, onFilterPatch]);
+
   /**
    * A view MERGES into the current filters — it does not replace them.
    *
@@ -136,22 +161,35 @@ export const MessageFilterBar = ({
    * `defs` skipped the assignee half of Mine on first paint.
    */
   const applyView = useCallback(
-    (view: SavedView) => onFilterPatch(viewPatch(view)),
-    [onFilterPatch]
+    (view: SavedView) => {
+      if (signalsState === 'known' || !namesAiState(view)) {
+        onFilterPatch(viewPatch(view, multi));
+        return;
+      }
+      // Not in yet: an older backend (`null`) gets one value; unknown past the wait, several.
+      void readFilterSignals().then((read) => onFilterPatch(viewPatch(view, read !== null)));
+    },
+    [onFilterPatch, signalsState, multi]
   );
 
   // Each view's count is the total of the list its click lands on — the same patch, merged.
   const countRequests = useMemo(
     () =>
       countViews
-        ? views.map((view) => ({ key: view.name, filters: { ...filters, ...viewPatch(view) } }))
+        ? views.map((view) => ({
+            key: view.name,
+            filters: { ...filters, ...viewPatch(view, multi) },
+          }))
         : [],
-    [countViews, views, filters]
+    [countViews, views, filters, multi]
   );
+  // Held while a view's AI State cannot be read yet (at most FILTER_SIGNALS_WAIT_MS), so its count
+  // is asked once, for the right list.
+  const countsReady = signalsState !== 'loading' || !views.some(namesAiState);
   const viewCounts = useThreadViewCounts(
     countRequests,
     countViews?.refreshKey,
-    !!countViews && countViews.enabled !== false
+    !!countViews && countViews.enabled !== false && countsReady
   );
 
   /** Clicking a lit pill removes exactly that view's filters and leaves the rest. */
@@ -215,7 +253,8 @@ export const MessageFilterBar = ({
 
   /** Saved-view pills, Save as view and Clear all — shared by the desktop row and the phone. */
   const viewPills = views.map((view) => {
-    const on = viewIsActive(view, filters);
+    // Against what applying it writes: a view saved with `needs_review` applies the review values.
+    const on = viewIsActive({ ...view, filters: viewPatch(view, multi) }, filters);
     return (
       <span key={view.name} className="inline-flex relative items-center shrink-0 group/view">
         <ViewPill

@@ -284,6 +284,15 @@ export type Message = {
     source?: 'conversation' | 'ticket' | 'contact';
   }[];
   botHandled?: boolean;
+  /**
+   * The keyword rule that replied on this thread (`null`: none). Absent on an older backend,
+   * which is the same as none.
+   */
+  keywordReply?: { ruleId: number; ruleName: string } | null;
+  /**
+   * What the thread's KB save came to. Absent on an older backend; an unknown value reads as none.
+   */
+  kbOutcome?: 'saved' | 'saved_cleaned' | 'nothing_saved' | 'failed' | null;
   // sparse: only present on spam_log fake entries
   content?: string | null;
   /**

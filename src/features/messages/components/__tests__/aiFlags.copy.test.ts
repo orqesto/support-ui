@@ -9,7 +9,7 @@ import {
 import { getAiState, getRiskSignals } from '../inboxCardHelpers';
 import { analysisInfoValue } from '../AnalysisDegradedHint';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS } from '../filters/filterSchema';
-import { normalizeAiState, VALID_AI_STATES } from '@/features/messages/hooks/useMessagesUrlSync';
+import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import type { Message } from '@/types';
 import type { ContradictionCheckMetadata } from '@/types/ai';
 import type { MessageThread } from '@/services/message.service';
@@ -106,7 +106,11 @@ describe('card AI-state chip carries the reason in its tooltip', () => {
       msg({ needsHumanReview: true, needsReviewReason: 'plan_limit' }),
       thread
     );
-    expect(state).toEqual({ label: 'Needs review', tooltip: 'Needs review: Plan limit reached' });
+    expect(state).toEqual({
+      value: 'review',
+      label: 'Needs review',
+      tooltip: 'Needs review: Plan limit reached',
+    });
   });
 
   it('CONTROL — an older backend (no reason): the plain "Needs review"', () => {
@@ -115,8 +119,9 @@ describe('card AI-state chip carries the reason in its tooltip', () => {
 
   it('a lead reads "Lead", not "Qualified lead" — with its stage when there is one', () => {
     const lead = { isLead: true } as unknown as MessageThread;
-    expect(getAiState(msg({}), lead)).toEqual({ label: 'Lead', tooltip: 'Lead' });
+    expect(getAiState(msg({}), lead)).toEqual({ value: 'lead', label: 'Lead', tooltip: 'Lead' });
     expect(getAiState(msg({ metadata: { leadState: { stage: 'needs_budget' } } }), lead)).toEqual({
+      value: 'lead',
       label: 'Lead · needs budget',
       tooltip: 'Lead · stage: needs budget',
     });
@@ -173,19 +178,18 @@ describe('AI-state filter: "AI suggested" retired, old links still land', () => 
   it('is no longer offered, and Bot handled stays', () => {
     expect(aiOptions()).not.toContain('ai_suggested');
     expect(aiOptions()).toContain('bot_handled');
-    expect(VALID_AI_STATES).not.toContain('ai_suggested');
-    expect(VALID_AI_STATES).not.toContain('in_human_work');
   });
 
+  // An older backend's list (signals absent); the new backend's reading is normalizeAiStateCsv.test.
   it('an old ?aiState=ai_suggested opens Needs review; in_human_work and junk drop', () => {
-    expect(normalizeAiState('ai_suggested')).toBe('needs_review');
-    expect(normalizeAiState('in_human_work')).toBeUndefined();
-    expect(normalizeAiState('nonsense')).toBeUndefined();
-    expect(normalizeAiState(null)).toBeUndefined();
+    expect(normalizeAiStateCsv('ai_suggested', false)).toBe('needs_review');
+    expect(normalizeAiStateCsv('in_human_work', false)).toBeUndefined();
+    expect(normalizeAiStateCsv('nonsense', false)).toBeUndefined();
+    expect(normalizeAiStateCsv(null, false)).toBeUndefined();
   });
 
   it('CONTROL — current values pass through unchanged', () => {
-    for (const value of VALID_AI_STATES) expect(normalizeAiState(value)).toBe(value);
+    for (const value of aiOptions() ?? []) expect(normalizeAiStateCsv(value, false)).toBe(value);
   });
 
   it('"Lead" is offered unless lead qualification is not configured', () => {

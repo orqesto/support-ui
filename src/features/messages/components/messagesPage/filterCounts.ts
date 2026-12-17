@@ -1,5 +1,11 @@
 import type { FilterState } from '../../stores/messagesStore';
 
+/** The marks-and-links Flags filters (KB, merged threads, also matched a team). */
+const signalFilterCount = (filters: FilterState): number =>
+  (filters.kbOutcome && filters.kbOutcome !== 'all' ? 1 : 0) +
+  (filters.hasMergedThreads ? 1 : 0) +
+  (filters.alsoMatchedTeam ? 1 : 0);
+
 /** Visible badge count: kanban-hidden filters (status/sla) excluded. Moved unchanged from MessagesPage. */
 export const countActiveFilters = (filters: FilterState, isKanban: boolean): number =>
   (filters.messageSourceId && filters.messageSourceId !== 'all' ? 1 : 0) +
@@ -28,7 +34,8 @@ export const countActiveFilters = (filters: FilterState, isKanban: boolean): num
   (filters.search?.trim() ? 1 : 0) +
   (filters.slaBreached ? 1 : 0) +
   (filters.slaAtRisk ? 1 : 0) +
-  (filters.hasAttachments ? 1 : 0);
+  (filters.hasAttachments ? 1 : 0) +
+  signalFilterCount(filters);
 
 // Full count (no isKanban gate) — used for "Clear All" disabled state so that
 // list-mode filters set before switching to kanban can still be cleared.
@@ -54,4 +61,5 @@ export const countClearableFilters = (filters: FilterState): number =>
   (filters.search?.trim() ? 1 : 0) +
   (filters.slaBreached ? 1 : 0) +
   (filters.slaAtRisk ? 1 : 0) +
-  (filters.hasAttachments ? 1 : 0);
+  (filters.hasAttachments ? 1 : 0) +
+  signalFilterCount(filters);

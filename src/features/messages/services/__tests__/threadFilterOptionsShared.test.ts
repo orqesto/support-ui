@@ -62,6 +62,50 @@ describe('received-at options', () => {
   });
 });
 
+describe('filter signals ride on the received-at answer', () => {
+  const SIGNALS = { keywordReply: true, kbOutcome: false, mergedThreads: true, alsoMatched: false };
+
+  it('the addresses and the signals are one request', async () => {
+    let calls = 0;
+    handler = (request) => {
+      if (request.path === '/api/messages/received-at-options') calls += 1;
+      return {
+        status: 200,
+        data: { success: true, data: [{ address: 'help@shop.example' }], signals: SIGNALS },
+      };
+    };
+    const [signals, options] = await Promise.all([
+      messageService.getFilterSignals(),
+      messageService.getReceivedAtOptions(),
+    ]);
+    expect(await messageService.getFilterSignals()).toEqual(SIGNALS);
+    expect(signals).toEqual(SIGNALS);
+    expect(options[0]?.address).toBe('help@shop.example');
+    expect(calls).toBe(1);
+  });
+
+  it('an older backend (no signals field) is null', async () => {
+    handler = () => ok([{ address: 'help@shop.example' }]);
+    expect(await messageService.getFilterSignals()).toBeNull();
+  });
+
+  // Only a 2xx answer without the field is an older backend. A failed read is every signal on,
+  // as the backend answers its own failed read: a slow new backend is not an old one.
+  const ALL_ON = { keywordReply: true, kbOutcome: true, mergedThreads: true, alsoMatched: true };
+
+  it('the backend’s 503 timedOut (it carries no signals) is every signal on', async () => {
+    handler = () => ({ status: 503, data: { success: false, timedOut: true, error: 'slow' } });
+    expect(await messageService.getFilterSignals()).toEqual(ALL_ON);
+  });
+
+  it('a failed read and an absent route are every signal on; neither throws', async () => {
+    handler = () => ({ status: 500, data: { success: false, error: 'boom' } });
+    expect(await messageService.getFilterSignals()).toEqual(ALL_ON);
+    handler = routeAbsent;
+    expect(await messageService.getFilterSignals()).toEqual(ALL_ON);
+  });
+});
+
 describe('received-at options over the real api-client', () => {
   it("the backend's timed-out read (503 timedOut) arrives as timed out, and is not kept", async () => {
     let calls = 0;

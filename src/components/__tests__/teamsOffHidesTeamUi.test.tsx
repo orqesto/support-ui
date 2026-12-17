@@ -43,6 +43,7 @@ vi.mock('@/services/message.service', () => ({
   messageService: {
     getAliasOptions: () => Promise.resolve([]),
     getReceivedAtOptions: () => Promise.resolve([]),
+    getFilterSignals: () => Promise.resolve(null),
   },
 }));
 

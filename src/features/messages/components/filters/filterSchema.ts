@@ -12,6 +12,13 @@
  * `receivedAt`, which are two DIFFERENT filters that the design prototype conflated.
  */
 import { rangeValue } from './receivedRange';
+import { aiStateOptions, type AiStateOption, type FilterSignals } from '../aiStateOptions';
+import {
+  ALSO_MATCHED_TEAM_LABEL,
+  KB_FILTER_LABEL,
+  KB_OUTCOME_LABELS,
+  MERGED_THREADS_LABEL,
+} from '../signalLabels';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { readAppliesTo, scopeReadToTriage } from '@/lib/triageRead';
 
@@ -43,7 +50,10 @@ export type FilterKey =
   | 'slaBreached'
   | 'slaAtRisk'
   | 'hasAttachments'
-  | 'showKBOnly';
+  | 'showKBOnly'
+  | 'kbOutcome'
+  | 'hasMergedThreads'
+  | 'alsoMatchedTeam';
 
 export type FilterOption = {
   value: string;
@@ -169,20 +179,6 @@ export const AGE_RANGE: FilterOption[] = [
   { value: 'gt1mo', label: 'Over a month' },
 ];
 
-/**
- * "AI Suggested" is gone (owner, 2026-10-21): it was Needs Review plus a stored draft, a subset
- * nobody could tell apart. An old link carrying it is mapped to Needs Review by the URL layer
- * (`normalizeAiState`).
- */
-const AI_STATE: FilterOption[] = [
-  { value: 'needs_review', label: 'Needs Review' },
-  { value: 'needs_info', label: 'Needs Info' },
-  { value: 'bot_handled', label: 'Bot Handled' },
-  { value: 'lead', label: 'Lead' },
-  { value: 'no_reply_needed', label: 'No Reply Needed' },
-  { value: 'contradiction', label: 'Contradiction' },
-];
-
 const LINKED: FilterOption[] = [
   { value: 'has_ticket', label: 'Has Ticket' },
   { value: 'has_jira', label: 'Has Jira' },
@@ -196,10 +192,47 @@ const LINKED_TICKET_STATUS: FilterOption[] = [
   { value: 'closed', label: 'Closed' },
 ];
 
-const AI_STATE_HELP =
-  'Needs Review — AI flagged it for a human · ' +
-  'Bot Handled — resolved autonomously · Lead — identified as a business lead · ' +
-  'Contradiction — the message conflicts with an earlier statement.';
+/**
+ * What each AI State option means, by value; the help above the list names every option offered,
+ * with its own label. The named review reasons are one entry, all of them named: each label is
+ * the reason already.
+ */
+const AI_STATE_HINTS: Record<string, string> = {
+  needs_review: 'AI flagged it for a human',
+  review: 'AI flagged it for a human (the reasons under it say why)',
+  review_draft: 'flagged for a human, with an AI draft ready',
+  rule_reply_ready: 'a keyword rule prepared a reply',
+  rule_suggestion: 'a keyword rule may fit; the check did not confirm it',
+  suggested_reply: 'AI prepared a draft reply',
+  lead: 'identified as a business lead',
+  no_reply_needed: 'the customer only thanked or confirmed',
+  bot_handled: 'AI sent an automated reply',
+  needs_info: 'AI flagged it as needing more information',
+  contradiction: 'the message conflicts with an earlier statement',
+  keyword_reply: 'a keyword rule replied on the thread',
+};
+
+const isReviewReason = (option: AiStateOption) => option.value.startsWith('review_reason:');
+
+const aiStateHelp = (options: AiStateOption[]): string => {
+  const reasons = options.filter(isReviewReason).map((option) => option.label);
+  const reasonsEntry = `${reasons.join(', ')} — flagged for a human for the reason named`;
+  return (
+    options
+      .flatMap((option, index) => {
+        if (!isReviewReason(option)) return [`${option.label} — ${AI_STATE_HINTS[option.value]}`];
+        // The reasons as one entry, where the first of them stands.
+        return options.findIndex(isReviewReason) === index ? [reasonsEntry] : [];
+      })
+      .join(' · ') + '.'
+  );
+};
+
+/** The KB mark's outcomes. "Saved" also lists "Saved · cleaned by Odly" (the backend's rule). */
+const KB_OUTCOME: FilterOption[] = Object.entries(KB_OUTCOME_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
 
 /** Options that come from the workspace rather than a constant. */
 export type DynamicOptions = {
@@ -216,6 +249,18 @@ export type DynamicOptions = {
    * state is not offered. Absent/false ⇒ offered, as before.
    */
   leadsHidden?: boolean;
+  /**
+   * What the workspace has (`received-at-options` → `signals`). `null` or absent: an older
+   * backend — today's single-select AI list and none of the signal filters, whose values such a
+   * backend would not know.
+   */
+  signals?: FilterSignals | null;
+  /**
+   * Whether `signals` is the workspace's answer (`known`), a stand-in while the read runs
+   * (`loading`: every signal on), or a stand-in the list stopped waiting for (`waited`). Absent:
+   * known.
+   */
+  signalsState?: 'loading' | 'waited' | 'known';
 };
 
 export const EMPTY_DYNAMIC_OPTIONS: DynamicOptions = {
@@ -233,7 +278,43 @@ export const EMPTY_DYNAMIC_OPTIONS: DynamicOptions = {
  * old panel's habit of rendering one is why a workspace with no labels could not reach
  * its own label filter.
  */
+const signalDefs = (signals: FilterSignals | null): FilterDef[] => [
+  ...(signals?.kbOutcome
+    ? [
+        {
+          key: 'kbOutcome',
+          label: KB_FILTER_LABEL,
+          group: 'Flags',
+          kind: 'select',
+          options: KB_OUTCOME,
+        } satisfies FilterDef,
+      ]
+    : []),
+  ...(signals?.mergedThreads
+    ? [
+        {
+          key: 'hasMergedThreads',
+          label: MERGED_THREADS_LABEL,
+          group: 'Flags',
+          kind: 'flag',
+        } satisfies FilterDef,
+      ]
+    : []),
+  ...(signals?.alsoMatched
+    ? [
+        {
+          key: 'alsoMatchedTeam',
+          label: ALSO_MATCHED_TEAM_LABEL,
+          group: 'Flags',
+          kind: 'flag',
+        } satisfies FilterDef,
+      ]
+    : []),
+];
+
 export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
+  const signals = dynamic.signals ?? null;
+  const aiOptions = aiStateOptions(signals, dynamic.leadsHidden === true);
   const defs: FilterDef[] = [
     { key: 'search', label: 'Search', group: 'Queue', kind: 'free' },
     {
@@ -316,11 +397,11 @@ export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
       label: 'AI State',
       group: 'AI & links',
       kind: 'select',
+      // Several chips at once (a CSV the backend ORs); an older backend knows one value.
+      multi: signals !== null,
       negatable: true,
-      help: AI_STATE_HELP,
-      options: dynamic.leadsHidden
-        ? AI_STATE.filter((option) => option.value !== 'lead')
-        : AI_STATE,
+      help: aiStateHelp(aiOptions),
+      options: aiOptions,
     },
     {
       key: 'linked',
@@ -344,6 +425,8 @@ export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
     // Named for what the row in the not-shown menu says, so the token a jump leaves behind
     // is recognisable as the thing that was clicked.
     { key: 'showKBOnly', label: 'From knowledge base', group: 'Flags', kind: 'flag' },
+    // The marks and links a thread row shows, each offered only once the workspace has one.
+    ...signalDefs(signals),
   ];
 
   return defs.filter(
@@ -393,6 +476,10 @@ export const visibleDefs = (
 ): FilterDef[] => defs.filter((def) => keyAppliesInMode(def.key, isKanban, filters));
 
 export const GROUP_ORDER: FilterGroup[] = ['Queue', 'Routing', 'AI & links', 'Flags'];
+
+/** A value panel's search found nothing: named for what the list holds. */
+export const noOptionMatchText = (def: FilterDef, query: string): string =>
+  `No ${def.key === 'receivedAt' ? 'address' : 'option'} matches “${query.trim()}”.`;
 
 /** `'all'` and `''` are how this codebase spells "no filter". */
 export const isUnset = (value: unknown): boolean =>

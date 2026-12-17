@@ -39,6 +39,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { DepartmentBadge } from './DepartmentBadge';
 import { MessageSignalBadges } from './MessageSignalBadges';
+import { SignalMarks } from './SignalMarks';
 import { RowAssignee } from './RowAssignee';
 import { isFromPortal } from './isFromPortal';
 import { RowPresence } from '../presence/RowPresence';
@@ -382,6 +383,7 @@ const MessageListItemRow = ({
         </Tooltip>
       )}
       <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
+      <SignalMarks message={signalMessage} />
 
       {/*
         A spam-log row is NOT a conversation. A spam-rule record whose conversation is no
