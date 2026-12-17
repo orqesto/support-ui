@@ -19,7 +19,8 @@ import { logger } from '@/lib/logger';
 import { safeCssColor } from '@/lib/utils';
 import { Permission } from '@/types/roles';
 import { EMPTY_DYNAMIC_OPTIONS, type DynamicOptions, type FilterOption } from './filterSchema';
-import type { FilterSignals } from '../aiStateOptions';
+import { ALL_FILTER_SIGNALS, type FilterSignals } from '../aiStateOptions';
+import { FILTER_SIGNALS_WAIT_MS } from '@/features/messages/hooks/readFilterSignals';
 import { userFullName } from '@/lib/userName';
 
 /** Channel headings for the source list — a bare list of mailbox names is unreadable. */
@@ -53,8 +54,11 @@ export const useFilterOptions = (): DynamicOptions => {
   // The list could not be read (timed out, failed): the filter stays and says so, with a retry.
   const [aliasesFailed, setAliasesFailed] = useState<{ timedOut: boolean } | null>(null);
   const [aliasesAttempt, setAliasesAttempt] = useState(0);
-  // `undefined` until read; `null` on an older backend (no `signals`) or a failed read.
+  // `undefined` until read; `null` on an older backend (a 2xx answer without `signals`); every
+  // signal on for a failed read (getFilterSignals).
   const [signals, setSignals] = useState<FilterSignals | null | undefined>(undefined);
+  // The read took longer than the list waits for it (FILTER_SIGNALS_WAIT_MS).
+  const [signalsWaitedOut, setSignalsWaitedOut] = useState(false);
   const retryAliases = useCallback(() => setAliasesAttempt((attempt) => attempt + 1), []);
   // The backend scopes both the source list and the alias list by department, so a
   // department switch has to refetch or the picker offers rows this scope cannot see.
@@ -125,6 +129,9 @@ export const useFilterOptions = (): DynamicOptions => {
     void messageService.getFilterSignals().then((read) => {
       if (!cancelled) setSignals(read);
     });
+    const waited = setTimeout(() => {
+      if (!cancelled) setSignalsWaitedOut(true);
+    }, FILTER_SIGNALS_WAIT_MS);
     // Addresses mail actually arrived at — derived from traffic, not configuration,
     // because configuration does not know: a source stores one address and nobody
     // registers its aliases. Below two the filter separates nothing, and an empty list
@@ -164,6 +171,7 @@ export const useFilterOptions = (): DynamicOptions => {
 
     return () => {
       cancelled = true;
+      clearTimeout(waited);
     };
   }, [departmentKey, aliasesAttempt]);
 
@@ -193,7 +201,10 @@ export const useFilterOptions = (): DynamicOptions => {
       sources,
       labels,
       aliases,
-      signals,
+      // Until the answer lands, every signal on: what the backend offers when unsure, and how a
+      // link's several AI States show as tokens meanwhile. An older backend narrows them then.
+      signals: signals === undefined ? ALL_FILTER_SIGNALS : signals,
+      signalsState: signals !== undefined ? 'known' : signalsWaitedOut ? 'waited' : 'loading',
       aliasesError: aliasesFailed
         ? {
             message: aliasesFailed.timedOut
@@ -203,6 +214,16 @@ export const useFilterOptions = (): DynamicOptions => {
           }
         : undefined,
     }),
-    [assignees, departmentOptions, sources, labels, aliases, signals, aliasesFailed, retryAliases]
+    [
+      assignees,
+      departmentOptions,
+      sources,
+      labels,
+      aliases,
+      signals,
+      signalsWaitedOut,
+      aliasesFailed,
+      retryAliases,
+    ]
   );
 };

@@ -46,6 +46,17 @@ export type FilterSignals = {
   alsoMatched: boolean;
 };
 
+/**
+ * Every signal on: what the filter offers while the workspace's answer is not in yet, and when
+ * the read failed — the backend's own rule (an option is offered, never hidden by an error).
+ */
+export const ALL_FILTER_SIGNALS: FilterSignals = {
+  keywordReply: true,
+  kbOutcome: true,
+  mergedThreads: true,
+  alsoMatched: true,
+};
+
 const reviewReasonValue = (code: string): AiStateValue => `review_reason:${code}`;
 
 /**

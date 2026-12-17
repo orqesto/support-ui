@@ -89,14 +89,20 @@ describe('filter signals ride on the received-at answer', () => {
     expect(await messageService.getFilterSignals()).toBeNull();
   });
 
-  it('an absent route is null', async () => {
-    handler = routeAbsent;
-    expect(await messageService.getFilterSignals()).toBeNull();
+  // Only a 2xx answer without the field is an older backend. A failed read is every signal on,
+  // as the backend answers its own failed read: a slow new backend is not an old one.
+  const ALL_ON = { keywordReply: true, kbOutcome: true, mergedThreads: true, alsoMatched: true };
+
+  it('the backend’s 503 timedOut (it carries no signals) is every signal on', async () => {
+    handler = () => ({ status: 503, data: { success: false, timedOut: true, error: 'slow' } });
+    expect(await messageService.getFilterSignals()).toEqual(ALL_ON);
   });
 
-  it('a failed read resolves to null, it does not throw', async () => {
+  it('a failed read and an absent route are every signal on; neither throws', async () => {
     handler = () => ({ status: 500, data: { success: false, error: 'boom' } });
-    expect(await messageService.getFilterSignals()).toBeNull();
+    expect(await messageService.getFilterSignals()).toEqual(ALL_ON);
+    handler = routeAbsent;
+    expect(await messageService.getFilterSignals()).toEqual(ALL_ON);
   });
 });
 

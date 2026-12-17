@@ -1,5 +1,5 @@
 import { Plus, SlidersHorizontal, Search, X } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ViewPill } from '@/components/shared/ViewPill';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -23,7 +23,8 @@ import { useSavedViews } from './useSavedViews';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
 import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
-import { messageService } from '@/services/message.service';
+import { readFilterSignals } from '@/features/messages/hooks/readFilterSignals';
+import { reconcileSignalFilters } from './reconcileSignalFilters';
 import { useThreadViewCounts } from '@/features/messages/hooks/useThreadViewCounts';
 
 /**
@@ -131,10 +132,21 @@ export const MessageFilterBar = ({
     [userViews, isKanban]
   );
 
-  // `undefined` until the signals are read: a view naming an AI State waits for them (the read is
-  // the shared one already in flight, not a request of its own).
-  const signals = dynamic.signals;
-  const multi = signals !== undefined && signals !== null;
+  // Every signal on until the workspace's answer lands (`signalsState`); `null` is an older
+  // backend. A view naming an AI State waits for the answer, at most FILTER_SIGNALS_WAIT_MS (the
+  // read is the shared one already in flight, not a request of its own).
+  const signals = dynamic.signals ?? null;
+  const signalsState = dynamic.signalsState ?? 'known';
+  const multi = signals !== null;
+
+  // Once the answer is in, what was set before it (a link, a view, the stored filters) is made to
+  // fit it: an older backend keeps one AI State and none of the signal filters; a filter whose
+  // signal is off goes. Never on a failed read: that is every signal on.
+  useEffect(() => {
+    if (signalsState !== 'known') return;
+    const patch = reconcileSignalFilters(filters, signals);
+    if (patch) onFilterPatch(patch);
+  }, [signalsState, signals, filters, onFilterPatch]);
 
   /**
    * A view MERGES into the current filters — it does not replace them.
@@ -150,15 +162,14 @@ export const MessageFilterBar = ({
    */
   const applyView = useCallback(
     (view: SavedView) => {
-      if (signals !== undefined || !namesAiState(view)) {
+      if (signalsState === 'known' || !namesAiState(view)) {
         onFilterPatch(viewPatch(view, multi));
         return;
       }
-      void messageService
-        .getFilterSignals()
-        .then((read) => onFilterPatch(viewPatch(view, read !== null)));
+      // Not in yet: an older backend (`null`) gets one value; unknown past the wait, several.
+      void readFilterSignals().then((read) => onFilterPatch(viewPatch(view, read !== null)));
     },
-    [onFilterPatch, signals, multi]
+    [onFilterPatch, signalsState, multi]
   );
 
   // Each view's count is the total of the list its click lands on — the same patch, merged.
@@ -172,8 +183,9 @@ export const MessageFilterBar = ({
         : [],
     [countViews, views, filters, multi]
   );
-  // Held while a view's AI State cannot be read yet, so its count is asked once, for the right list.
-  const countsReady = signals !== undefined || !views.some(namesAiState);
+  // Held while a view's AI State cannot be read yet (at most FILTER_SIGNALS_WAIT_MS), so its count
+  // is asked once, for the right list.
+  const countsReady = signalsState !== 'loading' || !views.some(namesAiState);
   const viewCounts = useThreadViewCounts(
     countRequests,
     countViews?.refreshKey,

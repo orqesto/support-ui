@@ -117,9 +117,13 @@ describe('filter schema — new backend', () => {
 
   it('the help names every option it offers', () => {
     const ai = defOf(defsFor(ALL_TRUE), 'aiState');
-    for (const option of ai?.options ?? []) {
-      if (option.section === 'Needs review' && option.value.startsWith('review_reason:')) continue;
-      expect(ai?.help).toContain(option.label);
-    }
+    const options = ai?.options ?? [];
+    expect(options.filter((option) => option.value.startsWith('review_reason:')).length).toBe(18);
+    for (const option of options) expect(ai?.help).toContain(option.label);
+    expect(ai?.help).not.toContain('undefined');
+    // An older backend's list too.
+    const legacy = defOf(defsFor(null), 'aiState');
+    for (const option of legacy?.options ?? []) expect(legacy?.help).toContain(option.label);
+    expect(legacy?.help).not.toContain('undefined');
   });
 });

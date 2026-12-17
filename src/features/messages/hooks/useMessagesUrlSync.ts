@@ -16,11 +16,12 @@ import {
 } from '@/features/messages/stores/messagesStore';
 import type { Message } from '@/types';
 import {
+  ALL_FILTER_SIGNALS,
   aiStateOptions,
   REVIEW_FAMILY_VALUES,
-  type FilterSignals,
 } from '@/features/messages/components/aiStateOptions';
 import { KB_OUTCOME_LABELS } from '@/features/messages/components/signalLabels';
+import { readFilterSignals } from './readFilterSignals';
 
 export const VALID_STATUSES = [
   'all',
@@ -54,14 +55,8 @@ export const VALID_LIFECYCLES = [
 // had not been taught about — the filter applied, then the next URL sync wiped it.
 export const VALID_QUEUES = QUEUE_FILTERS;
 export const VALID_READ = ['all', 'read', 'unread'] as const;
-const ALL_SIGNALS: FilterSignals = {
-  keywordReply: true,
-  kbOutcome: true,
-  mergedThreads: true,
-  alsoMatched: true,
-};
 /** Every AI State value a backend with `signals` knows: the whole option table. */
-const MULTI_AI_STATES: readonly string[] = aiStateOptions(ALL_SIGNALS, false).map(
+const MULTI_AI_STATES: readonly string[] = aiStateOptions(ALL_FILTER_SIGNALS, false).map(
   (option) => option.value
 );
 /** An older backend's list (today's six single values). */
@@ -80,7 +75,9 @@ const LEGACY_REVIEW_FLAG = ['needs_review', 'ai_suggested'];
  * value, and an old link or view still lists every thread flagged for review.
  *
  * Not `multi` (an older backend): one of today's values. A CSV keeps only its first value that
- * list knows; `ai_suggested` (retired 2026-10-21) opens Needs Review, as it always has.
+ * list knows; `ai_suggested` (retired 2026-10-21) opens Needs Review, as it always has, and so
+ * does a CSV holding every review-family value (what a `needs_review` link became while the
+ * backend's answer was not in yet).
  * `in_human_work` never had a control and is dropped in both.
  */
 export const normalizeAiStateCsv = (
@@ -92,8 +89,13 @@ export const normalizeAiStateCsv = (
     .map((part) => part.trim())
     .filter(Boolean);
   if (!multi) {
+    const wholeFlag = REVIEW_FAMILY_VALUES.every((value) => values.includes(value));
     return values
-      .map((value) => (value === 'ai_suggested' ? 'needs_review' : value))
+      .map((value) =>
+        value === 'ai_suggested' || (wholeFlag && value === REVIEW_FAMILY_VALUES[0])
+          ? 'needs_review'
+          : value
+      )
       .find((value) => SINGLE_AI_STATES.includes(value));
   }
   const kept = [
@@ -229,6 +231,8 @@ export const useMessagesUrlSync = ({
 
   // On mount: read URL params → store, then trigger initial fetch
   useEffect(() => {
+    // The read below can outlive the page: an unmount during it must not write the global store.
+    let unmounted = false;
     const init = async () => {
       const urlFilters: Partial<FilterState> = {};
 
@@ -269,12 +273,16 @@ export const useMessagesUrlSync = ({
         urlFilters.read = urlRead as FilterState['read'];
       }
 
-      // Read for the backend that answers: several values only where it sends `signals`. Asked
-      // only when the link names an AI State, and from the same shared `received-at-options`
-      // answer the filter bar reads, so it is no extra request.
+      // Read for the backend that answers: several values unless it is an older one (a 2xx
+      // answer without `signals`). Asked only when the link names an AI State, from the same
+      // shared `received-at-options` answer the filter bar reads (no extra request), and waited
+      // for at most FILTER_SIGNALS_WAIT_MS: unknown or failed is "every signal on", so the link is
+      // never cut short. An older backend's answer that lands later narrows it then
+      // (MessageFilterBar → reconcileSignalFilters).
       const rawAiState = searchParams.get('aiState');
       if (rawAiState) {
-        const signals = await messageService.getFilterSignals();
+        const signals = await readFilterSignals();
+        if (unmounted) return;
         const urlAiState = normalizeAiStateCsv(rawAiState, signals !== null);
         if (urlAiState) urlFilters.aiState = urlAiState;
       }
@@ -373,6 +381,9 @@ export const useMessagesUrlSync = ({
     init().catch((error) => {
       logger.error('Failed to initialize messages page:', error);
     });
+    return () => {
+      unmounted = true;
+    };
   }, []);
 
   // Re-apply the `queue` filter from the URL on POST-mount navigations. The mount

@@ -1,5 +1,6 @@
 /** The messages API's reply and compose endpoints (split out of message.service.ts, F5). */
 import {
+  ALL_RECEIVED_AT_SIGNALS,
   normaliseReceivedAtOptions,
   normaliseReceivedAtSignals,
   receivedAtFailure,
@@ -253,15 +254,19 @@ export const messageComposeApi = {
 
   /**
    * The workspace's filter signals (`signals` beside `data`), read from the SAME shared
-   * `received-at-options` answer as the addresses: no request of its own. `null` when the field
-   * is absent (an older backend), and when the read fails: the filter then offers today's
-   * single-select list, whose values every backend knows.
+   * `received-at-options` answer as the addresses: no request of its own.
+   *
+   * `null` ONLY for a 2xx answer without the field: an older backend, which knows today's
+   * single values alone. A failed read — an error, a non-2xx answer such as the backend's own
+   * `503 timedOut` (which carries no `signals`), a timeout — is every signal on, as the backend
+   * answers its own failed read: a new backend that was slow must not be taken for an old one,
+   * or a link's several AI States would be cut to one.
    */
   getFilterSignals: async (): Promise<ReceivedAtSignals | null> => {
     try {
       return (await readReceivedAtOptions()).signals;
     } catch {
-      return null;
+      return ALL_RECEIVED_AT_SIGNALS;
     }
   },
 

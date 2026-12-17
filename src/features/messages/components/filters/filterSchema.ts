@@ -194,7 +194,8 @@ const LINKED_TICKET_STATUS: FilterOption[] = [
 
 /**
  * What each AI State option means, by value; the help above the list names every option offered,
- * with its own label. The named review reasons are one line: their labels say why already.
+ * with its own label. The named review reasons are one entry, all of them named: each label is
+ * the reason already.
  */
 const AI_STATE_HINTS: Record<string, string> = {
   needs_review: 'AI flagged it for a human',
@@ -211,11 +212,21 @@ const AI_STATE_HINTS: Record<string, string> = {
   keyword_reply: 'a keyword rule replied on the thread',
 };
 
-const aiStateHelp = (options: AiStateOption[]): string =>
-  options
-    .filter((option) => AI_STATE_HINTS[option.value])
-    .map((option) => `${option.label} — ${AI_STATE_HINTS[option.value]}`)
-    .join(' · ') + '.';
+const isReviewReason = (option: AiStateOption) => option.value.startsWith('review_reason:');
+
+const aiStateHelp = (options: AiStateOption[]): string => {
+  const reasons = options.filter(isReviewReason).map((option) => option.label);
+  const reasonsEntry = `${reasons.join(', ')} — flagged for a human for the reason named`;
+  return (
+    options
+      .flatMap((option, index) => {
+        if (!isReviewReason(option)) return [`${option.label} — ${AI_STATE_HINTS[option.value]}`];
+        // The reasons as one entry, where the first of them stands.
+        return options.findIndex(isReviewReason) === index ? [reasonsEntry] : [];
+      })
+      .join(' · ') + '.'
+  );
+};
 
 /** The KB mark's outcomes. "Saved" also lists "Saved · cleaned by Odly" (the backend's rule). */
 const KB_OUTCOME: FilterOption[] = Object.entries(KB_OUTCOME_LABELS).map(([value, label]) => ({
@@ -240,10 +251,16 @@ export type DynamicOptions = {
   leadsHidden?: boolean;
   /**
    * What the workspace has (`received-at-options` → `signals`). `null` or absent: an older
-   * backend, or not read yet — today's single-select AI list and none of the signal filters,
-   * whose values such a backend would not know.
+   * backend — today's single-select AI list and none of the signal filters, whose values such a
+   * backend would not know.
    */
   signals?: FilterSignals | null;
+  /**
+   * Whether `signals` is the workspace's answer (`known`), a stand-in while the read runs
+   * (`loading`: every signal on), or a stand-in the list stopped waiting for (`waited`). Absent:
+   * known.
+   */
+  signalsState?: 'loading' | 'waited' | 'known';
 };
 
 export const EMPTY_DYNAMIC_OPTIONS: DynamicOptions = {
@@ -459,6 +476,10 @@ export const visibleDefs = (
 ): FilterDef[] => defs.filter((def) => keyAppliesInMode(def.key, isKanban, filters));
 
 export const GROUP_ORDER: FilterGroup[] = ['Queue', 'Routing', 'AI & links', 'Flags'];
+
+/** A value panel's search found nothing: named for what the list holds. */
+export const noOptionMatchText = (def: FilterDef, query: string): string =>
+  `No ${def.key === 'receivedAt' ? 'address' : 'option'} matches “${query.trim()}”.`;
 
 /** `'all'` and `''` are how this codebase spells "no filter". */
 export const isUnset = (value: unknown): boolean =>

@@ -38,6 +38,14 @@ export type ReceivedAtSignals = {
   alsoMatched: boolean;
 };
 
+/** Every signal on: the answer for a failed read (error, non-2xx, timeout), as the backend does. */
+export const ALL_RECEIVED_AT_SIGNALS: ReceivedAtSignals = {
+  keywordReply: true,
+  kbOutcome: true,
+  mergedThreads: true,
+  alsoMatched: true,
+};
+
 /** A field that is there but not `false` counts as present: a filter is offered, never hidden. */
 export const normaliseReceivedAtSignals = (raw: unknown): ReceivedAtSignals | null => {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
