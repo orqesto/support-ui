@@ -24,6 +24,7 @@ const ALL_FALSE: FilterSignals = {
 const defsFor = (signals: FilterSignals | null): FilterDef[] =>
   buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals });
 const defOf = (defs: FilterDef[], key: string) => defs.find((def) => def.key === key);
+const helpText = (def?: FilterDef) => [def?.help ?? ''].flat().join('\n');
 const aiLabels = (defs: FilterDef[]) =>
   defOf(defs, 'aiState')?.options?.map((option) => option.label) ?? [];
 
@@ -46,7 +47,7 @@ describe('filter schema — older backend (signals: null)', () => {
   it('the bot option carries the chip’s name, and the old name is gone', () => {
     expect(aiLabels(defs)).toContain('Auto-handled');
     expect(aiLabels(defs)).not.toContain('Bot Handled');
-    expect(ai?.help).not.toContain('Bot Handled');
+    expect(helpText(ai)).not.toContain('Bot Handled');
   });
 
   it('offers none of the new filters', () => {
@@ -115,15 +116,38 @@ describe('filter schema — new backend', () => {
     expect(options.find((option) => option.value === 'keyword_reply')?.section).toBe('Marks');
   });
 
-  it('the help names every option it offers', () => {
+  it('the help has one entry per option offered, the review reasons as one', () => {
     const ai = defOf(defsFor(ALL_TRUE), 'aiState');
     const options = ai?.options ?? [];
-    expect(options.filter((option) => option.value.startsWith('review_reason:')).length).toBe(18);
-    for (const option of options) expect(ai?.help).toContain(option.label);
-    expect(ai?.help).not.toContain('undefined');
+    const reasons = options.filter((option) => option.value.startsWith('review_reason:'));
+    expect(reasons.length).toBe(18);
+    const entries = ai?.help as string[];
+    expect(Array.isArray(entries)).toBe(true);
+    expect(entries).toHaveLength(options.length - reasons.length + 1);
+    for (const option of options.filter((opt) => !reasons.includes(opt))) {
+      expect(entries.filter((entry) => entry.startsWith(`${option.label} — `))).toHaveLength(1);
+    }
+    expect(
+      entries.filter((entry) => reasons.every((reason) => entry.includes(reason.label)))
+    ).toHaveLength(1);
+    expect(helpText(ai)).not.toContain('undefined');
     // An older backend's list too.
     const legacy = defOf(defsFor(null), 'aiState');
-    for (const option of legacy?.options ?? []) expect(legacy?.help).toContain(option.label);
-    expect(legacy?.help).not.toContain('undefined');
+    for (const option of legacy?.options ?? []) expect(helpText(legacy)).toContain(option.label);
+    expect(helpText(legacy)).not.toContain('undefined');
+  });
+
+  it('the keyword auto-reply entry says sent or prepared, and that the mark stays', () => {
+    const entries = defOf(defsFor(ALL_TRUE), 'aiState')?.help as string[];
+    const entry = entries.find((line) => line.startsWith('Keyword auto-reply — '));
+    expect(entry).toBe(
+      'Keyword auto-reply — a keyword rule sent or prepared a reply on this thread (the mark stays after a reply or resolve)'
+    );
+    expect(
+      entries.some((line) => line.endsWith('a keyword rule’s reply is ready and not sent yet'))
+    ).toBe(true);
+    // Control: a neighbouring entry keeps its meaning.
+    expect(entries).toContain('Lead — identified as a business lead');
+    expect(entries.join('\n')).not.toContain('replied on the thread');
   });
 });

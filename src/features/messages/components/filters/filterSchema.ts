@@ -92,7 +92,8 @@ export type FilterDef = {
    *  combination of the two always matches nothing. */
   exclusiveWith?: FilterKey;
   /** Shown above the value list — the AI states are not self-explanatory. */
-  help?: string;
+  /** A plain string is one paragraph; a list is one line per entry (own scroll, bounded height). */
+  help?: string | string[];
   tone?: 'red' | 'amber';
   options?: FilterOption[];
   /** A second choice that only applies once the parent has a value. */
@@ -201,7 +202,7 @@ const AI_STATE_HINTS: Record<string, string> = {
   needs_review: 'AI flagged it for a human',
   review: 'AI flagged it for a human (the reasons under it say why)',
   review_draft: 'flagged for a human, with an AI draft ready',
-  rule_reply_ready: 'a keyword rule prepared a reply',
+  rule_reply_ready: 'a keyword rule’s reply is ready and not sent yet',
   rule_suggestion: 'a keyword rule may fit; the check did not confirm it',
   suggested_reply: 'AI prepared a draft reply',
   lead: 'identified as a business lead',
@@ -209,23 +210,20 @@ const AI_STATE_HINTS: Record<string, string> = {
   bot_handled: 'AI sent an automated reply',
   needs_info: 'AI flagged it as needing more information',
   contradiction: 'the message conflicts with an earlier statement',
-  keyword_reply: 'a keyword rule replied on the thread',
+  keyword_reply:
+    'a keyword rule sent or prepared a reply on this thread (the mark stays after a reply or resolve)',
 };
 
 const isReviewReason = (option: AiStateOption) => option.value.startsWith('review_reason:');
 
-const aiStateHelp = (options: AiStateOption[]): string => {
+export const aiStateHelp = (options: AiStateOption[]): string[] => {
   const reasons = options.filter(isReviewReason).map((option) => option.label);
   const reasonsEntry = `${reasons.join(', ')} — flagged for a human for the reason named`;
-  return (
-    options
-      .flatMap((option, index) => {
-        if (!isReviewReason(option)) return [`${option.label} — ${AI_STATE_HINTS[option.value]}`];
-        // The reasons as one entry, where the first of them stands.
-        return options.findIndex(isReviewReason) === index ? [reasonsEntry] : [];
-      })
-      .join(' · ') + '.'
-  );
+  return options.flatMap((option, index) => {
+    if (!isReviewReason(option)) return [`${option.label} — ${AI_STATE_HINTS[option.value]}`];
+    // The reasons as one entry, where the first of them stands.
+    return options.findIndex(isReviewReason) === index ? [reasonsEntry] : [];
+  });
 };
 
 /** The KB mark's outcomes. "Saved" also lists "Saved · cleaned by Odly" (the backend's rule). */
@@ -512,7 +510,14 @@ export const filterValue = (filters: FilterState, key: FilterKey): string | unde
 /** A CSV field's values. `'all'` and `''` both mean none, so both come back empty. */
 export const csvValues = (raw: unknown): string[] =>
   typeof raw === 'string' && !isUnset(raw)
-    ? [...new Set(raw.split(',').map((part) => part.trim()).filter(Boolean))]
+    ? [
+        ...new Set(
+          raw
+            .split(',')
+            .map((part) => part.trim())
+            .filter(Boolean)
+        ),
+      ]
     : [];
 
 /** Add or remove one value, back in the CSV form the API reads. Empty clears to `'all'`. */
