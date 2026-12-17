@@ -1,4 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { FilterHelp } from './FilterHelp';
 import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
@@ -29,7 +30,8 @@ import type { FilterState } from '@/features/messages/stores/messagesStore';
  * drill-down per filter instead of a nested popover.
  */
 
-const ROW = 'w-full px-4 h-[52px] flex items-center gap-3 text-left border-b border-border/50 rounded-none justify-start font-normal';
+const ROW =
+  'w-full px-4 h-[52px] flex items-center gap-3 text-left border-b border-border/50 rounded-none justify-start font-normal';
 
 /** Mirrors FilterMenu's threshold — see the note there. */
 const OPTION_SEARCH_THRESHOLD = 8;
@@ -88,8 +90,7 @@ export const FilterSheet = ({
     if (!panelSearchable || !needle) return all;
     return all.filter(
       (option) =>
-        option.label.toLowerCase().includes(needle) ||
-        option.value.toLowerCase().includes(needle)
+        option.label.toLowerCase().includes(needle) || option.value.toLowerCase().includes(needle)
     );
   }, [panelDef, optionQuery, panelSearchable]);
 
@@ -152,9 +153,11 @@ export const FilterSheet = ({
             </div>
           )}
           {panelDef.help && (
-            <p className="px-4 py-2.5 border-b text-[12px] leading-relaxed text-muted-foreground bg-muted/50 border-border/60 shrink-0">
-              {panelDef.help}
-            </p>
+            <FilterHelp
+              help={panelDef.help}
+              label={panelDef.label}
+              className="px-4 py-2.5 border-b text-[12px] leading-relaxed text-muted-foreground bg-muted/50 border-border/60 shrink-0"
+            />
           )}
           {panelDef.multi && (
             <p className="px-4 py-2 border-b text-[12px] text-muted-foreground border-border/60 shrink-0">

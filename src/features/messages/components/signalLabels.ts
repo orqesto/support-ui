@@ -18,7 +18,8 @@ export const CHIP_LABELS = {
   // Risk flags beside the chip (getRiskSignals).
   needs_info: 'Needs info',
   contradiction: 'Contradiction',
-  // A mark, not a chip: a keyword rule replied on the thread.
+  // A mark, not a chip: a keyword rule sent or prepared a reply on the thread (sticky:
+  // it stays after a reply or resolve; never set by a rejected rule or a "may fit" suggestion).
   keyword_reply: 'Keyword auto-reply',
 } as const;
 

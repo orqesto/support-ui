@@ -5,7 +5,7 @@
  * searchable, and its empty search says what it holds — not "No address matches".
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { FilterTokenBar } from '../FilterTokenBar';
 import { FilterSheet } from '../FilterSheet';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS } from '../filterSchema';
@@ -16,6 +16,14 @@ import type { FilterState } from '@/features/messages/stores/messagesStore';
 afterEach(cleanup);
 
 const SECTIONS = ['Needs review', 'Reply waiting', 'Other', 'Marks'];
+
+// One entry per option, the review reasons as one: the help must draw as a list, not run together.
+const expectedHelpItems = () => {
+  const help = buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals: ALL_FILTER_SIGNALS }).find(
+    (def) => def.key === 'aiState'
+  )?.help;
+  return Array.isArray(help) ? help.length : -1;
+};
 
 const openSheet = (signals: FilterSignals | null, filters = {} as FilterState) => {
   const onFilterChange = vi.fn();
@@ -54,6 +62,13 @@ describe('phone sheet — AI State', () => {
     ).toBeTruthy();
   });
 
+  it('draws the help as a list, one item per entry', () => {
+    openSheet(ALL_FILTER_SIGNALS);
+    const items = within(screen.getByTestId('filter-help-list')).getAllByRole('listitem');
+    expect(items).toHaveLength(expectedHelpItems());
+    expect(items.length).toBeGreaterThan(5);
+  });
+
   it('picks several: a second value is added to the CSV', () => {
     const { onFilterChange } = openSheet(ALL_FILTER_SIGNALS, {
       aiState: 'review',
@@ -79,6 +94,23 @@ describe('phone sheet — AI State', () => {
 });
 
 describe('desktop menu — AI State', () => {
+  it('draws the help as a list, one item per entry', () => {
+    render(
+      <FilterTokenBar
+        defs={buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals: ALL_FILTER_SIGNALS })}
+        filters={{} as FilterState}
+        isKanban={false}
+        onFilterChange={vi.fn()}
+        onFilterPatch={vi.fn()}
+        onCommitSearch={vi.fn()}
+      />
+    );
+    fireEvent.mouseDown(screen.getByLabelText(/filter or search/i));
+    fireEvent.click(screen.getByText('AI State'));
+    const items = within(screen.getByTestId('filter-help-list')).getAllByRole('listitem');
+    expect(items).toHaveLength(expectedHelpItems());
+  });
+
   it('an empty search names options, not addresses', () => {
     render(
       <FilterTokenBar

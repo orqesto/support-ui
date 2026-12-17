@@ -1,4 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { FilterHelp } from './FilterHelp';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import {
@@ -28,8 +29,10 @@ import type { FilterState } from '@/features/messages/stores/messagesStore';
  *    old always-open panel: when you do not know what you want, you can still read it.
  */
 
-const HEADING = 'font-display px-3 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.09em] uppercase text-muted-foreground/80';
-const ROW = 'w-full flex items-center gap-2 text-left px-2.5 py-2 h-auto rounded justify-start text-[13px] font-normal';
+const HEADING =
+  'font-display px-3 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.09em] uppercase text-muted-foreground/80';
+const ROW =
+  'w-full flex items-center gap-2 text-left px-2.5 py-2 h-auto rounded justify-start text-[13px] font-normal';
 
 /** Status and Priority are what agents reach for constantly, so they are a visible
  *  segmented track rather than another row that has to be opened first. */
@@ -47,11 +50,7 @@ const OptionRow = ({
   selected: boolean;
   onPick: () => void;
 }) => (
-  <Button
-    variant="ghost"
-    onClick={onPick}
-    className={`${ROW} ${selected ? 'bg-accent/60' : ''}`}
-  >
+  <Button variant="ghost" onClick={onPick} className={`${ROW} ${selected ? 'bg-accent/60' : ''}`}>
     {option.dot && (
       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: option.dot }} />
     )}
@@ -111,9 +110,7 @@ const ValuePanel = ({
   onSetRange: (next: { from?: string; to?: string }) => void;
 }) => {
   const current = filterValue(filters, def.key);
-  const subCurrent = def.sub
-    ? (filters as Record<string, unknown>)[def.sub.key]
-    : undefined;
+  const subCurrent = def.sub ? (filters as Record<string, unknown>)[def.sub.key] : undefined;
   const range = current && isRangeValue(current) ? rangeFromValue(current) : {};
 
   // A list this long stops being a menu and becomes a haystack. The "Received at"
@@ -128,8 +125,7 @@ const ValuePanel = ({
     if (!searchable || !needle) return all;
     return all.filter(
       (option) =>
-        option.label.toLowerCase().includes(needle) ||
-        option.value.toLowerCase().includes(needle)
+        option.label.toLowerCase().includes(needle) || option.value.toLowerCase().includes(needle)
     );
   }, [def.options, query, searchable]);
 
@@ -151,9 +147,11 @@ const ValuePanel = ({
       </div>
 
       {def.help && (
-        <p className="px-3 py-2 border-b text-[11.5px] leading-relaxed text-muted-foreground border-border/60 bg-muted/40">
-          {def.help}
-        </p>
+        <FilterHelp
+          help={def.help}
+          label={def.label}
+          className="px-3 py-2 border-b text-[11.5px] leading-relaxed text-muted-foreground border-border/60 bg-muted/40"
+        />
       )}
 
       {def.multi && (
@@ -467,8 +465,7 @@ export const FilterMenu = ({
   const flags = usable.filter((def) => def.kind === 'flag');
   const rest = usable.filter(
     (def) =>
-      (def.kind === 'select' || def.kind === 'date') &&
-      !common.some((row) => row.key === def.key)
+      (def.kind === 'select' || def.kind === 'date') && !common.some((row) => row.key === def.key)
   );
 
   return (
