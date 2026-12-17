@@ -26,7 +26,7 @@ afterEach(cleanup);
 const thread = (): MessageThread =>
   ({
     threadId: 'conv_9',
-    publicId: 'ORG-SUP-9',
+    publicId: 'ABC-SUP-9',
     sender: 'a@b.example',
     subject: 'Opening hours?',
     status: 'open',
