@@ -11,6 +11,7 @@ const FAILED_WORDS: Record<string, string> = {
   not_a_conversation: 'Reanalyse did not run: this thread is no longer available.',
   in_spam: 'Reanalyse did not run: this thread is in the spam lane.',
   no_inbound: 'Reanalyse did not run: the thread has no incoming message to analyse.',
+  not_queued: 'Reanalyse did not run: it could not be queued. Try again.',
 };
 
 /**

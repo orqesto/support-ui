@@ -40,6 +40,8 @@ const FEATURE_LABELS: Record<string, string> = {
   send_gate_check: 'Send check (before an automatic reply)',
   ask_email_check: 'Email request check',
   team_choice: 'Team choice',
+  category_pick: 'Category choice',
+  team_category_pick: 'Team and category choice (new mail)',
   telegram_thanks_check: 'Telegram thank-you check',
   answer_check: 'Answer check',
   question_split: 'Question split (per-question search)',

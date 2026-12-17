@@ -164,6 +164,10 @@ export function routingDecisionLabel(details: Record<string, unknown> | null): s
   // At save the AI can also replace a team picked by similarity, so this never says why. Only the
   // later move out of triage (message.auto_route) knows that nothing could place the email.
   if (reason === 'ai_team_choice') return `Routed to ${dept} by AI`;
+  // The AI team + category pick on new mail. A Reanalyse can also decide by the rules or by
+  // similarity, so its row names the action, not the method (the history entry says the method).
+  if (reason === 'ai_pick') return `Routed to ${dept} by AI`;
+  if (reason === 'ai_reanalyse') return `Routed to ${dept} by Reanalyse`;
   const rules = Array.isArray(details?.['rules']) ? (details['rules'] as RoutingRuleDetail[]) : [];
   const leading = leadingLiveRule(rules);
   if (typeof reason === 'string' && SIMILARITY_REASONS.has(reason)) {

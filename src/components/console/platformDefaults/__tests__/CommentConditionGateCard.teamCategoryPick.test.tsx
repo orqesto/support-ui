@@ -44,7 +44,7 @@ describe('CommentConditionGateCard kind="team_category_pick"', () => {
       platformModel: { provider: 'openai', model: 'model-x' },
       fixtureSize: 60,
       heldoutSize: 0,
-      promptVersion: 'tcp1',
+      promptVersion: 'tcp2',
     };
     render(
       <QueryClientProvider

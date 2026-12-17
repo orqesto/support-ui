@@ -62,6 +62,30 @@ describe('message.ai_reroute', () => {
     );
   });
 
+  it('reads the backend writer’s exact shape: method words, pickMethod beside it, names carried (null = none)', () => {
+    // As the backend writes it for a new-mail pick that moved the thread and found no category.
+    const written = {
+      from: { departmentId: 1, departmentName: 'Front Desk', categoryId: 10, categoryName: 'Old' },
+      to: { departmentId: 2, departmentName: 'Billing Desk', categoryId: null, categoryName: null },
+      reason: 'ai_pick',
+      method: 'ai',
+      pickMethod: 'llm',
+      source: 'new_mail',
+      model: 'm',
+    };
+    expect(auditEntryLabel('message.ai_reroute', written, names)).toBe(
+      'Team/category re-decided by AI: Front Desk / Old → Billing Desk / no category'
+    );
+    const kept = { ...written, method: 'keep', pickMethod: 'embedding' };
+    expect(auditEntryLabel('message.ai_reroute', kept, names)).toBe(
+      'Team/category re-decided: Front Desk / Old → Billing Desk / no category'
+    );
+    const router = { ...written, reason: 'ai_reanalyse', method: 'router' };
+    expect(auditEntryLabel('message.ai_reroute', router, names)).toMatch(
+      /^Team\/category re-decided by similarity to earlier threads: /
+    );
+  });
+
   it('falls back to the plain label with no details', () => {
     expect(auditEntryLabel('message.ai_reroute', null)).toBe('Team/category re-decided');
   });
