@@ -43,6 +43,8 @@ export {
   isPlainRuleDraft,
   insertSourceOf,
   ghostCaption,
+  CC_ONLY_WARNING,
+  isCcCheck,
   answerToEditorHtml,
 } from './messageDetailConstants/answerHtml';
 export type {

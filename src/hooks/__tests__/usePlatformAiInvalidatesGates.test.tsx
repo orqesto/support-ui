@@ -16,7 +16,7 @@ const { useUpdatePlatformAi } = await import('../usePlatformSettings');
 const { gateKey } = await import('@/services/commentConditionGate');
 
 describe('useUpdatePlatformAi', () => {
-  it.each(['comment_condition', 'note_split'] as const)(
+  it.each(['comment_condition', 'note_split', 'cc_recheck'] as const)(
     'invalidates the %s gate card after a save',
     async (kind) => {
       const client = new QueryClient();

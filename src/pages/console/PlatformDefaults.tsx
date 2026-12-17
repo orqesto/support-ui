@@ -61,6 +61,11 @@ export const PlatformDefaults = () => {
             title="Guided note split check"
             description="When an agent presses AI draft with a note, the note is split into what to say to the customer and what is coaching for the writer. Until a model is trusted on this deployment (it passes Run test and an admin switches it on), the note check only warns and changes no draft. A model passes a fixed test first (0 facts dropped, coaching caught and say parts kept both at least 95 %, on the test notes and on a second set). Trust applies to the current test only: a changed test needs a new passing run."
           />
+          <CommentConditionGateCard
+            kind="cc_recheck"
+            title="Cc-only draft check"
+            description="A model is trusted to judge whether a draft for mail our team is only copied on answers something asked of us only after it passes a fixed test and an admin switches it on. Until then such drafts keep a warning. Trust applies to the current prompt only: a prompt change needs a new passing run."
+          />
           <CustomApiHealthCard customApi={query.data.customApi} />
           <AnalysisHourlyCard analysisHourly={query.data.analysisHourly} />
           <FreeStarterCard />

@@ -21,6 +21,7 @@ export const previewWithParagraphs = (html: string): string =>
     .trim();
 import {
   ghostCaption,
+  CC_ONLY_WARNING,
   insertSourceOf,
   PHONE_THREAD_AVATAR,
   PHONE_THREAD_BUBBLE,
@@ -209,7 +210,12 @@ export function MessageGhostBubble({
             <span className={pillClass}>{pillText}</span>
           )}
           {/* The pill already names the type; the caption carries what the pill cannot. */}
-          <span>{ghostCaption(ghostOption)}</span>
+          <span>{ghostCaption({ ...ghostOption, ccCheck: undefined })}</span>
+          {ghostOption.ccCheck && (
+            <span className="text-warning" data-testid="cc-only-warning">
+              {CC_ONLY_WARNING}
+            </span>
+          )}
           {ghostOption.ruleChanged === true && conversationId !== undefined && (
             <>
               <span className="inline-flex items-center h-[17px] px-1.5 rounded-[5px] border border-warning/40 text-[9.5px] tracking-[0.05em] font-semibold text-warning">

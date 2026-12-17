@@ -189,6 +189,8 @@ export type GhostOption = {
   declined?: boolean;
   /** The check's reason, shown under the caption; only with `declined`. */
   declinedWhy?: string;
+  /** The team is only copied on the mail: the draft carries a warning (BE `ccCheck`). */
+  ccCheck?: CcCheck;
 };
 
 /**
@@ -252,6 +254,12 @@ export const autoStatusOf = (sa: {
   };
 };
 
+/** Why a draft for Cc-only mail warns: the re-check said it asks us, or it could not run. */
+export type CcCheck = 'asked' | 'unchecked';
+export const CC_ONLY_WARNING = "You're only in Cc — check this is for us";
+export const isCcCheck = (value: unknown): value is CcCheck =>
+  value === 'asked' || value === 'unchecked';
+
 export type SuggestedAnswerMeta = {
   answer: string;
   confidence?: number;
@@ -271,6 +279,8 @@ export type SuggestedAnswerMeta = {
   declined?: boolean;
   /** The check's reason for that (BE keeps at most 200 characters). */
   declinedWhy?: string;
+  /** The team is only copied on the mail (a re-check said it asks us, or could not run). */
+  ccCheck?: CcCheck;
   /** A held automatic reply: the review reason it was held with, and the confidence bar. */
   heldReason?: string;
   heldThreshold?: number;
@@ -377,6 +387,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
       ...(confidence !== undefined ? { confidence } : {}),
       ...(autoStatus ? { autoStatus } : {}),
       ...(sa.ruleChanged === true ? { ruleChanged: true } : {}),
+      ...(isCcCheck(sa.ccCheck) ? { ccCheck: sa.ccCheck } : {}),
       ...(sa.declined === true ? { declined: true } : {}),
       ...(sa.declined === true && sa.declinedWhy?.trim()
         ? { declinedWhy: sa.declinedWhy.trim() }
@@ -398,6 +409,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
     ...(sourceTitle ? { sourceTitle } : {}),
     ...(autoStatus ? { autoStatus } : {}),
     ...(docSource ? { docSource } : {}),
+    ...(isCcCheck(sa.ccCheck) ? { ccCheck: sa.ccCheck } : {}),
   };
 }
 
@@ -408,7 +420,13 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
 export const ghostCaption = (
   option: Pick<
     GhostOption,
-    'coverage' | 'sourceTitle' | 'ruleName' | 'ruleKnowledge' | 'autoStatus' | 'declined'
+    | 'coverage'
+    | 'sourceTitle'
+    | 'ruleName'
+    | 'ruleKnowledge'
+    | 'autoStatus'
+    | 'declined'
+    | 'ccCheck'
   >
 ): string =>
   [
@@ -423,6 +441,7 @@ export const ghostCaption = (
     option.ruleKnowledge ?? coverageLabel(option.coverage) ?? null,
     option.sourceTitle ?? null,
     option.ruleName !== undefined && option.declined === true ? RULE_NOT_CONFIRMED : null,
+    option.ccCheck ? CC_ONLY_WARNING : null,
   ]
     .filter((part): part is string => part !== null)
     .join(' · ');

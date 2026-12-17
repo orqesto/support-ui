@@ -376,6 +376,19 @@ describe('suggested-reply card — a rule the meaning check did not confirm', ()
     ).not.toContain('not confirmed');
   });
 
+  it('the draft caption warns when the team is only copied on the mail (ccCheck)', () => {
+    const warn = "You're only in Cc — check this is for us";
+    for (const ccCheck of ['asked', 'unchecked'] as const) {
+      expect(
+        ghostCaption(toGhostOption({ answer: 'Hi', source: 'documentation', ccCheck } as never)!)
+      ).toContain(warn);
+    }
+    // control: no ccCheck leaves the caption as it was
+    expect(ghostCaption(toGhostOption({ answer: 'Hi', source: 'similar_ticket' } as never)!)).toBe(
+      'AI suggestion'
+    );
+  });
+
   it('shows no empty line when the reason is missing or blank', async () => {
     const card = await renderCard({ ...DECLINED, declinedWhy: '   ' });
     expect(card).toHaveTextContent('not confirmed by the check');
