@@ -6,7 +6,7 @@ import {
   ORDER_LOOKUP_HELP,
   ORDER_LOOKUP_LABEL,
   ORDER_LOOKUP_UNAVAILABLE,
-  ORDER_PLACEHOLDER_LEFT,
+  orderPlaceholderLeft,
   removeOrderPlaceholder,
 } from './autoReplyRuleOrderLookup';
 
@@ -72,7 +72,7 @@ export const AutoReplyRuleOrderLookupField = ({
       )}
       {!checked && hasOrderPlaceholder(replyText) && (
         <div className="flex flex-wrap gap-2 items-center text-xs text-warning" role="status">
-          <span>{ORDER_PLACEHOLDER_LEFT}</span>
+          <span>{orderPlaceholderLeft(orderLookupAvailable)}</span>
           <Button
             type="button"
             variant="outline"

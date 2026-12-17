@@ -60,9 +60,8 @@ vi.mock('@/hooks/usePermissions', () => ({
 }));
 
 const { AutoReplyRulesSection } = await import('../AutoReplyRulesSection');
-const { ORDER_LOOKUP_UNAVAILABLE, ORDER_PLACEHOLDER_LEFT } = await import(
-  '../autoReplyRuleOrderLookup'
-);
+const { ORDER_LOOKUP_UNAVAILABLE, ORDER_PLACEHOLDER_LEFT, ORDER_PLACEHOLDER_LEFT_NO_TICK } =
+  await import('../autoReplyRuleOrderLookup');
 
 const LABEL = "Add the customer's order details";
 const PLACEHOLDER = '{{order_status}}';
@@ -251,13 +250,43 @@ describe("Keyword rules: add the customer's order details", () => {
     fireEvent.click(box());
     expect(box().checked).toBe(false);
     expect(box()).toBeInactive();
-    expect(within(form()).getByRole('status')).toHaveTextContent(ORDER_PLACEHOLDER_LEFT);
+    expect(
+      within(within(form()).getByRole('status')).getByText(/is filled only when/).textContent
+    ).toBe(ORDER_PLACEHOLDER_LEFT_NO_TICK);
     fireEvent.click(within(form()).getByRole('button', { name: 'Remove placeholder' }));
     expect(reply().value).toBe('Hi.');
     save();
     await waitFor(() => expect(api.patches).toHaveLength(1));
     expect(api.patches[0].body.lookupOrder).toBe(false);
   });
+
+  it.each<[boolean | undefined, string]>([
+    [false, 'remove only'],
+    [true, 'remove or tick again'],
+    [undefined, 'remove or tick again'],
+  ])(
+    'orderLookupAvailable %s: the placeholder-left status and save refusal offer %s',
+    async (available) => {
+      const expected =
+        available === false ? ORDER_PLACEHOLDER_LEFT_NO_TICK : ORDER_PLACEHOLDER_LEFT;
+      api.available = available;
+      api.rules = [{ ...statusRule, lookupOrder: true, replyText: `Hi.\n\n${PLACEHOLDER}` }];
+      renderSection();
+      await openEdit();
+      fireEvent.click(box());
+      expect(
+        within(within(form()).getByRole('status')).getByText(/is filled only when/).textContent
+      ).toBe(expected);
+      save();
+      expect(api.patches).toHaveLength(0);
+      const shown = within(form())
+        .getAllByText(/is filled only when/)
+        .map((node) => node.textContent);
+      expect(shown.every((text) => text === expected)).toBe(true);
+      expect(shown.length).toBeGreaterThan(1); // the status and the refusal under the reply
+      expect(shown.some((text) => text?.includes('tick the box again'))).toBe(available !== false);
+    }
+  );
 
   it('the list tags a rule with order details, and not one without (control)', async () => {
     api.rules = [

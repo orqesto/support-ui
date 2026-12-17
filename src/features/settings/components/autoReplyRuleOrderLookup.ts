@@ -14,6 +14,12 @@ export const ORDER_LOOKUP_HELP =
 export const ORDER_LOOKUP_UNAVAILABLE =
   'No order lookup is allowed to answer customers yet — set one up under Lookups.';
 export const ORDER_PLACEHOLDER_LEFT = `${ORDER_STATUS_PLACEHOLDER} is filled only when "${ORDER_LOOKUP_LABEL}" is ticked. Remove it from the reply, or tick the box again.`;
+/** The same, when no lookup may answer customers: the box can't be ticked, so only removal is offered. */
+export const ORDER_PLACEHOLDER_LEFT_NO_TICK = `${ORDER_STATUS_PLACEHOLDER} is filled only when "${ORDER_LOOKUP_LABEL}" is ticked. Remove it from the reply.`;
+
+/** The placeholder-left text: "tick the box again" only while ticking is possible (unknown = possible). */
+export const orderPlaceholderLeft = (orderLookupAvailable: boolean | undefined): string =>
+  orderLookupAvailable === false ? ORDER_PLACEHOLDER_LEFT_NO_TICK : ORDER_PLACEHOLDER_LEFT;
 export const ORDER_PLACEHOLDER_MISSING = `The reply needs ${ORDER_STATUS_PLACEHOLDER} where the order details go. Add it, or untick "${ORDER_LOOKUP_LABEL}".`;
 
 export const hasOrderPlaceholder = (text: string): boolean => ORDER_STATUS.test(text);
@@ -37,12 +43,14 @@ export const removeOrderPlaceholder = (text: string): string =>
 export const orderLookupError = (
   lookupOrder: boolean,
   replyText: string,
-  supported: boolean
+  supported: boolean,
+  /** The list's flag; false → the box can't be ticked, so the refusal doesn't offer it. */
+  orderLookupAvailable?: boolean
 ): string | undefined => {
   if (!supported) return undefined;
   const has = hasOrderPlaceholder(replyText);
   if (lookupOrder && !has) return ORDER_PLACEHOLDER_MISSING;
-  if (!lookupOrder && has) return ORDER_PLACEHOLDER_LEFT;
+  if (!lookupOrder && has) return orderPlaceholderLeft(orderLookupAvailable);
   return undefined;
 };
 
