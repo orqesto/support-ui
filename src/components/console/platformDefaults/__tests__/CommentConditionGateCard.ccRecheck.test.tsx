@@ -53,6 +53,9 @@ describe('Cc-only draft check card', () => {
     await waitFor(() => expect(screen.getByText('Not-asked caught')).toBeInTheDocument());
     expect(calls[0].url).toBe('/api/admin/platform/model-gates/cc_recheck');
     expect(screen.getByText('Drafts wrongly dropped')).toBeInTheDocument();
+    // Its own bar (gateKinds.ts CC_RECHECK_BAR), never the comment-condition one.
+    expect(screen.getByText(/not-asked caught ≥ 90 %, drafts wrongly dropped ≤ 5 %/)).toBeInTheDocument();
+    expect(screen.queryByText(/97 %/)).not.toBeInTheDocument();
     expect(screen.getByText('Held-out not-asked caught')).toBeInTheDocument();
     expect(screen.getByText('Held-out drafts wrongly dropped')).toBeInTheDocument();
     expect(screen.queryByText(/Say parts kept/)).not.toBeInTheDocument();

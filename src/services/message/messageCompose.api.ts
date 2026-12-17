@@ -1,8 +1,11 @@
 /** The messages API's reply and compose endpoints (split out of message.service.ts, F5). */
 import {
+  ALL_RECEIVED_AT_SIGNALS,
   normaliseReceivedAtOptions,
+  normaliseReceivedAtSignals,
   receivedAtFailure,
   type ReceivedAtOption,
+  type ReceivedAtSignals,
 } from '../receivedAtOption';
 import { apiClient } from '@/lib/api-client';
 import { getErrorStatus } from '@/lib/errorMessages';
@@ -69,6 +72,22 @@ const normaliseChatAccount = (raw: unknown): ChatReplyAccount | null => {
         : null,
   };
 };
+
+/**
+ * One read of `received-at-options`, shared for a minute (scopedLookup): the filter bar and the
+ * table header both ask, for the addresses and for the signals beside them. Only an answer is
+ * kept — a failure rejects inside, so the next caller asks again.
+ */
+const readReceivedAtOptions = () =>
+  scopedLookup('received-at-options', async () => {
+    const response = await apiClient.get<ApiResponse<unknown> & { signals?: unknown }>(
+      '/api/messages/received-at-options?detailed=1'
+    );
+    return {
+      options: normaliseReceivedAtOptions(response.data.data),
+      signals: normaliseReceivedAtSignals(response.data.signals),
+    };
+  });
 
 export const messageComposeApi = {
   reply: async (
@@ -225,18 +244,29 @@ export const messageComposeApi = {
       // `detailed=1` is opt-in on the backend and an older one ignores it, answering
       // with the plain `string[]` it always did. `normaliseReceivedAtOptions` accepts
       // both — see the note there on why that is not optional.
-      // Shared for a minute: the filter bar and the table header both ask (scopedLookup). Only
-      // an answer is kept — a failure rejects inside, so the next caller asks again.
-      return await scopedLookup('received-at-options', async () => {
-        const response = await apiClient.get<ApiResponse<unknown>>(
-          '/api/messages/received-at-options?detailed=1'
-        );
-        return normaliseReceivedAtOptions(response.data.data);
-      });
+      return (await readReceivedAtOptions()).options;
     } catch (error) {
       const failure = receivedAtFailure(error);
       if (failure === null) return [];
       throw failure;
+    }
+  },
+
+  /**
+   * The workspace's filter signals (`signals` beside `data`), read from the SAME shared
+   * `received-at-options` answer as the addresses: no request of its own.
+   *
+   * `null` ONLY for a 2xx answer without the field: an older backend, which knows today's
+   * single values alone. A failed read — an error, a non-2xx answer such as the backend's own
+   * `503 timedOut` (which carries no `signals`), a timeout — is every signal on, as the backend
+   * answers its own failed read: a new backend that was slow must not be taken for an old one,
+   * or a link's several AI States would be cut to one.
+   */
+  getFilterSignals: async (): Promise<ReceivedAtSignals | null> => {
+    try {
+      return (await readReceivedAtOptions()).signals;
+    } catch {
+      return ALL_RECEIVED_AT_SIGNALS;
     }
   },
 

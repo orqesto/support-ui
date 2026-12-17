@@ -36,6 +36,7 @@ import {
 } from './headerFit';
 import { DepartmentBadge } from './DepartmentBadge';
 import { MessageSignalBadges } from './MessageSignalBadges';
+import { SignalMarks } from './SignalMarks';
 import { RowPresence } from '../presence/RowPresence';
 import { isFromPortal } from './isFromPortal';
 import { RowAssignee } from './RowAssignee';
@@ -330,6 +331,7 @@ export const KanbanCard = ({
           right-pinned assign. */}
       <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-border/60 [&>*]:max-w-full">
         <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
+        <SignalMarks message={signalMessage} />
 
         {priorityBadge && (
           <span

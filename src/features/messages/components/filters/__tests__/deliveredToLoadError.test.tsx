@@ -34,7 +34,10 @@ vi.mock('@/services/settings.service', () => ({
   labelService: { getLabels: () => Promise.resolve([]) },
 }));
 vi.mock('@/services/message.service', () => ({
-  messageService: { getReceivedAtOptions: () => getReceivedAtOptions() },
+  messageService: {
+    getReceivedAtOptions: () => getReceivedAtOptions(),
+    getFilterSignals: () => Promise.resolve(null),
+  },
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: () => {}, info: () => {}, debug: () => {} } }));
 

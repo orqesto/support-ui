@@ -1,5 +1,4 @@
 import { assigneeApiParams } from '@/features/messages/hooks/assigneeApiParams';
-import { legacyAiStateParam } from '@/features/messages/hooks/legacyAiStateParam';
 import { negateApiParam } from '@/features/messages/hooks/negateApiParam';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 
@@ -53,16 +52,14 @@ export function buildSharedFilters(filters: FilterState): Record<string, string>
    * own header already says `'me'` "must never be sent as an id".
    */
   Object.assign(api, assigneeApiParams(filters.assigneeId));
-  // One param, so it can be inverted — the booleans it replaces had no "not" to send.
+  // One param (a CSV the backend ORs), so it can be inverted — never the old booleans,
+  // which had no "not" and no form for several values (threadApiFilters).
   if (filters.aiState && filters.aiState !== 'all') {
     api.aiState = filters.aiState;
     // Only aiState: the board hard-sets its own lifecycle per column and uses `view`
     // for the queue axis, so an inversion of either could not reach a card here.
     const negate = negateApiParam(filters.negate, ['aiState']);
     if (negate) api.negate = negate;
-    // The legacy boolean as a fallback for an older API — see the note in
-    // useMessagesData. Dropped when inverting, where the two would contradict.
-    else Object.assign(api, legacyAiStateParam(filters.aiState));
   }
   // The Received filter is offered on the board and was never sent from it — the token
   // sat there looking applied while every column ignored it.
@@ -77,6 +74,10 @@ export function buildSharedFilters(filters: FilterState): Record<string, string>
   // The board has no KB column, but a token set in list view survives a switch to the
   // board — sending it keeps the two views describing the same set.
   if (filters.showKBOnly) api.showKBOnly = 'true';
+  // The marks and links, as the list sends them (each param once).
+  if (filters.kbOutcome && filters.kbOutcome !== 'all') api.kbOutcome = filters.kbOutcome;
+  if (filters.hasMergedThreads) api.hasMergedThreads = 'true';
+  if (filters.alsoMatchedTeam) api.alsoMatchedTeam = 'true';
   if (filters.linked === 'has_ticket') api.hasTicket = 'true';
   else if (filters.linked === 'has_jira') api.hasJiraTicket = 'true';
   if (filters.threadStatus && filters.threadStatus !== 'all')

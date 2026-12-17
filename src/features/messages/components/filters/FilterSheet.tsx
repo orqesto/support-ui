@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
 import { FilterToken } from './FilterToken';
@@ -11,6 +11,7 @@ import {
   visibleDefs,
   withNegation,
   GROUP_ORDER,
+  noOptionMatchText,
   type FilterDef,
 } from './filterSchema';
 import { optionSelected } from './FilterMenu';
@@ -32,6 +33,9 @@ const ROW = 'w-full px-4 h-[52px] flex items-center gap-3 text-left border-b bor
 
 /** Mirrors FilterMenu's threshold — see the note there. */
 const OPTION_SEARCH_THRESHOLD = 8;
+/** A heading inside a value list (the AI State's sections), like the sheet's other headings. */
+const SECTION =
+  'font-display px-4 pt-3 pb-1 text-[11px] font-semibold tracking-[0.09em] uppercase text-muted-foreground/80';
 
 export const FilterSheet = ({
   open,
@@ -178,34 +182,39 @@ export const FilterSheet = ({
             )}
             {panelSearchable && panelOptions.length === 0 && (
               <p className="px-4 py-4 text-[13px] text-center text-muted-foreground">
-                No address matches “{optionQuery.trim()}”.
+                {noOptionMatchText(panelDef, optionQuery)}
               </p>
             )}
-            {panelOptions.map((option) => {
+            {panelOptions.map((option, index) => {
               const on = optionSelected(panelDef, current, option.value);
+              // Under its section, each heading once — as in the desktop menu (FilterMenu).
+              const showSection =
+                option.section && option.section !== panelOptions[index - 1]?.section;
               return (
-                <Button
-                  key={option.value}
-                  variant="ghost"
-                  onClick={() => pick(panelDef, option.value)}
-                  className={`${ROW} ${on ? 'bg-accent/50' : ''}`}
-                >
-                  {option.dot && (
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: option.dot }}
-                    />
-                  )}
-                  <span className={`flex-1 text-[14.5px] truncate ${on ? 'font-semibold' : ''}`}>
-                    {option.label}
-                  </span>
-                  {option.hint && (
-                    <span className="shrink-0 tabular-nums text-[12px] text-muted-foreground">
-                      {option.hint}
+                <Fragment key={option.value}>
+                  {showSection && <div className={SECTION}>{option.section}</div>}
+                  <Button
+                    variant="ghost"
+                    onClick={() => pick(panelDef, option.value)}
+                    className={`${ROW} ${on ? 'bg-accent/50' : ''}`}
+                  >
+                    {option.dot && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: option.dot }}
+                      />
+                    )}
+                    <span className={`flex-1 text-[14.5px] truncate ${on ? 'font-semibold' : ''}`}>
+                      {option.label}
                     </span>
-                  )}
-                  {on && <Check className="w-4 h-4 text-muted-foreground shrink-0" />}
-                </Button>
+                    {option.hint && (
+                      <span className="shrink-0 tabular-nums text-[12px] text-muted-foreground">
+                        {option.hint}
+                      </span>
+                    )}
+                    {on && <Check className="w-4 h-4 text-muted-foreground shrink-0" />}
+                  </Button>
+                </Fragment>
               );
             })}
             {panelDef.kind === 'date' && (
