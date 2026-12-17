@@ -45,8 +45,8 @@ const WRONG_GROUPS: Record<GateKind, readonly (readonly [GroupKey, string])[]> =
     ['unreadable', 'No answer'],
   ],
   team_category_pick: [
-    ['missed', 'Wrong pick'],
-    ['wronglyCut', 'Right team, wrong category'],
+    ['missed', 'No team or category given'],
+    ['wronglyCut', 'Wrong team or category'],
     ['unreadable', 'No answer'],
   ],
 };
