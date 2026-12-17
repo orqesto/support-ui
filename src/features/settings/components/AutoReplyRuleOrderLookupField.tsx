@@ -6,13 +6,15 @@ import {
   ORDER_LOOKUP_HELP,
   ORDER_LOOKUP_LABEL,
   ORDER_LOOKUP_UNAVAILABLE,
-  ORDER_PLACEHOLDER_LEFT,
+  orderPlaceholderLeft,
   removeOrderPlaceholder,
 } from './autoReplyRuleOrderLookup';
 
 /**
  * "Add the customer's order details": ticking adds `{{order_status}}` to the reply; unticking never
- * deletes the admin's text — it says the placeholder must go and offers to remove it.
+ * deletes the admin's text — it says the placeholder must go and offers to remove it. With no lookup
+ * allowed to answer customers the box can't be ticked (the reply would never send); a rule already
+ * ticked can still be unticked. Unknown availability blocks nothing.
  */
 export const AutoReplyRuleOrderLookupField = ({
   checked,
@@ -29,45 +31,61 @@ export const AutoReplyRuleOrderLookupField = ({
   error?: string;
   disabled: boolean;
   onChange: (next: { lookupOrder: boolean; replyText: string }) => void;
-}) => (
-  <div className="space-y-1" data-testid="auto-reply-rule-order-lookup">
-    <Checkbox
-      label={ORDER_LOOKUP_LABEL}
-      checked={checked}
-      disabled={disabled}
-      error={error}
-      aria-describedby="auto-reply-rule-order-help"
-      onChange={(event) => {
-        const next = event.target.checked;
-        onChange({
-          lookupOrder: next,
-          replyText: next ? insertOrderPlaceholder(replyText) : replyText,
-        });
-      }}
-    />
-    <p id="auto-reply-rule-order-help" className="text-xs text-muted-foreground">
-      {ORDER_LOOKUP_HELP}
-    </p>
-    {orderLookupAvailable === false && (
-      <p className="text-xs text-warning" data-testid="order-lookup-unavailable">
-        {ORDER_LOOKUP_UNAVAILABLE}
+}) => {
+  const unavailable = orderLookupAvailable === false;
+  const describedBy = [
+    error && 'auto-reply-rule-order-error',
+    'auto-reply-rule-order-help',
+    unavailable && 'auto-reply-rule-order-unavailable',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <div className="space-y-1" data-testid="auto-reply-rule-order-lookup">
+      <Checkbox
+        id="auto-reply-rule-order"
+        label={ORDER_LOOKUP_LABEL}
+        checked={checked}
+        disabled={disabled || (unavailable && !checked)}
+        error={error}
+        aria-describedby={describedBy}
+        onChange={(event) => {
+          const next = event.target.checked;
+          if (next && unavailable) return; // disabled; also refuse a tick that gets past it
+          onChange({
+            lookupOrder: next,
+            replyText: next ? insertOrderPlaceholder(replyText) : replyText,
+          });
+        }}
+      />
+      <p id="auto-reply-rule-order-help" className="text-xs text-muted-foreground">
+        {ORDER_LOOKUP_HELP}
       </p>
-    )}
-    {!checked && hasOrderPlaceholder(replyText) && (
-      <div className="flex flex-wrap gap-2 items-center text-xs text-warning" role="status">
-        <span>{ORDER_PLACEHOLDER_LEFT}</span>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          onClick={() =>
-            onChange({ lookupOrder: false, replyText: removeOrderPlaceholder(replyText) })
-          }
+      {unavailable && (
+        <p
+          id="auto-reply-rule-order-unavailable"
+          className="text-xs text-warning"
+          data-testid="order-lookup-unavailable"
         >
-          Remove placeholder
-        </Button>
-      </div>
-    )}
-  </div>
-);
+          {ORDER_LOOKUP_UNAVAILABLE}
+        </p>
+      )}
+      {!checked && hasOrderPlaceholder(replyText) && (
+        <div className="flex flex-wrap gap-2 items-center text-xs text-warning" role="status">
+          <span>{orderPlaceholderLeft(orderLookupAvailable)}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() =>
+              onChange({ lookupOrder: false, replyText: removeOrderPlaceholder(replyText) })
+            }
+          >
+            Remove placeholder
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -60,9 +60,8 @@ vi.mock('@/hooks/usePermissions', () => ({
 }));
 
 const { AutoReplyRulesSection } = await import('../AutoReplyRulesSection');
-const { ORDER_LOOKUP_UNAVAILABLE, ORDER_PLACEHOLDER_LEFT } = await import(
-  '../autoReplyRuleOrderLookup'
-);
+const { ORDER_LOOKUP_UNAVAILABLE, ORDER_PLACEHOLDER_LEFT, ORDER_PLACEHOLDER_LEFT_NO_TICK } =
+  await import('../autoReplyRuleOrderLookup');
 
 const LABEL = "Add the customer's order details";
 const PLACEHOLDER = '{{order_status}}';
@@ -210,6 +209,84 @@ describe("Keyword rules: add the customer's order details", () => {
     await openEdit();
     expect(within(form()).queryByText(ORDER_LOOKUP_UNAVAILABLE) !== null).toBe(shown);
   });
+
+  it.each([
+    [false, true],
+    [true, false],
+    [undefined, false],
+  ])('orderLookupAvailable %s, box not ticked: disabled = %s', async (available, disabled) => {
+    api.available = available;
+    api.rules = [statusRule];
+    renderSection();
+    await openEdit();
+    expect(box().checked).toBe(false);
+    if (disabled) expect(box()).toBeInactive();
+    else expect(box()).not.toBeInactive();
+  });
+
+  it('no lookup allowed: the warning stays and the box points to it, so the disabled state says why', async () => {
+    api.available = false;
+    api.rules = [statusRule];
+    renderSection();
+    await openEdit();
+    const warning = within(form()).getByText(ORDER_LOOKUP_UNAVAILABLE);
+    expect(warning.id).not.toBe('');
+    const describedBy = (box().getAttribute('aria-describedby') ?? '').split(' ');
+    expect(describedBy).toContain(warning.id);
+    expect(describedBy).toContain('auto-reply-rule-order-help');
+    // jsdom, unlike a browser, delivers a synthetic click to a disabled box; the tick must still do
+    // nothing (the reply text is what a tick would change).
+    fireEvent.click(box());
+    expect(reply().value).toBe(statusRule.replyText);
+  });
+
+  it('no lookup allowed: a rule already ticked stays ticked, can be unticked, and the placeholder warning still works', async () => {
+    api.available = false;
+    api.rules = [{ ...statusRule, lookupOrder: true, replyText: `Hi.\n\n${PLACEHOLDER}` }];
+    renderSection();
+    await openEdit();
+    expect(box().checked).toBe(true);
+    expect(box()).not.toBeInactive();
+    fireEvent.click(box());
+    expect(box().checked).toBe(false);
+    expect(box()).toBeInactive();
+    expect(
+      within(within(form()).getByRole('status')).getByText(/is filled only when/).textContent
+    ).toBe(ORDER_PLACEHOLDER_LEFT_NO_TICK);
+    fireEvent.click(within(form()).getByRole('button', { name: 'Remove placeholder' }));
+    expect(reply().value).toBe('Hi.');
+    save();
+    await waitFor(() => expect(api.patches).toHaveLength(1));
+    expect(api.patches[0].body.lookupOrder).toBe(false);
+  });
+
+  it.each<[boolean | undefined, string]>([
+    [false, 'remove only'],
+    [true, 'remove or tick again'],
+    [undefined, 'remove or tick again'],
+  ])(
+    'orderLookupAvailable %s: the placeholder-left status and save refusal offer %s',
+    async (available) => {
+      const expected =
+        available === false ? ORDER_PLACEHOLDER_LEFT_NO_TICK : ORDER_PLACEHOLDER_LEFT;
+      api.available = available;
+      api.rules = [{ ...statusRule, lookupOrder: true, replyText: `Hi.\n\n${PLACEHOLDER}` }];
+      renderSection();
+      await openEdit();
+      fireEvent.click(box());
+      expect(
+        within(within(form()).getByRole('status')).getByText(/is filled only when/).textContent
+      ).toBe(expected);
+      save();
+      expect(api.patches).toHaveLength(0);
+      const shown = within(form())
+        .getAllByText(/is filled only when/)
+        .map((node) => node.textContent);
+      expect(shown.every((text) => text === expected)).toBe(true);
+      expect(shown.length).toBeGreaterThan(1); // the status and the refusal under the reply
+      expect(shown.some((text) => text?.includes('tick the box again'))).toBe(available !== false);
+    }
+  );
 
   it('the list tags a rule with order details, and not one without (control)', async () => {
     api.rules = [

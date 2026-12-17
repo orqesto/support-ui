@@ -390,7 +390,7 @@ export const AutoReplyRulesSection = ({
 
   const save = useCallback(async () => {
     if (!editing) return;
-    const errors = validateDraft(editing.draft, showOrderLookup);
+    const errors = validateDraft(editing.draft, showOrderLookup, orderLookupAvailable);
     if (hasErrors(errors)) {
       setEditing({ ...editing, errors });
       return;
@@ -458,7 +458,7 @@ export const AutoReplyRulesSection = ({
     } finally {
       setSaving(false);
     }
-  }, [editing, onShowAlert, showDescription, showOrderLookup]);
+  }, [editing, onShowAlert, showDescription, showOrderLookup, orderLookupAvailable]);
 
   const toggle = async (rule: AutoReplyRule, enabled: boolean) => {
     setBusyRuleId(rule.id);

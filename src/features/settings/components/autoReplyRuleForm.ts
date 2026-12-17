@@ -270,7 +270,9 @@ export const draftKeywords = (draft: RuleDraft): string[] =>
 export const validateDraft = (
   draft: RuleDraft,
   /** The backend has "Add the customer's order details" (lookupOrderSupported). */
-  orderLookupSupported = false
+  orderLookupSupported = false,
+  /** The list's `orderLookupAvailable` flag (undefined = not said). */
+  orderLookupAvailable?: boolean
 ): RuleDraftErrors => {
   const errors: RuleDraftErrors = {};
   const keywords = draftKeywords(draft);
@@ -290,7 +292,12 @@ export const validateDraft = (
   else if (!draft.useKnowledgeBase && /\{\{\s*kb_answer\s*\}\}/i.test(draft.replyText))
     errors.replyText = `${KB_ANSWER_PLACEHOLDER} is filled only when "Add an answer from the knowledge base" is on. Turn it on, or remove ${KB_ANSWER_PLACEHOLDER} from the reply.`;
   else {
-    const orderError = orderLookupError(draft.lookupOrder, draft.replyText, orderLookupSupported);
+    const orderError = orderLookupError(
+      draft.lookupOrder,
+      draft.replyText,
+      orderLookupSupported,
+      orderLookupAvailable
+    );
     if (orderError) errors.replyText = orderError;
   }
   if (draft.useKnowledgeBase && kbMatchFraction(draft.kbMatchPercent) === null)
