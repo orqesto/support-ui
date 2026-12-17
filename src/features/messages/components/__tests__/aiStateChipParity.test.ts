@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { render } from '@testing-library/react';
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/types';
 import type { MessageThread } from '@/services/message.service';
-import { createElement } from 'react';
-import { render } from '@testing-library/react';
 import { getAiState, getRiskSignals } from '../inboxCardHelpers';
 import { SignalMarks } from '../SignalMarks';
 import { NAMED_REVIEW_REASONS, NEEDS_REVIEW_REASON_LABELS } from '../aiFlagCopy';

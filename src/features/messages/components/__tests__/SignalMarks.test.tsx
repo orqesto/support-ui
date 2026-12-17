@@ -13,8 +13,7 @@ describe('SignalMarks', () => {
       <SignalMarks message={msg({ keywordReply: { ruleId: 4, ruleName: 'Opening hours' } })} />
     );
     expect(screen.getByText(CHIP_LABELS.keyword_reply)).toBeTruthy();
-    expect(screen.getByText('Keyword auto-reply')).toBeTruthy();
-    fireEvent.mouseEnter(screen.getByText('Keyword auto-reply'));
+    fireEvent.mouseEnter(screen.getByText(CHIP_LABELS.keyword_reply));
     expect(await screen.findByText('Keyword rule "Opening hours"')).toBeTruthy();
   });
 
@@ -37,7 +36,7 @@ describe('SignalMarks', () => {
         message={msg({ keywordReply: { ruleId: 1, ruleName: 'R' }, kbOutcome: 'failed' })}
       />
     );
-    expect(screen.getByText('Keyword auto-reply')).toBeTruthy();
+    expect(screen.getByText(CHIP_LABELS.keyword_reply)).toBeTruthy();
     expect(screen.getByText('KB: Failed')).toBeTruthy();
   });
 
