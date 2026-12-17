@@ -3,7 +3,6 @@ import { readAppliesTo } from '@/lib/triageRead';
 import { searchIsTheOnlyFilter } from '@/features/messages/hooks/searchIsTheOnlyFilter';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { assigneeApiParams } from './assigneeApiParams';
-import { legacyAiStateParam } from './legacyAiStateParam';
 import { negateApiParam } from './negateApiParam';
 
 /**
@@ -194,21 +193,10 @@ export const threadApiFilters = (
   ]);
   if (negate) apiFilters.negate = negate;
 
-  // AI STATE — one param now, not six booleans translated from one control. The
-  // booleans still exist server-side for their other callers, but they cannot be
-  // negated: `aiSuggested=false` means "do not filter", not "not AI-suggested".
-  if (aiState !== 'all') {
-    apiFilters.aiState = aiState;
-    // Send the legacy boolean alongside it, so the filter still works against a
-    // backend that predates `aiState` — the frontend ships from main and can be
-    // live before the API is. NEVER when inverted: the boolean is a positive test,
-    // and a backend old enough to need it drops the negation, so the two would
-    // contradict and match nothing. On a backend that has both, the boolean simply
-    // repeats what `aiState` already says.
-    if (!negate?.includes('aiState')) {
-      Object.assign(apiFilters, legacyAiStateParam(aiState));
-    }
-  }
+  // AI STATE — one param, a CSV the backend ORs (aiStateOptions.ts). Never the old
+  // booleans (`needsHumanReview`, `isLead`, …): `aiState` has been in production for
+  // releases, a CSV has no boolean form, and the booleans cannot be negated.
+  if (aiState !== 'all') apiFilters.aiState = aiState;
 
   // LABEL
   if (currentFilters.labelId && currentFilters.labelId !== 'all') {
@@ -241,6 +229,14 @@ export const threadApiFilters = (
   // KNOWLEDGE BASE — only threads mined from a KB source. The not-shown menu's
   // "from the knowledge base" figure jumps here.
   if (currentFilters.showKBOnly) apiFilters.showKBOnly = 'true';
+
+  // MARKS AND LINKS (the Flags filters) — each param once: the backend matches nothing
+  // for a repeated one.
+  if (currentFilters.kbOutcome && currentFilters.kbOutcome !== 'all') {
+    apiFilters.kbOutcome = currentFilters.kbOutcome;
+  }
+  if (currentFilters.hasMergedThreads) apiFilters.hasMergedThreads = 'true';
+  if (currentFilters.alsoMatchedTeam) apiFilters.alsoMatchedTeam = 'true';
 
   // SEARCH
   if (currentFilters.search?.trim()) {

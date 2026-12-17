@@ -7,6 +7,7 @@ import { formatDuration } from '@/lib/utils';
 import type { ContradictionCheckMetadata, MessageAttachmentsAnalyzed } from '@/types/ai';
 import { readNoReplyMarker } from './noReplyMarker';
 import type { AiStateValue } from './aiStateOptions';
+import { CHIP_LABELS } from './signalLabels';
 import { notCustomerWorkMark } from './notCustomerWork';
 import {
   draftTooltipLead,
@@ -595,19 +596,19 @@ export const suggestedReplyChip = (
     return draft.declined === true
       ? {
           value: 'rule_suggestion',
-          label: 'Rule suggestion',
+          label: CHIP_LABELS.rule_suggestion,
           tooltip: `${rule} may fit — the check did not confirm it. Review before sending.`,
         }
       : {
           value: 'rule_reply_ready',
-          label: 'Rule reply ready',
+          label: CHIP_LABELS.rule_reply_ready,
           tooltip: `${rule} prepared a reply — review and send.`,
         };
   }
   if (aiDraftsOff) return null;
   return {
     value: 'suggested_reply',
-    label: 'Suggested reply',
+    label: CHIP_LABELS.suggested_reply,
     tooltip: 'AI prepared a draft reply — review and send.',
   };
 };
@@ -655,13 +656,13 @@ export const getAiState = (
     if (hasDraft) {
       return {
         value: 'review_draft',
-        label: 'AI suggested',
+        label: CHIP_LABELS.review_draft,
         tooltip: `AI prepared a draft reply — review and send · ${why}`,
       };
     }
     return {
       value: 'review',
-      label: 'Needs review',
+      label: CHIP_LABELS.review,
       tooltip: why,
     };
   }
@@ -678,18 +679,18 @@ export const getAiState = (
       const stageLabel = stage.replace(/_/g, ' ');
       return {
         value: 'lead',
-        label: `Lead · ${stageLabel}`,
+        label: `${CHIP_LABELS.lead} · ${stageLabel}`,
         tooltip: `Lead · stage: ${stageLabel}`,
       };
     }
-    return { value: 'lead', label: 'Lead', tooltip: 'Lead' };
+    return { value: 'lead', label: CHIP_LABELS.lead, tooltip: 'Lead' };
   }
   // Before "Auto-handled": that flag stays from any EARLIER email on the thread, the marker is about
   // the customer's latest ("thanks, that worked" after an auto-reply is the common case).
   if (noReplyNeededShown(message, thread)) {
     return {
       value: 'no_reply_needed',
-      label: 'No reply needed',
+      label: CHIP_LABELS.no_reply_needed,
       tooltip: 'The customer only thanked or confirmed, so no AI draft was made.',
     };
   }
@@ -698,7 +699,7 @@ export const getAiState = (
   if (message.botHandled ?? meta?.autoReply?.sent) {
     return {
       value: 'bot_handled',
-      label: 'Auto-handled',
+      label: CHIP_LABELS.bot_handled,
       tooltip: 'AI sent an automated reply',
     };
   }
@@ -759,7 +760,7 @@ export const getRiskSignals = (message: Message): RiskSignal[] => {
   if (contradiction) {
     signals.push({
       key: 'contradiction',
-      label: 'Contradiction',
+      label: CHIP_LABELS.contradiction,
       tone: 'risk',
       tooltip: 'Contradicts a previous statement',
     });
@@ -771,7 +772,7 @@ export const getRiskSignals = (message: Message): RiskSignal[] => {
   if (analysis?.needsMoreInfo && !isFinishedStatus(message.status)) {
     signals.push({
       key: 'needs-info',
-      label: 'Needs info',
+      label: CHIP_LABELS.needs_info,
       tone: 'risk',
       tooltip: 'AI flagged as needing more information',
     });

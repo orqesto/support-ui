@@ -90,15 +90,6 @@ export const QUEUE_FILTERS = [
 
 export type QueueFilter = (typeof QUEUE_FILTERS)[number];
 
-export type AiStateFilter =
-  | 'all'
-  | 'needs_review'
-  | 'needs_info'
-  | 'bot_handled'
-  | 'lead'
-  | 'no_reply_needed'
-  | 'contradiction';
-
 export type LinkedFilter = 'all' | 'has_ticket' | 'has_jira';
 export type LinkedTicketStatusFilter =
   | 'all'
@@ -158,7 +149,13 @@ export type FilterState = {
    */
   priority?: string;
   assigneeId?: string;
-  aiState?: AiStateFilter;
+  /**
+   * One AI State value or several, comma-separated (`review,lead`) — the backend ORs them
+   * (aiStateOptions.ts holds the values). An older backend knows one of today's six values
+   * (`needs_review`, …), and the URL layer keeps it to one there (`normalizeAiStateCsv`).
+   * `'all'` is "off".
+   */
+  aiState?: string;
   /** One label id or several, comma-separated. Same CSV contract as `priority`. */
   labelId?: string;
   /**
@@ -200,6 +197,16 @@ export type FilterState = {
    * bucket" must clear those too, as the not-shown menu's jump does.
    */
   showKBOnly?: boolean;
+  /**
+   * The thread's KB mark: `saved` | `saved_cleaned` | `nothing_saved` | `failed` (`saved` also
+   * lists "Saved · cleaned by Odly"). `'all'` is "off". Sent once, as the backend matches
+   * nothing for a repeated param.
+   */
+  kbOutcome?: string;
+  /** Only threads that other threads were merged into. */
+  hasMergedThreads?: boolean;
+  /** Only threads whose routing also matched another team ("Also matched a team"). */
+  alsoMatchedTeam?: boolean;
 };
 
 export type SortingState = {
@@ -298,6 +305,9 @@ export const defaultFilters: FilterState = {
   slaBreached: false,
   slaAtRisk: false,
   hasAttachments: false,
+  kbOutcome: 'all',
+  hasMergedThreads: false,
+  alsoMatchedTeam: false,
 };
 
 export const messagesCacheKey = (

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { ColumnMenu } from '@/components/shared/ColumnMenu';
 import { MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu';
@@ -52,8 +52,13 @@ const COLUMN: Record<'pri' | 'from' | 'sig' | 'st' | 'as' | 'up', Column> = {
       ['sla', 'SLA: most urgent'],
       ['sla_low', 'SLA: least urgent'],
     ],
-    sections: [['AI state', 'aiState']],
-    flags: ['slaBreached', 'slaAtRisk', 'hasAttachments'],
+    // The chips and marks this column shows; the marks' filters exist only once the workspace
+    // has one (filterSchema, `signals`), and a missing one is left out below.
+    sections: [
+      ['AI state', 'aiState'],
+      ['KB', 'kbOutcome'],
+    ],
+    flags: ['slaBreached', 'slaAtRisk', 'hasAttachments', 'hasMergedThreads', 'alsoMatchedTeam'],
   },
   st: { label: 'Status', sections: [['Status', 'lifecycle']] },
   as: { label: 'Assignee', sections: [['Show only', 'assigneeId']], alignEnd: true },
@@ -177,20 +182,25 @@ export const ThreadTableHeader = ({
             <div key={def.key}>
               {(index > 0 || column.sorts) && <MenuSeparator />}
               <MenuLabel>{heading}</MenuLabel>
-              {def.options?.map((option) => {
+              {def.options?.map((option, optionIndex) => {
                 const current = valueOf(filters, def.key);
                 const on = def.multi
                   ? (current ?? '').split(',').includes(option.value)
                   : current === option.value;
+                // The AI state's options sit under their sections, as in the filter menu.
+                const showSection =
+                  option.section && option.section !== def.options?.[optionIndex - 1]?.section;
                 return (
-                  <MenuItem
-                    key={option.value}
-                    checked={on}
-                    keepOpen={def.multi}
-                    onSelect={() => onFilterPatch(pickPatch(filters, def, option.value))}
-                  >
-                    {option.label}
-                  </MenuItem>
+                  <Fragment key={option.value}>
+                    {showSection && <MenuLabel>{option.section}</MenuLabel>}
+                    <MenuItem
+                      checked={on}
+                      keepOpen={def.multi}
+                      onSelect={() => onFilterPatch(pickPatch(filters, def, option.value))}
+                    >
+                      {option.label}
+                    </MenuItem>
+                  </Fragment>
                 );
               })}
             </div>

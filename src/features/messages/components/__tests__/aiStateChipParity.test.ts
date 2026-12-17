@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/types';
 import type { MessageThread } from '@/services/message.service';
@@ -35,10 +36,8 @@ type Fixture = {
   marks: string[];
 };
 
-const FIXTURES = path.resolve(
-  process.cwd(),
-  'src/features/messages/components/__tests__/aiStateChipFixtures.json'
-);
+// Beside this file, wherever the suite is run from.
+const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), 'aiStateChipFixtures.json');
 const fixtures = JSON.parse(readFileSync(FIXTURES, 'utf8')) as Fixture[];
 
 const ALL_TRUE_SIGNALS: FilterSignals = {

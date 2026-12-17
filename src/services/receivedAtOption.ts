@@ -26,6 +26,30 @@ export type ReceivedAtOption = {
   deliveredConversations: number;
 };
 
+/**
+ * What the workspace has to filter by (`signals`, a sibling of `data` on the same response): a
+ * filter for a signal the workspace never had is not offered. `null` when the field is absent —
+ * an older backend, which knows none of the new filter values.
+ */
+export type ReceivedAtSignals = {
+  keywordReply: boolean;
+  kbOutcome: boolean;
+  mergedThreads: boolean;
+  alsoMatched: boolean;
+};
+
+/** A field that is there but not `false` counts as present: a filter is offered, never hidden. */
+export const normaliseReceivedAtSignals = (raw: unknown): ReceivedAtSignals | null => {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const signals = raw as Record<string, unknown>;
+  return {
+    keywordReply: signals.keywordReply !== false,
+    kbOutcome: signals.kbOutcome !== false,
+    mergedThreads: signals.mergedThreads !== false,
+    alsoMatched: signals.alsoMatched !== false,
+  };
+};
+
 const asNumber = (value: unknown): number => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;

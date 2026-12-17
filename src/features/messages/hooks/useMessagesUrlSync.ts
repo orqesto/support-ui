@@ -15,6 +15,12 @@ import {
   type FilterState,
 } from '@/features/messages/stores/messagesStore';
 import type { Message } from '@/types';
+import {
+  aiStateOptions,
+  REVIEW_FAMILY_VALUES,
+  type FilterSignals,
+} from '@/features/messages/components/aiStateOptions';
+import { KB_OUTCOME_LABELS } from '@/features/messages/components/signalLabels';
 
 export const VALID_STATUSES = [
   'all',
@@ -48,37 +54,59 @@ export const VALID_LIFECYCLES = [
 // had not been taught about — the filter applied, then the next URL sync wiped it.
 export const VALID_QUEUES = QUEUE_FILTERS;
 export const VALID_READ = ['all', 'read', 'unread'] as const;
-export const VALID_AI_STATES = [
-  'all',
-  'needs_review',
-  'needs_info',
-  'bot_handled',
-  'lead',
-  'no_reply_needed',
-  'contradiction',
-] as const;
+const ALL_SIGNALS: FilterSignals = {
+  keywordReply: true,
+  kbOutcome: true,
+  mergedThreads: true,
+  alsoMatched: true,
+};
+/** Every AI State value a backend with `signals` knows: the whole option table. */
+const MULTI_AI_STATES: readonly string[] = aiStateOptions(ALL_SIGNALS, false).map(
+  (option) => option.value
+);
+/** An older backend's list (today's six single values). */
+const SINGLE_AI_STATES: readonly string[] = aiStateOptions(null, false).map(
+  (option) => option.value
+);
+/** The whole review flag, as old links and saved views spell it. */
+const LEGACY_REVIEW_FLAG = ['needs_review', 'ai_suggested'];
 
 /**
- * AI-state values that are no longer offered, mapped to what an old link or saved view meant.
- * `ai_suggested` (Needs Review with a draft, removed 2026-10-21) was a subset of Needs Review, so
- * it opens Needs Review rather than the whole inbox. `in_human_work` never had a control; it is
- * dropped (null ⇒ no AI-state filter).
+ * A raw `aiState` (URL or saved view) → what the filter sends the backend that answers, or
+ * undefined for no filter. Unknown values are dropped: the backend matches nothing for one.
+ *
+ * `multi` (a backend with `signals`): a CSV of the option table's values. The legacy
+ * `needs_review` / `ai_suggested` meant the whole review flag, so they open every review-family
+ * value, and an old link or view still lists every thread flagged for review.
+ *
+ * Not `multi` (an older backend): one of today's values. A CSV keeps only its first value that
+ * list knows; `ai_suggested` (retired 2026-10-21) opens Needs Review, as it always has.
+ * `in_human_work` never had a control and is dropped in both.
  */
-const RETIRED_AI_STATES: Record<string, (typeof VALID_AI_STATES)[number] | null> = {
-  ai_suggested: 'needs_review',
-  in_human_work: null,
-};
-
-/** A raw `aiState` (URL or saved view) → a value the filter still offers, or undefined. */
-export const normalizeAiState = (
-  raw: string | null | undefined
-): (typeof VALID_AI_STATES)[number] | undefined => {
-  if (!raw) return undefined;
-  if ((VALID_AI_STATES as readonly string[]).includes(raw)) {
-    return raw as (typeof VALID_AI_STATES)[number];
+export const normalizeAiStateCsv = (
+  raw: string | null | undefined,
+  multi: boolean
+): string | undefined => {
+  const values = (raw ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (!multi) {
+    return values
+      .map((value) => (value === 'ai_suggested' ? 'needs_review' : value))
+      .find((value) => SINGLE_AI_STATES.includes(value));
   }
-  return RETIRED_AI_STATES[raw] ?? undefined;
+  const kept = [
+    ...new Set(
+      values.flatMap((value) =>
+        LEGACY_REVIEW_FLAG.includes(value) ? REVIEW_FAMILY_VALUES : [value]
+      )
+    ),
+  ].filter((value) => MULTI_AI_STATES.includes(value));
+  return kept.length > 0 ? kept.join(',') : undefined;
 };
+/** The KB mark's outcomes (`kbOutcome`). */
+export const VALID_KB_OUTCOMES = Object.keys(KB_OUTCOME_LABELS);
 export const VALID_LINKED = ['all', 'has_ticket', 'has_jira'] as const;
 export const VALID_LINKED_TICKET_STATUSES = [
   'all',
@@ -241,9 +269,14 @@ export const useMessagesUrlSync = ({
         urlFilters.read = urlRead as FilterState['read'];
       }
 
-      const urlAiState = normalizeAiState(searchParams.get('aiState'));
-      if (urlAiState) {
-        urlFilters.aiState = urlAiState;
+      // Read for the backend that answers: several values only where it sends `signals`. Asked
+      // only when the link names an AI State, and from the same shared `received-at-options`
+      // answer the filter bar reads, so it is no extra request.
+      const rawAiState = searchParams.get('aiState');
+      if (rawAiState) {
+        const signals = await messageService.getFilterSignals();
+        const urlAiState = normalizeAiStateCsv(rawAiState, signals !== null);
+        if (urlAiState) urlFilters.aiState = urlAiState;
       }
 
       const urlLinked = searchParams.get('linked');
@@ -307,6 +340,12 @@ export const useMessagesUrlSync = ({
       // silently reverts to the default lens on the next render.
       const urlShowKBOnly = searchParams.get('showKBOnly');
       if (urlShowKBOnly === 'true') urlFilters.showKBOnly = true;
+      const urlKbOutcome = searchParams.get('kbOutcome');
+      if (urlKbOutcome && VALID_KB_OUTCOMES.includes(urlKbOutcome)) {
+        urlFilters.kbOutcome = urlKbOutcome;
+      }
+      if (searchParams.get('hasMergedThreads') === 'true') urlFilters.hasMergedThreads = true;
+      if (searchParams.get('alsoMatchedTeam') === 'true') urlFilters.alsoMatchedTeam = true;
 
       // A link that names no filter opens the thread list on "Needs us" (Threads v4, as the
       // tickets list does); the board and contacts keep their own defaults.
@@ -421,6 +460,10 @@ export const useMessagesUrlSync = ({
     if (filters.slaAtRisk) params.set('slaAtRisk', 'true');
     if (filters.hasAttachments) params.set('hasAttachments', 'true');
     if (filters.showKBOnly) params.set('showKBOnly', 'true');
+    if (filters.kbOutcome && filters.kbOutcome !== 'all')
+      params.set('kbOutcome', filters.kbOutcome);
+    if (filters.hasMergedThreads) params.set('hasMergedThreads', 'true');
+    if (filters.alsoMatchedTeam) params.set('alsoMatchedTeam', 'true');
 
     setSearchParams(params, { replace: true });
     // `urlIsBare`: a bare /threads (the sidebar link) while already here does not remount the page

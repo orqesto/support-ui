@@ -62,6 +62,44 @@ describe('received-at options', () => {
   });
 });
 
+describe('filter signals ride on the received-at answer', () => {
+  const SIGNALS = { keywordReply: true, kbOutcome: false, mergedThreads: true, alsoMatched: false };
+
+  it('the addresses and the signals are one request', async () => {
+    let calls = 0;
+    handler = (request) => {
+      if (request.path === '/api/messages/received-at-options') calls += 1;
+      return {
+        status: 200,
+        data: { success: true, data: [{ address: 'help@shop.example' }], signals: SIGNALS },
+      };
+    };
+    const [signals, options] = await Promise.all([
+      messageService.getFilterSignals(),
+      messageService.getReceivedAtOptions(),
+    ]);
+    expect(await messageService.getFilterSignals()).toEqual(SIGNALS);
+    expect(signals).toEqual(SIGNALS);
+    expect(options[0]?.address).toBe('help@shop.example');
+    expect(calls).toBe(1);
+  });
+
+  it('an older backend (no signals field) is null', async () => {
+    handler = () => ok([{ address: 'help@shop.example' }]);
+    expect(await messageService.getFilterSignals()).toBeNull();
+  });
+
+  it('an absent route is null', async () => {
+    handler = routeAbsent;
+    expect(await messageService.getFilterSignals()).toBeNull();
+  });
+
+  it('a failed read resolves to null, it does not throw', async () => {
+    handler = () => ({ status: 500, data: { success: false, error: 'boom' } });
+    expect(await messageService.getFilterSignals()).toBeNull();
+  });
+});
+
 describe('received-at options over the real api-client', () => {
   it("the backend's timed-out read (503 timedOut) arrives as timed out, and is not kept", async () => {
     let calls = 0;

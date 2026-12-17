@@ -1,4 +1,5 @@
 import { NAMED_REVIEW_REASONS, NEEDS_REVIEW_REASON_LABELS } from './aiFlagCopy';
+import { CHIP_LABELS } from './signalLabels';
 
 /**
  * The AI filter's options, one per chip, named like the chip (owner 2026-12-16): the option an agent
@@ -58,8 +59,8 @@ export const REVIEW_FAMILY_VALUES: AiStateValue[] = [
 ];
 
 const NEEDS_REVIEW: AiStateOption[] = [
-  { value: 'review', label: 'Needs review', section: 'Needs review' },
-  { value: 'review_draft', label: 'AI suggested', section: 'Needs review' },
+  { value: 'review', label: CHIP_LABELS.review, section: 'Needs review' },
+  { value: 'review_draft', label: CHIP_LABELS.review_draft, section: 'Needs review' },
   ...NAMED_REVIEW_REASONS.map(
     (code): AiStateOption => ({
       value: reviewReasonValue(code),
@@ -70,23 +71,23 @@ const NEEDS_REVIEW: AiStateOption[] = [
 ];
 
 const REPLY_WAITING: AiStateOption[] = [
-  { value: 'rule_reply_ready', label: 'Rule reply ready', section: 'Reply waiting' },
-  { value: 'rule_suggestion', label: 'Rule suggestion', section: 'Reply waiting' },
-  { value: 'suggested_reply', label: 'Suggested reply', section: 'Reply waiting' },
+  { value: 'rule_reply_ready', label: CHIP_LABELS.rule_reply_ready, section: 'Reply waiting' },
+  { value: 'rule_suggestion', label: CHIP_LABELS.rule_suggestion, section: 'Reply waiting' },
+  { value: 'suggested_reply', label: CHIP_LABELS.suggested_reply, section: 'Reply waiting' },
 ];
 
 const OTHER: AiStateOption[] = [
-  { value: 'lead', label: 'Lead', section: 'Other' },
-  { value: 'no_reply_needed', label: 'No reply needed', section: 'Other' },
-  { value: 'bot_handled', label: 'Auto-handled', section: 'Other' },
+  { value: 'lead', label: CHIP_LABELS.lead, section: 'Other' },
+  { value: 'no_reply_needed', label: CHIP_LABELS.no_reply_needed, section: 'Other' },
+  { value: 'bot_handled', label: CHIP_LABELS.bot_handled, section: 'Other' },
   // Flags beside the chip (getRiskSignals), named like them.
-  { value: 'needs_info', label: 'Needs info', section: 'Other' },
-  { value: 'contradiction', label: 'Contradiction', section: 'Other' },
+  { value: 'needs_info', label: CHIP_LABELS.needs_info, section: 'Other' },
+  { value: 'contradiction', label: CHIP_LABELS.contradiction, section: 'Other' },
 ];
 
 const KEYWORD_REPLY: AiStateOption = {
   value: 'keyword_reply',
-  label: 'Keyword auto-reply',
+  label: CHIP_LABELS.keyword_reply,
   section: 'Marks',
 };
 
@@ -97,7 +98,7 @@ const KEYWORD_REPLY: AiStateOption = {
 const LEGACY_OPTIONS: AiStateOption[] = [
   { value: 'needs_review', label: 'Needs Review' },
   { value: 'needs_info', label: 'Needs Info' },
-  { value: 'bot_handled', label: 'Auto-handled' },
+  { value: 'bot_handled', label: CHIP_LABELS.bot_handled },
   { value: 'lead', label: 'Lead' },
   { value: 'no_reply_needed', label: 'No Reply Needed' },
   { value: 'contradiction', label: 'Contradiction' },

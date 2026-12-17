@@ -19,6 +19,7 @@ import { logger } from '@/lib/logger';
 import { safeCssColor } from '@/lib/utils';
 import { Permission } from '@/types/roles';
 import { EMPTY_DYNAMIC_OPTIONS, type DynamicOptions, type FilterOption } from './filterSchema';
+import type { FilterSignals } from '../aiStateOptions';
 import { userFullName } from '@/lib/userName';
 
 /** Channel headings for the source list — a bare list of mailbox names is unreadable. */
@@ -52,6 +53,8 @@ export const useFilterOptions = (): DynamicOptions => {
   // The list could not be read (timed out, failed): the filter stays and says so, with a retry.
   const [aliasesFailed, setAliasesFailed] = useState<{ timedOut: boolean } | null>(null);
   const [aliasesAttempt, setAliasesAttempt] = useState(0);
+  // `undefined` until read; `null` on an older backend (no `signals`) or a failed read.
+  const [signals, setSignals] = useState<FilterSignals | null | undefined>(undefined);
   const retryAliases = useCallback(() => setAliasesAttempt((attempt) => attempt + 1), []);
   // The backend scopes both the source list and the alias list by department, so a
   // department switch has to refetch or the picker offers rows this scope cannot see.
@@ -117,6 +120,11 @@ export const useFilterOptions = (): DynamicOptions => {
   // Its own effect so "Retry" asks for the addresses alone, not every option list again.
   useEffect(() => {
     let cancelled = false;
+    // The workspace's filter signals ride on the same shared answer as the addresses below
+    // (messageService.getFilterSignals): one request for both. Never rejects.
+    void messageService.getFilterSignals().then((read) => {
+      if (!cancelled) setSignals(read);
+    });
     // Addresses mail actually arrived at — derived from traffic, not configuration,
     // because configuration does not know: a source stores one address and nobody
     // registers its aliases. Below two the filter separates nothing, and an empty list
@@ -185,6 +193,7 @@ export const useFilterOptions = (): DynamicOptions => {
       sources,
       labels,
       aliases,
+      signals,
       aliasesError: aliasesFailed
         ? {
             message: aliasesFailed.timedOut
@@ -194,6 +203,6 @@ export const useFilterOptions = (): DynamicOptions => {
           }
         : undefined,
     }),
-    [assignees, departmentOptions, sources, labels, aliases, aliasesFailed, retryAliases]
+    [assignees, departmentOptions, sources, labels, aliases, signals, aliasesFailed, retryAliases]
   );
 };
