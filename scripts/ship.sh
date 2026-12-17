@@ -57,6 +57,25 @@ resolve_level(){ [ "$LEVEL" = auto ] || return 0; LEVEL="$(./scripts/version-lev
 # Fetch + an explicit ff-only merge does the same job and ignores `pull.rebase` entirely.
 sync_ff(){ git fetch --quiet origin "$1" && git merge --ff-only "origin/$1"; }
 
+# Whether the FE at $1 serves a build of commit $2. The sha is baked in by vite `define`
+# (__GIT_SHA__) and ends up in the chunk that bundles src/components/layout/VersionStatus.tsx.
+# Since that component is lazy-loaded (FE #1101) its own chunk, VersionStatus-<hash>.js, holds
+# the sha and the entry chunk does not, so reading the entry alone never matched and every
+# release timed out with a false "could not confirm" (v1.2.0, 2026-12-17). Read the entry
+# first, then the VersionStatus chunk(s) it names. Renaming that component breaks this check.
+fe_serves_sha(){
+  local base="$1" sha="$2" idx entry body chunk
+  idx="$(curl -s --max-time 10 "$base/" 2>/dev/null || true)"
+  entry="$(printf '%s' "$idx" | grep -oE '/assets/[^"]+\.js' | head -1)"
+  [ -n "$entry" ] || return 1
+  body="$(curl -s --max-time 12 "$base$entry" 2>/dev/null || true)"
+  printf '%s' "$body" | grep -q "$sha" && return 0
+  for chunk in $(printf '%s' "$body" | grep -oE 'VersionStatus-[A-Za-z0-9_-]+\.js' | sort -u); do
+    curl -s --max-time 12 "$base/assets/$chunk" 2>/dev/null | grep -q "$sha" && return 0
+  done
+  return 1
+}
+
 # Poll production until it serves the just-released build, or time out (~25 min).
 #   $1 = released version (package.json)   $2 = released commit sha
 verify_prod(){
@@ -72,10 +91,7 @@ verify_prod(){
       [ "$got" = "$ver" ] && { echo "✅ Production API serving v$ver — $PROD_URL/api/health/version"; return 0; }
       st="currently v${got:-?}"
     else
-      local idx asset
-      idx="$(curl -s --max-time 10 "$PROD_URL/" 2>/dev/null || true)"
-      asset="$(printf '%s' "$idx" | grep -oE '/assets/[^"]+\.js' | head -1)"
-      if [ -n "$asset" ] && curl -s --max-time 12 "$PROD_URL$asset" 2>/dev/null | grep -q "$sha"; then
+      if fe_serves_sha "$PROD_URL" "$sha"; then
         echo "✅ Production bundle live ($short) — $PROD_URL"; return 0
       fi
       st="bundle not yet $short"
