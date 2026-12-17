@@ -22,14 +22,44 @@ describe('message.ai_reroute', () => {
     );
   });
 
-  it('says only what changed and never prints an id when a name is unknown', () => {
+  it('says how it was decided', () => {
     const same = { ...details, to: { departmentId: 1, categoryId: 20 }, method: 'rules' };
     expect(auditEntryLabel('message.ai_reroute', same, names)).toBe(
       'Team/category re-decided by the current rules: Billing / Invoices → Billing / Quotes'
     );
+  });
+
+  it('a null id is "no category"; an unresolved name is "a category" — never an id', () => {
+    const nullCat = { ...details, from: { departmentId: 1, categoryId: null } };
+    expect(auditEntryLabel('message.ai_reroute', nullCat, names)).toBe(
+      'Team/category re-decided by AI: Billing / no category → Sales / Quotes'
+    );
     const label = auditEntryLabel('message.ai_reroute', details, undefined);
-    expect(label).toBe('Team/category re-decided by AI: a team / no category → a team / no category');
+    expect(label).toBe('Team/category re-decided by AI: a team / a category → a team / a category');
     expect(label).not.toMatch(/\d/);
+    const noTeam = { ...details, from: { departmentId: null, categoryId: null } };
+    expect(auditEntryLabel('message.ai_reroute', noTeam, names)).toMatch(
+      /: no team \/ no category →/
+    );
+  });
+
+  it('prefers names carried in the details over the lookup', () => {
+    const carried = {
+      ...details,
+      from: {
+        departmentId: 1,
+        categoryId: 10,
+        departmentName: 'Old Team',
+        categoryName: 'Old Cat',
+      },
+      to: { departmentId: 2, categoryId: 20, departmentName: 'New Team' },
+    };
+    expect(auditEntryLabel('message.ai_reroute', carried, names)).toBe(
+      'Team/category re-decided by AI: Old Team / Old Cat → New Team / Quotes'
+    );
+    expect(auditEntryLabel('message.ai_reroute', carried, undefined)).toBe(
+      'Team/category re-decided by AI: Old Team / Old Cat → New Team / a category'
+    );
   });
 
   it('falls back to the plain label with no details', () => {

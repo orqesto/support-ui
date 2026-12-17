@@ -255,10 +255,11 @@ export const messageAiApi = {
    */
   reanalyze: async (id: number) => {
     // `data.reroute` is the team/category re-decision; an older backend sends none.
-    const response = await apiClient.post<ApiResponse<{ reroute?: { outcome: string; method: 'rules' | 'ai' | 'router' | 'keep' | null } } | void>>(
-      `/api/messages/${id}/analyze`,
-      {}
-    );
+    const response = await apiClient.post<
+      ApiResponse<{
+        reroute?: { outcome: string; method: 'rules' | 'ai' | 'router' | 'keep' | null };
+      } | void>
+    >(`/api/messages/${id}/analyze`, {});
     return response.data;
   },
 

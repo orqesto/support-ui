@@ -447,12 +447,27 @@ const REROUTE_METHOD_WORDS: Record<string, string> = {
   keep: '',
 };
 
+/**
+ * One side of a re-route. A null id is "no team" / "no category"; an id whose name is unknown
+ * (not loaded, no permission to read the list) is "a team" / "a category" — never the id.
+ * Names carried in the audit details win over the lookup.
+ */
+const partOf = (
+  id: unknown,
+  carried: unknown,
+  lookup: ((id: number) => string | undefined) | undefined,
+  noun: string
+): string => {
+  if (typeof carried === 'string' && carried.trim()) return carried;
+  if (typeof id !== 'number') return `no ${noun}`;
+  return lookup?.(id) ?? `a ${noun}`;
+};
+
 const placeOf = (side: unknown, names: RerouteNames | undefined): string => {
   const rec = (side && typeof side === 'object' ? side : {}) as Record<string, unknown>;
-  const team = typeof rec['departmentId'] === 'number' ? names?.team(rec['departmentId']) : undefined;
-  const category =
-    typeof rec['categoryId'] === 'number' ? names?.category(rec['categoryId']) : undefined;
-  return `${team ?? 'a team'} / ${category ?? 'no category'}`;
+  const team = partOf(rec['departmentId'], rec['departmentName'], names?.team, 'team');
+  const category = partOf(rec['categoryId'], rec['categoryName'], names?.category, 'category');
+  return `${team} / ${category}`;
 };
 
 /** `message.ai_reroute`: "Team/category re-decided by AI: Billing / Invoices → Sales / Quotes". */

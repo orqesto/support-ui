@@ -18,7 +18,9 @@ const BY: Record<string, string> = {
   keep: '',
 };
 
-export const rerouteToast = (reroute: RerouteOutcomeWire | null | undefined): RerouteToast | null => {
+export const rerouteToast = (
+  reroute: RerouteOutcomeWire | null | undefined
+): RerouteToast | null => {
   if (!reroute || typeof reroute.outcome !== 'string') return null;
   const how = reroute.method ? (BY[reroute.method] ?? '') : '';
   const lead = `Reanalysed. Team and category re-decided${how}`;
@@ -45,9 +47,15 @@ export const rerouteToast = (reroute: RerouteOutcomeWire | null | undefined): Re
         text: 'Reanalysed, but this thread cannot be routed (not an email, or imported history).',
       };
     case 'failed':
-      return { tone: 'warning', text: 'Reanalysed, but the team and category could not be re-decided.' };
+      return {
+        tone: 'warning',
+        text: 'Reanalysed, but the team and category could not be re-decided.',
+      };
     case 'stale':
-      return { tone: 'success', text: 'Reanalysed. The thread changed meanwhile, so its team stays as it is.' };
+      return {
+        tone: 'success',
+        text: 'Reanalysed. The thread changed meanwhile, so its team stays as it is.',
+      };
     default:
       return { tone: 'success', text: 'Reanalysed.' };
   }

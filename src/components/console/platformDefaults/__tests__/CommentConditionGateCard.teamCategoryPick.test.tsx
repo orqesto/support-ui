@@ -47,7 +47,9 @@ describe('CommentConditionGateCard kind="team_category_pick"', () => {
       promptVersion: 'tcp1',
     };
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
         <CommentConditionGateCard
           kind="team_category_pick"
           title="Team and category pick check"

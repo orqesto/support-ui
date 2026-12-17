@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { scopedLookup } from '@/lib/scopedLookup';
 import type { ApiResponse, Category } from '@/types';
 import { useDepartments } from '@/hooks/useDepartments';
 import type { RerouteNames } from '../components/messageActivityTimeline';
@@ -14,8 +15,15 @@ export const useRerouteNames = (needed: boolean): RerouteNames => {
   const { data: departments } = useDepartments({ includeInactive: true });
   const categories = useQuery({
     queryKey: ['reroute-names', 'categories'],
+    // Same lookup (and shared one-minute cache) as the tickets category service.
     queryFn: async () =>
-      (await apiClient.get<ApiResponse<Category[]>>('/api/settings/categories')).data.data ?? [],
+      (
+        await scopedLookup('categories', async () => {
+          const response = await apiClient.get<ApiResponse<Category[]>>('/api/settings/categories');
+          return response.data;
+        })
+      ).data ?? [],
+    retry: false,
     enabled: needed,
     staleTime: 5 * 60 * 1000,
   });

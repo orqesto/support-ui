@@ -129,9 +129,7 @@ export const groupRefusals = (
  * agent about to resolve fifteen threads should be able to tell them apart at a glance.
  */
 export const describeScope = (eligible: number, selected: number): string =>
-  eligible === selected
-    ? `all ${selected} selected`
-    : `${eligible} of ${selected} selected`;
+  eligible === selected ? `all ${selected} selected` : `${eligible} of ${selected} selected`;
 
 /**
  * The sentence the confirm step builds: "This will <phrase> 12 of 15 selected."
