@@ -34,6 +34,7 @@ import {
   type KBSourceRef,
 } from './messageDetailConstants';
 import { AnalysisDegradedHint, analysisInfoValue } from './AnalysisDegradedHint';
+import { CcOnlyWarning } from './CcOnlyWarning';
 import { suggestionSublabelOf } from './aiFlagCopy';
 import { writtenFromKbEntry } from './keywordRuleDraft';
 import { RuleDraftChangedNotice } from './RuleDraftChangedNotice';
@@ -562,6 +563,8 @@ export function AiTabPanel({
               {activeOption.note}
             </p>
           )}
+
+          {activeOption?.id === 'suggested' && <CcOnlyWarning check={suggestedAnswer?.ccCheck} />}
 
           {activeOption && (
             <>

@@ -5,6 +5,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, renderHook, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { ThreadScroller } from '../messageDetail/ThreadScroller';
 import { useThreadEvents } from '../messageDetail/useThreadEvents';
 import { messageService } from '@/services/message.service';
@@ -30,7 +32,7 @@ const conversation = (noReplyNeeded: Record<string, unknown>) =>
     metadata: { noReplyNeeded },
   }) as unknown as Message;
 
-const renderChain = (noReplyNeeded: Record<string, unknown>) => {
+const renderChain = (noReplyNeeded: Record<string, unknown>, ghost: unknown = null) => {
   vi.spyOn(messageService, 'getThreadMessages').mockResolvedValue({
     data: [],
   } as unknown as Awaited<ReturnType<typeof messageService.getThreadMessages>>);
@@ -38,37 +40,41 @@ const renderChain = (noReplyNeeded: Record<string, unknown>) => {
   const hook = renderHook(() => useThreadEvents(message, vi.fn(), vi.fn()));
   const scrollRef = { current: null };
   render(
-    <ThreadScroller
-      thread={hook.result.current}
-      scrollPin={
-        {
-          threadScrollerRef: scrollRef,
-          threadContentRef: scrollRef,
-          markScrollIntent: vi.fn(),
-        } as never
-      }
-      timelineData={{ timeline: [], threadDayStarts: new Set() } as never}
-      panelOpen={false}
-      twoColumn={false}
-      mergeContext={{} as never}
-      supportsRecipients={false}
-      isActive
-      handleReplyToMessage={vi.fn()}
-      attachmentsByMessageId={new Map()}
-      handleOpenAttachment={vi.fn()}
-      handleOpenInlineImage={vi.fn()}
-      aiLoading={false}
-      ghostVisible
-      ghostOption={null}
-      autoReply={undefined}
-      composer=""
-      composerMode="reply"
-      message={message}
-      alternativeCount={0}
-      handleGhostClick={vi.fn()}
-      setTab={vi.fn()}
-      setPanelOpen={vi.fn()}
-    />
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <ThreadScroller
+          thread={hook.result.current}
+          scrollPin={
+            {
+              threadScrollerRef: scrollRef,
+              threadContentRef: scrollRef,
+              markScrollIntent: vi.fn(),
+            } as never
+          }
+          timelineData={{ timeline: [], threadDayStarts: new Set() } as never}
+          panelOpen={false}
+          twoColumn={false}
+          mergeContext={{} as never}
+          supportsRecipients={false}
+          isActive
+          handleReplyToMessage={vi.fn()}
+          attachmentsByMessageId={new Map()}
+          handleOpenAttachment={vi.fn()}
+          handleOpenInlineImage={vi.fn()}
+          aiLoading={false}
+          ghostVisible
+          ghostOption={ghost as never}
+          autoReply={undefined}
+          composer=""
+          composerMode="reply"
+          message={message}
+          alternativeCount={0}
+          handleGhostClick={vi.fn()}
+          setTab={vi.fn()}
+          setPanelOpen={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 };
 
@@ -88,5 +94,19 @@ describe('ghost — only on Cc, nothing asked of us', () => {
   it('an unknown kind reads as thanks', () => {
     renderChain({ eventId: 2, kind: 'something_new' });
     expect(screen.getByText(THANKS_LINE)).toBeInTheDocument();
+  });
+});
+
+describe('ghost bubble — only on Cc, the draft warns', () => {
+  const WARNING = "You're only in Cc — check this is for us";
+  const draft = { answer: 'Hi there', label: 'AI', type: 'similar' };
+  it('shows the warning when the draft carries ccCheck', () => {
+    renderChain({}, { ...draft, ccCheck: 'unchecked' });
+    expect(screen.getByTestId('cc-only-warning')).toHaveTextContent(WARNING);
+  });
+  it('control: no ccCheck, no warning', () => {
+    renderChain({}, draft);
+    expect(screen.getByText('Hi there')).toBeInTheDocument();
+    expect(screen.queryByTestId('cc-only-warning')).not.toBeInTheDocument();
   });
 });

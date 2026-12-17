@@ -51,6 +51,8 @@ import { logger } from '@/lib/logger';
 import { SEARCH_CUT_SHORT_COPY, searchCutShort } from '@/lib/searchCutShort';
 import { AnswerPreview } from '@/features/messages/components/AnswerPreview';
 import { DraftConfidence } from '@/features/messages/components/DraftConfidence';
+import { isCcCheck } from '@/features/messages/components/messageDetailConstants';
+import { CcOnlyWarning } from '@/features/messages/components/CcOnlyWarning';
 import {
   coverageOf,
   notCoveredLead,
@@ -152,6 +154,7 @@ export const SimilarMessagesDialog = ({
   const [noAnswerReason, setNoAnswerReason] = useState<string | null>(null);
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [aiConfidence, setAiConfidence] = useState<number>(0);
+  const [aiCcCheck, setAiCcCheck] = useState<'asked' | 'unchecked' | undefined>();
   const [aiCoverage, setAiCoverage] = useState<DraftCoverage | undefined>();
   const [aiKnowledgeAnswer, setAiKnowledgeAnswer] = useState<'none' | undefined>();
   // What the knowledge base does not answer: for the draft shown, or for the question when no
@@ -209,6 +212,8 @@ export const SimilarMessagesDialog = ({
           setAiResponse(response.data?.aiResponse?.text ?? null);
           setAiConfidence(response.data?.aiResponse?.confidence ?? 0);
           setAiCoverage(coverageOf(response.data?.aiResponse?.coverage));
+          const ccCheck = response.data?.aiResponse?.ccCheck;
+          setAiCcCheck(isCcCheck(ccCheck) ? ccCheck : undefined);
           setAiKnowledgeAnswer(response.data?.aiResponse?.knowledgeAnswer);
           setDraftNotCovered(topicList(response.data?.aiResponse?.notCovered));
           setNoAnswerNotCovered(topicList(response.data?.notCovered));
@@ -367,6 +372,7 @@ export const SimilarMessagesDialog = ({
                   </div>
                   <DraftConfidence coverage={aiCoverage} knowledgeAnswer={aiKnowledgeAnswer} />
                 </div>
+                {aiCcCheck && <CcOnlyWarning check={aiCcCheck} className="mb-3 text-[11px]" />}
                 {draftNotCovered.length > 0 && (
                   <p className="mb-3 text-[11px] text-warning" data-testid="ai-draft-not-covered">
                     {notCoveredLead(aiCoverage)}: {draftNotCovered.join('; ')}

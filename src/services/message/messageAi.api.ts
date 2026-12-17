@@ -72,6 +72,8 @@ export const messageAiApi = {
           knowledgeAnswer?: 'none';
           /** Up to 3 short topics of the question this draft does NOT answer. Older backends omit it. */
           notCovered?: string[];
+          /** Set on a draft for mail the team is only copied on: the caption warns. */
+          ccCheck?: 'asked' | 'unchecked';
         };
         sources: Array<{
           // 'knowledge_base' = a mined KB entry (qa_pair / manual_entry / document). Until

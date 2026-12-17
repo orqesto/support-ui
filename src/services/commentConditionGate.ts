@@ -1,7 +1,7 @@
 import { apiClient } from '@/lib/api-client';
 
 /** A trusted-model gate: the comment-condition judge, or the guided-note split. */
-export type GateKind = 'comment_condition' | 'note_split';
+export type GateKind = 'comment_condition' | 'note_split' | 'cc_recheck';
 
 /** The comment-condition routes stay as they were; every other kind uses `model-gates/:kind`. */
 const baseOf = (kind: GateKind): string =>

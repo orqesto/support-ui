@@ -39,6 +39,11 @@ const WRONG_GROUPS: Record<GateKind, readonly (readonly [GroupKey, string])[]> =
     ['sayCut', 'Say parts cut'],
     ['unreadable', 'No answer'],
   ],
+  cc_recheck: [
+    ['missed', 'Missed (draft kept)'],
+    ['wronglyCut', 'Asked of us, judged not'],
+    ['unreadable', 'No answer'],
+  ],
 };
 
 /** The table columns of the run rows, per kind: the same numbers, named for what they measure. */
@@ -58,6 +63,12 @@ const COLUMNS: Record<
     kept: 'Say parts kept',
     hCaught: 'Held-out coaching caught',
     hCut: 'Held-out facts wrongly dropped',
+  },
+  cc_recheck: {
+    caught: 'Not-asked caught',
+    cut: 'Drafts wrongly dropped',
+    hCaught: 'Held-out not-asked caught',
+    hCut: 'Held-out drafts wrongly dropped',
   },
 };
 
