@@ -95,6 +95,7 @@ export const useUpdatePlatformAi = () => {
         qc.invalidateQueries({ queryKey: gateKey('comment_condition') }),
         qc.invalidateQueries({ queryKey: gateKey('note_split') }),
         qc.invalidateQueries({ queryKey: gateKey('cc_recheck') }),
+        qc.invalidateQueries({ queryKey: gateKey('team_category_pick') }),
       ]),
     onError: (error: unknown) => toast.failure('save the Managed AI defaults', error),
   });

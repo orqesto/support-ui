@@ -44,6 +44,11 @@ const WRONG_GROUPS: Record<GateKind, readonly (readonly [GroupKey, string])[]> =
     ['wronglyCut', 'Asked of us, judged not'],
     ['unreadable', 'No answer'],
   ],
+  team_category_pick: [
+    ['missed', 'Wrong pick'],
+    ['wronglyCut', 'Right team, wrong category'],
+    ['unreadable', 'No answer'],
+  ],
 };
 
 /**
@@ -59,12 +64,15 @@ const BAR_TEXT: Record<GateKind, (fixture: string, heldout: string | null) => st
   cc_recheck: (fixture, heldout) =>
     `Bar: ${fixture} test emails: not-asked caught ≥ 90 %, drafts wrongly dropped ≤ 5 %` +
     (heldout ? ` · ${heldout} new emails: caught ≥ 85 %, dropped ≤ 10 %` : ''),
+  team_category_pick: (fixture, heldout) =>
+    `Bar: ${fixture} test emails: team and category right ≥ 95 %, wrong pick ≤ 3 %` +
+    (heldout ? ` · ${heldout} new emails: right ≥ 92 %, wrong pick ≤ 4 %` : ''),
 };
 
 /** The table columns of the run rows, per kind: the same numbers, named for what they measure. */
 const COLUMNS: Record<
   GateKind,
-  { caught: string; cut: string; kept?: string; hCaught: string; hCut: string }
+  { caught: string; cut: string; kept?: string; team?: string; hCaught: string; hCut: string }
 > = {
   comment_condition: {
     caught: 'Caught',
@@ -84,6 +92,13 @@ const COLUMNS: Record<
     cut: 'Drafts wrongly dropped',
     hCaught: 'Held-out not-asked caught',
     hCut: 'Held-out drafts wrongly dropped',
+  },
+  team_category_pick: {
+    caught: 'Team and category right',
+    cut: 'Wrong pick',
+    team: 'Team right',
+    hCaught: 'Held-out right',
+    hCut: 'Held-out wrong pick',
   },
 };
 
@@ -260,6 +275,7 @@ export const CommentConditionGateCard = ({
                     <th>{columns.caught}</th>
                     <th>{columns.cut}</th>
                     {columns.kept && <th>{columns.kept}</th>}
+                    {columns.team && <th>{columns.team}</th>}
                     <th>{columns.hCaught}</th>
                     <th>{columns.hCut}</th>
                     {columns.kept && <th>{`Held-out ${columns.kept.toLowerCase()}`}</th>}
@@ -293,6 +309,7 @@ export const CommentConditionGateCard = ({
                         <td>{percent(run.caught)}</td>
                         <td>{percent(run.wronglyCut)}</td>
                         {columns.kept && <td>{percent(run.sayKept)}</td>}
+                        {columns.team && <td>{percent(run.teamAccuracy)}</td>}
                         <td>{percent(run.heldout?.caught)}</td>
                         <td>{percent(run.heldout?.wronglyCut)}</td>
                         {columns.kept && <td>{percent(run.heldout?.sayKept)}</td>}

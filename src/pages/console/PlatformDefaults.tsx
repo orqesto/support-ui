@@ -66,6 +66,11 @@ export const PlatformDefaults = () => {
             title="Cc-only draft check"
             description="A model is trusted to judge whether a draft for mail our team is only copied on answers something asked of us only after it passes a fixed test and an admin switches it on. Until then such drafts keep a warning. Trust applies to the current prompt only: a prompt change needs a new passing run."
           />
+          <CommentConditionGateCard
+            kind="team_category_pick"
+            title="Team and category pick check"
+            description="With this check passed and the workspace switch on, one small AI call picks the team and the category of a new email that no written rule decided, and Reanalyse can re-decide both. A model passes a fixed test of emails first (team and category right at least 95 %, wrong pick at most 3 %, on the test emails and on a second set). Trust applies to the current test only: a changed test needs a new passing run. Models that are not trusted keep the current behaviour."
+          />
           <CustomApiHealthCard customApi={query.data.customApi} />
           <AnalysisHourlyCard analysisHourly={query.data.analysisHourly} />
           <FreeStarterCard />

@@ -44,6 +44,9 @@ const SERVED_FEATURES = [
   'send_gate_check',
   'ask_email_check',
   'team_choice',
+  // The AI team + category pick: served by aiFeatureAudience.ts with it.
+  'category_pick',
+  'team_category_pick',
 ];
 
 describe('ReasoningCard feature names', () => {

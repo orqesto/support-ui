@@ -1,7 +1,7 @@
 import { apiClient } from '@/lib/api-client';
 
-/** A trusted-model gate: the comment-condition judge, or the guided-note split. */
-export type GateKind = 'comment_condition' | 'note_split' | 'cc_recheck';
+/** A trusted-model gate: the comment-condition judge, the guided-note split, the Cc-only re-check, or the team + category pick. */
+export type GateKind = 'comment_condition' | 'note_split' | 'cc_recheck' | 'team_category_pick';
 
 /** The comment-condition routes stay as they were; every other kind uses `model-gates/:kind`. */
 const baseOf = (kind: GateKind): string =>
@@ -46,6 +46,8 @@ export type GateRun = {
   wronglyCut?: number;
   /** Share of labelled say parts kept as say (note-split gate only). */
   sayKept?: number;
+  /** Share of emails whose team was right (team + category pick gate only; absent on other kinds and older runs). */
+  teamAccuracy?: number;
   errors?: number;
   tokens?: number;
   /** Id lists; not the run-level `wronglyCut` share above. */

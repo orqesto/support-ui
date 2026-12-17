@@ -205,6 +205,8 @@ export function buildMoreMenuItems({
       },
     },
     {
+      tooltip:
+        'Analyses this thread again and decides its team and category again with the current rules and, where trusted, AI — also where a person set them.',
       label: reanalyzing ? 'Reanalysing…' : 'Reanalyse',
       icon: <RefreshCw className={`w-3 h-3 ${reanalyzing ? 'animate-spin' : ''}`} />,
       action: () => {
