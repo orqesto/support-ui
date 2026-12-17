@@ -68,4 +68,45 @@ describe('CommentConditionGateCard kind="team_category_pick"', () => {
       })
     );
   });
+
+  it('names the wrong-answer groups as the scorer counts them', async () => {
+    const item = (id: string) => ({ id, lang: 'en', comment: `subject ${id}` });
+    state = {
+      trusted: [],
+      runs: [
+        {
+          provider: 'openai',
+          model: 'model-x',
+          status: 'failed',
+          startedAt: '2026-12-17T10:00:00.000Z',
+          caught: 0.9,
+          wronglyCut: 0.02,
+          teamAccuracy: 0.95,
+          // missed = no team, or no category where one was expected; wronglyCut = a wrong team or
+          // a wrong category (gateKinds.ts scoreTeamCategoryPick).
+          wrong: {
+            missed: { count: 2, items: [item('a'), item('b')] },
+            wronglyCut: { count: 1, items: [item('c')] },
+            unreadable: { count: 1, items: [item('d')] },
+          },
+        },
+      ],
+      platformModel: { provider: 'openai', model: 'model-x' },
+      fixtureSize: 60,
+      heldoutSize: 0,
+      promptVersion: 'tcp3',
+    };
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <CommentConditionGateCard kind="team_category_pick" title="t" description="d" />
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText('No team or category given: 2')).toBeInTheDocument();
+    expect(screen.getByText('Wrong team or category: 1')).toBeInTheDocument();
+    expect(screen.getByText('No answer: 1')).toBeInTheDocument();
+    expect(screen.queryByText(/Right team, wrong category/)).toBeNull();
+    expect(screen.queryByText(/^Wrong pick: /)).toBeNull();
+  });
 });
