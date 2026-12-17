@@ -67,3 +67,26 @@ describe('SimilarMessagesDialog — not asked of us', () => {
     expect(screen.queryByText(/only copied/)).not.toBeInTheDocument();
   });
 });
+
+describe('SimilarMessagesDialog — Cc-only draft warning', () => {
+  const aiDraft = (aiResponse: Record<string, unknown>) =>
+    respond({
+      mode: 'ai-generated',
+      aiResponse: { text: 'Draft text', confidence: 0.8, provider: 'p', ...aiResponse },
+    });
+
+  it('shows the warning when the press result carries ccCheck', async () => {
+    aiDraft({ ccCheck: 'asked' });
+    renderDialog();
+    expect(await screen.findByTestId('cc-only-warning')).toHaveTextContent(
+      "You're only in Cc — check this is for us"
+    );
+  });
+
+  it('control: no ccCheck, no warning', async () => {
+    aiDraft({});
+    renderDialog();
+    expect((await screen.findAllByText(/Draft text/)).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('cc-only-warning')).not.toBeInTheDocument();
+  });
+});

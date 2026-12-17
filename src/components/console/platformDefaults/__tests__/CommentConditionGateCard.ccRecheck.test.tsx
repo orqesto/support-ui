@@ -1,10 +1,10 @@
 /** Platform Defaults -> the Cc-only draft check: the gate card on the cc_recheck kind. */
 import { vi, describe, it, expect, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const calls: { method: string; url: string }[] = [];
-const none = { count: 0, items: [] };
+const items = (id: string) => ({ count: 1, items: [{ id, lang: 'en', comment: `c ${id}` }] });
 const state = {
   trusted: [],
   runs: [
@@ -17,7 +17,7 @@ const state = {
       caught: 0.97,
       wronglyCut: 0,
       heldout: { status: 'passed', caught: 0.95, wronglyCut: 0 },
-      wrong: { missed: none, wronglyCut: none, unreadable: none },
+      wrong: { missed: items('m1'), wronglyCut: items('w1'), unreadable: items('u1') },
     },
   ],
   platformModel: { provider: 'openai', model: 'gpt-4o-mini' },
@@ -56,6 +56,8 @@ describe('Cc-only draft check card', () => {
     expect(screen.getByText('Held-out not-asked caught')).toBeInTheDocument();
     expect(screen.getByText('Held-out drafts wrongly dropped')).toBeInTheDocument();
     expect(screen.queryByText(/Say parts kept/)).not.toBeInTheDocument();
-    void within;
+    expect(screen.getByText('Wrong answers (3)')).toBeInTheDocument();
+    for (const label of ['Missed (draft kept): 1', 'Asked of us, judged not: 1', 'No answer: 1'])
+      expect(screen.getByText(label)).toBeInTheDocument();
   });
 });

@@ -389,6 +389,18 @@ describe('suggested-reply card — a rule the meaning check did not confirm', ()
     );
   });
 
+  it('the stored draft shows the Cc-only warning only with ccCheck', async () => {
+    const card = await renderCard({ answer: 'Hi', source: 'documentation', ccCheck: 'unchecked' });
+    expect(within(card).getByTestId('cc-only-warning')).toHaveTextContent(
+      "You're only in Cc — check this is for us"
+    );
+  });
+
+  it('control: a stored draft without ccCheck shows no Cc-only warning', async () => {
+    const card = await renderCard({ answer: 'Hi', source: 'documentation' });
+    expect(within(card).queryByTestId('cc-only-warning')).not.toBeInTheDocument();
+  });
+
   it('shows no empty line when the reason is missing or blank', async () => {
     const card = await renderCard({ ...DECLINED, declinedWhy: '   ' });
     expect(card).toHaveTextContent('not confirmed by the check');
