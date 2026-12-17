@@ -46,6 +46,21 @@ const WRONG_GROUPS: Record<GateKind, readonly (readonly [GroupKey, string])[]> =
   ],
 };
 
+/**
+ * The bar line, per kind: the numbers the backend's gate enforces (gateKinds.ts *_BAR), so the card
+ * never shows one kind's bar on another. A new kind must add its own line here.
+ */
+const BAR_TEXT: Record<GateKind, (fixture: string, heldout: string | null) => string> = {
+  comment_condition: (fixture, heldout) =>
+    `Bar: ${fixture} test comments: caught ≥ 97 %, cut ≤ 8 %` +
+    (heldout ? ` · ${heldout} new comments: caught ≥ 97 %, cut ≤ 12 %` : ''),
+  note_split: (fixture, heldout) =>
+    `Bar: ${fixture} test notes${heldout ? ` and ${heldout} new notes` : ''}, each set on its own: 0 facts dropped, coaching caught ≥ 95 %, say parts kept ≥ 95 %`,
+  cc_recheck: (fixture, heldout) =>
+    `Bar: ${fixture} test emails: not-asked caught ≥ 90 %, drafts wrongly dropped ≤ 5 %` +
+    (heldout ? ` · ${heldout} new emails: caught ≥ 85 %, dropped ≤ 10 %` : ''),
+};
+
 /** The table columns of the run rows, per kind: the same numbers, named for what they measure. */
 const COLUMNS: Record<
   GateKind,
@@ -218,17 +233,12 @@ export const CommentConditionGateCard = ({
         )}
         {state && (
           <>
-            {kind === 'note_split' ? (
-              <p className="text-sm">
-                {`Bar: ${count(state.fixtureSize)} test notes${state.heldoutSize > 0 ? ` and ${count(state.heldoutSize)} new notes` : ''}, each set on its own: 0 facts dropped, coaching caught ≥ 95 %, say parts kept ≥ 95 %`}
-              </p>
-            ) : (
-              <p className="text-sm">
-                {`Bar: ${count(state.fixtureSize)} test comments: caught ≥ 97 %, cut ≤ 8 %`}
-                {state.heldoutSize > 0 &&
-                  ` · ${count(state.heldoutSize)} new comments: caught ≥ 97 %, cut ≤ 12 %`}
-              </p>
-            )}
+            <p className="text-sm">
+              {BAR_TEXT[kind](
+                count(state.fixtureSize),
+                state.heldoutSize > 0 ? count(state.heldoutSize) : null
+              )}
+            </p>
             <p className="text-sm">
               Platform model:{' '}
               {state.platformModel
