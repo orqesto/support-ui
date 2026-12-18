@@ -8,6 +8,8 @@
  */
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Permission } from '@/types/roles';
 import { BULK_BATCH_SIZE, NOT_SPLIT } from '../../services/bulkBatches';
 import { ACTION_LABEL, BULK_ACTIONS, type BulkAction, type BulkPreview } from './bulkActions';
 
@@ -26,6 +28,15 @@ type Props = {
   mergeMax?: number;
 };
 
+/**
+ * The permission each never-split action needs (the same one its single-thread path asks for, e.g.
+ * NewTicketButton). The "works on up to 100" line is about an action the agent could otherwise run;
+ * to an agent without the permission it would describe a button they never get.
+ */
+const NOT_SPLIT_PERMISSION: Partial<Record<BulkAction, Permission>> = {
+  create_ticket: Permission.CREATE_TICKETS,
+};
+
 export const BulkActionBar = ({
   selectedCount,
   previews,
@@ -35,6 +46,7 @@ export const BulkActionBar = ({
   onMerge,
   mergeMax = Number.POSITIVE_INFINITY,
 }: Props) => {
+  const { hasPermission } = usePermissions();
   if (selectedCount === 0) return null;
 
   // An action with no preview is one the server refused to describe — usually a permission this
@@ -48,7 +60,10 @@ export const BulkActionBar = ({
   // server's cap; the bar says why rather than leaving the agent to wonder where it went.
   const overCap =
     selectedCount > BULK_BATCH_SIZE
-      ? BULK_ACTIONS.filter((action) => NOT_SPLIT[action] !== undefined)
+      ? BULK_ACTIONS.filter((action) => {
+          const needs = NOT_SPLIT_PERMISSION[action];
+          return NOT_SPLIT[action] !== undefined && needs !== undefined && hasPermission(needs);
+        })
       : [];
 
   return (
