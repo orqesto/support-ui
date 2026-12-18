@@ -7,7 +7,7 @@ import { describeResult } from '../components/bulk/bulkResultMessage';
 import type { useBulkSelection } from '../components/bulk/useBulkSelection';
 import type { MessagesKanbanHandle } from '../components/kanbanBoard/kanbanBoardModel';
 import { BULK_TARGET_COLUMN } from '../components/messagesPage/messagesPageConstants';
-import { bulkService } from '../services/bulk.service';
+import { bulkService, newBulkRunId } from '../services/bulk.service';
 import { describeBatchFailures, isBatched, runInBatches } from '../services/bulkBatches';
 import { useBulkBatchRunStore } from '../stores/bulkBatchRunStore';
 import { useReanalyseRunStore } from '../stores/reanalyseRunStore';
@@ -58,6 +58,9 @@ export const useBulkActionRunner = ({
         trainFilter: values.trainFilter,
         assigneeId: values.assigneeId,
       };
+      // ONE id for this run, sent with each of its requests (every batch of a split run): the
+      // server can then tell one run of 250 from three runs (bulk.service.ts `run`).
+      const runId = newBulkRunId();
       try {
         // A selection over the server's 100-thread cap (every action but create_ticket, see
         // bulkBatches.ts NOT_SPLIT): batches of 100, one after another. A Reanalyse batch's queued
@@ -69,6 +72,7 @@ export const useBulkActionRunner = ({
             bulkAction,
             bulkSelection.selectedIds,
             options,
+            runId,
             {
               onBatchApplied: (applied) => {
                 if (bulkAction === 'reanalyse') useReanalyseRunStore.getState().track(applied);
@@ -92,7 +96,12 @@ export const useBulkActionRunner = ({
           void fetchMessages(messagesPagination.page, true);
           return;
         }
-        const response = await bulkService.run(bulkAction, bulkSelection.selectedIds, options);
+        const response = await bulkService.run(
+          bulkAction,
+          bulkSelection.selectedIds,
+          options,
+          runId
+        );
         if (!response.success) {
           toast.error('The bulk action could not be run');
           if (movesTo !== undefined) bumpKanban();

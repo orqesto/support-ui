@@ -51,6 +51,23 @@ export type BulkRunOptions = {
   description?: string;
 };
 
+/** The body of `POST /api/messages/bulk`. */
+export type BulkRunRequest = {
+  action: BulkAction;
+  ids: number[];
+  options?: BulkRunOptions;
+  /** One UUID for every request of one run (the server refuses any other shape with a 400). */
+  runId?: string;
+};
+
+/**
+ * A new run's id: one per run, the same for each of its batches. Undefined where the browser
+ * has no `crypto.randomUUID` (a page not served over https): the run then goes without one,
+ * as before — the field is optional on the server.
+ */
+export const newBulkRunId = (): string | undefined =>
+  typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID() : undefined;
+
 /** The server's cap on ids per progress check (BE `REANALYSE_PROGRESS_MAX_IDS`). */
 export const REANALYSE_PROGRESS_MAX_IDS = 1000;
 
@@ -71,13 +88,13 @@ export const bulkService = {
   /**
    * Run it. The response accounts for every submitted id — `applied`, `refused` with a reason,
    * or `failed` — so the result screen can never say "done" about a thread that was not touched.
+   * `runId` (a UUID made once per run, see `newBulkRunId`) goes with EVERY request of one run,
+   * so the server can tell the batches of one run from separate runs (today: the KB summary
+   * bell of `resolve_kb` counts the whole run). Absent, the server treats each request alone.
    */
-  run: async (action: BulkAction, ids: number[], options?: BulkRunOptions) => {
-    const response = await apiClient.post<ApiResponse<BulkResult>>('/api/messages/bulk', {
-      action,
-      ids,
-      options,
-    });
+  run: async (action: BulkAction, ids: number[], options?: BulkRunOptions, runId?: string) => {
+    const body: BulkRunRequest = { action, ids, options, ...(runId ? { runId } : {}) };
+    const response = await apiClient.post<ApiResponse<BulkResult>>('/api/messages/bulk', body);
     return response.data;
   },
 

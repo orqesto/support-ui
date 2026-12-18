@@ -96,6 +96,8 @@ export const runInBatches = async (
   action: BulkAction,
   ids: number[],
   options: BulkRunOptions | undefined,
+  /** The run's id (`newBulkRunId`), sent with every batch so the server sees one run. */
+  runId: string | undefined,
   hooks: {
     onBatchApplied?: (applied: number[]) => void;
     onBatchStart?: (step: BatchStep) => void;
@@ -116,7 +118,7 @@ export const runInBatches = async (
     });
     let error: string | null = null;
     try {
-      const response = await bulkService.run(action, batch, options);
+      const response = await bulkService.run(action, batch, options, runId);
       if (!response.success) error = response.message ?? response.error ?? 'the server refused it';
       else if (!response.data) error = 'the server returned nothing to report';
       else {
