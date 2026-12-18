@@ -1,0 +1,254 @@
+/**
+ * The Signals column menu groups the review reasons and the KB outcomes under rows that open in
+ * place (owner 2026-12-18: the flat list of ~40 rows was taller than the screen). Every filter
+ * stays reachable; a group opening changes no filter.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { FilterState } from '@/features/messages/stores/messagesStore';
+import { defaultFilters } from '@/features/messages/stores/messagesStore';
+import { presetToSorting } from '@/features/messages/components/sortPresets';
+import { ALL_FILTER_SIGNALS, type FilterSignals } from '../../aiStateOptions';
+import { NAMED_REVIEW_REASONS, NEEDS_REVIEW_REASON_LABELS } from '../../aiFlagCopy';
+import type * as FilterSchemaModule from '@/features/messages/components/filters/filterSchema';
+import { ThreadTableHeader } from '../ThreadTableHeader';
+
+const state: { signals: FilterSignals | null; fakeReason: boolean } = {
+  signals: ALL_FILTER_SIGNALS,
+  fakeReason: false,
+};
+
+vi.mock('@/features/messages/components/filters/useFilterOptions', () => ({
+  useFilterOptions: () => ({
+    assignees: [],
+    departments: [],
+    sources: [],
+    labels: [],
+    aliases: [],
+    signals: state.signals,
+    signalsState: 'known',
+  }),
+}));
+vi.mock('@/features/messages/hooks/useLeadsHidden', () => ({ useLeadsHidden: () => false }));
+vi.mock('@/features/messages/components/filters/filterSchema', async (importOriginal) => {
+  const real = await importOriginal<typeof FilterSchemaModule>();
+  return {
+    ...real,
+    buildFilterDefs: (dynamic: Parameters<typeof real.buildFilterDefs>[0]) =>
+      real.buildFilterDefs(dynamic).map((def) =>
+        def.key === 'aiState' && state.fakeReason && def.options
+          ? {
+              ...def,
+              options: [
+                ...def.options.slice(0, 3),
+                {
+                  value: 'review_reason:invented',
+                  label: 'Invented reason',
+                  section: 'Needs review',
+                },
+                ...def.options.slice(3),
+              ],
+            }
+          : def
+      ),
+  };
+});
+
+const open = (filters: Partial<FilterState> = {}) => {
+  const onFilterPatch = vi.fn();
+  render(
+    <ThreadTableHeader
+      filters={{ ...defaultFilters, ...filters }}
+      sorting={presetToSorting('newest')}
+      onFilterPatch={onFilterPatch}
+      onSort={vi.fn()}
+      fit="signals"
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^Signals: filter and sort/ }));
+  return { onFilterPatch, menu: screen.getByRole('menu', { name: 'Signals column' }) };
+};
+
+/** The menu's rows in order, a group row ending in "›". */
+const rows = (menu: HTMLElement) =>
+  Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')).map((row) =>
+    row.hasAttribute('aria-expanded')
+      ? `${row.textContent?.replace(/\d+ selected$/, '').trim()} ›`
+      : row.textContent?.trim()
+  );
+
+const group = (menu: HTMLElement, name: string) =>
+  within(menu).getByRole('menuitem', { name: new RegExp(`^${name}`) });
+
+const REASON_LABELS = NAMED_REVIEW_REASONS.map((code) => NEEDS_REVIEW_REASON_LABELS[code]);
+
+beforeEach(() => {
+  state.signals = ALL_FILTER_SIGNALS;
+  state.fakeReason = false;
+});
+afterEach(cleanup);
+
+describe('Signals column menu — groups', () => {
+  it('🔴 collapsed: the short top level; no review reason and no KB outcome shows', () => {
+    const { menu } = open();
+    expect(rows(menu)).toEqual([
+      'SLA: most urgent',
+      'SLA: least urgent',
+      'Needs review ›',
+      'AI suggested',
+      'Rule reply ready',
+      'Rule suggestion',
+      'Suggested reply',
+      'Lead',
+      'No reply needed',
+      'Auto-handled',
+      'Needs info',
+      'Contradiction',
+      'Keyword auto-reply',
+      'KB ›',
+      expect.any(String),
+      expect.any(String),
+      expect.any(String),
+      expect.any(String),
+      expect.any(String),
+    ]);
+    for (const label of REASON_LABELS)
+      expect(within(menu).queryByRole('menuitemcheckbox', { name: label })).toBeNull();
+    expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Any reason' })).toBeNull();
+    // The dropped sub-headings: one AI state heading only.
+    expect(within(menu).queryByText('Reply waiting')).toBeNull();
+    expect(within(menu).queryByText('Other')).toBeNull();
+    expect(within(menu).queryByText('Marks')).toBeNull();
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
+    expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('🔴 Needs review opens in place: Any reason, then every reason of the options’ section', () => {
+    state.fakeReason = true;
+    const { menu, onFilterPatch } = open();
+    fireEvent.click(group(menu, 'Needs review'));
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('true');
+    const inside = within(within(menu).getByRole('group', { name: 'Needs review' }))
+      .getAllByRole('menuitemcheckbox')
+      .map((row) => row.textContent?.trim());
+    expect(inside[0]).toBe('Any reason');
+    // The plain chip (no named reason) is a filter too; it stays, said apart from the group.
+    expect(inside[1]).toBe('Needs reviewno named reason');
+    expect(inside).toContain('Invented reason');
+    for (const label of REASON_LABELS) expect(inside).toContain(label);
+    expect(inside).not.toContain('AI suggested');
+    expect(inside).toHaveLength(2 + REASON_LABELS.length + 1);
+    // Opening a group changes no filter and keeps the menu open.
+    expect(onFilterPatch).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu', { name: 'Signals column' })).toBeTruthy();
+  });
+
+  it('🔴 a selected reason: the group starts open with its check', () => {
+    const value = `review_reason:${NAMED_REVIEW_REASONS[0]}`;
+    const { menu } = open({ aiState: `suggested_reply,${value}` });
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('true');
+    const row = within(menu).getByRole('menuitemcheckbox', { name: REASON_LABELS[0] });
+    expect(row.getAttribute('aria-checked')).toBe('true');
+    expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('🔴 a selected KB outcome: the KB group starts open with its check', () => {
+    const { menu } = open({ kbOutcome: 'nothing_saved' } as Partial<FilterState>);
+    expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('true');
+    const checked = within(within(menu).getByRole('group', { name: 'KB' }))
+      .getAllByRole('menuitemcheckbox')
+      .filter((row) => row.getAttribute('aria-checked') === 'true');
+    expect(checked).toHaveLength(1);
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('🔴 a collapsed group holding a selection shows the count', () => {
+    const value = `review_reason:${NAMED_REVIEW_REASONS[1]}`;
+    const { menu } = open({ aiState: value });
+    fireEvent.click(group(menu, 'Needs review'));
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
+    expect(group(menu, 'Needs review').textContent).toMatch(/1\s*selected/);
+    expect(group(menu, 'KB').textContent).not.toMatch(/selected/);
+  });
+
+  it('🔴 a pick inside a group patches as today: a CSV union, the menu stays open', () => {
+    const value = `review_reason:${NAMED_REVIEW_REASONS[2]}`;
+    const { menu, onFilterPatch } = open({ aiState: 'suggested_reply' });
+    fireEvent.click(group(menu, 'Needs review'));
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: REASON_LABELS[2] }));
+    expect(onFilterPatch).toHaveBeenCalledWith({ aiState: `suggested_reply,${value}` });
+    expect(screen.getByRole('menu', { name: 'Signals column' })).toBeTruthy();
+  });
+
+  it('🔴 Any reason adds the whole review flag; picked again it takes it away', () => {
+    const { menu, onFilterPatch } = open({ aiState: 'suggested_reply' });
+    fireEvent.click(group(menu, 'Needs review'));
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Any reason' }));
+    const written = (onFilterPatch.mock.calls[0][0] as { aiState: string }).aiState.split(',');
+    expect(written).toContain('suggested_reply');
+    expect(written).toContain('review');
+    expect(written).toContain('review_draft');
+    for (const code of NAMED_REVIEW_REASONS) expect(written).toContain(`review_reason:${code}`);
+    expect(written).toHaveLength(3 + NAMED_REVIEW_REASONS.length);
+
+    cleanup();
+    const again = open({ aiState: written.join(',') });
+    const anyReason = within(again.menu).getByRole('menuitemcheckbox', { name: 'Any reason' });
+    expect(anyReason.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(anyReason);
+    expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'suggested_reply' });
+  });
+
+  it('🔴 a KB pick inside its group is single, as today', () => {
+    const { menu, onFilterPatch } = open();
+    fireEvent.click(group(menu, 'KB'));
+    const first = within(within(menu).getByRole('group', { name: 'KB' })).getAllByRole(
+      'menuitemcheckbox'
+    )[0];
+    fireEvent.click(first);
+    expect(onFilterPatch).toHaveBeenCalledTimes(1);
+    const patch = onFilterPatch.mock.calls[0][0] as Partial<FilterState>;
+    expect(Object.keys(patch)).toEqual(['kbOutcome']);
+  });
+
+  it('🔴 the keyboard: Enter and Space toggle the group row; arrows reach the rows inside', async () => {
+    const user = userEvent.setup();
+    const { menu, onFilterPatch } = open();
+    const head = group(menu, 'Needs review');
+    // The menu puts focus on its first row; the arrows walk from there to the group row.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('SLA: most urgent'));
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(document.activeElement).toBe(head);
+    await user.keyboard('{Enter}');
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement?.textContent?.trim()).toBe('Any reason');
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(head);
+    await user.keyboard(' ');
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(onFilterPatch).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu', { name: 'Signals column' })).toBeTruthy();
+  });
+
+  it('[control] no keyword mark and no KB filter in the workspace: those rows are absent', () => {
+    state.signals = { ...ALL_FILTER_SIGNALS, keywordReply: false, kbOutcome: false };
+    const { menu } = open();
+    const shown = rows(menu);
+    expect(shown).not.toContain('Keyword auto-reply');
+    expect(shown).not.toContain('KB ›');
+    expect(shown).toContain('Needs review ›');
+  });
+
+  it('[control] an older backend (no signals): its flat list as today, no group', () => {
+    state.signals = null;
+    const { menu } = open();
+    expect(
+      within(menu)
+        .queryAllByRole('menuitem')
+        .filter((row) => row.hasAttribute('aria-expanded'))
+    ).toHaveLength(0);
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Needs Review' })).toBeTruthy();
+  });
+});

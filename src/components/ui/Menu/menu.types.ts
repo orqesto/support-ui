@@ -29,3 +29,13 @@ export type MenuItemProps = {
   /** Keep the menu open after selecting (a stepped picker). */
   keepOpen?: boolean;
 };
+
+export type MenuGroupProps = {
+  /** The row's words; also the accessible name of the items it opens. */
+  label: string;
+  /** Open at first (it holds a checked item, so the tick is in sight). */
+  defaultOpen?: boolean;
+  /** Checked items inside, shown on the row while it is closed. */
+  count?: number;
+  children: ReactNode;
+};

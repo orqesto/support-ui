@@ -1,9 +1,10 @@
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,7 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import type { MenuItemProps, MenuProps } from './menu.types';
+import type { MenuGroupProps, MenuItemProps, MenuProps } from './menu.types';
 
 const EDGE_MARGIN_PX = 8;
 
@@ -204,6 +205,49 @@ export const MenuItem = ({
       <span className="flex-1 min-w-0 truncate">{children}</span>
       {hint && <span className="ml-auto text-xs text-muted-foreground shrink-0">{hint}</span>}
     </Button>
+  );
+};
+
+/**
+ * A row that opens its items in place, under it — a submenu that also works where a flyout
+ * cannot (a narrow screen). Opening it runs nothing and keeps the menu open; arrow keys reach the
+ * items inside while it is open.
+ */
+export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: MenuGroupProps) => {
+  const [open, setOpen] = useState(defaultOpen);
+  const itemsId = useId();
+  return (
+    <>
+      <Button
+        variant="ghost"
+        role="menuitem"
+        aria-expanded={open}
+        aria-controls={open ? itemsId : undefined}
+        onClick={() => setOpen((was) => !was)}
+        className="flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px] text-foreground"
+      >
+        <span className="w-3.5 shrink-0" />
+        <span className="flex-1 min-w-0 truncate">{label}</span>
+        {!open && count > 0 && (
+          <span className="ml-auto text-xs font-semibold text-primary shrink-0">
+            {count}
+            <span className="sr-only"> selected</span>
+          </span>
+        )}
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            'w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform',
+            open && 'rotate-90'
+          )}
+        />
+      </Button>
+      {open && (
+        <div id={itemsId} role="group" aria-label={label} className="pl-4">
+          {children}
+        </div>
+      )}
+    </>
   );
 };
 
