@@ -103,17 +103,23 @@ export const bulkService = {
    * have the route yet (404 — the app can ship before the backend) or answers another shape: the
    * app then shows no progress rather than a wrong one.
    */
-  reanalyseProgress: async (ids: number[]): Promise<ReanalyseProgress | 'unsupported'> => {
+  reanalyseProgress: async (
+    ids: number[],
+    signal?: AbortSignal
+  ): Promise<ReanalyseProgress | 'unsupported'> => {
     // The server checks at most 1,000 ids a request; a bigger run (batched Reanalyse) is checked
-    // in slices, one after another, and added up into one answer.
+    // in slices, one after another, and added up into one answer. An aborted check (the panel
+    // moved on, or it took too long) sends no further slice and rejects.
     let sum: ReanalyseProgress | null = null;
     for (let start = 0; start < ids.length; start += REANALYSE_PROGRESS_MAX_IDS) {
+      if (signal?.aborted) throw new DOMException('The progress check was stopped', 'AbortError');
       const slice = ids.slice(start, start + REANALYSE_PROGRESS_MAX_IDS);
       let part: ReanalyseProgress | null;
       try {
         const response = await apiClient.post<ApiResponse<unknown>>(
           '/api/messages/bulk/reanalyse-progress',
-          { ids: slice }
+          { ids: slice },
+          signal ? { signal } : undefined
         );
         part = normalizeReanalyseProgress(response.data?.data);
       } catch (error) {
