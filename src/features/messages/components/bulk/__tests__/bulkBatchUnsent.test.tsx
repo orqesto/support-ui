@@ -299,14 +299,31 @@ describe('a duplicated tab while the original still sends (review 5 re-review, L
     expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
   });
 
-  it('the original stops answering once its run has ended', async () => {
+  it('a copy whose threads page mounts AFTER the original run ended says nothing either (re-review 2)', async () => {
     const original = await loadPage();
     void original.startRun(range(1, 250));
     await flush();
-    const answering = opened.filter((channel) => !channel.closed);
-    expect(answering).toHaveLength(1);
-    await drain();
-    expect(answering[0].closed).toBe(true);
+    // Duplicated mid-run: the copy's sessionStorage holds the record as it was then.
+    const copied = sessionStorage.getItem(KEY) ?? '';
+    expect(copied).not.toBe('');
+    await drain(); // the original's run ends (on another route of the original tab)
+
+    // The copy's threads page mounts only now. (The test's tabs share one sessionStorage.)
+    sessionStorage.setItem(KEY, copied);
+    const copy = await loadPage();
+    render(<copy.Page />);
+    await settle();
+    expect(toastError).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(KEY)).toBeNull(); // the copied record is removed
+
+    // CONTROL: once the original tab is gone, the same copied record is said.
+    sessionStorage.setItem(KEY, copied);
+    pagesGone();
+    const reloaded = await loadPage();
+    render(<reloaded.Page />);
+    await settle();
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
   });
 
   it('CONTROL: without BroadcastChannel the copy says the record, as before', async () => {

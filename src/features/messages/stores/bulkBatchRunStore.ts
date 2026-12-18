@@ -6,8 +6,8 @@
  * Batches not sent yet are lost if the page goes away: the browser does not finish them. So while
  * any remain, the page asks before it is closed or reloaded (beforeunload), and the count of
  * unsent threads and the action are kept in sessionStorage. A reload anyway: the threads page says
- * once how many were not sent (`takeUnsentBatchNotice`; a duplicated tab whose original still
- * sends says nothing). Only the count and the action are stored,
+ * once how many were not sent (`takeUnsentBatchNotice`; a duplicated tab whose original is still
+ * open says nothing). Only the count and the action are stored,
  * never ids. A stored value that is corrupt or from another shape is dropped and removed; storage
  * that is full or blocked leaves the run working without the after-reload notice.
  */
@@ -77,47 +77,58 @@ const parseUnsent = (raw: string): StoredUnsent | null => {
 
 /**
  * A DUPLICATED tab copies sessionStorage, so the copy finds the record of a run the ORIGINAL tab
- * is still sending (review 5 re-review, LOW-R2). Before it says "cut short by a reload", the copy
- * asks over a BroadcastChannel whether that page load is still running, and the running tab
- * answers. No answer within UNSENT_ASK_WAIT_MS means the page load is gone (a real reload or a
- * closed tab). The channel carries only a page-load id, never ids or counts. A browser without
- * BroadcastChannel keeps the earlier behaviour: the record is said.
+ * sent (review 5 re-review, LOW-R2). Before it says "cut short by a reload", the copy asks over a
+ * BroadcastChannel whether that page load is still alive. A page load that has started a split
+ * run answers for the rest of its life, with its run's state: 'running' or 'finished'. Either
+ * answer means the original tab is alive (a copy whose threads page mounts after the original's
+ * run ended must not say it either, re-review 2). No answer within UNSENT_ASK_WAIT_MS means the
+ * page load is gone (a real reload or a closed tab). The channel carries only a page-load id and
+ * that state, never ids or counts. A browser without BroadcastChannel keeps the earlier
+ * behaviour: the record is said.
  */
 const RUN_CHANNEL = 'odly.bulkRun';
 /** How long the copy waits for an answer. A live tab answers in milliseconds. */
 export const UNSENT_ASK_WAIT_MS = 500;
 
-type RunMessage = { type: 'ask' | 'alive'; load: string };
+type RunState = 'running' | 'finished';
+type RunMessage = { type: 'ask'; load: string } | { type: 'alive'; load: string; state: RunState };
 const isRunMessage = (data: unknown): data is RunMessage => {
   if (!data || typeof data !== 'object') return false;
-  const { type, load } = data as Partial<Record<keyof RunMessage, unknown>>;
-  return (type === 'ask' || type === 'alive') && typeof load === 'string';
+  const { type, load, state } = data as Partial<Record<'type' | 'load' | 'state', unknown>>;
+  if (typeof load !== 'string') return false;
+  return type === 'ask' || (type === 'alive' && (state === 'running' || state === 'finished'));
 };
 const channelsWork = () => typeof globalThis.BroadcastChannel === 'function';
 
-/** The channel on which THIS page load answers "still running?" while its run is sending. */
+/**
+ * The ONE channel on which this page load answers "still alive?": opened by its first split run,
+ * kept until the page goes away (one per page load, never one per run or per mount).
+ */
 let answering: BroadcastChannel | null = null;
-const setAnswering = (on: boolean) => {
-  if (!on) {
-    answering?.close();
-    answering = null;
-    return;
-  }
-  if (answering || !channelsWork()) return;
+let runState: RunState = 'finished';
+const setRunState = (state: RunState) => {
+  runState = state;
+  if (answering || state !== 'running' || !channelsWork()) return;
   try {
     const channel = new BroadcastChannel(RUN_CHANNEL);
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (isRunMessage(event.data) && event.data.type === 'ask' && event.data.load === PAGE_LOAD_ID)
-        channel.postMessage({ type: 'alive', load: PAGE_LOAD_ID } satisfies RunMessage);
+        channel.postMessage({
+          type: 'alive',
+          load: PAGE_LOAD_ID,
+          state: runState,
+        } satisfies RunMessage);
     };
+    // Node (the tests) only: an open channel must not keep the process alive. Browsers have no unref.
+    (channel as BroadcastChannel & { unref?: () => void }).unref?.();
     answering = channel;
   } catch {
     /* no channel: a duplicated tab then says the record, as before */
   }
 };
 
-/** Whether another tab answers that page load `load` is still sending its run. */
-const isStillRunning = (load: string): Promise<boolean> =>
+/** Whether another tab answers that page load `load` is still alive (running or finished). */
+const isStillAlive = (load: string): Promise<boolean> =>
   new Promise((resolve) => {
     let channel: BroadcastChannel;
     try {
@@ -126,10 +137,10 @@ const isStillRunning = (load: string): Promise<boolean> =>
       resolve(false);
       return;
     }
-    const settle = (running: boolean) => {
+    const settle = (alive: boolean) => {
       clearTimeout(timer);
       channel.close();
-      resolve(running);
+      resolve(alive);
     };
     const timer = setTimeout(() => settle(false), UNSENT_ASK_WAIT_MS);
     channel.onmessage = (event: MessageEvent<unknown>) => {
@@ -170,7 +181,7 @@ let checking = false;
  * so a second mount (or a second reload) says nothing. Null when nothing was left, when the stored
  * value cannot be read (it is removed too), or when the record is this page load's own: its run is
  * still sending (the threads page was mounted again by in-app navigation), and it stays. Null too
- * when another tab answers that it is that page load and still sending: this tab is its duplicate,
+ * when another tab answers that it is that page load (still sending, or finished): this tab is its duplicate,
  * and the copied record is removed. A call while one is still waiting for its answer returns null
  * (a second mount at once must not say it twice).
  */
@@ -180,9 +191,9 @@ export const takeUnsentBatchNotice = async (): Promise<UnsentBatches | null> => 
   if (!record || record.load === PAGE_LOAD_ID) return null;
   checking = true;
   try {
-    const running = channelsWork() && (await isStillRunning(record.load));
+    const alive = channelsWork() && (await isStillAlive(record.load));
     removeStoredOf(record.load);
-    return running ? null : { action: record.action, unsent: record.unsent };
+    return alive ? null : { action: record.action, unsent: record.unsent };
   } finally {
     checking = false;
   }
@@ -219,13 +230,13 @@ export const useBulkBatchRunStore = create<BulkBatchRunStore>((set) => ({
   sending: (progress, unsent) => {
     storeUnsent(unsent > 0 ? { action: progress.action, unsent } : null);
     setAskBeforeLeaving(unsent > 0);
-    setAnswering(true);
+    setRunState('running');
     set({ progress });
   },
   end: () => {
     storeUnsent(null);
     setAskBeforeLeaving(false);
-    setAnswering(false);
+    setRunState('finished');
     set({ progress: null });
   },
 }));
