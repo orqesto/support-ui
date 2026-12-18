@@ -59,7 +59,12 @@ const loadPage = async () => {
         setBulkAction: vi.fn(),
         setBulkRunning: vi.fn(),
         kanbanRef: { current: null },
-        bulkSelection: { selectedIds: ids, clear: vi.fn(), selectMany: vi.fn() } as never,
+        bulkSelection: {
+          selectedIds: ids,
+          clear: vi.fn(),
+          deselectMany: vi.fn(),
+          selectMany: vi.fn(),
+        } as never,
         bumpKanban: vi.fn(),
         fetchMessages: vi.fn(() => Promise.resolve()) as never,
         messagesPagination: { page: 1 } as never,

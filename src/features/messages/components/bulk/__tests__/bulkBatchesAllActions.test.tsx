@@ -63,7 +63,12 @@ beforeEach(() => {
 });
 
 const runSelection = async (action: BulkAction, ids: number[]) => {
-  const selection = { selectedIds: ids, clear: vi.fn(), selectMany: vi.fn() };
+  const selection = {
+    selectedIds: ids,
+    clear: vi.fn(),
+    deselectMany: vi.fn(),
+    selectMany: vi.fn(),
+  };
   const setBulkAction = vi.fn();
   const bumpKanban = vi.fn();
   const { result } = renderHook(() =>

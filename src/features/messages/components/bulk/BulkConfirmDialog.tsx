@@ -132,7 +132,13 @@ export const BulkConfirmDialog = ({
     (!needsAssignee || assigneeId !== null);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // ⛔ While a run works, a close request (Esc, a click on the overlay) is ignored, like the
+    // disabled Cancel: closing would hide the run's progress while it goes on for minutes, and
+    // the agent could not see it end.
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next || !running ? onOpenChange(next) : undefined)}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{ACTION_LABEL[action]}</DialogTitle>

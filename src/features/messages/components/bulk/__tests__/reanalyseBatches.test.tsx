@@ -59,7 +59,12 @@ beforeEach(() => {
 });
 
 const runSelection = async (action: 'reanalyse' | 'create_ticket', ids: number[]) => {
-  const selection = { selectedIds: ids, clear: vi.fn(), selectMany: vi.fn() };
+  const selection = {
+    selectedIds: ids,
+    clear: vi.fn(),
+    deselectMany: vi.fn(),
+    selectMany: vi.fn(),
+  };
   const setBulkAction = vi.fn();
   const { result } = renderHook(() =>
     useBulkActionRunner({

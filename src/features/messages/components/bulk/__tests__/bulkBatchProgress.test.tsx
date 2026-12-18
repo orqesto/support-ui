@@ -53,7 +53,12 @@ const Page = ({ action, ids }: { action: BulkAction; ids: number[] }) => {
     setBulkAction: vi.fn(),
     setBulkRunning: setRunning,
     kanbanRef: { current: null },
-    bulkSelection: { selectedIds: ids, clear: vi.fn(), selectMany: vi.fn() } as never,
+    bulkSelection: {
+      selectedIds: ids,
+      clear: vi.fn(),
+      deselectMany: vi.fn(),
+      selectMany: vi.fn(),
+    } as never,
     bumpKanban: vi.fn(),
     fetchMessages: vi.fn(() => Promise.resolve()) as never,
     messagesPagination: { page: 1 } as never,

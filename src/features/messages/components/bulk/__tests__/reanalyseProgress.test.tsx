@@ -295,7 +295,11 @@ describe('the bulk runner hands the queued ids to the progress panel', () => {
         setBulkAction: vi.fn(),
         setBulkRunning: vi.fn(),
         kanbanRef: { current: null },
-        bulkSelection: { selectedIds: [...applied, 99], clear: vi.fn() } as never,
+        bulkSelection: {
+          selectedIds: [...applied, 99],
+          clear: vi.fn(),
+          deselectMany: vi.fn(),
+        } as never,
         bumpKanban: vi.fn(),
         fetchMessages: vi.fn(() => Promise.resolve()) as never,
         messagesPagination: { page: 1 } as never,
