@@ -7,6 +7,7 @@ import { BulkConfirmDialog, type BulkConfirmValues } from '../bulk/BulkConfirmDi
 import { BulkMergeDialog } from '../bulk/BulkMergeDialog';
 import { ReanalyseProgressPanel } from '../bulk/ReanalyseProgressPanel';
 import { useReanalyseProgress } from '../../hooks/useReanalyseProgress';
+import { useBulkBatchRunStore } from '../../stores/bulkBatchRunStore';
 import type { useBulkSelection } from '../bulk/useBulkSelection';
 import { useBulkWritingNote } from '../../presence/bulkWriting';
 
@@ -44,6 +45,8 @@ export const BulkDialogs = ({
   const writingNote = useBulkWritingNote(bulkAction, bulkSelection.selectedIds);
   // A bulk Reanalyse's progress + time left, while a run started from this tab is followed.
   const reanalyseProgress = useReanalyseProgress();
+  // A selection over 100 being sent in batches: "Batch 2 of 3 · 100 of 250 threads done".
+  const batchProgress = useBulkBatchRunStore((state) => state.progress);
   return (
     <>
       <BulkConfirmDialog
@@ -53,6 +56,7 @@ export const BulkDialogs = ({
         selectedCount={bulkSelection.selectedIds.length}
         running={bulkRunning}
         writingNote={writingNote}
+        batchProgress={batchProgress}
         onOpenChange={(open) => {
           if (!open) setBulkAction(null);
         }}

@@ -72,6 +72,12 @@ export const previewSelection = async (
   return { success: true, data: merged };
 };
 
+/**
+ * A batch about to be sent: its number, how many threads have had their answer (`done`), and how
+ * many are in later batches (`unsent`: never sent if the page goes away now).
+ */
+export type BatchStep = { batch: number; of: number; done: number; total: number; unsent: number };
+
 /** A batch the server did not run (refused the request, answered nothing, or the request failed). */
 export type BatchFailure = { batch: number; of: number; ids: number[]; error: string };
 
@@ -81,22 +87,33 @@ const errorText = (err: unknown): string =>
 /**
  * Run a split action: batch after batch, never two at once (the server applies each thread in
  * order, and several actions touch rows another thread of the run may touch, e.g. resolve's
- * sibling sweep). `onBatchApplied` gets each batch's applied ids as soon as it answers (a
- * Reanalyse's progress panel starts with the first batch). A failed
- * batch does not stop the rest; its ids are counted as failed in the merged result, so the result
+ * sibling sweep). `onBatchStart` is told before each batch is sent (the dialog's "Batch 2 of 3");
+ * `onBatchApplied` gets each batch's applied ids as soon as it answers (a Reanalyse's progress
+ * panel starts with the first batch). A failed batch does not stop the rest; its ids are counted as failed in the merged result, so the result
  * screen counts them, and it is listed in `batchFailures`.
  */
 export const runInBatches = async (
   action: BulkAction,
   ids: number[],
   options: BulkRunOptions | undefined,
-  onBatchApplied: (applied: number[]) => void
+  hooks: {
+    onBatchApplied?: (applied: number[]) => void;
+    onBatchStart?: (step: BatchStep) => void;
+  } = {}
 ): Promise<{ result: BulkResult; batchFailures: BatchFailure[] }> => {
   const batches = toBatches(ids);
   const result: BulkResult = { action, applied: [], refused: [], failed: [] };
   const batchFailures: BatchFailure[] = [];
+  let done = 0;
   for (const [index, batch] of batches.entries()) {
     const label = `batch ${index + 1} of ${batches.length}`;
+    hooks.onBatchStart?.({
+      batch: index + 1,
+      of: batches.length,
+      done,
+      total: ids.length,
+      unsent: ids.length - done - batch.length,
+    });
     let error: string | null = null;
     try {
       const response = await bulkService.run(action, batch, options);
@@ -109,7 +126,7 @@ export const runInBatches = async (
         // `resolve_kb`: the capture jobs queued, added up over the batches.
         if (response.data.kbJobsQueued !== undefined)
           result.kbJobsQueued = (result.kbJobsQueued ?? 0) + response.data.kbJobsQueued;
-        onBatchApplied(response.data.applied);
+        hooks.onBatchApplied?.(response.data.applied);
       }
     } catch (err) {
       error = errorText(err);
@@ -118,6 +135,7 @@ export const runInBatches = async (
       batchFailures.push({ batch: index + 1, of: batches.length, ids: batch, error });
       result.failed.push(...batch.map((id) => ({ id, error: `${label} failed: ${error}` })));
     }
+    done += batch.length;
   }
   return { result, batchFailures };
 };

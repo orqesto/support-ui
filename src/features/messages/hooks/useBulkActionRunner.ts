@@ -9,6 +9,7 @@ import type { MessagesKanbanHandle } from '../components/kanbanBoard/kanbanBoard
 import { BULK_TARGET_COLUMN } from '../components/messagesPage/messagesPageConstants';
 import { bulkService } from '../services/bulk.service';
 import { describeBatchFailures, isBatched, runInBatches } from '../services/bulkBatches';
+import { useBulkBatchRunStore } from '../stores/bulkBatchRunStore';
 import { useReanalyseRunStore } from '../stores/reanalyseRunStore';
 import type { useMessagesData } from './useMessagesData';
 
@@ -63,14 +64,20 @@ export const useBulkActionRunner = ({
         // ids join the progress panel as soon as it answers; a failed batch is reported and its
         // threads stay selected, so a second click retries exactly them.
         if (isBatched(bulkAction, bulkSelection.selectedIds)) {
+          const batchRun = useBulkBatchRunStore.getState();
           const { result, batchFailures } = await runInBatches(
             bulkAction,
             bulkSelection.selectedIds,
             options,
-            (applied) => {
-              if (bulkAction === 'reanalyse') useReanalyseRunStore.getState().track(applied);
+            {
+              onBatchApplied: (applied) => {
+                if (bulkAction === 'reanalyse') useReanalyseRunStore.getState().track(applied);
+              },
+              // The confirm dialog shows "Batch 2 of 3 · 100 of 250 threads done" while it works.
+              onBatchStart: ({ batch, of, done, total }) =>
+                batchRun.sending({ action: bulkAction, batch, of, done, total }),
             }
-          );
+          ).finally(() => batchRun.end());
           const outcome = describeResult(bulkAction, result, orgCode);
           if (batchFailures.length > 0) toast.error(describeBatchFailures(batchFailures));
           if (outcome.tone === 'warning') toast.error(outcome.text);
