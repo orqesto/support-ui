@@ -21,11 +21,23 @@ export type MenuItemProps = {
   icon?: ReactNode;
   /** A muted note at the right edge (a department, a count). */
   hint?: ReactNode;
-  /** Shows a tick and announces the item as a checked option. */
-  checked?: boolean;
+  /** Shows a tick and announces the item as a checked option; `mixed`: partly (a dash). */
+  checked?: boolean | 'mixed';
   /** Red text for a destructive action. */
   danger?: boolean;
   disabled?: boolean;
   /** Keep the menu open after selecting (a stepped picker). */
   keepOpen?: boolean;
+  /** A long label runs to two lines instead of being cut off. */
+  wrap?: boolean;
+};
+
+export type MenuGroupProps = {
+  /** The row's words; also the accessible name of the items it opens. */
+  label: string;
+  /** Open at first (it holds a checked item, so the tick is in sight). */
+  defaultOpen?: boolean;
+  /** Checked items inside, shown on the row while it is closed. */
+  count?: number;
+  children: ReactNode;
 };

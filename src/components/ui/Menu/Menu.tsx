@@ -1,9 +1,10 @@
-import { Check } from 'lucide-react';
+import { Check, ChevronRight, Minus } from 'lucide-react';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,9 +13,11 @@ import {
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import type { MenuItemProps, MenuProps } from './menu.types';
+import type { MenuGroupProps, MenuItemProps, MenuProps } from './menu.types';
 
 const EDGE_MARGIN_PX = 8;
+/** The panel never shrinks below this, even with the trigger at a window edge. */
+const MIN_PANEL_HEIGHT_PX = 120;
 
 const MenuCloseContext = createContext<() => void>(() => undefined);
 
@@ -65,7 +68,9 @@ export const Menu = ({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  /** The side chosen when the menu opened; kept while open, so a group opening never flips it. */
+  const sideRef = useRef<'below' | 'above' | null>(null);
   /** Back to the control that opened the menu — keyboard users must not lose their place. */
   const focusTrigger = useCallback(() => {
     rootRef.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
@@ -77,6 +82,7 @@ export const Menu = ({
   const toggle = useCallback(() => setOpen((was) => !was), []);
 
   useLayoutEffect(() => {
+    sideRef.current = null;
     if (!open || !rootRef.current) {
       setPos(null);
       return undefined;
@@ -90,22 +96,47 @@ export const Menu = ({
         EDGE_MARGIN_PX,
         Math.min(wanted, visibleWidth - width - EDGE_MARGIN_PX)
       );
-      const height = panelRef.current?.offsetHeight ?? 0;
-      const below = document.documentElement.clientHeight - rect.bottom - 4;
-      // Flip above when it does not fit below and there is more room above.
-      const top =
-        height <= below || rect.top - 4 <= below
-          ? rect.bottom + window.scrollY + 4
-          : rect.top - height + window.scrollY - 4;
-      const next = { top, left: left + window.scrollX };
-      setPos((prev) => (prev?.top === next.top && prev.left === next.left ? prev : next));
+      const panel = panelRef.current;
+      // The content's own height (the cap below hides the rest), plus the panel's border.
+      const height = panel ? panel.scrollHeight + panel.offsetHeight - panel.clientHeight : 0;
+      const visibleHeight = document.documentElement.clientHeight || window.innerHeight;
+      const roomBelow = visibleHeight - rect.bottom - 4 - EDGE_MARGIN_PX;
+      const roomAbove = rect.top - 4 - EDGE_MARGIN_PX;
+      // Flip above when it does not fit below and there is more room above — decided once per
+      // opening; afterwards a panel that grows scrolls on its side.
+      const below =
+        sideRef.current === null
+          ? height <= roomBelow || roomAbove <= roomBelow
+          : sideRef.current === 'below';
+      sideRef.current = below ? 'below' : 'above';
+      // A panel taller than its room scrolls inside it (a long list, a group opened in place).
+      const maxHeight = Math.max(MIN_PANEL_HEIGHT_PX, below ? roomBelow : roomAbove);
+      const top = below
+        ? rect.bottom + window.scrollY + 4
+        : // Its bottom at the trigger, its top never above the window's edge (taller: the cap
+          // makes it scroll), so the panel's head stays reachable.
+          Math.max(EDGE_MARGIN_PX, rect.top - height - 4) + window.scrollY;
+      const next = { top, left: left + window.scrollX, maxHeight };
+      setPos((prev) =>
+        prev?.top === next.top && prev.left === next.left && prev.maxHeight === next.maxHeight
+          ? prev
+          : next
+      );
     };
     place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
+    // The content grows or shrinks while open (a group opens in place): placed again, so a panel
+    // above its trigger keeps its bottom edge there.
+    const resized =
+      typeof ResizeObserver === 'undefined' || !panelRef.current
+        ? null
+        : new ResizeObserver(() => place());
+    if (resized && panelRef.current) resized.observe(panelRef.current);
     return () => {
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
+      resized?.disconnect();
     };
   }, [open, align, width]);
 
@@ -145,8 +176,13 @@ export const Menu = ({
             ref={panelRef}
             role="menu"
             aria-label={ariaLabel}
-            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
-            className="absolute z-[9999] p-1 rounded-lg border shadow-xl border-border bg-card text-card-foreground"
+            style={{
+              top: pos?.top ?? -9999,
+              left: pos?.left ?? -9999,
+              width,
+              maxHeight: pos?.maxHeight,
+            }}
+            className="overflow-y-auto absolute z-[9999] p-1 rounded-lg border shadow-xl border-border bg-card text-card-foreground"
             onKeyDown={(event) => {
               const move = KEY_MOVES[event.key];
               if (!move) return;
@@ -173,20 +209,30 @@ export const MenuItem = ({
   danger,
   disabled,
   keepOpen,
+  wrap,
 }: MenuItemProps) => {
   const close = useContext(MenuCloseContext);
+  const hintId = useId();
   const checkable = checked !== undefined;
   return (
     <Button
       variant="ghost"
       role={checkable ? 'menuitemcheckbox' : 'menuitem'}
       aria-checked={checkable ? checked : undefined}
+      aria-describedby={hint ? hintId : undefined}
       disabled={disabled}
       onClick={(event) => {
-        const panel = (event.currentTarget as HTMLElement).closest<HTMLElement>('[role="menu"]');
+        const item = event.currentTarget as HTMLElement;
+        const panel = item.closest<HTMLElement>('[role="menu"]');
         onSelect();
         if (!keepOpen) close();
-        else setTimeout(() => focusItem(panel, 'first'));
+        else
+          setTimeout(() => {
+            // Still there (a multi pick): keep the place, without scrolling the panel back up.
+            // Gone (a stepped picker's next step): the step's first row.
+            if (panel?.contains(item)) item.focus({ preventScroll: true });
+            else focusItem(panel, 'first');
+          });
       }}
       className={cn(
         'flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px]',
@@ -195,15 +241,90 @@ export const MenuItem = ({
     >
       {checkable && (
         <span className="w-3.5 shrink-0 text-primary">
-          {checked && <Check className="w-3.5 h-3.5" />}
+          {checked === 'mixed' ? (
+            <Minus className="w-3.5 h-3.5" />
+          ) : (
+            checked && <Check className="w-3.5 h-3.5" />
+          )}
         </span>
       )}
       {icon && (
         <span className="grid place-items-center shrink-0 text-muted-foreground">{icon}</span>
       )}
-      <span className="flex-1 min-w-0 truncate">{children}</span>
-      {hint && <span className="ml-auto text-xs text-muted-foreground shrink-0">{hint}</span>}
+      <span className={cn('flex-1 min-w-0', wrap ? 'break-words line-clamp-2' : 'truncate')}>
+        {children}
+      </span>
+      {hint && (
+        // The item's description, not part of its name: "Needs review" + "no named reason" read
+        // apart, not run together.
+        <span id={hintId} aria-hidden className="ml-auto text-xs text-muted-foreground shrink-0">
+          {hint}
+        </span>
+      )}
     </Button>
+  );
+};
+
+/**
+ * A row that opens its items in place, under it — a submenu that also works where a flyout
+ * cannot (a narrow screen). Opening it runs nothing and keeps the menu open; arrow keys reach the
+ * items inside while it is open.
+ */
+export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: MenuGroupProps) => {
+  const [open, setOpen] = useState(defaultOpen);
+  const itemsId = useId();
+  const rowRef = useRef<HTMLButtonElement>(null);
+  const counted = !open && count > 0;
+  return (
+    <>
+      <Button
+        variant="ghost"
+        role="menuitem"
+        // Named in words, so the count reads apart: "Needs review, 1 selected".
+        aria-label={counted ? `${label}, ${count} selected` : label}
+        aria-expanded={open}
+        aria-controls={open ? itemsId : undefined}
+        ref={rowRef}
+        onClick={() => setOpen((was) => !was)}
+        onKeyDown={(event) => {
+          // A submenu's keys: right opens, left closes.
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          event.preventDefault();
+          setOpen(event.key === 'ArrowRight');
+        }}
+        className="flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px] text-foreground"
+      >
+        <span className="w-3.5 shrink-0" />
+        <span className="flex-1 min-w-0 truncate">{label}</span>
+        {counted && (
+          <span className="ml-auto text-xs font-semibold text-primary shrink-0">{count}</span>
+        )}
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            'w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform',
+            open && 'rotate-90'
+          )}
+        />
+      </Button>
+      {open && (
+        <div
+          id={itemsId}
+          role="group"
+          aria-label={label}
+          className="pl-4"
+          onKeyDown={(event) => {
+            // Left from an item inside: back to the row, which closes.
+            if (event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            rowRef.current?.focus();
+            setOpen(false);
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </>
   );
 };
 
