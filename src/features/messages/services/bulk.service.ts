@@ -119,7 +119,8 @@ export const bulkService = {
         const response = await apiClient.post<ApiResponse<unknown>>(
           '/api/messages/bulk/reanalyse-progress',
           { ids: slice },
-          signal ? { signal } : undefined
+          // A POST that only reads: held while the tab is idle, retried on a 429 (api-client).
+          { readOnly: true, ...(signal ? { signal } : {}) }
         );
         part = normalizeReanalyseProgress(response.data?.data);
       } catch (error) {

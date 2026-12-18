@@ -11,10 +11,16 @@ let delayMs = 0;
 let open = 0;
 let mostOpen = 0;
 const sentSlices: number[][] = [];
+const readOnly: unknown[] = [];
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
-    post: (_url: string, body: { ids: number[] }, config?: { signal?: AbortSignal }) => {
+    post: (
+      _url: string,
+      body: { ids: number[] },
+      config?: { signal?: AbortSignal; readOnly?: boolean }
+    ) => {
       sentSlices.push(body.ids);
+      readOnly.push(config?.readOnly);
       open += 1;
       mostOpen = Math.max(mostOpen, open);
       return new Promise((resolve, reject) => {
@@ -67,6 +73,7 @@ beforeEach(() => {
   open = 0;
   mostOpen = 0;
   sentSlices.length = 0;
+  readOnly.length = 0;
   sessionStorage.clear();
   useReanalyseRunStore.getState().dismiss();
 });
@@ -76,15 +83,16 @@ afterEach(() => {
 });
 
 describe('progress checks wait for each other', () => {
-  it('a check that answers in 12 s still shows a count; the next starts 10 s after it; never two at once', async () => {
+  it('a check that answers in 12 s still shows a count; a beat while it is in flight is skipped; never two at once', async () => {
     delayMs = 12_000;
     const { result } = renderHook(() => useReanalyseProgress());
     act(() => useReanalyseRunStore.getState().track(range(1, 40)));
     await advance(12_500);
     expect(result.current.progress?.total).toBe(40);
     await advance(60_000 - 12_500);
-    // 0 → 12 s answer, 22 → 34 s, 44 → 56 s: three checks in 60 s, not six.
-    expect(sentSlices).toHaveLength(3);
+    // Beats every 10 s; one while a check is in flight is skipped: checks at 0, 20, 40 and 60 s
+    // (each answers 12 s later), not one every 10 s.
+    expect(sentSlices).toHaveLength(4);
     expect(mostOpen).toBe(1);
     expect(result.current.failed).toBe(false);
   });
@@ -93,10 +101,13 @@ describe('progress checks wait for each other', () => {
     delayMs = REANALYSE_CHECK_TIMEOUT_MS + 60_000;
     const { result } = renderHook(() => useReanalyseProgress());
     act(() => useReanalyseRunStore.getState().track(range(1, 40)));
-    await advance(REANALYSE_CHECK_TIMEOUT_MS + 1);
-    expect(open).toBe(0);
-    delayMs = 0;
-    await advance(REANALYSE_POLL_MS);
+    await advance(REANALYSE_CHECK_TIMEOUT_MS - 500);
+    // Beats at 10 and 20 s were skipped: the first check is still in flight.
+    expect(sentSlices).toHaveLength(1);
+    delayMs = 0; // the next check answers at once
+    await advance(1_000);
+    // Stopped at 30 s; the 30 s beat sends the next check, which answers.
+    expect(sentSlices).toHaveLength(2);
     expect(result.current.progress?.total).toBe(40);
     expect(mostOpen).toBe(1);
   });
@@ -107,7 +118,7 @@ describe('progress checks wait for each other', () => {
     act(() => useReanalyseRunStore.getState().track(range(1, 2500)));
     await advance(1_000); // slice 1 of 3 of the first check is out
     act(() => useReanalyseRunStore.getState().track(range(2501, 100)));
-    await advance(20_000);
+    await advance(15_500); // the new check's 3 slices, 5 s each
     const firstCheckSlices = sentSlices.filter((slice) => slice[0] === 1).length;
     // The first check sent only its first slice; the new check (2,600 ids) sent its 3.
     expect(firstCheckSlices).toBe(2);
@@ -115,7 +126,7 @@ describe('progress checks wait for each other', () => {
     expect(mostOpen).toBe(1);
   });
 
-  it('CONTROL: a check that answers in 5 s shows a count, and the next follows 10 s later', async () => {
+  it('CONTROL: a check that answers in 5 s shows a count, and the next follows on the next beat', async () => {
     delayMs = 5_000;
     const { result } = renderHook(() => useReanalyseProgress());
     act(() => useReanalyseRunStore.getState().track(range(1, 40)));
@@ -123,5 +134,7 @@ describe('progress checks wait for each other', () => {
     expect(result.current.progress?.total).toBe(40);
     await advance(REANALYSE_POLL_MS);
     expect(sentSlices).toHaveLength(2);
+    // A POST that only reads: the api-client holds it while the tab is idle.
+    expect(readOnly).toEqual([true, true]);
   });
 });

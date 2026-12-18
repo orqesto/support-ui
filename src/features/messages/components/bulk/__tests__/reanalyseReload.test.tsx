@@ -62,7 +62,9 @@ beforeEach(() => {
   progressCalls.length = 0;
   answers = [];
   sessionStorage.clear();
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
   vi.setSystemTime(START);
 });
 afterEach(() => {

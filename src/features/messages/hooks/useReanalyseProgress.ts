@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVisiblePolling } from '@/hooks/useVisiblePolling';
 import { bulkService, type ReanalyseProgress } from '../services/bulk.service';
 import { useReanalyseRunStore, type ProgressSample } from '../stores/reanalyseRunStore';
 
@@ -24,8 +25,9 @@ export type ReanalyseProgressState = {
 
 /**
  * The progress of the bulk Reanalyse run this tab follows (reanalyseRunStore): checks
- * `POST /api/messages/bulk/reanalyse-progress` at once, then 10 s after each answer (one check at
- * a time, stopped after 30 s) until nothing is pending,
+ * `POST /api/messages/bulk/reanalyse-progress` at once, then every 10 s while the tab is in use
+ * (one check at a time: a beat while one is in flight is skipped; stopped after 30 s) until
+ * nothing is pending,
  * keeps each answer as a sample for the time-left estimate (in the store, so a reload of the tab
  * keeps the pace; a run that finished while the page was closed reads as finished on the first
  * check), and stops for good on a server
@@ -36,8 +38,12 @@ export const useReanalyseProgress = (): ReanalyseProgressState => {
   const finish = useReanalyseRunStore((state) => state.finish);
   const dismiss = useReanalyseRunStore((state) => state.dismiss);
   const addSample = useReanalyseRunStore((state) => state.addSample);
+  const finished = useReanalyseRunStore((state) => state.finished);
   const [progress, setProgress] = useState<ReanalyseProgress | null>(null);
   const [failures, setFailures] = useState(0);
+  // The check in flight (at most one), and the failed checks in a row.
+  const inFlight = useRef<AbortController | null>(null);
+  const failedInRow = useRef(0);
 
   // A new run (or none): the answers of the previous one no longer apply. Its pace (the samples)
   // lives with the run in the store, so a new run starts with none and a reload keeps them.
@@ -45,58 +51,62 @@ export const useReanalyseProgress = (): ReanalyseProgressState => {
   useEffect(() => {
     setProgress(null);
     setFailures(0);
+    failedInRow.current = 0;
   }, [startedAt]);
 
-  // ⛔ One check at a time: the next one is scheduled from the ANSWER of the last (or its
-  // timeout), never on a fixed clock. A check slower than the poll (a busy database, a run of
-  // 5,000 ids = 5 slices) used to be thrown away by the next tick every time — the panel never
-  // showed a count — while another check was sent every 10 s. New ids (a later batch) stop the
-  // check in flight (AbortSignal: no further slice is sent) and check at once.
+  // ⛔ One check at a time. The poll is the app's gated poller (useVisiblePolling: paused while
+  // the tab is hidden or idle, run once more when it comes back); a beat while a check is still
+  // in flight is skipped. A check slower than the poll (a busy database, a run of 5,000 ids = 5
+  // slices) used to be thrown away by the next beat every time — the panel never showed a count —
+  // while another check was sent every 10 s. A check is stopped after 30 s (a failed check). New
+  // ids (a later batch) stop the check in flight (AbortSignal: no further slice is sent) and check
+  // at once.
   const ids = run?.ids;
-  useEffect(() => {
-    if (!ids || ids.length === 0) return undefined;
-    let stopped = false;
-    let next: ReturnType<typeof setTimeout> | undefined;
-    let inFlight: AbortController | null = null;
-    let failedInRow = 0;
-    const check = () => {
-      const controller = new AbortController();
-      inFlight = controller;
-      const timeout = setTimeout(() => controller.abort(), REANALYSE_CHECK_TIMEOUT_MS);
-      const again = () => {
-        if (!stopped) next = setTimeout(check, REANALYSE_POLL_MS);
-      };
-      bulkService
-        .reanalyseProgress(ids, controller.signal)
-        .then((answer) => {
-          if (stopped) return;
-          if (answer === 'unsupported') {
-            dismiss();
-            return;
-          }
-          failedInRow = 0;
-          setFailures(0);
-          setProgress(answer);
-          addSample({ at: Date.now(), done: answer.done });
-          if (answer.pending === 0) finish();
-          else again();
-        })
-        .catch(() => {
-          if (stopped) return;
-          failedInRow += 1;
-          setFailures((current) => current + 1);
-          if (failedInRow < REANALYSE_MAX_FAILURES) again();
-        })
-        .finally(() => clearTimeout(timeout));
-    };
-    check();
-    return () => {
-      stopped = true;
-      clearTimeout(next);
-      inFlight?.abort();
-    };
+  useEffect(
+    () => () => {
+      const superseded = inFlight.current;
+      inFlight.current = null;
+      superseded?.abort();
+    },
+    [ids]
+  );
+  const check = useCallback(() => {
+    if (!ids || ids.length === 0 || inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const timeout = setTimeout(() => controller.abort(), REANALYSE_CHECK_TIMEOUT_MS);
+    // Only the check in flight may change the panel: a superseded one is dropped.
+    const current = () => inFlight.current === controller;
+    bulkService
+      .reanalyseProgress(ids, controller.signal)
+      .then((answer) => {
+        if (!current()) return;
+        if (answer === 'unsupported') {
+          dismiss();
+          return;
+        }
+        failedInRow.current = 0;
+        setFailures(0);
+        setProgress(answer);
+        addSample({ at: Date.now(), done: answer.done });
+        if (answer.pending === 0) finish();
+      })
+      .catch(() => {
+        if (!current()) return;
+        failedInRow.current += 1;
+        setFailures(failedInRow.current);
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (current()) inFlight.current = null;
+      });
   }, [ids, dismiss, finish, addSample]);
 
   const failed = failures >= REANALYSE_MAX_FAILURES;
+  useVisiblePolling(
+    check,
+    Boolean(ids && ids.length > 0) && !finished && !failed,
+    REANALYSE_POLL_MS
+  );
   return { progress, samples: run?.samples ?? NO_SAMPLES, failed, active: run !== null, dismiss };
 };
