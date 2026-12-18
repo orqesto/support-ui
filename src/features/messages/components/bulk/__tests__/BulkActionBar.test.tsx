@@ -77,3 +77,26 @@ describe('BulkActionBar', () => {
     expect(screen.queryByRole('button', { name: /Assign/i })).toBeNull();
   });
 });
+
+describe('BulkActionBar — over the 100-thread cap', () => {
+  const ids = (count: number) => Array.from({ length: count }, (_, idx) => idx + 1);
+
+  it('says why "Create one ticket" is missing over 100 threads; the split actions are still offered', () => {
+    bar({ resolve: preview('resolve', ids(150)) }, 150);
+    expect(screen.getByText('Create one ticket works on up to 100 threads')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resolve' })).toBeInTheDocument();
+  });
+
+  it('says it while the previews load, and when nothing else can be done', () => {
+    render(
+      <BulkActionBar selectedCount={250} previews={{}} loading onPick={vi.fn()} onClear={vi.fn()} />
+    );
+    expect(screen.getByText('Create one ticket works on up to 100 threads')).toBeInTheDocument();
+  });
+
+  it('CONTROL: 100 threads or fewer: no such line', () => {
+    bar({ create_ticket: preview('create_ticket', ids(100)) }, 100);
+    expect(screen.queryByText(/works on up to/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create one ticket' })).toBeInTheDocument();
+  });
+});
