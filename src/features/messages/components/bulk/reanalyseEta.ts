@@ -10,9 +10,10 @@
  *    go, so the estimate is a floor and is said as "at least".
  */
 import type { ReanalyseProgress } from '../../services/bulk.service';
+import type { ProgressSample } from '../../stores/reanalyseRunStore';
 
-/** One check of the run: when, and how many of its threads had finished. */
-export type ProgressSample = { at: number; done: number };
+/** One check of the run (kept with the run in reanalyseRunStore, so a reload keeps the pace). */
+export type { ProgressSample } from '../../stores/reanalyseRunStore';
 
 /** Below this span, a pace read from two checks is mostly noise. */
 export const OBSERVED_MIN_MS = 30_000;
