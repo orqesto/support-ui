@@ -92,9 +92,19 @@ export const bulkService = {
    * so the server can tell the batches of one run from separate runs (today: the KB summary
    * bell of `resolve_kb` counts the whole run). Absent, the server treats each request alone.
    */
-  run: async (action: BulkAction, ids: number[], options?: BulkRunOptions, runId?: string) => {
+  run: async (
+    action: BulkAction,
+    ids: number[],
+    options?: BulkRunOptions,
+    runId?: string,
+    signal?: AbortSignal
+  ) => {
     const body: BulkRunRequest = { action, ids, options, ...(runId ? { runId } : {}) };
-    const response = await apiClient.post<ApiResponse<BulkResult>>('/api/messages/bulk', body);
+    const response = await apiClient.post<ApiResponse<BulkResult>>(
+      '/api/messages/bulk',
+      body,
+      signal ? { signal } : undefined
+    );
     return response.data;
   },
 

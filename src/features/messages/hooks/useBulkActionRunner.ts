@@ -7,8 +7,15 @@ import { describeResult } from '../components/bulk/bulkResultMessage';
 import type { useBulkSelection } from '../components/bulk/useBulkSelection';
 import type { MessagesKanbanHandle } from '../components/kanbanBoard/kanbanBoardModel';
 import { BULK_TARGET_COLUMN } from '../components/messagesPage/messagesPageConstants';
-import { bulkService, newBulkRunId } from '../services/bulk.service';
-import { describeBatchFailures, isBatched, runInBatches } from '../services/bulkBatches';
+import { newBulkRunId } from '../services/bulk.service';
+import {
+  BulkRequestTimedOut,
+  describeBatchFailures,
+  isBatched,
+  runInBatches,
+  runWithTimeout,
+  TIMED_OUT_TEXT,
+} from '../services/bulkBatches';
 import { useBulkBatchRunStore } from '../stores/bulkBatchRunStore';
 import { useReanalyseRunStore } from '../stores/reanalyseRunStore';
 import type { useMessagesData } from './useMessagesData';
@@ -101,7 +108,8 @@ export const useBulkActionRunner = ({
           void fetchMessages(messagesPagination.page, true);
           return;
         }
-        const response = await bulkService.run(bulkAction, runIds, options, runId);
+        // The same 3 min stop as a batch (bulkBatches.ts BULK_REQUEST_TIMEOUT_MS).
+        const response = await runWithTimeout(bulkAction, runIds, options, runId);
         if (!response.success) {
           toast.error('The bulk action could not be run');
           if (movesTo !== undefined) bumpKanban();
@@ -127,7 +135,11 @@ export const useBulkActionRunner = ({
         bumpKanban();
         void fetchMessages(messagesPagination.page, true);
       } catch (err) {
-        toast.error(getApiErrorMessage(err) ?? 'The bulk action could not be run');
+        toast.error(
+          err instanceof BulkRequestTimedOut
+            ? `The bulk action ${TIMED_OUT_TEXT}. It may still finish on the server; the threads stay selected.`
+            : (getApiErrorMessage(err) ?? 'The bulk action could not be run')
+        );
         // The cards were moved ahead of the answer; put the board back to what the server holds.
         if (movesTo !== undefined) bumpKanban();
       } finally {

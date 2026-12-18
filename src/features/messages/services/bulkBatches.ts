@@ -78,11 +78,60 @@ export const previewSelection = async (
  */
 export type BatchStep = { batch: number; of: number; done: number; total: number; unsent: number };
 
+/**
+ * How long one bulk request (a batch, or a run of 100 or fewer) may take before the app stops
+ * waiting. Without it a request that never answers kept the confirm dialog up for good: the dialog
+ * ignores Esc and Cancel while a run works, and the api-client sets no timeout of its own.
+ *
+ * Why 3 min: there is no measured time for the slowest action over 100 threads (the server
+ * applies them one after another; a bulk resolve on a busy database was seen to take minutes for
+ * 60). A proxy in front usually answers first: this repo's nginx.conf sets no
+ * proxy_read_timeout for /api, so nginx's default of 60 s applies there. 3 min is three times that,
+ * so the app does not cut a request a proxy would still let finish. A timed-out batch may still
+ * finish on the server; it is reported as failed and stays selected, and a retry is safe: every
+ * action refuses a thread that is already done ("already resolved", "already assigned to that
+ * person", …).
+ */
+export const BULK_REQUEST_TIMEOUT_MS = 180_000;
+
+/** The words for a request the app stopped waiting for. */
+export const TIMED_OUT_TEXT = 'timed out after 3 min';
+
+/** An error that says the request was stopped by BULK_REQUEST_TIMEOUT_MS. */
+export class BulkRequestTimedOut extends Error {
+  constructor() {
+    super(TIMED_OUT_TEXT);
+    this.name = 'BulkRequestTimedOut';
+  }
+}
+
+/** One bulk request, stopped (aborted) after BULK_REQUEST_TIMEOUT_MS with `BulkRequestTimedOut`. */
+export const runWithTimeout = async (
+  action: BulkAction,
+  ids: number[],
+  options: BulkRunOptions | undefined,
+  runId: string | undefined
+): ReturnType<typeof bulkService.run> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BULK_REQUEST_TIMEOUT_MS);
+  try {
+    return await bulkService.run(action, ids, options, runId, controller.signal);
+  } catch (err) {
+    if (controller.signal.aborted) throw new BulkRequestTimedOut();
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /** A batch the server did not run (refused the request, answered nothing, or the request failed). */
 export type BatchFailure = { batch: number; of: number; ids: number[]; error: string };
 
 const errorText = (err: unknown): string =>
-  getApiErrorMessage(err) ?? (err instanceof Error && err.message ? err.message : 'request failed');
+  err instanceof BulkRequestTimedOut
+    ? TIMED_OUT_TEXT
+    : (getApiErrorMessage(err) ??
+      (err instanceof Error && err.message ? err.message : 'request failed'));
 
 /**
  * Run a split action: batch after batch, never two at once (the server applies each thread in
@@ -118,7 +167,8 @@ export const runInBatches = async (
     });
     let error: string | null = null;
     try {
-      const response = await bulkService.run(action, batch, options, runId);
+      // Stopped after 3 min: the batch then fails as "timed out" and the run goes on.
+      const response = await runWithTimeout(action, batch, options, runId);
       if (!response.success) error = response.message ?? response.error ?? 'the server refused it';
       else if (!response.data) error = 'the server returned nothing to report';
       else {
