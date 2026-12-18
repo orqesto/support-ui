@@ -69,6 +69,9 @@ export const REVIEW_FAMILY_VALUES: AiStateValue[] = [
   ...NAMED_REVIEW_REASONS.map(reviewReasonValue),
 ];
 
+/** The whole review flag, as old links and saved views spell it: it opens `REVIEW_FAMILY_VALUES`. */
+export const LEGACY_REVIEW_FLAG: readonly string[] = ['needs_review', 'ai_suggested'];
+
 const NEEDS_REVIEW: AiStateOption[] = [
   { value: 'review', label: CHIP_LABELS.review, section: 'Needs review' },
   { value: 'review_draft', label: CHIP_LABELS.review_draft, section: 'Needs review' },

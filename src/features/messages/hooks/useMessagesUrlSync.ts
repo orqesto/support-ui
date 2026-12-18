@@ -18,6 +18,7 @@ import type { Message } from '@/types';
 import {
   ALL_FILTER_SIGNALS,
   aiStateOptions,
+  LEGACY_REVIEW_FLAG,
   REVIEW_FAMILY_VALUES,
 } from '@/features/messages/components/aiStateOptions';
 import { KB_OUTCOME_LABELS } from '@/features/messages/components/signalLabels';
@@ -63,8 +64,6 @@ const MULTI_AI_STATES: readonly string[] = aiStateOptions(ALL_FILTER_SIGNALS, fa
 const SINGLE_AI_STATES: readonly string[] = aiStateOptions(null, false).map(
   (option) => option.value
 );
-/** The whole review flag, as old links and saved views spell it. */
-const LEGACY_REVIEW_FLAG = ['needs_review', 'ai_suggested'];
 
 /**
  * A raw `aiState` (URL or saved view) → what the filter sends the backend that answers, or
