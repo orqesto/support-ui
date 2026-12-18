@@ -105,9 +105,9 @@ describe('while batches remain unsent', () => {
     await flush();
     // Batch 1 of 3 is out: 150 threads are in batches not sent yet.
     expect(asksBeforeLeaving()).toBe(true);
-    expect(stored()).toEqual({ action: 'resolve', unsent: 150 });
+    expect(stored()).toMatchObject({ action: 'resolve', unsent: 150 });
     await answerNext();
-    expect(stored()).toEqual({ action: 'resolve', unsent: 50 });
+    expect(stored()).toMatchObject({ action: 'resolve', unsent: 50 });
     await answerNext();
     // Batch 3 of 3 is out: nothing is left unsent.
     expect(asksBeforeLeaving()).toBe(false);
@@ -155,18 +155,56 @@ describe('a reload mid-run', () => {
     ['not JSON', '{"action": "resolve"'],
     ['null', 'null'],
     ['a list', '["resolve", 5]'],
-    ['an unknown action', JSON.stringify({ action: 'delete_all', unsent: 5 })],
-    ['no count', JSON.stringify({ action: 'resolve' })],
-    ['a zero count', JSON.stringify({ action: 'resolve', unsent: 0 })],
-    ['a negative count', JSON.stringify({ action: 'resolve', unsent: -3 })],
-    ['a fraction', JSON.stringify({ action: 'resolve', unsent: 2.5 })],
-    ['a count as text', JSON.stringify({ action: 'resolve', unsent: '5' })],
+    ['no page-load id', JSON.stringify({ action: 'resolve', unsent: 5 })],
+    [
+      'an unknown action',
+      JSON.stringify({ action: 'delete_all', unsent: 5, load: 'an-earlier-load' }),
+    ],
+    ['no count', JSON.stringify({ action: 'resolve', load: 'an-earlier-load' })],
+    ['a zero count', JSON.stringify({ action: 'resolve', unsent: 0, load: 'an-earlier-load' })],
+    [
+      'a negative count',
+      JSON.stringify({ action: 'resolve', unsent: -3, load: 'an-earlier-load' }),
+    ],
+    ['a fraction', JSON.stringify({ action: 'resolve', unsent: 2.5, load: 'an-earlier-load' })],
+    [
+      'a count as text',
+      JSON.stringify({ action: 'resolve', unsent: '5', load: 'an-earlier-load' }),
+    ],
   ])('%s stored: nothing said, no crash, and the value is removed', async (_name, raw) => {
     sessionStorage.setItem(KEY, raw);
     const page = await loadPage();
     render(<page.Page />);
     expect(toastError).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('in-app navigation mid-run is not a reload (review 5, MED-3)', () => {
+  it('the threads page mounted again in the SAME page load (Back, then Forward) says nothing; the run goes on', async () => {
+    const page = await loadPage();
+    void page.startRun(range(1, 250));
+    await flush(); // batch 1 of 3 is out
+    const view = render(<page.Page />); // the threads page, mounted again by in-app navigation
+    expect(toastError).not.toHaveBeenCalled();
+    view.unmount();
+    render(<page.Page />);
+    expect(toastError).not.toHaveBeenCalled();
+    // The record stays for a real reload, and the run keeps sending.
+    expect(stored()).toMatchObject({ action: 'resolve', unsent: 150 });
+    await answerNext();
+    expect(held).toHaveLength(1);
+  });
+
+  it('CONTROL: a real reload after that still says it, once', async () => {
+    const before = await loadPage();
+    void before.startRun(range(1, 250));
+    await flush();
+    render(<before.Page />);
+    const after = await loadPage();
+    render(<after.Page />);
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
   });
 });
 
@@ -191,7 +229,7 @@ describe('storage that is blocked or full', () => {
     const page = await loadPage();
     void page.startRun(range(1, 350));
     await flush();
-    expect(stored()).toEqual({ action: 'resolve', unsent: 250 });
+    expect(stored()).toMatchObject({ action: 'resolve', unsent: 250 });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });

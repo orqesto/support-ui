@@ -28,6 +28,19 @@ export type BulkBatchProgress = {
 /** What a reload interrupted: the action, and how many threads were in batches never sent. */
 export type UnsentBatches = { action: BulkAction; unsent: number };
 
+/**
+ * This page load's id, stored with the record. ⛔ The record is written while a run is in
+ * progress, and the run goes on across in-app navigation: Back and Forward to the threads page
+ * mount the notice again in the SAME page load, while batches are still being sent. Only a record
+ * from ANOTHER page load (a real reload) was cut short.
+ */
+const PAGE_LOAD_ID =
+  typeof globalThis.crypto?.randomUUID === 'function'
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
+
+type StoredUnsent = UnsentBatches & { load: string };
+
 const removeStored = () => {
   try {
     sessionStorage.removeItem(BULK_UNSENT_STORAGE_KEY);
@@ -42,27 +55,30 @@ const storeUnsent = (record: UnsentBatches | null) => {
     return;
   }
   try {
-    sessionStorage.setItem(BULK_UNSENT_STORAGE_KEY, JSON.stringify(record));
+    const stored: StoredUnsent = { ...record, load: PAGE_LOAD_ID };
+    sessionStorage.setItem(BULK_UNSENT_STORAGE_KEY, JSON.stringify(stored));
   } catch {
     // Full or blocked: no notice after a reload, and no OLDER count left to be told instead.
     removeStored();
   }
 };
 
-const parseUnsent = (raw: string): UnsentBatches | null => {
-  const parsed = JSON.parse(raw) as Partial<Record<keyof UnsentBatches, unknown>> | null;
+const parseUnsent = (raw: string): StoredUnsent | null => {
+  const parsed = JSON.parse(raw) as Partial<Record<keyof StoredUnsent, unknown>> | null;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const { action, unsent } = parsed;
+  const { action, unsent, load } = parsed;
+  if (typeof load !== 'string' || load.length === 0) return null;
   if (typeof action !== 'string' || !(BULK_ACTIONS as readonly string[]).includes(action))
     return null;
   if (typeof unsent !== 'number' || !Number.isSafeInteger(unsent) || unsent <= 0) return null;
-  return { action: action as BulkAction, unsent };
+  return { action: action as BulkAction, unsent, load };
 };
 
 /**
- * What the last page load of this tab left unsent, ONCE: the record is removed as it is read, so
- * a second mount (or a second reload) says nothing. Null when nothing was left, or the stored
- * value cannot be read (it is removed too).
+ * What an EARLIER page load of this tab left unsent, ONCE: the record is removed as it is read,
+ * so a second mount (or a second reload) says nothing. Null when nothing was left, when the stored
+ * value cannot be read (it is removed too), or when the record is this page load's own: its run is
+ * still sending (the threads page was mounted again by in-app navigation), and it stays.
  */
 export const takeUnsentBatchNotice = (): UnsentBatches | null => {
   let raw: string | null;
@@ -72,14 +88,15 @@ export const takeUnsentBatchNotice = (): UnsentBatches | null => {
     return null;
   }
   if (!raw) return null;
-  let record: UnsentBatches | null = null;
+  let record: StoredUnsent | null = null;
   try {
     record = parseUnsent(raw);
   } catch {
     record = null;
   }
+  if (record?.load === PAGE_LOAD_ID) return null;
   removeStored();
-  return record;
+  return record ? { action: record.action, unsent: record.unsent } : null;
 };
 
 /** The browser's "Leave site?" question while batches remain unsent. */
