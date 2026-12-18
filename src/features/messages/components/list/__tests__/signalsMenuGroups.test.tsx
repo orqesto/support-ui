@@ -326,4 +326,18 @@ describe('Signals column menu — groups', () => {
     expect(text).toHaveClass('line-clamp-2');
     expect(text).not.toHaveClass('truncate');
   });
+
+  it('🔴 the KB outcomes run to two lines too, not cut off', () => {
+    const { menu } = open();
+    fireEvent.click(group(menu, 'KB'));
+    const rows = within(within(menu).getByRole('group', { name: 'KB' })).getAllByRole(
+      'menuitemcheckbox'
+    );
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const text = within(row).getByText(row.textContent?.trim() ?? '');
+      expect(text).toHaveClass('line-clamp-2');
+      expect(text).not.toHaveClass('truncate');
+    }
+  });
 });

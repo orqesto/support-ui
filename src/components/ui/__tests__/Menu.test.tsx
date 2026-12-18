@@ -323,6 +323,9 @@ describe('MenuGroup arrows (a submenu for assistive tech)', () => {
     await user.keyboard('{ArrowRight}');
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(row).toHaveFocus();
+    // Right on an open row keeps it open: it opens, it never toggles.
+    await user.keyboard('{ArrowRight}');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
     await user.keyboard('{ArrowLeft}');
     expect(row).toHaveAttribute('aria-expanded', 'false');
     await user.keyboard('{ArrowRight}{ArrowDown}');
