@@ -51,6 +51,9 @@ export type BulkRunOptions = {
   description?: string;
 };
 
+/** The server's cap on ids per progress check (BE `REANALYSE_PROGRESS_MAX_IDS`). */
+export const REANALYSE_PROGRESS_MAX_IDS = 1000;
+
 export const bulkService = {
   /**
    * What a run WOULD do. The action bar is built from this rather than from any rule in the
@@ -84,15 +87,33 @@ export const bulkService = {
    * app then shows no progress rather than a wrong one.
    */
   reanalyseProgress: async (ids: number[]): Promise<ReanalyseProgress | 'unsupported'> => {
-    try {
-      const response = await apiClient.post<ApiResponse<unknown>>(
-        '/api/messages/bulk/reanalyse-progress',
-        { ids }
-      );
-      return normalizeReanalyseProgress(response.data?.data) ?? 'unsupported';
-    } catch (error) {
-      if (isAxiosError(error) && error.response?.status === 404) return 'unsupported';
-      throw error;
+    // The server checks at most 1,000 ids a request; a bigger run (batched Reanalyse) is checked
+    // in slices, one after another, and added up into one answer.
+    let sum: ReanalyseProgress | null = null;
+    for (let start = 0; start < ids.length; start += REANALYSE_PROGRESS_MAX_IDS) {
+      const slice = ids.slice(start, start + REANALYSE_PROGRESS_MAX_IDS);
+      let part: ReanalyseProgress | null;
+      try {
+        const response = await apiClient.post<ApiResponse<unknown>>(
+          '/api/messages/bulk/reanalyse-progress',
+          { ids: slice }
+        );
+        part = normalizeReanalyseProgress(response.data?.data);
+      } catch (error) {
+        if (isAxiosError(error) && error.response?.status === 404) return 'unsupported';
+        throw error;
+      }
+      if (!part) return 'unsupported';
+      sum = sum
+        ? {
+            total: sum.total + part.total,
+            done: sum.done + part.done,
+            pending: sum.pending + part.pending,
+            gone: sum.gone + part.gone,
+            ratePerMinute: part.ratePerMinute,
+          }
+        : part;
     }
+    return sum ?? 'unsupported';
   },
 };

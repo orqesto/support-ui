@@ -161,17 +161,31 @@ const BACKGROUND_FIELDS: FieldDef[] = [
     hint: 'Background jobs normally run only when something changed. Once in this time each one looks anyway, to catch a change nothing reported. Longer lets an unused database sleep longer; shorter finds a missed change sooner.',
   },
 ];
-/** The AI queues' per-minute rates (`queue.ai_rates`): today's fixed values are the defaults. */
+/**
+ * The AI queues' rates and parallel jobs (`queue.ai_rates`): today's fixed values are the
+ * defaults. A rate is only a ceiling — the real speed is min(rate, parallel jobs × AI calls a
+ * minute per job), so each hint says so.
+ */
 const AI_QUEUE_FIELDS: FieldDef[] = [
   {
     key: 'reanalysePerMinute',
     label: 'Reanalyse: threads per minute',
-    hint: 'How many threads are re-analysed per minute, for a Reanalyse of one thread or of a selection. Each one is an AI call and counts against the AI budget. Two run at a time, so a slow AI call also limits the pace. Default 10. Takes effect within about a minute, no restart.',
+    hint: 'The most threads re-analysed per minute by the background Reanalyse queue: a Reanalyse of a selection, the re-analysis after an AI team move, and the re-analyses after a reply on the tracking page or when the AI token limit frees up. A Reanalyse of one thread runs at once and is not counted here. Each one is an AI call and counts against the AI budget. Real speed = the lower of this rate and parallel jobs × AI calls per minute per job. Default 10. Takes effect within about a minute, no restart.',
+  },
+  {
+    key: 'reanalyseParallelJobs',
+    label: 'Reanalyse: parallel jobs',
+    hint: 'How many of those re-analyses run at the same time. With 2 jobs and about 6 seconds per AI call, the queue cannot pass about 20 threads per minute, whatever the rate above. Default 2. A running worker starts more jobs when its next job ends, no restart.',
   },
   {
     key: 'heldPickPerMinute',
     label: 'Team pick for held mail: per minute',
-    hint: 'How many emails waiting in Needs Routing get their AI team and category pick per minute. Each one is an AI call. Default 60. Takes effect within about a minute, no restart.',
+    hint: 'The most emails waiting in Needs Routing that get their AI team and category pick per minute. Each one is an AI call. Real speed = the lower of this rate and parallel jobs × AI calls per minute per job. Default 60. Takes effect within about a minute, no restart.',
+  },
+  {
+    key: 'heldPickParallelJobs',
+    label: 'Team pick for held mail: parallel jobs',
+    hint: 'How many of those picks run at the same time. With 3 jobs and about 4 seconds per AI call, the queue cannot pass about 45 picks per minute, whatever the rate above. Default 3. A running worker starts more jobs when its next job ends, no restart.',
   },
 ];
 /** Google's own per-minute limit for one mailbox; paced + burst must stay below it. */

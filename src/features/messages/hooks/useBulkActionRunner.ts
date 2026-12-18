@@ -8,6 +8,7 @@ import type { useBulkSelection } from '../components/bulk/useBulkSelection';
 import type { MessagesKanbanHandle } from '../components/kanbanBoard/kanbanBoardModel';
 import { BULK_TARGET_COLUMN } from '../components/messagesPage/messagesPageConstants';
 import { bulkService } from '../services/bulk.service';
+import { describeBatchFailures, isBatched, runInBatches } from '../services/bulkBatches';
 import { useReanalyseRunStore } from '../stores/reanalyseRunStore';
 import type { useMessagesData } from './useMessagesData';
 
@@ -51,12 +52,35 @@ export const useBulkActionRunner = ({
       const movesTo = BULK_TARGET_COLUMN[bulkAction];
       if (movesTo !== undefined)
         kanbanRef.current?.optimisticMoveMany(bulkSelection.selectedIds, movesTo);
+      const options = {
+        title: values.title,
+        trainFilter: values.trainFilter,
+        assigneeId: values.assigneeId,
+      };
       try {
-        const response = await bulkService.run(bulkAction, bulkSelection.selectedIds, {
-          title: values.title,
-          trainFilter: values.trainFilter,
-          assigneeId: values.assigneeId,
-        });
+        // A Reanalyse over the server's 100-thread cap: batches of 100, one after another. Each
+        // batch's queued ids join the progress panel as soon as it answers; a failed batch is
+        // reported and its threads stay selected, so a second click retries exactly them.
+        if (isBatched(bulkAction, bulkSelection.selectedIds)) {
+          const { result, batchFailures } = await runInBatches(
+            bulkAction,
+            bulkSelection.selectedIds,
+            options,
+            (applied) => useReanalyseRunStore.getState().track(applied)
+          );
+          const outcome = describeResult(bulkAction, result, orgCode);
+          if (batchFailures.length > 0) toast.error(describeBatchFailures(batchFailures));
+          if (outcome.tone === 'warning') toast.error(outcome.text);
+          else toast.success(outcome.text);
+          bulkSelection.clear();
+          if (batchFailures.length > 0)
+            bulkSelection.selectMany(batchFailures.flatMap((failure) => failure.ids));
+          else setBulkAction(null);
+          bumpKanban();
+          void fetchMessages(messagesPagination.page, true);
+          return;
+        }
+        const response = await bulkService.run(bulkAction, bulkSelection.selectedIds, options);
         if (!response.success) {
           toast.error('The bulk action could not be run');
           if (movesTo !== undefined) bumpKanban();

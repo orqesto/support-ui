@@ -6,8 +6,12 @@
 import { create } from 'zustand';
 
 export const REANALYSE_STORAGE_KEY = 'odly.reanalyseRun';
-/** The server checks at most this many ids at once; the oldest are dropped first. */
-const MAX_TRACKED = 1000;
+/**
+ * The most ids one run follows; the oldest are dropped first. A bulk Reanalyse is split into
+ * batches of 100 (bulkBatches.ts), so a run can pass the server's 1,000 ids per progress check —
+ * bulkService.reanalyseProgress checks in slices of 1,000 and adds them up.
+ */
+export const MAX_TRACKED = 5000;
 
 export type ReanalyseRun = { ids: number[]; startedAt: number };
 
