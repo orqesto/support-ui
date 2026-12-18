@@ -33,6 +33,8 @@ export type RefusalReason =
   | 'security_threat'
   | 'already_read'
   | 'already_unread'
+  | 'already_assigned'
+  | 'already_unassigned'
   | 'not_triage'
   | 'not_email'
   | 'in_flight'
@@ -95,6 +97,12 @@ export const REFUSAL_TEXT: Record<RefusalReason, string> = {
   security_threat: 'flagged as a security threat — look at it yourself',
   already_read: 'already read',
   already_unread: 'already unread',
+  // `assign`: the thread already belongs to the person chosen — assigning again would only reset
+  // its "assigned at" time and write a second history entry, so the server skips it.
+  already_assigned: 'already assigned to that person',
+  // `assign` with "Nobody (unassign)": the thread has no owner to clear. Count-neutral after a
+  // number ("3 already without an owner"), like the rest of this map.
+  already_unassigned: 'already without an owner',
   not_triage: 'not in triage — read and unread apply to triage threads only',
   not_email: 'not an email thread — only email threads are re-decided',
   in_flight: 'already being reanalysed',
