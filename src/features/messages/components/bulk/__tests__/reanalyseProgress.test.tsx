@@ -272,6 +272,17 @@ describe('ReanalyseProgressPanel', () => {
     expect(screen.getByText(/could not be checked/)).toBeInTheDocument();
   });
 
+  it('only the progress line is a live region; the Hide button is outside it', () => {
+    render(<ReanalyseProgressPanel state={state()} />);
+    const live = screen.getByRole('status');
+    expect(live).toHaveTextContent('12 of 40 done · at least 3 min left');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    expect(live).not.toContainElement(
+      screen.getByRole('button', { name: 'Hide Reanalyse progress' })
+    );
+    expect(screen.getByTestId('reanalyse-progress')).not.toHaveAttribute('aria-live');
+  });
+
   it('Hide calls dismiss; nothing is shown while nothing is tracked', () => {
     const shown = state();
     render(<ReanalyseProgressPanel state={shown} />);

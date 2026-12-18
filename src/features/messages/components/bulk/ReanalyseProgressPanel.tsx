@@ -25,8 +25,6 @@ export const ReanalyseProgressPanel = ({ state }: { state: ReanalyseProgressStat
     <Card
       variant="elevated"
       className="fixed left-4 bottom-4 z-40 w-80 space-y-2"
-      role="status"
-      aria-live="polite"
       data-testid="reanalyse-progress"
     >
       <div className="flex gap-2 items-center justify-between">
@@ -51,7 +49,12 @@ export const ReanalyseProgressPanel = ({ state }: { state: ReanalyseProgressStat
           variant={finished ? 'success' : 'default'}
         />
       )}
-      <p className="text-xs text-muted-foreground">{line}</p>
+      {/* The live region is this line only: it carries every change ("12 of 40 done …", the
+          finished sentence, the failure). The whole card, with its Hide button, would be read
+          out again on each 10 s check. */}
+      <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
+        {line}
+      </p>
     </Card>
   );
 };
