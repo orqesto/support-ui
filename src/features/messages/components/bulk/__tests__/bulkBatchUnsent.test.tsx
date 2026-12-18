@@ -338,3 +338,65 @@ describe('a duplicated tab while the original still sends (review 5 re-review, L
     expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
   });
 });
+
+/** A record left by a page load that is gone: nobody answers for it. */
+const foreignRecord = () =>
+  sessionStorage.setItem(
+    KEY,
+    JSON.stringify({ action: 'resolve', unsent: 50, load: 'an-earlier-load' })
+  );
+const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+describe('the async notice (review 5 re-review 2, Q2–Q4)', () => {
+  it('Q2: an unmount during the wait still says it once, and the record is removed', async () => {
+    foreignRecord();
+    const page = await loadPage();
+    const view = render(<page.Page />);
+    await wait(100);
+    view.unmount();
+    await settle();
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('Q2: two mounts at once say it once', async () => {
+    foreignRecord();
+    const page = await loadPage();
+    render(<page.Page />);
+    render(<page.Page />);
+    await settle();
+    expect(toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it('Q3: each check closes its channel; a page load keeps ONE answering channel over its runs', async () => {
+    const page = await loadPage();
+    for (let mount = 0; mount < 5; mount += 1) {
+      foreignRecord();
+      const view = render(<page.Page />);
+      await settle();
+      view.unmount();
+    }
+    const open = () => opened.filter((channel) => !channel.closed).length;
+    expect(open()).toBe(0);
+    void page.startRun(range(1, 250));
+    await flush();
+    expect(open()).toBe(1); // the answering channel
+    await drain();
+    void page.startRun(range(1, 250));
+    await flush();
+    await drain();
+    expect(open()).toBe(1); // still the same one: kept for the page load, never one per run
+  });
+
+  it('Q4: a run started during the wait keeps its own record', async () => {
+    foreignRecord();
+    const page = await loadPage();
+    render(<page.Page />);
+    await wait(100);
+    void page.startRun(range(1, 250));
+    await flush();
+    await settle();
+    expect(stored()).toMatchObject({ action: 'resolve', unsent: 150 });
+    expect((stored() as { load?: string }).load).not.toBe('an-earlier-load');
+  });
+});

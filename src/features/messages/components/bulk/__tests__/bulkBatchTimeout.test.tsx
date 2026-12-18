@@ -11,7 +11,7 @@ import type { BulkAction } from '@/lib/bulkActions';
 
 /** Which run requests (by their index) never answer. */
 let hangs = new Set<number>();
-const sent: Array<{ ids: number[]; aborted: boolean }> = [];
+const sent: Array<{ ids: number[]; aborted: boolean; signal?: AbortSignal }> = [];
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
     post: (
@@ -19,7 +19,7 @@ vi.mock('@/lib/api-client', () => ({
       body: { action: BulkAction; ids: number[] },
       config?: { signal?: AbortSignal }
     ) => {
-      const entry = { ids: body.ids, aborted: false };
+      const entry = { ids: body.ids, aborted: false, signal: config?.signal };
       const index = sent.length;
       sent.push(entry);
       if (!hangs.has(index))
@@ -141,5 +141,17 @@ describe('a batch that never answers', () => {
     );
     pressEscape();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('a batch that answers (review 5 re-review 2, Q1)', () => {
+  it('has its 3 min timer cleared: it is never aborted later', async () => {
+    render(<Page ids={range(1, 250)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve 250' }));
+    await advance(10_000);
+    expect(sent).toHaveLength(3);
+    expect(sent.every((entry) => entry.signal !== undefined)).toBe(true);
+    await advance(BULK_REQUEST_TIMEOUT_MS * 2);
+    expect(sent.some((entry) => entry.signal?.aborted)).toBe(false);
   });
 });
