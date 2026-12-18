@@ -8,6 +8,7 @@ import type { useBulkSelection } from '../components/bulk/useBulkSelection';
 import type { MessagesKanbanHandle } from '../components/kanbanBoard/kanbanBoardModel';
 import { BULK_TARGET_COLUMN } from '../components/messagesPage/messagesPageConstants';
 import { bulkService } from '../services/bulk.service';
+import { useReanalyseRunStore } from '../stores/reanalyseRunStore';
 import type { useMessagesData } from './useMessagesData';
 
 type Data = ReturnType<typeof useMessagesData>;
@@ -68,6 +69,10 @@ export const useBulkActionRunner = ({
           return;
         }
         const outcome = describeResult(bulkAction, response.data, orgCode);
+        // The queued threads join the progress panel (ReanalyseProgressPanel): done of total and
+        // the time left. Only the APPLIED ids — a refused thread was never queued.
+        if (bulkAction === 'reanalyse')
+          useReanalyseRunStore.getState().track(response.data.applied);
         if (outcome.tone === 'warning') toast.error(outcome.text);
         else toast.success(outcome.text);
 

@@ -491,6 +491,10 @@ export const INGESTION_FIELDS = [
   'importRunBudgetMinutes',
   'attachmentsPerMinute',
   'kbMessagesPerMinute',
+  /** Threads re-analysed per minute — one thread or a bulk Reanalyse (`queue.ai_rates`, 1-300, default 10). */
+  'reanalysePerMinute',
+  /** Team + category picks per minute for mail held in Needs Routing (`queue.ai_rates`, 10-600, default 60). */
+  'heldPickPerMinute',
   /** Queue size (work units) at which new-mail checks pause — must stay >= importPauseAtUnits. */
   'livePollCeilingUnits',
   /** Queue size at which imports stop adding work. */

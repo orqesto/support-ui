@@ -161,10 +161,24 @@ const BACKGROUND_FIELDS: FieldDef[] = [
     hint: 'Background jobs normally run only when something changed. Once in this time each one looks anyway, to catch a change nothing reported. Longer lets an unused database sleep longer; shorter finds a missed change sooner.',
   },
 ];
+/** The AI queues' per-minute rates (`queue.ai_rates`): today's fixed values are the defaults. */
+const AI_QUEUE_FIELDS: FieldDef[] = [
+  {
+    key: 'reanalysePerMinute',
+    label: 'Reanalyse: threads per minute',
+    hint: 'How many threads are re-analysed per minute, for a Reanalyse of one thread or of a selection. Each one is an AI call and counts against the AI budget. Two run at a time, so a slow AI call also limits the pace. Default 10. Takes effect within about a minute, no restart.',
+  },
+  {
+    key: 'heldPickPerMinute',
+    label: 'Team pick for held mail: per minute',
+    hint: 'How many emails waiting in Needs Routing get their AI team and category pick per minute. Each one is an AI call. Default 60. Takes effect within about a minute, no restart.',
+  },
+];
 /** Google's own per-minute limit for one mailbox; paced + burst must stay below it. */
 const GMAIL_UNIT_LIMIT = 15000;
 const FIELDS: FieldDef[] = [
   ...RATE_FIELDS,
+  ...AI_QUEUE_FIELDS,
   ...PAUSE_FIELDS,
   ...SEND_FIELDS,
   ...NOTIFY_FIELDS,
@@ -293,6 +307,12 @@ export const IngestionCard = ({
               How fast a large mailbox import is processed. Only the values you change are saved.
             </p>
             {renderGrid(RATE_FIELDS)}
+            {AI_QUEUE_FIELDS.some((field) => ingestion?.[field.key] !== undefined) && (
+              <>
+                <h3 className="text-sm font-medium pt-2">AI queues</h3>
+                {renderGrid(AI_QUEUE_FIELDS)}
+              </>
+            )}
             {PAUSE_FIELDS.some((field) => ingestion?.[field.key] !== undefined) && (
               <>
                 <h3 className="text-sm font-medium pt-2">When imports pause</h3>
