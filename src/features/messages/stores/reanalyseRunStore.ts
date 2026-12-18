@@ -108,25 +108,36 @@ interface ReanalyseRunStore {
   finished: boolean;
   /**
    * Add the ids a bulk Reanalyse just queued. A running run is joined (one panel, one total); a
-   * finished one is replaced by a new run.
+   * finished one is replaced by a new run. `clickKey` names the click that queued them (one per
+   * click, the same for each batch of a split run): once the panel is hidden, later batches of the
+   * same click are not shown again; a NEW click shows the panel again.
    */
-  track: (ids: number[]) => void;
+  track: (ids: number[], clickKey?: string) => void;
   /** A progress check answered: keep it for the pace (stored, so a reload keeps the pace). */
   addSample: (sample: ProgressSample) => void;
   /** Nothing is pending any more: a reload shows no stale panel. */
   finish: () => void;
-  /** Hide the panel and stop following the run. */
+  /** Hide the panel and stop following the run — for the rest of the clicks that made it, too. */
   dismiss: () => void;
   /** Read sessionStorage again (tests). */
   reloadForTests: () => void;
 }
 
+/** The clicks whose ids the panel follows now, and the clicks whose run the agent hid. */
+const followed = new Set<string>();
+const hidden = new Set<string>();
+
 export const useReanalyseRunStore = create<ReanalyseRunStore>((set, get) => ({
   run: readStored(),
   finished: false,
-  track: (ids) => {
+  track: (ids, clickKey) => {
     if (ids.length === 0) return;
+    // ⛔ Hide holds for the whole split run: without this, the next batch of the same click
+    // started a NEW run with only the later batches (a wrong total, a new pace).
+    if (clickKey !== undefined && hidden.has(clickKey)) return;
     const { run, finished } = get();
+    if (!run || finished) followed.clear();
+    if (clickKey !== undefined) followed.add(clickKey);
     const keep: ReanalyseRun =
       run && !finished ? run : { ids: [], startedAt: Date.now(), samples: [] };
     const next: ReanalyseRun = {
@@ -150,6 +161,8 @@ export const useReanalyseRunStore = create<ReanalyseRunStore>((set, get) => ({
     set({ finished: true });
   },
   dismiss: () => {
+    for (const key of followed) hidden.add(key);
+    followed.clear();
     store(null);
     set({ run: null, finished: false });
   },

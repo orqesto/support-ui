@@ -15,6 +15,9 @@ import type { useMessagesData } from './useMessagesData';
 
 type Data = ReturnType<typeof useMessagesData>;
 
+/** Counts the runs started in this page load (a key per click, see `clickKey`). */
+let clickCount = 0;
+
 export const useBulkActionRunner = ({
   bulkAction,
   setBulkAction,
@@ -65,6 +68,9 @@ export const useBulkActionRunner = ({
       // ONE id for this run, sent with each of its requests (every batch of a split run): the
       // server can then tell one run of 250 from three runs (bulk.service.ts `run`).
       const runId = newBulkRunId();
+      // This click, for the Reanalyse panel: Hide holds for all of its batches (reanalyseRunStore).
+      clickCount += 1;
+      const clickKey = `click-${clickCount}`;
       try {
         // A selection over the server's 100-thread cap (every action but create_ticket, see
         // bulkBatches.ts NOT_SPLIT): batches of 100, one after another. A Reanalyse batch's queued
@@ -74,7 +80,8 @@ export const useBulkActionRunner = ({
           const batchRun = useBulkBatchRunStore.getState();
           const { result, batchFailures } = await runInBatches(bulkAction, runIds, options, runId, {
             onBatchApplied: (applied) => {
-              if (bulkAction === 'reanalyse') useReanalyseRunStore.getState().track(applied);
+              if (bulkAction === 'reanalyse')
+                useReanalyseRunStore.getState().track(applied, clickKey);
             },
             // The confirm dialog shows "Batch 2 of 3 · 100 of 250 threads done" while it works.
             // While later batches remain unsent, the page asks before it is left, and a reload
@@ -110,7 +117,7 @@ export const useBulkActionRunner = ({
         // The queued threads join the progress panel (ReanalyseProgressPanel): done of total and
         // the time left. Only the APPLIED ids — a refused thread was never queued.
         if (bulkAction === 'reanalyse')
-          useReanalyseRunStore.getState().track(response.data.applied);
+          useReanalyseRunStore.getState().track(response.data.applied, clickKey);
         if (outcome.tone === 'warning') toast.error(outcome.text);
         else toast.success(outcome.text);
 
