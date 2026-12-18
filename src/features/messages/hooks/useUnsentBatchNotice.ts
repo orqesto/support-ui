@@ -18,7 +18,9 @@ export const describeUnsentBatches = ({ action, unsent }: UnsentBatches): string
  */
 export const useUnsentBatchNotice = (): void => {
   useEffect(() => {
-    const unsent = takeUnsentBatchNotice();
-    if (unsent) toast.error(describeUnsentBatches(unsent));
+    // Async: a duplicated tab first asks whether the original is still sending.
+    void takeUnsentBatchNotice().then((unsent) => {
+      if (unsent) toast.error(describeUnsentBatches(unsent));
+    });
   }, []);
 };

@@ -2,7 +2,8 @@
  * A split bulk run whose page goes away mid-run: the batches not sent yet are never sent. While
  * any remain, the page asks before it is left (beforeunload); after a reload anyway, the threads
  * page says ONCE how many threads were never sent. Only the count and the action are stored.
- * Invented data.
+ * A duplicated tab (it copies sessionStorage) says nothing while the original still sends: it asks
+ * over a BroadcastChannel first. Invented data.
  */
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,6 +47,33 @@ const asksBeforeLeaving = () => {
 };
 const stored = () => JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as unknown;
 
+/**
+ * Every BroadcastChannel a page opens, so a test can end a page load: a reloaded or closed page
+ * no longer answers. (A module reset keeps the old page's code alive; a real reload does not.)
+ */
+const RealChannel = globalThis.BroadcastChannel;
+const opened: TrackedChannel[] = [];
+class TrackedChannel extends RealChannel {
+  closed = false;
+  constructor(name: string) {
+    super(name);
+    opened.push(this);
+  }
+  close() {
+    this.closed = true;
+    super.close();
+  }
+}
+/** The page loads so far are gone (reloaded or closed): their channels are closed. */
+const pagesGone = () => {
+  for (const channel of opened.splice(0)) channel.close();
+};
+/** Waits out the page's "is that run still sending?" question. */
+const settle = async () => {
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, UNSENT_ASK_WAIT_MS + 100)));
+};
+const { UNSENT_ASK_WAIT_MS } = await import('../../../stores/bulkBatchRunStore');
+
 /** Load the page's modules as a fresh page load does. */
 const loadPage = async () => {
   vi.resetModules();
@@ -87,6 +115,7 @@ const drain = async () => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal('BroadcastChannel', TrackedChannel);
   held.length = 0;
   toastError.mockReset();
   sessionStorage.clear();
@@ -94,6 +123,8 @@ beforeEach(() => {
 afterEach(async () => {
   vi.restoreAllMocks();
   await drain();
+  pagesGone();
+  vi.unstubAllGlobals();
   cleanup();
 });
 
@@ -135,8 +166,10 @@ describe('a reload mid-run', () => {
     await answerNext(); // batch 2 of 3 is out; 50 threads were never sent
 
     // The agent reloads anyway.
+    pagesGone();
     const after = await loadPage();
     const view = render(<after.Page />);
+    await settle();
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(String(toastError.mock.calls[0][0])).toBe(
       'Resolve was cut short by a reload: 50 threads of the selection were never sent, and the ' +
@@ -146,8 +179,10 @@ describe('a reload mid-run', () => {
     // Said once: a second mount, or another reload, says nothing.
     view.unmount();
     render(<after.Page />);
+    pagesGone();
     const third = await loadPage();
     render(<third.Page />);
+    await settle();
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 
@@ -201,8 +236,10 @@ describe('in-app navigation mid-run is not a reload (review 5, MED-3)', () => {
     void before.startRun(range(1, 250));
     await flush();
     render(<before.Page />);
+    pagesGone();
     const after = await loadPage();
     render(<after.Page />);
+    await settle();
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
   });
@@ -236,5 +273,51 @@ describe('storage that is blocked or full', () => {
     await answerNext();
     expect(sessionStorage.getItem(KEY)).toBeNull();
     expect(asksBeforeLeaving()).toBe(true);
+  });
+});
+
+describe('a duplicated tab while the original still sends (review 5 re-review, LOW-R2)', () => {
+  it('the copy says nothing; once the original is gone, a reload of it still says it', async () => {
+    const original = await loadPage();
+    void original.startRun(range(1, 350));
+    await flush(); // batch 1 of 4 is out; the record says 250 unsent
+
+    // Duplicate the tab: the copy starts with the record in its (copied) sessionStorage.
+    const copy = await loadPage();
+    render(<copy.Page />);
+    await settle();
+    expect(toastError).not.toHaveBeenCalled();
+
+    // CONTROL: the original goes on, and when IT is reloaded, the notice comes, once.
+    await answerNext();
+    expect(stored()).toMatchObject({ action: 'resolve', unsent: 150 });
+    pagesGone();
+    const reloaded = await loadPage();
+    render(<reloaded.Page />);
+    await settle();
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
+  });
+
+  it('the original stops answering once its run has ended', async () => {
+    const original = await loadPage();
+    void original.startRun(range(1, 250));
+    await flush();
+    const answering = opened.filter((channel) => !channel.closed);
+    expect(answering).toHaveLength(1);
+    await drain();
+    expect(answering[0].closed).toBe(true);
+  });
+
+  it('CONTROL: without BroadcastChannel the copy says the record, as before', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const original = await loadPage();
+    void original.startRun(range(1, 250));
+    await flush();
+    const copy = await loadPage();
+    render(<copy.Page />);
+    await settle();
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(String(toastError.mock.calls[0][0])).toContain('150 threads of the selection');
   });
 });
