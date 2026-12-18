@@ -1,4 +1,4 @@
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, Minus } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -69,6 +69,8 @@ export const Menu = ({
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  /** The side chosen when the menu opened; kept while open, so a group opening never flips it. */
+  const sideRef = useRef<'below' | 'above' | null>(null);
   /** Back to the control that opened the menu — keyboard users must not lose their place. */
   const focusTrigger = useCallback(() => {
     rootRef.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
@@ -80,6 +82,7 @@ export const Menu = ({
   const toggle = useCallback(() => setOpen((was) => !was), []);
 
   useLayoutEffect(() => {
+    sideRef.current = null;
     if (!open || !rootRef.current) {
       setPos(null);
       return undefined;
@@ -99,13 +102,20 @@ export const Menu = ({
       const visibleHeight = document.documentElement.clientHeight || window.innerHeight;
       const roomBelow = visibleHeight - rect.bottom - 4 - EDGE_MARGIN_PX;
       const roomAbove = rect.top - 4 - EDGE_MARGIN_PX;
-      // Flip above when it does not fit below and there is more room above.
-      const below = height <= roomBelow || roomAbove <= roomBelow;
+      // Flip above when it does not fit below and there is more room above — decided once per
+      // opening; afterwards a panel that grows scrolls on its side.
+      const below =
+        sideRef.current === null
+          ? height <= roomBelow || roomAbove <= roomBelow
+          : sideRef.current === 'below';
+      sideRef.current = below ? 'below' : 'above';
       // A panel taller than its room scrolls inside it (a long list, a group opened in place).
       const maxHeight = Math.max(MIN_PANEL_HEIGHT_PX, below ? roomBelow : roomAbove);
       const top = below
         ? rect.bottom + window.scrollY + 4
-        : rect.top - Math.min(height, maxHeight) + window.scrollY - 4;
+        : // Its bottom at the trigger, its top never above the window's edge (taller: the cap
+          // makes it scroll), so the panel's head stays reachable.
+          Math.max(EDGE_MARGIN_PX, rect.top - height - 4) + window.scrollY;
       const next = { top, left: left + window.scrollX, maxHeight };
       setPos((prev) =>
         prev?.top === next.top && prev.left === next.left && prev.maxHeight === next.maxHeight
@@ -199,6 +209,7 @@ export const MenuItem = ({
   danger,
   disabled,
   keepOpen,
+  wrap,
 }: MenuItemProps) => {
   const close = useContext(MenuCloseContext);
   const hintId = useId();
@@ -211,10 +222,17 @@ export const MenuItem = ({
       aria-describedby={hint ? hintId : undefined}
       disabled={disabled}
       onClick={(event) => {
-        const panel = (event.currentTarget as HTMLElement).closest<HTMLElement>('[role="menu"]');
+        const item = event.currentTarget as HTMLElement;
+        const panel = item.closest<HTMLElement>('[role="menu"]');
         onSelect();
         if (!keepOpen) close();
-        else setTimeout(() => focusItem(panel, 'first'));
+        else
+          setTimeout(() => {
+            // Still there (a multi pick): keep the place, without scrolling the panel back up.
+            // Gone (a stepped picker's next step): the step's first row.
+            if (panel?.contains(item)) item.focus({ preventScroll: true });
+            else focusItem(panel, 'first');
+          });
       }}
       className={cn(
         'flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px]',
@@ -223,13 +241,19 @@ export const MenuItem = ({
     >
       {checkable && (
         <span className="w-3.5 shrink-0 text-primary">
-          {checked && <Check className="w-3.5 h-3.5" />}
+          {checked === 'mixed' ? (
+            <Minus className="w-3.5 h-3.5" />
+          ) : (
+            checked && <Check className="w-3.5 h-3.5" />
+          )}
         </span>
       )}
       {icon && (
         <span className="grid place-items-center shrink-0 text-muted-foreground">{icon}</span>
       )}
-      <span className="flex-1 min-w-0 truncate">{children}</span>
+      <span className={cn('flex-1 min-w-0', wrap ? 'break-words line-clamp-2' : 'truncate')}>
+        {children}
+      </span>
       {hint && (
         // The item's description, not part of its name: "Needs review" + "no named reason" read
         // apart, not run together.
@@ -249,6 +273,7 @@ export const MenuItem = ({
 export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: MenuGroupProps) => {
   const [open, setOpen] = useState(defaultOpen);
   const itemsId = useId();
+  const rowRef = useRef<HTMLButtonElement>(null);
   const counted = !open && count > 0;
   return (
     <>
@@ -259,7 +284,14 @@ export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: M
         aria-label={counted ? `${label}, ${count} selected` : label}
         aria-expanded={open}
         aria-controls={open ? itemsId : undefined}
+        ref={rowRef}
         onClick={() => setOpen((was) => !was)}
+        onKeyDown={(event) => {
+          // A submenu's keys: right opens, left closes.
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          event.preventDefault();
+          setOpen(event.key === 'ArrowRight');
+        }}
         className="flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px] text-foreground"
       >
         <span className="w-3.5 shrink-0" />
@@ -276,7 +308,19 @@ export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: M
         />
       </Button>
       {open && (
-        <div id={itemsId} role="group" aria-label={label} className="pl-4">
+        <div
+          id={itemsId}
+          role="group"
+          aria-label={label}
+          className="pl-4"
+          onKeyDown={(event) => {
+            // Left from an item inside: back to the row, which closes.
+            if (event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            rowRef.current?.focus();
+            setOpen(false);
+          }}
+        >
           {children}
         </div>
       )}

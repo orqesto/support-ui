@@ -224,10 +224,11 @@ describe('Signals column menu — groups', () => {
     expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'suggested_reply' });
   });
 
-  it('🔴 one reason picked: Any reason is not ticked, and a click ADDS the missing rows', () => {
+  it('🔴 one reason picked: Any reason is mixed, not ticked, and a click ADDS the missing rows', () => {
     const value = `review_reason:${NAMED_REVIEW_REASONS[3]}`;
     const { menu, onFilterPatch } = open({ aiState: value });
-    expect(anyReason(menu).getAttribute('aria-checked')).toBe('false');
+    // Some rows inside on, not all: "mixed" for assistive tech; the tick rule is unchanged.
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('mixed');
     fireEvent.click(anyReason(menu));
     const next = written(onFilterPatch);
     expect([...next].sort()).toEqual([...GROUP_VALUES].sort());
@@ -314,5 +315,15 @@ describe('Signals column menu — groups', () => {
         .filter((row) => row.hasAttribute('aria-expanded'))
     ).toHaveLength(0);
     expect(within(menu).getByRole('menuitemcheckbox', { name: 'Needs Review' })).toBeTruthy();
+  });
+
+  it('🔴 a long reason in the group runs to two lines, not cut off; its name is the whole label', () => {
+    const longest = [...REASON_LABELS].sort((left, right) => right.length - left.length)[0];
+    const { menu } = open();
+    fireEvent.click(group(menu, 'Needs review'));
+    const row = within(menu).getByRole('menuitemcheckbox', { name: longest });
+    const text = within(row).getByText(longest);
+    expect(text).toHaveClass('line-clamp-2');
+    expect(text).not.toHaveClass('truncate');
   });
 });

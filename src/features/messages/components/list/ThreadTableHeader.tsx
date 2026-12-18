@@ -198,7 +198,7 @@ export const ThreadTableHeader = ({
     def: FilterDef,
     options: FilterOption[],
     isOn: (value: string) => boolean,
-    pick: (option: FilterOption, hint?: string) => JSX.Element
+    pick: (option: FilterOption, hint?: string, wrap?: boolean) => JSX.Element
   ) => {
     const inReview = options.filter((option) => option.section === REVIEW_SECTION);
     const folded = inReview.filter((option) => option.value !== REVIEW_KEPT_ON_TOP);
@@ -213,14 +213,14 @@ export const ThreadTableHeader = ({
         count={count}
       >
         <MenuItem
-          checked={inside.every(isOn)}
+          checked={inside.every(isOn) ? true : inside.some(isOn) ? 'mixed' : false}
           keepOpen={def.multi}
           onSelect={() => onFilterPatch(pickAllPatch(filters, def, inside))}
         >
           Any reason
         </MenuItem>
         {folded.map((option) =>
-          pick(option, option.value === REVIEW_PLAIN ? 'no named reason' : undefined)
+          pick(option, option.value === REVIEW_PLAIN ? 'no named reason' : undefined, true)
         )}
       </MenuGroup>
     );
@@ -287,12 +287,13 @@ export const ThreadTableHeader = ({
             const isOn = (value: string) =>
               def.multi ? picked.includes(value) : current === value;
             const options = def.options ?? [];
-            const pick = (option: FilterOption, hint?: string) => (
+            const pick = (option: FilterOption, hint?: string, wrap?: boolean) => (
               <MenuItem
                 key={option.value}
                 checked={isOn(option.value)}
                 keepOpen={def.multi}
                 hint={hint}
+                wrap={wrap}
                 onSelect={() => onFilterPatch(pickPatch(filters, def, option.value))}
               >
                 {option.label}
@@ -302,7 +303,7 @@ export const ThreadTableHeader = ({
               const count = options.filter((option) => isOn(option.value)).length;
               return (
                 <MenuGroup key={def.key} label={heading} defaultOpen={count > 0} count={count}>
-                  {options.map((option) => pick(option))}
+                  {options.map((option) => pick(option, undefined, true))}
                 </MenuGroup>
               );
             }
