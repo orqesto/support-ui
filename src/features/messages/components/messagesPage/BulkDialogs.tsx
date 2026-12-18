@@ -8,6 +8,7 @@ import { BulkMergeDialog } from '../bulk/BulkMergeDialog';
 import { ReanalyseProgressPanel } from '../bulk/ReanalyseProgressPanel';
 import { useReanalyseProgress } from '../../hooks/useReanalyseProgress';
 import { useBulkBatchRunStore } from '../../stores/bulkBatchRunStore';
+import { useUnsentBatchNotice } from '../../hooks/useUnsentBatchNotice';
 import type { useBulkSelection } from '../bulk/useBulkSelection';
 import { useBulkWritingNote } from '../../presence/bulkWriting';
 
@@ -47,6 +48,8 @@ export const BulkDialogs = ({
   const reanalyseProgress = useReanalyseProgress();
   // A selection over 100 being sent in batches: "Batch 2 of 3 · 100 of 250 threads done".
   const batchProgress = useBulkBatchRunStore((state) => state.progress);
+  // A split run that a reload cut short: say once how many threads were never sent.
+  useUnsentBatchNotice();
   return (
     <>
       <BulkConfirmDialog

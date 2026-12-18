@@ -74,8 +74,10 @@ export const useBulkActionRunner = ({
                 if (bulkAction === 'reanalyse') useReanalyseRunStore.getState().track(applied);
               },
               // The confirm dialog shows "Batch 2 of 3 · 100 of 250 threads done" while it works.
-              onBatchStart: ({ batch, of, done, total }) =>
-                batchRun.sending({ action: bulkAction, batch, of, done, total }),
+              // While later batches remain unsent, the page asks before it is left, and a reload
+              // anyway is told how many were not sent (bulkBatchRunStore).
+              onBatchStart: ({ batch, of, done, total, unsent }) =>
+                batchRun.sending({ action: bulkAction, batch, of, done, total }, unsent),
             }
           ).finally(() => batchRun.end());
           const outcome = describeResult(bulkAction, result, orgCode);
