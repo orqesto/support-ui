@@ -8,6 +8,11 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let delayMs = 0;
+/** Per-check answer delay and pending count by the ids sent (default: `delayMs`, all pending). */
+let delayFor: ((ids: number[]) => number) | null = null;
+let pendingFor: ((ids: number[]) => number) | null = null;
+/** A server whose answer still lands after the request was aborted (the late-answer race). */
+let ignoreAbort = false;
 let open = 0;
 let mostOpen = 0;
 const sentSlices: number[][] = [];
@@ -24,21 +29,26 @@ vi.mock('@/lib/api-client', () => ({
       open += 1;
       mostOpen = Math.max(mostOpen, open);
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          open -= 1;
-          resolve({
-            data: {
-              success: true,
+        const pending = pendingFor?.(body.ids) ?? body.ids.length;
+        const timer = setTimeout(
+          () => {
+            open -= 1;
+            resolve({
               data: {
-                total: body.ids.length,
-                done: 0,
-                pending: body.ids.length,
-                gone: 0,
-                ratePerMinute: 10,
+                success: true,
+                data: {
+                  total: body.ids.length,
+                  done: body.ids.length - pending,
+                  pending,
+                  gone: 0,
+                  ratePerMinute: 10,
+                },
               },
-            },
-          });
-        }, delayMs);
+            });
+          },
+          delayFor?.(body.ids) ?? delayMs
+        );
+        if (ignoreAbort) return;
         config?.signal?.addEventListener('abort', () => {
           clearTimeout(timer);
           open -= 1;
@@ -70,6 +80,9 @@ const advance = async (ms: number) => {
 beforeEach(() => {
   vi.useFakeTimers();
   delayMs = 0;
+  delayFor = null;
+  pendingFor = null;
+  ignoreAbort = false;
   open = 0;
   mostOpen = 0;
   sentSlices.length = 0;
@@ -136,5 +149,33 @@ describe('progress checks wait for each other', () => {
     expect(sentSlices).toHaveLength(2);
     // A POST that only reads: the api-client holds it while the tab is idle.
     expect(readOnly).toEqual([true, true]);
+  });
+});
+
+describe('a late answer of a check that was superseded (review 5 re-review, R7)', () => {
+  it('does not overwrite the newer total', async () => {
+    ignoreAbort = true; // its answer still lands after the abort
+    delayFor = (ids) => (ids.length === 40 ? 5_000 : 1_000);
+    const { result } = renderHook(() => useReanalyseProgress());
+    act(() => useReanalyseRunStore.getState().track(range(1, 40), 'click-late'));
+    await advance(1_000);
+    act(() => useReanalyseRunStore.getState().track(range(41, 10), 'click-late'));
+    await advance(1_500);
+    expect(result.current.progress?.total).toBe(50);
+    await advance(4_000); // the 40-id answer lands now
+    expect(result.current.progress?.total).toBe(50);
+  });
+
+  it('a late "pending 0" of the OLD ids does not finish the run', async () => {
+    ignoreAbort = true;
+    delayFor = (ids) => (ids.length === 40 ? 5_000 : 1_000);
+    pendingFor = (ids) => (ids.length === 40 ? 0 : ids.length);
+    const { result } = renderHook(() => useReanalyseProgress());
+    act(() => useReanalyseRunStore.getState().track(range(1, 40), 'click-old'));
+    await advance(1_000);
+    act(() => useReanalyseRunStore.getState().track(range(41, 10), 'click-old'));
+    await advance(6_000);
+    expect(useReanalyseRunStore.getState().finished).toBe(false);
+    expect(result.current.progress?.pending).toBe(50);
   });
 });
