@@ -8,6 +8,12 @@ import {
   type FilterOption,
 } from '@/features/messages/components/filters/filterSchema';
 import { useFilterOptions } from '@/features/messages/components/filters/useFilterOptions';
+import {
+  LEGACY_REVIEW_FLAG,
+  REVIEW_FAMILY_VALUES,
+  type AiStateSection,
+  type AiStateValue,
+} from '@/features/messages/components/aiStateOptions';
 import { presetToSorting, sortingToPreset } from '@/features/messages/components/sortPresets';
 import { COLUMNS } from '@/features/messages/components/kanbanColumns';
 import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
@@ -94,6 +100,24 @@ const valueOf = (filters: FilterState, key: string): string | undefined => {
   return typeof raw === 'string' && raw !== 'all' && raw !== '' ? raw : undefined;
 };
 
+/**
+ * The values a multi filter holds. An old link's `needs_review` (the whole review flag) reads as
+ * the values it stands for, so each of them shows its tick and a pick writes them out one by one:
+ * the same threads, until the agent changes one.
+ */
+const pickedValues = (filters: FilterState, def: FilterDef): string[] => {
+  const current = valueOf(filters, def.key);
+  const values = current ? current.split(',') : [];
+  if (def.key !== 'aiState') return values;
+  return [
+    ...new Set(
+      values.flatMap((value) =>
+        LEGACY_REVIEW_FLAG.includes(value) ? REVIEW_FAMILY_VALUES : [value]
+      )
+    ),
+  ];
+};
+
 /** What picking `value` in `key` writes — the same exclusivity the token bar applies. */
 export const pickPatch = (
   filters: FilterState,
@@ -109,7 +133,7 @@ export const pickPatch = (
     };
   }
   if (def.multi) {
-    const set = new Set(current ? current.split(',') : []);
+    const set = new Set(pickedValues(filters, def));
     if (set.has(value)) set.delete(value);
     else set.add(value);
     return { [def.key]: set.size ? [...set].join(',') : 'all' } as Partial<FilterState>;
@@ -127,8 +151,7 @@ export const pickAllPatch = (
   def: FilterDef,
   values: string[]
 ): Partial<FilterState> => {
-  const current = valueOf(filters, def.key);
-  const set = new Set(current ? current.split(',') : []);
+  const set = new Set(pickedValues(filters, def));
   const allOn = values.every((value) => set.has(value));
   for (const value of values) {
     if (allOn) set.delete(value);
@@ -138,9 +161,11 @@ export const pickAllPatch = (
 };
 
 /** The AI state's sub-heading whose reasons fold into one row of that name. */
-const REVIEW_SECTION = 'Needs review';
+const REVIEW_SECTION: AiStateSection = 'Needs review';
 /** A review chip kept on the top level: a draft waits to be sent — it is not a reason. */
-const REVIEW_KEPT_ON_TOP = 'review_draft';
+const REVIEW_KEPT_ON_TOP: AiStateValue = 'review_draft';
+/** The plain chip, flagged with no named reason: in the group, said apart from "Any reason". */
+const REVIEW_PLAIN: AiStateValue = 'review';
 
 /** The table's column titles; each opens its own filters and, where the list can, its sorts. */
 export const ThreadTableHeader = ({
@@ -164,8 +189,10 @@ export const ThreadTableHeader = ({
 
   /**
    * The options without their sub-headings, the review section's reasons in one row that opens in
-   * place: "Any reason" (the whole review flag), then each of the section's chips. Membership is
-   * the options' own `section`, so a new reason lands in the row by itself.
+   * place: "Any reason", then each of the section's chips but AI suggested, which stays on the top
+   * level. "Any reason" is exactly the rows inside: ticked when all are, adds the missing ones,
+   * takes all of them away (AI suggested untouched). Membership is the options' own `section`, so
+   * a new reason lands in the row by itself.
    */
   const foldedOptions = (
     def: FilterDef,
@@ -176,7 +203,7 @@ export const ThreadTableHeader = ({
     const inReview = options.filter((option) => option.section === REVIEW_SECTION);
     const folded = inReview.filter((option) => option.value !== REVIEW_KEPT_ON_TOP);
     if (!folded.length) return options.map((option) => pick(option));
-    const wholeFlag = inReview.map((option) => option.value);
+    const inside = folded.map((option) => option.value);
     const count = folded.filter((option) => isOn(option.value)).length;
     const group = (
       <MenuGroup
@@ -186,15 +213,14 @@ export const ThreadTableHeader = ({
         count={count}
       >
         <MenuItem
-          checked={wholeFlag.every(isOn)}
+          checked={inside.every(isOn)}
           keepOpen={def.multi}
-          onSelect={() => onFilterPatch(pickAllPatch(filters, def, wholeFlag))}
+          onSelect={() => onFilterPatch(pickAllPatch(filters, def, inside))}
         >
           Any reason
         </MenuItem>
         {folded.map((option) =>
-          // The plain chip carries the section's own name: said apart from "Any reason".
-          pick(option, option.label === REVIEW_SECTION ? 'no named reason' : undefined)
+          pick(option, option.value === REVIEW_PLAIN ? 'no named reason' : undefined)
         )}
       </MenuGroup>
     );
@@ -257,8 +283,9 @@ export const ThreadTableHeader = ({
           )}
           {sectionDefs.map(([heading, def, as], index) => {
             const current = valueOf(filters, def.key);
+            const picked = def.multi ? pickedValues(filters, def) : [];
             const isOn = (value: string) =>
-              def.multi ? (current ?? '').split(',').includes(value) : current === value;
+              def.multi ? picked.includes(value) : current === value;
             const options = def.options ?? [];
             const pick = (option: FilterOption, hint?: string) => (
               <MenuItem

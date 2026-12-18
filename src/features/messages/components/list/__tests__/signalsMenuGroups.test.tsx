@@ -74,7 +74,7 @@ const open = (filters: Partial<FilterState> = {}) => {
 const rows = (menu: HTMLElement) =>
   Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')).map((row) =>
     row.hasAttribute('aria-expanded')
-      ? `${row.textContent?.replace(/\d+ selected$/, '').trim()} ›`
+      ? `${row.textContent?.replace(/\d+$/, '').trim()} ›`
       : row.textContent?.trim()
   );
 
@@ -135,6 +135,12 @@ describe('Signals column menu — groups', () => {
     expect(inside[0]).toBe('Any reason');
     // The plain chip (no named reason) is a filter too; it stays, said apart from the group.
     expect(inside[1]).toBe('Needs reviewno named reason');
+    expect(
+      within(menu).getByRole('menuitemcheckbox', {
+        name: 'Needs review',
+        description: 'no named reason',
+      })
+    ).toBeTruthy();
     expect(inside).toContain('Invented reason');
     for (const label of REASON_LABELS) expect(inside).toContain(label);
     expect(inside).not.toContain('AI suggested');
@@ -168,8 +174,19 @@ describe('Signals column menu — groups', () => {
     const { menu } = open({ aiState: value });
     fireEvent.click(group(menu, 'Needs review'));
     expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
-    expect(group(menu, 'Needs review').textContent).toMatch(/1\s*selected/);
-    expect(group(menu, 'KB').textContent).not.toMatch(/selected/);
+    expect(within(menu).getByRole('menuitem', { name: 'Needs review, 1 selected' })).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'KB' })).toBeTruthy();
+  });
+
+  it('🔴 AI suggested alone: on the top level; the Needs review group stays closed, no count', () => {
+    const { menu } = open({ aiState: 'review_draft' });
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
+    expect(within(menu).getByRole('menuitem', { name: 'Needs review' })).toBeTruthy();
+    expect(
+      within(menu)
+        .getByRole('menuitemcheckbox', { name: 'AI suggested' })
+        .getAttribute('aria-checked')
+    ).toBe('true');
   });
 
   it('🔴 a pick inside a group patches as today: a CSV union, the menu stays open', () => {
@@ -181,23 +198,68 @@ describe('Signals column menu — groups', () => {
     expect(screen.getByRole('menu', { name: 'Signals column' })).toBeTruthy();
   });
 
-  it('🔴 Any reason adds the whole review flag; picked again it takes it away', () => {
+  /** Every row inside the Needs review group: the plain chip and each named reason. */
+  const GROUP_VALUES = ['review', ...NAMED_REVIEW_REASONS.map((code) => `review_reason:${code}`)];
+  const written = (patch: ReturnType<typeof vi.fn>, call = 0) =>
+    (patch.mock.calls[call][0] as { aiState: string }).aiState.split(',');
+  const anyReason = (menu: HTMLElement) =>
+    within(menu).getByRole('menuitemcheckbox', { name: 'Any reason' });
+
+  it('🔴 Any reason = the rows inside the group: adds them all; AI suggested is not one of them', () => {
     const { menu, onFilterPatch } = open({ aiState: 'suggested_reply' });
     fireEvent.click(group(menu, 'Needs review'));
-    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Any reason' }));
-    const written = (onFilterPatch.mock.calls[0][0] as { aiState: string }).aiState.split(',');
-    expect(written).toContain('suggested_reply');
-    expect(written).toContain('review');
-    expect(written).toContain('review_draft');
-    for (const code of NAMED_REVIEW_REASONS) expect(written).toContain(`review_reason:${code}`);
-    expect(written).toHaveLength(3 + NAMED_REVIEW_REASONS.length);
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(anyReason(menu));
+    expect([...written(onFilterPatch)].sort()).toEqual(['suggested_reply', ...GROUP_VALUES].sort());
 
     cleanup();
-    const again = open({ aiState: written.join(',') });
-    const anyReason = within(again.menu).getByRole('menuitemcheckbox', { name: 'Any reason' });
-    expect(anyReason.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(anyReason);
+    const again = open({ aiState: written(onFilterPatch).join(',') });
+    expect(anyReason(again.menu).getAttribute('aria-checked')).toBe('true');
+    expect(
+      within(again.menu)
+        .getByRole('menuitemcheckbox', { name: 'AI suggested' })
+        .getAttribute('aria-checked')
+    ).toBe('false');
+    fireEvent.click(anyReason(again.menu));
     expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'suggested_reply' });
+  });
+
+  it('🔴 one reason picked: Any reason is not ticked, and a click ADDS the missing rows', () => {
+    const value = `review_reason:${NAMED_REVIEW_REASONS[3]}`;
+    const { menu, onFilterPatch } = open({ aiState: value });
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(anyReason(menu));
+    const next = written(onFilterPatch);
+    expect([...next].sort()).toEqual([...GROUP_VALUES].sort());
+    expect(next.filter((item) => item === value)).toHaveLength(1);
+  });
+
+  it('🔴 every row inside on, AI suggested on too: Any reason ticked; a click takes only the rows inside', () => {
+    const { menu, onFilterPatch } = open({ aiState: ['review_draft', ...GROUP_VALUES].join(',') });
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(anyReason(menu));
+    expect(onFilterPatch).toHaveBeenCalledWith({ aiState: 'review_draft' });
+  });
+
+  it('🔴 an old link (needs_review): Any reason and AI suggested ticked; a click writes explicit values', () => {
+    const { menu, onFilterPatch } = open({ aiState: 'needs_review' });
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('true');
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('true');
+    expect(
+      within(menu)
+        .getByRole('menuitemcheckbox', { name: 'AI suggested' })
+        .getAttribute('aria-checked')
+    ).toBe('true');
+    // A pick elsewhere keeps the same threads in view, now spelled value by value.
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Suggested reply' }));
+    expect([...written(onFilterPatch)].sort()).toEqual(
+      ['review_draft', 'suggested_reply', ...GROUP_VALUES].sort()
+    );
+
+    cleanup();
+    const again = open({ aiState: 'needs_review' });
+    fireEvent.click(anyReason(again.menu));
+    expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'review_draft' });
   });
 
   it('🔴 a KB pick inside its group is single, as today', () => {
@@ -210,6 +272,8 @@ describe('Signals column menu — groups', () => {
     expect(onFilterPatch).toHaveBeenCalledTimes(1);
     const patch = onFilterPatch.mock.calls[0][0] as Partial<FilterState>;
     expect(Object.keys(patch)).toEqual(['kbOutcome']);
+    // A single pick closes the menu, as it does today.
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('🔴 the keyboard: Enter and Space toggle the group row; arrows reach the rows inside', async () => {

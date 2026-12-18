@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils';
 import type { MenuGroupProps, MenuItemProps, MenuProps } from './menu.types';
 
 const EDGE_MARGIN_PX = 8;
+/** The panel never shrinks below this, even with the trigger at a window edge. */
+const MIN_PANEL_HEIGHT_PX = 120;
 
 const MenuCloseContext = createContext<() => void>(() => undefined);
 
@@ -66,7 +68,7 @@ export const Menu = ({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   /** Back to the control that opened the menu — keyboard users must not lose their place. */
   const focusTrigger = useCallback(() => {
     rootRef.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
@@ -91,22 +93,40 @@ export const Menu = ({
         EDGE_MARGIN_PX,
         Math.min(wanted, visibleWidth - width - EDGE_MARGIN_PX)
       );
-      const height = panelRef.current?.offsetHeight ?? 0;
-      const below = document.documentElement.clientHeight - rect.bottom - 4;
+      const panel = panelRef.current;
+      // The content's own height (the cap below hides the rest), plus the panel's border.
+      const height = panel ? panel.scrollHeight + panel.offsetHeight - panel.clientHeight : 0;
+      const visibleHeight = document.documentElement.clientHeight || window.innerHeight;
+      const roomBelow = visibleHeight - rect.bottom - 4 - EDGE_MARGIN_PX;
+      const roomAbove = rect.top - 4 - EDGE_MARGIN_PX;
       // Flip above when it does not fit below and there is more room above.
-      const top =
-        height <= below || rect.top - 4 <= below
-          ? rect.bottom + window.scrollY + 4
-          : rect.top - height + window.scrollY - 4;
-      const next = { top, left: left + window.scrollX };
-      setPos((prev) => (prev?.top === next.top && prev.left === next.left ? prev : next));
+      const below = height <= roomBelow || roomAbove <= roomBelow;
+      // A panel taller than its room scrolls inside it (a long list, a group opened in place).
+      const maxHeight = Math.max(MIN_PANEL_HEIGHT_PX, below ? roomBelow : roomAbove);
+      const top = below
+        ? rect.bottom + window.scrollY + 4
+        : rect.top - Math.min(height, maxHeight) + window.scrollY - 4;
+      const next = { top, left: left + window.scrollX, maxHeight };
+      setPos((prev) =>
+        prev?.top === next.top && prev.left === next.left && prev.maxHeight === next.maxHeight
+          ? prev
+          : next
+      );
     };
     place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
+    // The content grows or shrinks while open (a group opens in place): placed again, so a panel
+    // above its trigger keeps its bottom edge there.
+    const resized =
+      typeof ResizeObserver === 'undefined' || !panelRef.current
+        ? null
+        : new ResizeObserver(() => place());
+    if (resized && panelRef.current) resized.observe(panelRef.current);
     return () => {
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
+      resized?.disconnect();
     };
   }, [open, align, width]);
 
@@ -146,8 +166,13 @@ export const Menu = ({
             ref={panelRef}
             role="menu"
             aria-label={ariaLabel}
-            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
-            className="absolute z-[9999] p-1 rounded-lg border shadow-xl border-border bg-card text-card-foreground"
+            style={{
+              top: pos?.top ?? -9999,
+              left: pos?.left ?? -9999,
+              width,
+              maxHeight: pos?.maxHeight,
+            }}
+            className="overflow-y-auto absolute z-[9999] p-1 rounded-lg border shadow-xl border-border bg-card text-card-foreground"
             onKeyDown={(event) => {
               const move = KEY_MOVES[event.key];
               if (!move) return;
@@ -176,12 +201,14 @@ export const MenuItem = ({
   keepOpen,
 }: MenuItemProps) => {
   const close = useContext(MenuCloseContext);
+  const hintId = useId();
   const checkable = checked !== undefined;
   return (
     <Button
       variant="ghost"
       role={checkable ? 'menuitemcheckbox' : 'menuitem'}
       aria-checked={checkable ? checked : undefined}
+      aria-describedby={hint ? hintId : undefined}
       disabled={disabled}
       onClick={(event) => {
         const panel = (event.currentTarget as HTMLElement).closest<HTMLElement>('[role="menu"]');
@@ -203,7 +230,13 @@ export const MenuItem = ({
         <span className="grid place-items-center shrink-0 text-muted-foreground">{icon}</span>
       )}
       <span className="flex-1 min-w-0 truncate">{children}</span>
-      {hint && <span className="ml-auto text-xs text-muted-foreground shrink-0">{hint}</span>}
+      {hint && (
+        // The item's description, not part of its name: "Needs review" + "no named reason" read
+        // apart, not run together.
+        <span id={hintId} aria-hidden className="ml-auto text-xs text-muted-foreground shrink-0">
+          {hint}
+        </span>
+      )}
     </Button>
   );
 };
@@ -216,11 +249,14 @@ export const MenuItem = ({
 export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: MenuGroupProps) => {
   const [open, setOpen] = useState(defaultOpen);
   const itemsId = useId();
+  const counted = !open && count > 0;
   return (
     <>
       <Button
         variant="ghost"
         role="menuitem"
+        // Named in words, so the count reads apart: "Needs review, 1 selected".
+        aria-label={counted ? `${label}, ${count} selected` : label}
         aria-expanded={open}
         aria-controls={open ? itemsId : undefined}
         onClick={() => setOpen((was) => !was)}
@@ -228,11 +264,8 @@ export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: M
       >
         <span className="w-3.5 shrink-0" />
         <span className="flex-1 min-w-0 truncate">{label}</span>
-        {!open && count > 0 && (
-          <span className="ml-auto text-xs font-semibold text-primary shrink-0">
-            {count}
-            <span className="sr-only"> selected</span>
-          </span>
+        {counted && (
+          <span className="ml-auto text-xs font-semibold text-primary shrink-0">{count}</span>
         )}
         <ChevronRight
           aria-hidden
