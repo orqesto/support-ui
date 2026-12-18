@@ -101,7 +101,7 @@ describe('a reload of the tab', () => {
 
     expect(progressCalls).toEqual([range(1, 40)]);
     // 15 done in 45 s since the FIRST check before the reload: still the observed pace. Without
-    // the stored checks the pace starts again and the line falls back to the rate ("at least 3 min").
+    // the stored checks the pace starts again and the line falls back to the rate ("at least 2 min").
     expect(panelText()).toContain('15 of 40 done · about 2 min left');
     expect(second.useReanalyseRunStore.getState().run?.startedAt).toBe(START);
   });

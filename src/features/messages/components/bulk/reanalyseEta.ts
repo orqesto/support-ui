@@ -35,10 +35,15 @@ export const estimateTimeLeft = (
   return { seconds: Math.ceil((remaining / progress.ratePerMinute) * 60), basis: 'rate' };
 };
 
-/** "about 3 min", "at least 1 h 5 min", "under a minute" (said alike from either basis). */
+/**
+ * "about 3 min" / "under a minute" from the pace the run showed; "at least 2 min" / "at least
+ * 45 s" from the console rate. ⛔ The rate gives a FLOOR, so it is always said as one: rounded
+ * down, never "under a minute" (that would be a ceiling the rate cannot promise).
+ */
 export const formatTimeLeft = ({ seconds, basis }: TimeLeft): string => {
+  if (basis === 'rate' && seconds < 60) return `at least ${seconds} s`;
   if (seconds < 60) return 'under a minute';
-  const minutes = Math.ceil(seconds / 60);
+  const minutes = basis === 'rate' ? Math.floor(seconds / 60) : Math.ceil(seconds / 60);
   const span =
     minutes < 60
       ? `${minutes} min`

@@ -104,15 +104,27 @@ describe('time left', () => {
     );
     expect(formatTimeLeft({ seconds: 2 * 3600, basis: 'observed' })).toBe('about 2 h');
     expect(formatTimeLeft({ seconds: 20, basis: 'observed' })).toBe('under a minute');
+    expect(formatTimeLeft({ seconds: 90, basis: 'observed' })).toBe('about 2 min');
+  });
+
+  it('from the console rate, a floor is always said as one: rounded down, never "under a minute"', () => {
+    expect(formatTimeLeft({ seconds: 45, basis: 'rate' })).toBe('at least 45 s');
+    expect(formatTimeLeft({ seconds: 168, basis: 'rate' })).toBe('at least 2 min');
+    expect(formatTimeLeft({ seconds: 3 * 3600 + 20 * 60 + 59, basis: 'rate' })).toBe(
+      'at least 3 h 20 min'
+    );
+    expect(describeReanalyseProgress(progress({ done: 37, pending: 3 }), [])).toBe(
+      '37 of 40 done · at least 18 s left'
+    );
     expect(estimateTimeLeft(progress({ done: 40, pending: 0 }), []).seconds).toBe(0);
   });
 
   it('the panel line: done of total and time left; merged threads named; the finished sentence', () => {
     expect(describeReanalyseProgress(progress({ done: 12, pending: 28 }), [])).toBe(
-      '12 of 40 done · at least 3 min left'
+      '12 of 40 done · at least 2 min left'
     );
     expect(describeReanalyseProgress(progress({ done: 3, pending: 37, gone: 1 }), [])).toBe(
-      '3 of 40 done (1 merged or deleted since) · at least 4 min left'
+      '3 of 40 done (1 merged or deleted since) · at least 3 min left'
     );
     expect(describeReanalyseProgress(progress({ done: 40, pending: 0 }), [])).toBe(
       'Reanalyse finished: 40 threads.'
@@ -258,7 +270,7 @@ describe('ReanalyseProgressPanel', () => {
   it('shows the bar and "12 of 40 done · … left"', () => {
     render(<ReanalyseProgressPanel state={state()} />);
     expect(screen.getByText('Reanalysing threads')).toBeInTheDocument();
-    expect(screen.getByText('12 of 40 done · at least 3 min left')).toBeInTheDocument();
+    expect(screen.getByText('12 of 40 done · at least 2 min left')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Reanalyse progress' })).toBeInTheDocument();
   });
 
@@ -275,7 +287,7 @@ describe('ReanalyseProgressPanel', () => {
   it('only the progress line is a live region; the Hide button is outside it', () => {
     render(<ReanalyseProgressPanel state={state()} />);
     const live = screen.getByRole('status');
-    expect(live).toHaveTextContent('12 of 40 done · at least 3 min left');
+    expect(live).toHaveTextContent('12 of 40 done · at least 2 min left');
     expect(live).toHaveAttribute('aria-live', 'polite');
     expect(live).not.toContainElement(
       screen.getByRole('button', { name: 'Hide Reanalyse progress' })
