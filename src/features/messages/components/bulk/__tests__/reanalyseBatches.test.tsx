@@ -1,7 +1,7 @@
 /**
  * A bulk Reanalyse over the server's 100-thread cap (owner decision 2026-12-18): the app splits it
  * into batches of 100, sent one after another, one progress panel, and each failed batch is
- * reported and stays selected — never a silent gap. Other actions keep the cap.
+ * reported and stays selected — never a silent gap. The other actions: bulkBatchesAllActions.test.tsx.
  */
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,7 +58,7 @@ beforeEach(() => {
   useReanalyseRunStore.getState().dismiss();
 });
 
-const runSelection = async (action: 'reanalyse' | 'resolve', ids: number[]) => {
+const runSelection = async (action: 'reanalyse' | 'create_ticket', ids: number[]) => {
   const selection = { selectedIds: ids, clear: vi.fn(), selectMany: vi.fn() };
   const setBulkAction = vi.fn();
   const { result } = renderHook(() =>
@@ -122,16 +122,16 @@ describe('a bulk Reanalyse over 100 threads', () => {
     );
   });
 
-  it('CONTROL: 100 threads or fewer is one request, as before; another action is never split', async () => {
+  it('CONTROL: 100 threads or fewer is one request, as before; one ticket is never split', async () => {
     runReply = (ids) => okRun(ids);
     await runSelection('reanalyse', range(1, 100));
     expect(calls.filter((call) => call.url === '/api/messages/bulk')).toHaveLength(1);
     calls.length = 0;
     runReply = (ids) => ({
       success: true,
-      data: { action: 'resolve', applied: ids, refused: [], failed: [] },
+      data: { action: 'create_ticket', applied: ids, refused: [], failed: [] },
     });
-    await runSelection('resolve', range(1, 150));
+    await runSelection('create_ticket', range(1, 150));
     const runs = calls.filter((call) => call.url === '/api/messages/bulk');
     expect(runs.map((call) => call.ids.length)).toEqual([150]);
   });
@@ -163,10 +163,12 @@ describe('the preview of a big selection', () => {
     expect((await previewSelection('reanalyse', range(1, 250))).success).toBe(false);
   });
 
-  it('CONTROL: another action is one request (the server keeps its cap)', async () => {
+  it('CONTROL: an action never split is not asked about a selection over the cap (the server refuses it)', async () => {
     previewReply = () => ({ success: false });
-    await previewSelection('resolve', range(1, 150));
-    expect(calls.map((call) => call.ids.length)).toEqual([150]);
+    expect((await previewSelection('create_ticket', range(1, 150))).success).toBe(false);
+    expect(calls).toHaveLength(0);
+    await previewSelection('create_ticket', range(1, 100));
+    expect(calls.map((call) => call.ids.length)).toEqual([100]);
   });
 });
 

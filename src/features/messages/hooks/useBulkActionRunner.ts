@@ -58,15 +58,18 @@ export const useBulkActionRunner = ({
         assigneeId: values.assigneeId,
       };
       try {
-        // A Reanalyse over the server's 100-thread cap: batches of 100, one after another. Each
-        // batch's queued ids join the progress panel as soon as it answers; a failed batch is
-        // reported and its threads stay selected, so a second click retries exactly them.
+        // A selection over the server's 100-thread cap (every action but create_ticket, see
+        // bulkBatches.ts NOT_SPLIT): batches of 100, one after another. A Reanalyse batch's queued
+        // ids join the progress panel as soon as it answers; a failed batch is reported and its
+        // threads stay selected, so a second click retries exactly them.
         if (isBatched(bulkAction, bulkSelection.selectedIds)) {
           const { result, batchFailures } = await runInBatches(
             bulkAction,
             bulkSelection.selectedIds,
             options,
-            (applied) => useReanalyseRunStore.getState().track(applied)
+            (applied) => {
+              if (bulkAction === 'reanalyse') useReanalyseRunStore.getState().track(applied);
+            }
           );
           const outcome = describeResult(bulkAction, result, orgCode);
           if (batchFailures.length > 0) toast.error(describeBatchFailures(batchFailures));

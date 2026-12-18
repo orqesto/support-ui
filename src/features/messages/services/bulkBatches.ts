@@ -1,20 +1,38 @@
 /**
- * A bulk Reanalyse over more than the server's cap (100 threads a request), split by the app
- * (owner decision 2026-12-18): one click, batches of 100 sent ONE AFTER ANOTHER, one progress
- * panel, and every batch that fails reported — never a silent gap.
+ * A bulk action over more than the server's cap (100 threads a request), split by the app (owner
+ * decisions 2026-12-18: Reanalyse first, then every action whose result does not depend on the
+ * whole selection at once): one click, batches of 100 sent ONE AFTER ANOTHER, and every batch that
+ * fails reported — never a silent gap. A Reanalyse's batches feed one progress panel.
  *
- * Only Reanalyse is split. Every other action keeps the server's 100 cap: a selection over it is
- * refused by the preview, so the bar does not offer those actions.
+ * Split = the same as the agent running the selection 100 at a time by hand: the server judges
+ * and applies each thread on its own (bulkService.ts `applyOne`), so batches change nothing but
+ * the number of requests. NOT split (NOT_SPLIT): an action that makes one thing out of the whole
+ * selection. Over the cap it keeps the server's refusal, so the bar does not offer it.
  */
-import type { BulkAction, BulkPreview, BulkResult } from '@/lib/bulkActions';
+import {
+  BULK_ACTIONS,
+  type BulkAction,
+  type BulkPreview,
+  type BulkResult,
+} from '@/lib/bulkActions';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import type { ApiResponse } from '@/types';
 import { bulkService, type BulkRunOptions } from './bulk.service';
 
 /** The server's cap per bulk request (BE `BULK_MAX_IDS`). */
 export const BULK_BATCH_SIZE = 100;
-/** The actions the app splits into batches. */
-export const BATCHED_ACTIONS: ReadonlySet<BulkAction> = new Set<BulkAction>(['reanalyse']);
+/**
+ * The actions the app never splits, and why. `create_ticket` makes ONE ticket from the whole
+ * selection (the first thread creates it, the others join it); batches would make one ticket per
+ * batch, and the bulk endpoint cannot add threads to a ticket an earlier request made.
+ */
+export const NOT_SPLIT: Readonly<Partial<Record<BulkAction, string>>> = {
+  create_ticket: 'one ticket for the whole selection; batches would make one ticket per batch',
+};
+/** The actions the app splits into batches: every action not in NOT_SPLIT. */
+export const BATCHED_ACTIONS: ReadonlySet<BulkAction> = new Set<BulkAction>(
+  BULK_ACTIONS.filter((action) => NOT_SPLIT[action] === undefined)
+);
 
 export const isBatched = (action: BulkAction, ids: readonly number[]): boolean =>
   BATCHED_ACTIONS.has(action) && ids.length > BULK_BATCH_SIZE;
@@ -30,15 +48,21 @@ export const toBatches = (ids: readonly number[], size = BULK_BATCH_SIZE): numbe
 /**
  * The preview for a selection: one request, or for a split action one per batch, one after
  * another, merged. Any batch the server does not answer makes the whole preview unanswered — an
- * action we cannot describe for every thread is one we must not offer.
+ * action we cannot describe for every thread is one we must not offer. An action that is not split
+ * is not asked about a selection over the cap at all: the server refuses it (400), so the request
+ * would only cost a round trip. `stillWanted` is asked before each batch: once the selection has
+ * changed, the rest of an old preview is not sent.
  */
 export const previewSelection = async (
   action: BulkAction,
-  ids: number[]
+  ids: number[],
+  stillWanted: () => boolean = () => true
 ): Promise<ApiResponse<BulkPreview>> => {
+  if (ids.length > BULK_BATCH_SIZE && !BATCHED_ACTIONS.has(action)) return { success: false };
   if (!isBatched(action, ids)) return bulkService.preview(action, ids);
   const merged: BulkPreview = { action, eligible: [], refused: [], alsoInTicket: [] };
   for (const batch of toBatches(ids)) {
+    if (!stillWanted()) return { success: false };
     const response = await bulkService.preview(action, batch);
     if (!response.success || !response.data) return { success: false };
     merged.eligible.push(...response.data.eligible);
@@ -55,8 +79,10 @@ const errorText = (err: unknown): string =>
   getApiErrorMessage(err) ?? (err instanceof Error && err.message ? err.message : 'request failed');
 
 /**
- * Run a split action: batch after batch, never two at once. `onBatchApplied` gets each batch's
- * applied ids as soon as it answers (the progress panel starts with the first batch). A failed
+ * Run a split action: batch after batch, never two at once (the server applies each thread in
+ * order, and several actions touch rows another thread of the run may touch, e.g. resolve's
+ * sibling sweep). `onBatchApplied` gets each batch's applied ids as soon as it answers (a
+ * Reanalyse's progress panel starts with the first batch). A failed
  * batch does not stop the rest; its ids are counted as failed in the merged result, so the result
  * screen counts them, and it is listed in `batchFailures`.
  */
@@ -80,6 +106,9 @@ export const runInBatches = async (
         result.applied.push(...response.data.applied);
         result.refused.push(...response.data.refused);
         result.failed.push(...response.data.failed);
+        // `resolve_kb`: the capture jobs queued, added up over the batches.
+        if (response.data.kbJobsQueued !== undefined)
+          result.kbJobsQueued = (result.kbJobsQueued ?? 0) + response.data.kbJobsQueued;
         onBatchApplied(response.data.applied);
       }
     } catch (err) {

@@ -91,8 +91,10 @@ export const useBulkSelection = (scopeKey: string): BulkSelection => {
       void Promise.all(
         BULK_ACTIONS.map(async (action) => {
           try {
-            // A Reanalyse over 100 threads is previewed (and run) in batches of 100.
-            const response = await previewSelection(action, ids);
+            // A selection over 100 threads is previewed (and run) in batches of 100, except for
+            // an action that is never split (bulkBatches.ts NOT_SPLIT). A selection changed
+            // meanwhile stops the remaining batches of this preview.
+            const response = await previewSelection(action, ids, () => !cancelled);
             return response.success ? ([action, response.data] as const) : null;
           } catch (err) {
             // A 403 is the ordinary answer for an action this agent may not run: the bar simply
