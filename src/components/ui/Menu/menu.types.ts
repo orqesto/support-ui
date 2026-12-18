@@ -19,7 +19,7 @@ export type MenuItemProps = {
   children: ReactNode;
   /** Leading icon. */
   icon?: ReactNode;
-  /** A muted note at the right edge (a department, a count). */
+  /** A muted note at the right edge (a department, a count); under the label when `wrap`. */
   hint?: ReactNode;
   /** Shows a tick and announces the item as a checked option; `mixed`: partly (a dash). */
   checked?: boolean | 'mixed';
