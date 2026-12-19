@@ -198,7 +198,7 @@ export const ThreadTableHeader = ({
     def: FilterDef,
     options: FilterOption[],
     isOn: (value: string) => boolean,
-    pick: (option: FilterOption, hint?: string, wrap?: boolean) => JSX.Element
+    pick: (option: FilterOption, hint?: string, inGroup?: boolean) => JSX.Element
   ) => {
     const inReview = options.filter((option) => option.section === REVIEW_SECTION);
     const folded = inReview.filter((option) => option.value !== REVIEW_KEPT_ON_TOP);
@@ -214,7 +214,8 @@ export const ThreadTableHeader = ({
       >
         <MenuItem
           checked={inside.every(isOn) ? true : inside.some(isOn) ? 'mixed' : false}
-          keepOpen={def.multi}
+          // In a group, as the rows under it: a closed menu would reopen with the group shut.
+          keepOpen
           onSelect={() => onFilterPatch(pickAllPatch(filters, def, inside))}
         >
           Any reason
@@ -287,13 +288,15 @@ export const ThreadTableHeader = ({
             const isOn = (value: string) =>
               def.multi ? picked.includes(value) : current === value;
             const options = def.options ?? [];
-            const pick = (option: FilterOption, hint?: string, wrap?: boolean) => (
+            // A row inside a group keeps the menu open even for a single filter: a closed menu
+            // opens again at its top with the group shut, so the next pick starts over.
+            const pick = (option: FilterOption, hint?: string, inGroup?: boolean) => (
               <MenuItem
                 key={option.value}
                 checked={isOn(option.value)}
-                keepOpen={def.multi}
+                keepOpen={def.multi === true || inGroup === true}
                 hint={hint}
-                wrap={wrap}
+                wrap={inGroup}
                 onSelect={() => onFilterPatch(pickPatch(filters, def, option.value))}
               >
                 {option.label}
@@ -352,9 +355,11 @@ export const ThreadTableHeader = ({
             <>
               <MenuSeparator />
               {flagDefs.map((def) => (
+                // On/off filters add up, as a multi filter's values do: the menu stays open.
                 <MenuItem
                   key={def.key}
                   checked={valueOf(filters, def.key) !== undefined}
+                  keepOpen
                   onSelect={() =>
                     onFilterPatch({
                       [def.key]: valueOf(filters, def.key) === undefined,

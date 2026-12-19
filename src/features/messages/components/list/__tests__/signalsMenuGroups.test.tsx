@@ -263,7 +263,7 @@ describe('Signals column menu — groups', () => {
     expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'review_draft' });
   });
 
-  it('🔴 a KB pick inside its group is single, as today', () => {
+  it('🔴 a KB pick inside its group is single, and the menu stays open where it was', () => {
     const { menu, onFilterPatch } = open();
     fireEvent.click(group(menu, 'KB'));
     const first = within(within(menu).getByRole('group', { name: 'KB' })).getAllByRole(
@@ -273,7 +273,37 @@ describe('Signals column menu — groups', () => {
     expect(onFilterPatch).toHaveBeenCalledTimes(1);
     const patch = onFilterPatch.mock.calls[0][0] as Partial<FilterState>;
     expect(Object.keys(patch)).toEqual(['kbOutcome']);
-    // A single pick closes the menu, as it does today.
+    // Closed, the menu would open again at its top with the group shut: it stays, group open.
+    expect(screen.getByRole('menu', { name: 'Signals column' })).toBe(menu);
+    expect(within(menu).getByRole('group', { name: 'KB' })).toBeTruthy();
+  });
+
+  it('🔴 an on/off filter keeps the menu open: flags add up, as a multi filter does', () => {
+    const { menu, onFilterPatch } = open();
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'SLA Breach' }));
+    expect(onFilterPatch).toHaveBeenCalledWith({ slaBreached: true });
+    expect(screen.getByRole('menu', { name: 'Signals column' })).toBe(menu);
+  });
+
+  it('[control] a sort still closes the menu', () => {
+    const { menu } = open();
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'SLA: least urgent' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('[control] a single pick outside a group still closes its menu (Status)', () => {
+    render(
+      <ThreadTableHeader
+        filters={defaultFilters}
+        sorting={presetToSorting('newest')}
+        onFilterPatch={vi.fn()}
+        onSort={vi.fn()}
+        fit="signals"
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Status: filter/ }));
+    const menu = screen.getByRole('menu', { name: 'Status column' });
+    fireEvent.click(within(menu).getAllByRole('menuitemcheckbox')[0]);
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
@@ -325,6 +355,19 @@ describe('Signals column menu — groups', () => {
     const text = within(row).getByText(longest);
     expect(text).toHaveClass('line-clamp-2');
     expect(text).not.toHaveClass('truncate');
+  });
+
+  it('🔴 the plain chip: its hint on a line under the label, not beside it', () => {
+    const { menu } = open();
+    fireEvent.click(group(menu, 'Needs review'));
+    const row = within(menu).getByRole('menuitemcheckbox', { description: 'no named reason' });
+    const label = within(row).getByText('Needs review');
+    const hint = within(row).getByText('no named reason');
+    // One column: the label, then the hint under it. Side by side, the 240px panel squeezed the
+    // label onto two lines.
+    expect(hint.parentElement).toBe(label.parentElement);
+    expect(label.parentElement).toHaveClass('flex-col');
+    expect(label.nextElementSibling).toBe(hint);
   });
 
   it('🔴 the KB outcomes run to two lines too, not cut off', () => {

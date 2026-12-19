@@ -104,6 +104,31 @@ export const ThreadListView = ({
   const listWidth = useElementWidth(listRef, 0);
   const fit = split ? tableFitFor(listWidth) : undefined;
 
+  /**
+   * Messages list v4 `.empty`: one line that says what is empty, and where the rest is when this
+   * view hides some.
+   */
+  const emptyNotice = (
+    <CardContent className="px-5 py-12 text-center text-[13.5px] text-muted-foreground">
+      <p>
+        {listTimedOut
+          ? // Stopped, not empty: the notice above says why.
+            hiddenKnown(listScope) > 0
+            ? 'This view did not finish in time.'
+            : 'Not loaded — it took too long.'
+          : activeFilterCount > 0 || hiddenKnown(listScope) > 0 || filters.lifecycle === 'needs_us'
+            ? 'No threads match this view.'
+            : 'No threads yet.'}
+      </p>
+      {hiddenKnown(listScope) > 0 && (
+        <p className="mt-2.5 text-[12.5px]">
+          {hiddenKnown(listScope).toLocaleString()} {hiddenKnown(listScope) === 1 ? 'is' : 'are'}{' '}
+          outside this view — use <b>Not shown</b> above to jump to them.
+        </p>
+      )}
+    </CardContent>
+  );
+
   return (
     <div ref={listRef} className="space-y-2">
       {/* The caption: select this page · what the view hides · how the list is
@@ -185,32 +210,8 @@ export const ThreadListView = ({
               </div>
             ))}
           </Card>
-        ) : threads.length === 0 ? (
-          <Card>
-            {/* Messages list v4 `.empty`: one line that says what is empty, and where
-                the rest is when this view hides some. */}
-            <CardContent className="px-5 py-12 text-center text-[13.5px] text-muted-foreground">
-              <p>
-                {listTimedOut
-                  ? // Stopped, not empty: the notice above says why.
-                    hiddenKnown(listScope) > 0
-                    ? 'This view did not finish in time.'
-                    : 'Not loaded — it took too long.'
-                  : activeFilterCount > 0 ||
-                      hiddenKnown(listScope) > 0 ||
-                      filters.lifecycle === 'needs_us'
-                    ? 'No threads match this view.'
-                    : 'No threads yet.'}
-              </p>
-              {hiddenKnown(listScope) > 0 && (
-                <p className="mt-2.5 text-[12.5px]">
-                  {hiddenKnown(listScope).toLocaleString()}{' '}
-                  {hiddenKnown(listScope) === 1 ? 'is' : 'are'} outside this view — use{' '}
-                  <b>Not shown</b> above to jump to them.
-                </p>
-              )}
-            </CardContent>
-          </Card>
+        ) : threads.length === 0 && !(compactRows && fit !== 'two-line') ? (
+          <Card>{emptyNotice}</Card>
         ) : compactRows ? (
           // Table (Messages list v4): column headers that filter and sort, a hairline
           // between rows, optionally split into status sections.
@@ -224,6 +225,9 @@ export const ThreadListView = ({
                 fit={fit}
               />
             )}
+            {/* With no rows the headers stay: a filter picked in them that matches nothing
+                keeps its menu, so it can be undone where it was picked. */}
+            {threads.length === 0 && emptyNotice}
             {threadSections(threads, groupByStatus).map(({ thread, section }) => (
               <Fragment key={thread.threadId}>
                 {section && (

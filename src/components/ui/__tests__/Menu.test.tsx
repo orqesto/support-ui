@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { Button } from '@/components/ui/Button';
@@ -70,6 +70,31 @@ describe('Menu', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('draws the focus ring inside each row: the panel scrolls, and its edge clips a ring outside', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const rows = screen.getByRole('menu').querySelectorAll('[role^="menuitem"]');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveClass('focus-visible:ring-inset', 'focus-visible:ring-offset-0');
+      expect(row).not.toHaveClass('focus-visible:ring-offset-2');
+    }
+  });
+
+  it('a hint without wrap stays at the right edge, beside the label', () => {
+    render(
+      <Menu ariaLabel="Views" trigger={({ toggle }) => <Button onClick={toggle}>Views</Button>}>
+        <MenuItem onSelect={vi.fn()} hint="12">
+          Open
+        </MenuItem>
+      </Menu>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    const hint = within(screen.getByRole('menuitem', { name: 'Open' })).getByText('12');
+    expect(hint).toHaveClass('ml-auto');
+    expect(hint.parentElement).not.toHaveClass('flex-col');
+  });
+
   it('marks a checked item for assistive tech', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
@@ -112,6 +137,8 @@ describe('MenuGroup', () => {
     const { menu, onPick } = renderGroupMenu();
     const row = within(menu).getByRole('menuitem', { name: 'Citrus' });
     expect(row).toHaveAttribute('aria-expanded', 'false');
+    // Its focus ring sits inside the row too, out of reach of the panel's clipping edge.
+    expect(row).toHaveClass('focus-visible:ring-inset', 'focus-visible:ring-offset-0');
     // Closed, it controls nothing on the page: no id that points nowhere.
     expect(row).not.toHaveAttribute('aria-controls');
     expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Lemon' })).toBeNull();
@@ -256,6 +283,140 @@ describe('Menu panel height', () => {
     const panel = place({ top: 300, bottom: 320 }, 1000);
     expect(panel.style.maxHeight).toBe(`${300 - 12}px`);
     expect(panel.style.top).toBe('8px');
+  });
+
+  /** Moves the trigger as a row added above it would: nothing scrolls, nothing resizes. */
+  const shiftTrigger = (rect: { top: number; bottom: number }) =>
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: rect.top,
+      bottom: rect.bottom,
+      left: 10,
+      right: 60,
+      width: 50,
+      height: rect.bottom - rect.top,
+      x: 10,
+      y: rect.top,
+      toJSON: () => ({}),
+    } as DOMRect);
+  const nextFrames = () =>
+    act(async () => {
+      for (let count = 0; count < 3; count += 1)
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+
+  it('follows its trigger when the page shifts under an open menu, with nothing scrolled', async () => {
+    viewport(900);
+    const panel = place({ top: 110, bottom: 132 }, 1450);
+    expect(panel.style.top).toBe(`${132 + 4}px`);
+    // A filter pick added a row of chips above the table: the header is 48 px lower.
+    shiftTrigger({ top: 158, bottom: 180 });
+    await nextFrames();
+    expect(panel.style.top).toBe(`${180 + 4}px`);
+    expect(panel.style.maxHeight).toBe(`${900 - 180 - 12}px`);
+  });
+
+  /**
+   * Rects by element: the trigger at `trigger`; the panel where its style puts it; the focused row
+   * `rowOffset` px below the panel's top (as if the panel were scrolled to it).
+   */
+  const layout = (trigger: { top: number; bottom: number }, rowOffset: number) =>
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rectOf(
+      this: HTMLElement
+    ) {
+      const rect = (top: number, bottom: number) =>
+        ({
+          top,
+          bottom,
+          left: 10,
+          right: 60,
+          width: 50,
+          height: bottom - top,
+          x: 10,
+          y: top,
+          toJSON: () => ({}),
+        }) as DOMRect;
+      const panel = this.closest<HTMLElement>('[role="menu"]');
+      if (!panel) return rect(trigger.top, trigger.bottom);
+      const top = parseFloat(panel.style.top);
+      if (this === panel) return rect(top, top + parseFloat(panel.style.maxHeight));
+      return rect(top + rowOffset, top + rowOffset + 34);
+    });
+
+  it('a trigger move that shortens the panel scrolls the panel, not the page, to keep the focused row', async () => {
+    viewport(900);
+    const panel = place({ top: 110, bottom: 132 }, 1450);
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+    // In sight before the move: the row ends at 136 + 706 + 34 = 876, the panel at 136 + 752 = 888.
+    layout({ top: 110, bottom: 132 }, 706);
+    await nextFrames();
+    const scrollBy = vi.spyOn(window, 'scrollBy');
+    layout({ top: 158, bottom: 180 }, 706);
+    await nextFrames();
+    // The panel now runs 184 to 184 + 708 = 892; the row ends at 184 + 706 + 34 = 924, 32 px under.
+    expect(panel.scrollTop).toBe(32);
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('[control] a row the user scrolled out of sight is left there when the trigger moves', async () => {
+    viewport(900);
+    const panel = place({ top: 110, bottom: 132 }, 1450);
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+    layout({ top: 110, bottom: 132 }, 900);
+    await nextFrames();
+    layout({ top: 158, bottom: 180 }, 900);
+    await nextFrames();
+    expect(panel.scrollTop).toBe(0);
+  });
+
+  it('[control] a page scroll alone does not scroll the panel', async () => {
+    viewport(900);
+    const panel = place({ top: 110, bottom: 132 }, 1450);
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+    // The page scrolls: the trigger moves 10 px up, the row is out of the panel's sight.
+    layout({ top: 100, bottom: 122 }, 900);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    await nextFrames();
+    expect(panel.scrollTop).toBe(0);
+  });
+
+  it('[control] a scroll that left the panel where it was arms nothing: a later placing leaves the row alone', async () => {
+    viewport(900);
+    const panel = place({ top: 110, bottom: 132 }, 1450);
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+    // A page scroll: the listener places the panel first; the next frame sees the trigger moved
+    // with the row in sight, and its own placing changes nothing.
+    layout({ top: 100, bottom: 122 }, 600);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    await nextFrames();
+    // The user then scrolls the panel away from the row, and something places the panel again.
+    layout({ top: 100, bottom: 122 }, 2000);
+    viewport(880);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    await nextFrames();
+    expect(panel.scrollTop).toBe(0);
+  });
+
+  it('stops following its trigger once closed: no frame is asked for after Escape', async () => {
+    const frames = vi.spyOn(window, 'requestAnimationFrame');
+    const cancels = vi.spyOn(window, 'cancelAnimationFrame');
+    viewport(900);
+    place({ top: 110, bottom: 132 }, 1450);
+    await nextFrames();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(cancels).toHaveBeenCalled();
+    const asked = frames.mock.calls.length;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    // Only the waits below asked for frames: the menu's own loop is gone.
+    expect(frames.mock.calls.length).toBe(asked);
   });
 
   it('keeps its side while open: content that grows past the room below scrolls, no flip', () => {
