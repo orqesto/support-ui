@@ -235,7 +235,8 @@ export const MenuItem = ({
           });
       }}
       className={cn(
-        'flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px]',
+        // The focus ring sits inside the row: outside it, the panel's scroll edge clips it.
+        'flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px] focus-visible:ring-inset focus-visible:ring-offset-0',
         danger ? 'text-destructive hover:text-destructive' : 'text-foreground'
       )}
     >
@@ -251,15 +252,32 @@ export const MenuItem = ({
       {icon && (
         <span className="grid place-items-center shrink-0 text-muted-foreground">{icon}</span>
       )}
-      <span className={cn('flex-1 min-w-0', wrap ? 'break-words line-clamp-2' : 'truncate')}>
-        {children}
-      </span>
-      {hint && (
-        // The item's description, not part of its name: "Needs review" + "no named reason" read
-        // apart, not run together.
-        <span id={hintId} aria-hidden className="ml-auto text-xs text-muted-foreground shrink-0">
-          {hint}
+      {wrap ? (
+        // A row that runs long: its hint goes on a line of its own under the label, so a label
+        // and its hint side by side never squeeze the label onto two lines.
+        <span className="flex flex-col flex-1 min-w-0">
+          <span className="break-words line-clamp-2">{children}</span>
+          {hint && (
+            <span id={hintId} aria-hidden className="text-xs text-muted-foreground">
+              {hint}
+            </span>
+          )}
         </span>
+      ) : (
+        <>
+          <span className="flex-1 min-w-0 truncate">{children}</span>
+          {hint && (
+            // The item's description, not part of its name: "Needs review" + "no named reason"
+            // read apart, not run together.
+            <span
+              id={hintId}
+              aria-hidden
+              className="ml-auto text-xs text-muted-foreground shrink-0"
+            >
+              {hint}
+            </span>
+          )}
+        </>
       )}
     </Button>
   );
@@ -292,7 +310,7 @@ export const MenuGroup = ({ label, defaultOpen = false, count = 0, children }: M
           event.preventDefault();
           setOpen(event.key === 'ArrowRight');
         }}
-        className="flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px] text-foreground"
+        className="flex gap-2 justify-start items-center px-2 w-full h-auto font-normal text-left rounded-md min-h-[34px] text-[13px] text-foreground focus-visible:ring-inset focus-visible:ring-offset-0"
       >
         <span className="w-3.5 shrink-0" />
         <span className="flex-1 min-w-0 truncate">{label}</span>

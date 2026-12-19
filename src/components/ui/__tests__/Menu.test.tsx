@@ -70,6 +70,31 @@ describe('Menu', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('draws the focus ring inside each row: the panel scrolls, and its edge clips a ring outside', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const rows = screen.getByRole('menu').querySelectorAll('[role^="menuitem"]');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveClass('focus-visible:ring-inset', 'focus-visible:ring-offset-0');
+      expect(row).not.toHaveClass('focus-visible:ring-offset-2');
+    }
+  });
+
+  it('a hint without wrap stays at the right edge, beside the label', () => {
+    render(
+      <Menu ariaLabel="Views" trigger={({ toggle }) => <Button onClick={toggle}>Views</Button>}>
+        <MenuItem onSelect={vi.fn()} hint="12">
+          Open
+        </MenuItem>
+      </Menu>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }));
+    const hint = within(screen.getByRole('menuitem', { name: 'Open' })).getByText('12');
+    expect(hint).toHaveClass('ml-auto');
+    expect(hint.parentElement).not.toHaveClass('flex-col');
+  });
+
   it('marks a checked item for assistive tech', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
@@ -112,6 +137,8 @@ describe('MenuGroup', () => {
     const { menu, onPick } = renderGroupMenu();
     const row = within(menu).getByRole('menuitem', { name: 'Citrus' });
     expect(row).toHaveAttribute('aria-expanded', 'false');
+    // Its focus ring sits inside the row too, out of reach of the panel's clipping edge.
+    expect(row).toHaveClass('focus-visible:ring-inset', 'focus-visible:ring-offset-0');
     // Closed, it controls nothing on the page: no id that points nowhere.
     expect(row).not.toHaveAttribute('aria-controls');
     expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Lemon' })).toBeNull();
