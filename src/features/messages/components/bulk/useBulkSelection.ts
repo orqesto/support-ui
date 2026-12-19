@@ -11,7 +11,7 @@
  * `bulkActions.ts`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { bulkService } from '@/features/messages/services/bulk.service';
+import { previewSelection } from '@/features/messages/services/bulkBatches';
 import { logger } from '@/lib/logger';
 import { BULK_ACTIONS, type BulkAction, type BulkPreview } from './bulkActions';
 
@@ -91,7 +91,10 @@ export const useBulkSelection = (scopeKey: string): BulkSelection => {
       void Promise.all(
         BULK_ACTIONS.map(async (action) => {
           try {
-            const response = await bulkService.preview(action, ids);
+            // A selection over 100 threads is previewed (and run) in batches of 100, except for
+            // an action that is never split (bulkBatches.ts NOT_SPLIT). A selection changed
+            // meanwhile stops the remaining batches of this preview.
+            const response = await previewSelection(action, ids, () => !cancelled);
             return response.success ? ([action, response.data] as const) : null;
           } catch (err) {
             // A 403 is the ordinary answer for an action this agent may not run: the bar simply

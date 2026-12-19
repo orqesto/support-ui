@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { Progress } from '@/components/ui/Progress';
 import { Select } from '@/components/ui/Select';
 import {
   assignmentService,
@@ -32,6 +33,7 @@ import {
   type BulkPreview,
 } from './bulkActions';
 import { userFullName } from '@/lib/userName';
+import type { BulkBatchProgress } from '../../stores/bulkBatchRunStore';
 
 /** The picker's "Nobody (unassign)" option. */
 const UNASSIGN = 'unassign';
@@ -50,6 +52,8 @@ type Props = {
   running: boolean;
   /** Thread presence: "2 of 8 threads have someone writing a reply — continue?", or null. */
   writingNote?: string | null;
+  /** A selection over 100 being sent in batches: which batch, and how many threads are done. */
+  batchProgress?: BulkBatchProgress | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: (values: BulkConfirmValues) => void;
 };
@@ -61,6 +65,7 @@ export const BulkConfirmDialog = ({
   selectedCount,
   running,
   writingNote = null,
+  batchProgress = null,
   onOpenChange,
   onConfirm,
 }: Props) => {
@@ -127,7 +132,13 @@ export const BulkConfirmDialog = ({
     (!needsAssignee || assigneeId !== null);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // ⛔ While a run works, a close request (Esc, a click on the overlay) is ignored, like the
+    // disabled Cancel: closing would hide the run's progress while it goes on for minutes, and
+    // the agent could not see it end.
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next || !running ? onOpenChange(next) : undefined)}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{ACTION_LABEL[action]}</DialogTitle>
@@ -242,6 +253,20 @@ export const BulkConfirmDialog = ({
             </label>
           )}
         </div>
+
+        {running && batchProgress?.action === action && (
+          <div className="space-y-1" role="status" aria-live="polite">
+            <Progress
+              value={batchProgress.done}
+              max={Math.max(batchProgress.total, 1)}
+              aria-label={`${ACTION_LABEL[action]} progress`}
+            />
+            <p className="text-xs text-muted-foreground">
+              Batch {batchProgress.batch} of {batchProgress.of} · {batchProgress.done} of{' '}
+              {batchProgress.total} threads done
+            </p>
+          </div>
+        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={running}>

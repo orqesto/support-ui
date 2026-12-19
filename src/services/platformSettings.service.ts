@@ -48,6 +48,7 @@ import { readDraftToggles, type DraftToggles, type DraftTogglesIn } from './docR
 import type { AgentNoteFactsInput, AgentNoteFactsSettings } from './agentNoteFacts.settings';
 import { readNoReplyCheck } from './noReplyCheck.settings';
 import type { NoReplyCheckInput, NoReplyCheckSettings } from './noReplyCheck.settings';
+import { AI_QUEUE_RATE_KEYS } from './aiQueueRateKeys';
 
 // FieldSource and ResolvedField live in `./resolvedField` (modularity task F2): routingSettings
 // uses them and this file imports routingSettings. Re-exported for existing importers.
@@ -491,6 +492,8 @@ export const INGESTION_FIELDS = [
   'importRunBudgetMinutes',
   'attachmentsPerMinute',
   'kbMessagesPerMinute',
+  /** `queue.ai_rates`: the AI queues' rates and parallel jobs (see aiQueueRateKeys.ts). */
+  ...AI_QUEUE_RATE_KEYS,
   /** Queue size (work units) at which new-mail checks pause — must stay >= importPauseAtUnits. */
   'livePollCeilingUnits',
   /** Queue size at which imports stop adding work. */
