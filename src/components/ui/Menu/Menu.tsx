@@ -51,6 +51,15 @@ const focusItem = (panel: HTMLElement | null, move: FocusMove) => {
   items[index].focus();
 };
 
+/** Whether the panel's focused row is fully inside the panel's visible box. */
+const focusedRowInSight = (panel: HTMLElement | null): boolean => {
+  const focused = document.activeElement;
+  if (!panel || !(focused instanceof HTMLElement) || !panel.contains(focused)) return false;
+  const box = panel.getBoundingClientRect();
+  const row = focused.getBoundingClientRect();
+  return row.top >= box.top && row.bottom <= box.bottom;
+};
+
 /**
  * An action menu: a trigger and a panel of items, portalled to <body> so a scroll container or
  * a table row's overflow never clips it. Closes on Escape, on a click outside, and when an item
@@ -68,7 +77,13 @@ export const Menu = ({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  /** `keepFocused`: this placing follows a trigger that moved with the focused row in sight. */
+  const [pos, setPos] = useState<{
+    top: number;
+    left: number;
+    maxHeight: number;
+    keepFocused: boolean;
+  } | null>(null);
   /** The side chosen when the menu opened; kept while open, so a group opening never flips it. */
   const sideRef = useRef<'below' | 'above' | null>(null);
   /** Back to the control that opened the menu — keyboard users must not lose their place. */
@@ -87,7 +102,7 @@ export const Menu = ({
       setPos(null);
       return undefined;
     }
-    const place = () => {
+    const place = (keepFocused = false) => {
       if (!rootRef.current) return;
       const rect = rootRef.current.getBoundingClientRect();
       const visibleWidth = document.documentElement.clientWidth;
@@ -116,7 +131,8 @@ export const Menu = ({
         : // Its bottom at the trigger, its top never above the window's edge (taller: the cap
           // makes it scroll), so the panel's head stays reachable.
           Math.max(EDGE_MARGIN_PX, rect.top - height - 4) + window.scrollY;
-      const next = { top, left: left + window.scrollX, maxHeight };
+      // An unchanged place drops `keepFocused` with it: nothing moved, so no row is kept.
+      const next = { top, left: left + window.scrollX, maxHeight, keepFocused };
       setPos((prev) =>
         prev?.top === next.top && prev.left === next.left && prev.maxHeight === next.maxHeight
           ? prev
@@ -124,8 +140,10 @@ export const Menu = ({
       );
     };
     place();
-    window.addEventListener('scroll', place, true);
-    window.addEventListener('resize', place);
+    // A listener's event must not reach `keepFocused`.
+    const placeAgain = () => place();
+    window.addEventListener('scroll', placeAgain, true);
+    window.addEventListener('resize', placeAgain);
     // The content grows or shrinks while open (a group opens in place): placed again, so a panel
     // above its trigger keeps its bottom edge there.
     const resized =
@@ -133,12 +151,45 @@ export const Menu = ({
         ? null
         : new ResizeObserver(() => place());
     if (resized && panelRef.current) resized.observe(panelRef.current);
+    // The trigger can move with nothing scrolled or resized: a pick that adds a row above it (the
+    // filter chips) shifts the page while the menu stays open. Followed each frame, cheaply: one
+    // rect read, and a placing only when the trigger moved.
+    // (A test that runs ALL timers under fake timers never ends while a menu is open: run only
+    // the pending ones.)
+    let frame = 0;
+    let at = rootRef.current.getBoundingClientRect();
+    const follow = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (rect && (rect.top !== at.top || rect.left !== at.left)) {
+        at = rect;
+        // The focused row stays in sight only if it was in sight: a row the user scrolled away
+        // from is left where it is.
+        place(focusedRowInSight(panelRef.current));
+      }
+      frame = window.requestAnimationFrame(follow);
+    };
+    frame = window.requestAnimationFrame(follow);
     return () => {
-      window.removeEventListener('scroll', place, true);
-      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', placeAgain, true);
+      window.removeEventListener('resize', placeAgain);
       resized?.disconnect();
+      window.cancelAnimationFrame(frame);
     };
   }, [open, align, width]);
+
+  // A trigger that moved shortens or moves the panel: the focused row, in sight before, stays in
+  // sight (a pick near the bottom must not leave the row it just ticked under the panel's edge).
+  // Only the panel scrolls, never the page; a page scroll alone does not come here.
+  useLayoutEffect(() => {
+    if (!pos?.keepFocused) return;
+    const panel = panelRef.current;
+    const focused = document.activeElement;
+    if (!panel || !(focused instanceof HTMLElement) || !panel.contains(focused)) return;
+    const box = panel.getBoundingClientRect();
+    const row = focused.getBoundingClientRect();
+    if (row.bottom > box.bottom) panel.scrollTop += row.bottom - box.bottom;
+    else if (row.top < box.top) panel.scrollTop -= box.top - row.top;
+  }, [pos]);
 
   useEffect(() => {
     if (!open) return undefined;
