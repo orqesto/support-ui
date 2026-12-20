@@ -8,6 +8,9 @@
  */
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Permission } from '@/types/roles';
+import { BULK_BATCH_SIZE, NOT_SPLIT } from '../../services/bulkBatches';
 import { ACTION_LABEL, BULK_ACTIONS, type BulkAction, type BulkPreview } from './bulkActions';
 
 type Props = {
@@ -25,6 +28,15 @@ type Props = {
   mergeMax?: number;
 };
 
+/**
+ * The permission each never-split action needs (the same one its single-thread path asks for, e.g.
+ * NewTicketButton). The "works on up to 100" line is about an action the agent could otherwise run;
+ * to an agent without the permission it would describe a button they never get.
+ */
+const NOT_SPLIT_PERMISSION: Partial<Record<BulkAction, Permission>> = {
+  create_ticket: Permission.CREATE_TICKETS,
+};
+
 export const BulkActionBar = ({
   selectedCount,
   previews,
@@ -34,6 +46,7 @@ export const BulkActionBar = ({
   onMerge,
   mergeMax = Number.POSITIVE_INFINITY,
 }: Props) => {
+  const { hasPermission } = usePermissions();
   if (selectedCount === 0) return null;
 
   // An action with no preview is one the server refused to describe — usually a permission this
@@ -43,15 +56,23 @@ export const BulkActionBar = ({
       entry.preview !== undefined && entry.preview.eligible.length > 0
   );
 
+  // An action the app never splits (one ticket for the whole selection) is not offered over the
+  // server's cap; the bar says why rather than leaving the agent to wonder where it went.
+  const overCap =
+    selectedCount > BULK_BATCH_SIZE
+      ? BULK_ACTIONS.filter((action) => {
+          const needs = NOT_SPLIT_PERMISSION[action];
+          return NOT_SPLIT[action] !== undefined && needs !== undefined && hasPermission(needs);
+        })
+      : [];
+
   return (
     <div
       className="flex sticky bottom-0 z-20 flex-wrap gap-2 items-center px-3 py-2 rounded-lg border shadow-lg border-border bg-background"
       role="region"
       aria-label="Bulk actions"
     >
-      <span className="text-sm font-semibold">
-        {selectedCount} selected
-      </span>
+      <span className="text-sm font-semibold">{selectedCount} selected</span>
 
       <div className="flex flex-wrap flex-1 gap-1.5 items-center">
         {loading && offered.length === 0 ? (
@@ -87,6 +108,11 @@ export const BulkActionBar = ({
             );
           })
         )}
+        {overCap.map((action) => (
+          <span key={action} className="text-xs text-muted-foreground">
+            {ACTION_LABEL[action]} works on up to {BULK_BATCH_SIZE} threads
+          </span>
+        ))}
       </div>
 
       {onMerge && selectedCount >= 2 && selectedCount <= mergeMax && (

@@ -3,7 +3,15 @@
  * shown, one that fits some shows how many, one that fits all shows plain.
  */
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Permission } from '@/types/roles';
+
+/** The permissions the signed-in agent holds (the app's usePermissions, as NewTicketButton reads it). */
+let held = new Set<string>([Permission.CREATE_TICKETS]);
+vi.mock('@/hooks/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: (permission: string) => held.has(permission) }),
+}));
+
 import { BulkActionBar } from '../BulkActionBar';
 import type { BulkAction, BulkPreview } from '../bulkActions';
 
@@ -75,5 +83,38 @@ describe('BulkActionBar', () => {
     // server will refuse.
     bar({ resolve: preview('resolve', [1, 2, 3]) });
     expect(screen.queryByRole('button', { name: /Assign/i })).toBeNull();
+  });
+});
+
+describe('BulkActionBar — over the 100-thread cap', () => {
+  const ids = (count: number) => Array.from({ length: count }, (_, idx) => idx + 1);
+  beforeEach(() => {
+    held = new Set<string>([Permission.CREATE_TICKETS]);
+  });
+
+  it('says why "Create one ticket" is missing over 100 threads; the split actions are still offered', () => {
+    bar({ resolve: preview('resolve', ids(150)) }, 150);
+    expect(screen.getByText('Create one ticket works on up to 100 threads')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resolve' })).toBeInTheDocument();
+  });
+
+  it('says it while the previews load, and when nothing else can be done', () => {
+    render(
+      <BulkActionBar selectedCount={250} previews={{}} loading onPick={vi.fn()} onClear={vi.fn()} />
+    );
+    expect(screen.getByText('Create one ticket works on up to 100 threads')).toBeInTheDocument();
+  });
+
+  it('an agent who may not create tickets is not told about it (the button is never theirs)', () => {
+    held = new Set<string>([Permission.MANAGE_TICKETS]);
+    bar({ resolve: preview('resolve', ids(150)) }, 150);
+    expect(screen.queryByText(/works on up to/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Resolve' })).toBeInTheDocument();
+  });
+
+  it('CONTROL: 100 threads or fewer: no such line', () => {
+    bar({ create_ticket: preview('create_ticket', ids(100)) }, 100);
+    expect(screen.queryByText(/works on up to/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create one ticket' })).toBeInTheDocument();
   });
 });

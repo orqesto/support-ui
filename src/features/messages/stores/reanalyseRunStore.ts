@@ -1,0 +1,170 @@
+/**
+ * The bulk Reanalyse run this tab is following: the ids its runs queued, when the run started,
+ * and the progress checks seen so far (the time-left estimate reads the pace from them). The bulk
+ * runner adds to it when a Reanalyse queues threads; the progress panel (useReanalyseProgress)
+ * reads it.
+ *
+ * Kept in sessionStorage (owner decision 2026-12-18): a reload of the page in the SAME tab keeps
+ * following the run, with the pace it had shown, and the record is removed when the run finishes
+ * or is hidden. Another tab does not see it (sessionStorage is per tab). A stored value that is
+ * corrupt, from another shape or unreadable is dropped, never guessed at; storage that is full or
+ * blocked leaves the panel working in memory until the next reload.
+ */
+import { create } from 'zustand';
+
+export const REANALYSE_STORAGE_KEY = 'odly.reanalyseRun';
+/**
+ * The most ids one run follows; the oldest are dropped first. A bulk Reanalyse is split into
+ * batches of 100 (bulkBatches.ts), so a run can pass the server's 1,000 ids per progress check —
+ * bulkService.reanalyseProgress checks in slices of 1,000 and adds them up.
+ */
+export const MAX_TRACKED = 5000;
+/** The checks kept for the pace: the first one and the latest ones. */
+export const MAX_SAMPLES = 20;
+
+/** One check of the run: when (wall clock, so it still holds after a reload), and how many had finished. */
+export type ProgressSample = { at: number; done: number };
+
+export type ReanalyseRun = { ids: number[]; startedAt: number; samples: ProgressSample[] };
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const isTime = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+const readSamples = (raw: unknown): ProgressSample[] => {
+  if (!Array.isArray(raw)) return [];
+  const samples: ProgressSample[] = [];
+  for (const entry of raw) {
+    const sample = entry as Partial<ProgressSample> | null;
+    // One bad sample makes the whole pace untrustworthy: start the pace again, keep the run.
+    if (!sample || !isTime(sample.at) || !isCount(sample.done)) return [];
+    samples.push({ at: sample.at, done: sample.done });
+  }
+  return samples.slice(0, MAX_SAMPLES);
+};
+
+const parseStored = (raw: string): ReanalyseRun | null => {
+  const parsed = JSON.parse(raw) as Partial<Record<keyof ReanalyseRun, unknown>> | null;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  if (!Array.isArray(parsed.ids) || !isTime(parsed.startedAt)) return null;
+  const ids = [
+    ...new Set(parsed.ids.filter((id): id is number => Number.isInteger(id) && id > 0)),
+  ].slice(-MAX_TRACKED);
+  if (ids.length === 0) return null;
+  // `samples` is absent from the first stored shape ({ ids, startedAt }): the run is kept, its
+  // pace starts again.
+  return { ids, startedAt: parsed.startedAt, samples: readSamples(parsed.samples) };
+};
+
+const removeStored = () => {
+  try {
+    sessionStorage.removeItem(REANALYSE_STORAGE_KEY);
+  } catch {
+    /* storage blocked: there is nothing stored to remove */
+  }
+};
+
+const readStored = (): ReanalyseRun | null => {
+  let raw: string | null;
+  try {
+    raw = sessionStorage.getItem(REANALYSE_STORAGE_KEY);
+  } catch {
+    return null; // storage blocked: nothing to restore
+  }
+  if (!raw) return null;
+  let run: ReanalyseRun | null = null;
+  try {
+    run = parseStored(raw);
+  } catch {
+    run = null;
+  }
+  // A value this build cannot read is removed, so it is not read (and dropped) again on every load.
+  if (!run) removeStored();
+  return run;
+};
+
+const store = (run: ReanalyseRun | null) => {
+  if (!run) {
+    removeStored();
+    return;
+  }
+  try {
+    sessionStorage.setItem(REANALYSE_STORAGE_KEY, JSON.stringify(run));
+  } catch {
+    // Storage full or blocked: the panel works in memory until a reload. An OLDER record must not
+    // survive in its place — after a reload it would show the run with a wrong total.
+    removeStored();
+  }
+};
+
+/** The first check and the latest ones: the pace is read from the first to the last. */
+const keepSamples = (samples: readonly ProgressSample[]): ProgressSample[] =>
+  samples.length <= MAX_SAMPLES ? [...samples] : [samples[0], ...samples.slice(-(MAX_SAMPLES - 1))];
+
+interface ReanalyseRunStore {
+  run: ReanalyseRun | null;
+  /** Every tracked thread has finished (the panel then says so until it is hidden). */
+  finished: boolean;
+  /**
+   * Add the ids a bulk Reanalyse just queued. A running run is joined (one panel, one total); a
+   * finished one is replaced by a new run. `clickKey` names the click that queued them (one per
+   * click, the same for each batch of a split run): once the panel is hidden, later batches of the
+   * same click are not shown again; a NEW click shows the panel again.
+   */
+  track: (ids: number[], clickKey?: string) => void;
+  /** A progress check answered: keep it for the pace (stored, so a reload keeps the pace). */
+  addSample: (sample: ProgressSample) => void;
+  /** Nothing is pending any more: a reload shows no stale panel. */
+  finish: () => void;
+  /** Hide the panel and stop following the run — for the rest of the clicks that made it, too. */
+  dismiss: () => void;
+  /** Read sessionStorage again (tests). */
+  reloadForTests: () => void;
+}
+
+/** The clicks whose ids the panel follows now, and the clicks whose run the agent hid. */
+const followed = new Set<string>();
+const hidden = new Set<string>();
+
+export const useReanalyseRunStore = create<ReanalyseRunStore>((set, get) => ({
+  run: readStored(),
+  finished: false,
+  track: (ids, clickKey) => {
+    if (ids.length === 0) return;
+    // ⛔ Hide holds for the whole split run: without this, the next batch of the same click
+    // started a NEW run with only the later batches (a wrong total, a new pace).
+    if (clickKey !== undefined && hidden.has(clickKey)) return;
+    const { run, finished } = get();
+    if (!run || finished) followed.clear();
+    if (clickKey !== undefined) followed.add(clickKey);
+    const keep: ReanalyseRun =
+      run && !finished ? run : { ids: [], startedAt: Date.now(), samples: [] };
+    const next: ReanalyseRun = {
+      ids: [...new Set([...keep.ids, ...ids])].slice(-MAX_TRACKED),
+      startedAt: keep.startedAt,
+      samples: keep.samples,
+    };
+    store(next);
+    set({ run: next, finished: false });
+  },
+  addSample: (sample) => {
+    const { run, finished } = get();
+    if (!run) return;
+    // The SAME ids array: the panel's check is keyed on it, and a sample must not trigger a check.
+    const next: ReanalyseRun = { ...run, samples: keepSamples([...run.samples, sample]) };
+    if (!finished) store(next);
+    set({ run: next });
+  },
+  finish: () => {
+    store(null);
+    set({ finished: true });
+  },
+  dismiss: () => {
+    for (const key of followed) hidden.add(key);
+    followed.clear();
+    store(null);
+    set({ run: null, finished: false });
+  },
+  reloadForTests: () => set({ run: readStored(), finished: false }),
+}));
