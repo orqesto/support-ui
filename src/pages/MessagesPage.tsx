@@ -2,7 +2,7 @@ import { Suspense, useState, useCallback, useRef, useEffect, useMemo } from 'rea
 import { OpenTabsRow } from '@/components/shared/openTabs';
 import {
   buildContactsApiFilters,
-  BulkActionBar,
+  BulkDock,
   BULK_MERGE_MAX,
   useBulkSelection,
   useListPresentation,
@@ -734,8 +734,9 @@ export const MessagesPage = () => {
 
             {/* ⛔ OUTSIDE the view switch, so it serves the board AND the thread list. It lived
                 inside the kanban branch first, which left the list view able to select rows
-                with nothing to do with them. Sticky at the bottom of whichever view is open. */}
-            <BulkActionBar
+                with nothing to do with them. Sticky at the bottom of whichever view is open, with
+                a bulk Reanalyse's progress stacked above it (BulkDock). */}
+            <BulkDock
               selectedCount={bulkSelection.selectedIds.length}
               previews={bulkSelection.previews}
               loading={bulkSelection.loading}

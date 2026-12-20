@@ -7,8 +7,8 @@ import type { ReanalyseProgressState } from '../../hooks/useReanalyseProgress';
 import { describeReanalyseProgress } from './reanalyseEta';
 
 /**
- * A bulk Reanalyse's progress, in the corner of the threads page while it runs: a bar, "12 of 40
- * done · about 3 min left", and Hide. Each thread still shows its own result when it finishes;
+ * A bulk Reanalyse's progress, above the bulk action bar at the bottom of the thread list (BulkDock)
+ * while it runs: a bar, "12 of 40 done · about 3 min left", and Hide. Each thread still shows its own result when it finishes;
  * this only says how far the whole run has got. Absent when nothing is tracked or the server has
  * no progress route.
  */
@@ -24,7 +24,7 @@ export const ReanalyseProgressPanel = ({ state }: { state: ReanalyseProgressStat
   return (
     <Card
       variant="elevated"
-      className="fixed left-4 bottom-4 z-40 w-80 space-y-2"
+      className="w-80 max-w-full space-y-2"
       data-testid="reanalyse-progress"
     >
       <div className="flex gap-2 items-center justify-between">
