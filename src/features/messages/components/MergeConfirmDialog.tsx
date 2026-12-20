@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/Dialog';
 import { useCurrentOrgCode } from '@/hooks/useCurrentOrgCode';
 import { NOTIFICATION_COUNTS_KEY } from '@/hooks/useNotificationCounts';
-import { getApiErrorMessage } from '@/lib/errorMessages';
+import { getApiErrorMessage, getErrorBody } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
 import { toast } from '@/lib/toast';
 import { queryClient } from '@/lib/queryClient';
@@ -131,26 +131,19 @@ export const MergeConfirmDialog = ({
 
   const run = async (assigneeId?: number | null) => {
     if (!survivor || others.length === 0) return;
+    // The people the choice already named as outside the team: the toast does not repeat them.
+    const alreadyNamed = notInTeamIds;
     setBusy(true);
     setError(null);
+    let settled: { notInTeamIds: number[] } | undefined;
     try {
-      const settled = await conversationMergeService.merge(
+      settled = await conversationMergeService.merge(
         survivor.id,
         others.map((row) => row.id),
         assigneeId
       );
-      setConflictIds(null);
-      setNotInTeamIds([]);
-      // A merged-away thread leaves every queue, Needs Routing included. The app's one client
-      // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
-      // without a provider in their tests.
-      void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
-      onMerged(survivor, others);
-      // `settled` is undefined from a stand-in or a backend that answers nothing: no note.
-      const unassigned = settled?.notInTeamIds ?? [];
-      if (unassigned.length > 0)
-        toast.info(`${namesOf(unassigned)} unassigned: not in this thread's team.`);
     } catch (err) {
+      setBusy(false);
       if (err instanceof MergeAssigneeConflictError) {
         // Not an error: people are working these threads and the backend will not choose.
         setConflictIds(err.assigneeIds);
@@ -158,11 +151,33 @@ export const MergeConfirmDialog = ({
         return;
       }
       logger.error('Failed to merge threads', err);
+      // The person picked from the choice left the team meanwhile. Not re-sent without a choice:
+      // that would merge without the agent confirming who keeps it.
+      if (getErrorBody(err)?.error === 'assignee_not_in_team') {
+        setError("This person is no longer in this thread's team. Reload and try again.");
+        return;
+      }
       setError(
         getApiErrorMessage(err) ?? 'These threads could not be merged. Nothing was changed.'
       );
-    } finally {
-      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    setConflictIds(null);
+    setNotInTeamIds([]);
+    // A merged-away thread leaves every queue, Needs Routing included. The app's one client
+    // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
+    // without a provider in their tests.
+    void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
+    onMerged(survivor, others);
+    // Outside the merge's try: the merge worked, so nothing here may report it as failed.
+    try {
+      // `settled` is undefined from a stand-in or a backend that answers nothing: no note.
+      const unassigned = (settled?.notInTeamIds ?? []).filter((id) => !alreadyNamed.includes(id));
+      if (unassigned.length > 0)
+        toast.info(`${namesOf(unassigned)} unassigned: not in this thread's team.`);
+    } catch (err) {
+      logger.error('Failed to show the merge team note', err);
     }
   };
 

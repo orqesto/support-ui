@@ -17,11 +17,13 @@ const { conversationMergeService, MergeAssigneeConflictError } = await import(
 const httpError = (status: number, data: unknown) =>
   Object.assign(new Error('http'), { status, data });
 
-beforeEach(() => post.mockReset());
+beforeEach(() => {
+  post.mockReset();
+});
 
 describe('conversationMergeService notInTeamIds', () => {
   it('carries notInTeamIds on the assignee 409', async () => {
-    post.mockRejectedValueOnce(
+    post.mockRejectedValue(
       httpError(409, {
         error: 'assignee_conflict',
         data: { assigneeIds: [7, 9], notInTeamIds: [11] },

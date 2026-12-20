@@ -47,6 +47,9 @@ describe('Reanalyse panel placement', () => {
     const panel = screen.getByTestId('reanalyse-progress');
     expect(panel.className).not.toMatch(/(^|\s)fixed(\s|$)/);
     expect(panel.className).not.toMatch(/(^|\s)left-\d/);
+    // Compact card (p-3, not the default p-4) to keep the dock's height small.
+    expect(panel.className).toMatch(/(^|\s)p-3(\s|$)/);
+    expect(panel.className).not.toMatch(/(^|\s)p-4(\s|$)/);
   });
 
   it('stacks above the bulk bar in one sticky dock while both are shown', () => {
@@ -55,6 +58,8 @@ describe('Reanalyse panel placement', () => {
     const dockEl = screen.getByTestId('bulk-dock');
     expect(dockEl.className).toMatch(/(^|\s)sticky(\s|$)/);
     expect(dockEl.className).toMatch(/(^|\s)bottom-0(\s|$)/);
+    // The page surface, so list rows do not show beside or above the panel.
+    expect(dockEl.className).toMatch(/(^|\s)bg-background(\s|$)/);
     const panel = within(dockEl).getByTestId('reanalyse-progress');
     const bar = within(dockEl).getByRole('region', { name: 'Bulk actions' });
     // Panel first, bar last: the panel sits on top of the bar, not over it.

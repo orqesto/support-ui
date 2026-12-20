@@ -26,6 +26,18 @@ vi.mock('@/lib/toast', () => ({
   },
 }));
 
+const loggerError = vi.fn();
+vi.mock('@/lib/logger', () => ({
+  logger: {
+    error: (...args: unknown[]): void => {
+      loggerError(...args);
+    },
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+  },
+}));
+
 const { MergeAssigneeConflictError } = await import(
   '@/features/messages/services/conversationMerge.service'
 );
@@ -53,7 +65,9 @@ const NEWEST = row(103, 'ABC-SUP-3', '2026-09-03T00:00:00Z', 11, 'Casey Outside'
 beforeEach(() => {
   merge.mockReset();
   toastInfo.mockReset();
+  loggerError.mockReset();
 });
+const FAILED = /could not be merged/;
 
 const open = (onMerged = vi.fn()) =>
   render(
@@ -102,6 +116,40 @@ describe('merge picker: people outside the team', () => {
     const onMerged = vi.fn();
     open(onMerged);
     fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(onMerged).toHaveBeenCalled());
+    expect(toastInfo).not.toHaveBeenCalled();
+    // A merge that worked is never reported as failed, nor logged as one.
+    expect(screen.queryByText(FAILED)).toBeNull();
+    expect(loggerError).not.toHaveBeenCalled();
+  });
+
+  it('a pick refused because that person left the team says so in our words, and does not re-send', async () => {
+    merge.mockRejectedValueOnce(new MergeAssigneeConflictError([7, 9])).mockRejectedValueOnce(
+      Object.assign(new Error('http'), {
+        status: 400,
+        data: { success: false, error: 'assignee_not_in_team', data: { assigneeId: 9 } },
+      })
+    );
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Brook Sample' }));
+    expect(
+      await screen.findByText(
+        "This person is no longer in this thread's team. Reload and try again."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText('assignee_not_in_team')).toBeNull();
+    expect(merge).toHaveBeenCalledTimes(2);
+  });
+
+  it('after a pick from a choice that already named them, the toast does not repeat the names', async () => {
+    merge
+      .mockRejectedValueOnce(new MergeAssigneeConflictError([7, 9], [11]))
+      .mockResolvedValueOnce({ notInTeamIds: [11] });
+    const onMerged = vi.fn();
+    open(onMerged);
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Alex Example' }));
     await waitFor(() => expect(onMerged).toHaveBeenCalled());
     expect(toastInfo).not.toHaveBeenCalled();
   });
