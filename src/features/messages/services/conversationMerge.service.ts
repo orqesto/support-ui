@@ -24,9 +24,16 @@ export type ManualMerge = {
 
 export type Participant = { address: string; roles: string[]; lastSeenAt: string };
 
-/** Several threads have different people working them; the merger chooses who keeps the ticket. */
+/**
+ * Several threads have different people working them; the merger chooses who keeps the ticket.
+ * `assigneeIds` = the people in the survivor's team (the choice); `notInTeamIds` = assignees the
+ * backend left out because they are not in that team (empty on an older backend).
+ */
 export class MergeAssigneeConflictError extends Error {
-  constructor(public readonly assigneeIds: number[]) {
+  constructor(
+    public readonly assigneeIds: number[],
+    public readonly notInTeamIds: number[] = []
+  ) {
     super('assignee_conflict');
     this.name = 'MergeAssigneeConflictError';
   }
@@ -36,21 +43,36 @@ const numbers = (value: unknown): number[] =>
   Array.isArray(value) ? value.filter((item): item is number => typeof item === 'number') : [];
 
 export const conversationMergeService = {
-  /** Fold `sourceIds` into `survivorId`. All or nothing on the backend. */
-  async merge(survivorId: number, sourceIds: number[], assigneeId?: number | null): Promise<void> {
+  /**
+   * Fold `sourceIds` into `survivorId`. All or nothing on the backend. Resolves with the assignees
+   * the backend unassigned because they are not in the survivor's team (`[]` on an older backend,
+   * which does not send the field).
+   */
+  async merge(
+    survivorId: number,
+    sourceIds: number[],
+    assigneeId?: number | null
+  ): Promise<{ notInTeamIds: number[] }> {
     try {
-      await apiClient.post<ApiResponse<void>>(`/api/messages/${survivorId}/merge`, {
-        sourceIds,
-        ...(assigneeId === undefined ? {} : { assigneeId }),
-      });
+      const response = await apiClient.post<ApiResponse<{ notInTeamIds?: unknown } | undefined>>(
+        `/api/messages/${survivorId}/merge`,
+        {
+          sourceIds,
+          ...(assigneeId === undefined ? {} : { assigneeId }),
+        }
+      );
+      return { notInTeamIds: numbers(response?.data?.data?.notInTeamIds) };
     } catch (error) {
       const body = getErrorBody(error) as
-        | { error?: string; data?: { assigneeIds?: unknown } }
+        | { error?: string; data?: { assigneeIds?: unknown; notInTeamIds?: unknown } }
         | undefined;
       // Only the ASSIGNEE 409 is a question for the agent; the other 409 ("merged or deleted
       // meanwhile") is an error with the backend's own words.
       if (getErrorStatus(error) === 409 && body?.error === 'assignee_conflict') {
-        throw new MergeAssigneeConflictError(numbers(body.data?.assigneeIds));
+        throw new MergeAssigneeConflictError(
+          numbers(body.data?.assigneeIds),
+          numbers(body.data?.notInTeamIds)
+        );
       }
       throw error;
     }

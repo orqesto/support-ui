@@ -75,7 +75,6 @@ export const BulkDialogs = ({
           void fetchMessages(messagesPagination.page, true);
         }}
       />
-
     </>
   );
 };

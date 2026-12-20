@@ -24,7 +24,7 @@ export const ReanalyseProgressPanel = ({ state }: { state: ReanalyseProgressStat
   return (
     <Card
       variant="elevated"
-      className="w-80 max-w-full space-y-2"
+      className="w-80 max-w-full space-y-1.5 p-3"
       data-testid="reanalyse-progress"
     >
       <div className="flex gap-2 items-center justify-between">
