@@ -123,6 +123,21 @@ describe('merge picker: people outside the team', () => {
     expect(loggerError).not.toHaveBeenCalled();
   });
 
+  it('a fault in the caller after a merge that worked is logged, not shown as a failed merge', async () => {
+    merge.mockResolvedValueOnce({ notInTeamIds: [11] });
+    const fault = new Error('follow-up broke');
+    const onMerged = vi.fn(() => {
+      throw fault;
+    });
+    open(onMerged);
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(onMerged).toHaveBeenCalled());
+    await waitFor(() => expect(loggerError).toHaveBeenCalledWith(expect.any(String), fault));
+    expect(screen.queryByText(FAILED)).toBeNull();
+    // The note still shows: the merge worked.
+    expect(toastInfo).toHaveBeenCalledWith("Casey Outside unassigned: not in this thread's team.");
+  });
+
   it('a pick refused because that person left the team says so in our words, and does not re-send', async () => {
     merge.mockRejectedValueOnce(new MergeAssigneeConflictError([7, 9])).mockRejectedValueOnce(
       Object.assign(new Error('http'), {

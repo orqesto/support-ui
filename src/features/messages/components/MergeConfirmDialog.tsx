@@ -169,8 +169,13 @@ export const MergeConfirmDialog = ({
     // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
     // without a provider in their tests.
     void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
-    onMerged(survivor, others);
-    // Outside the merge's try: the merge worked, so nothing here may report it as failed.
+    // Outside the merge's try: the merge worked, so nothing below may report it as failed. A fault
+    // in the caller's follow-up is logged, never left as a silent unhandled rejection.
+    try {
+      onMerged(survivor, others);
+    } catch (err) {
+      logger.error('Threads merged, but the follow-up after the merge failed', err);
+    }
     try {
       // `settled` is undefined from a stand-in or a backend that answers nothing: no note.
       const unassigned = (settled?.notInTeamIds ?? []).filter((id) => !alreadyNamed.includes(id));
