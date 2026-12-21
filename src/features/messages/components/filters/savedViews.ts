@@ -26,6 +26,17 @@ export type SavedView = {
   id?: number;
 };
 
+/**
+ * One key per pill, for React and for the pill's count. The name alone was not one: a person's
+ * view named like a built-in ("SLA breached") shared the built-in's key, so React kept one of the
+ * two pills and both read one count. Built-ins have no id, nor does a view saved on this device
+ * only; a person's views are unique by name (saving a name replaces that view).
+ */
+export const viewKey = (view: SavedView): string => {
+  if (view.builtIn) return `builtin:${view.name}`;
+  return view.id !== undefined ? `id:${view.id}` : `local:${view.name}`;
+};
+
 const STORAGE_KEY = 'odly-inbox-saved-views';
 
 /**
