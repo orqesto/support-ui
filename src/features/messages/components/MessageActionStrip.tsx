@@ -215,7 +215,7 @@ export function MessageActionStrip({
             className={`${btnBase} h-auto`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            {classifying ? 'Updating…' : 'Not Spam — Approve'}
+            {classifying ? 'Updating…' : 'Not spam'}
           </Button>
         </div>
       </div>
@@ -264,11 +264,7 @@ export function MessageActionStrip({
             className={`${btnBase} h-auto`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            {classifying
-              ? 'Updating…'
-              : isSecurityThreat
-                ? 'Not a Threat — Approve'
-                : 'Not Spam — Approve'}
+            {classifying ? 'Updating…' : isSecurityThreat ? 'Not a threat' : 'Not spam'}
           </Button>
           {!isSecurityThreat && (
             <Button

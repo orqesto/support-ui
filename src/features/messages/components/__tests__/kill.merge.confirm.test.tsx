@@ -233,9 +233,9 @@ describe('MergeConfirmDialog — choosing by click, and the words that follow th
   });
 });
 
-// A merged-away thread leaves Needs Routing (the server has no status guard on merge), so the
+// A merged-away thread leaves Needs routing (the server has no status guard on merge), so the
 // badge refreshes on the merge, not at the next 60 s poll.
-describe('MergeConfirmDialog — the Needs Routing badge', () => {
+describe('MergeConfirmDialog — the Needs routing badge', () => {
   it('a merge refreshes the counts, then reports the merge', async () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const onMerged = vi.fn();

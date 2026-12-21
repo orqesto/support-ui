@@ -191,7 +191,7 @@ describe('contingency page', () => {
     expect(screen.getByText('updated')).toBeInTheDocument();
   });
 
-  it('an On-hold thread shows until when', async () => {
+  it('an On hold thread shows until when', async () => {
     ready([
       thread(11),
       thread(12, {

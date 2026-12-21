@@ -194,7 +194,7 @@ export const MessagesKanbanView = forwardRef<MessagesKanbanHandle, MessagesKanba
     );
     // Board-tab count badge: active work across the non-reference lifecycle columns
     // (Open / In Progress / Pending). Excludes the hideable reference columns
-    // (On-hold, Resolved) so the badge tracks live work, not the resolved archive.
+    // (On hold, Resolved) so the badge tracks live work, not the resolved archive.
     const boardCols = COLUMNS.filter(
       (col) => col.axis === 'lifecycle' && !HIDEABLE_COLS.has(col.id)
     );
@@ -230,7 +230,7 @@ export const MessagesKanbanView = forwardRef<MessagesKanbanHandle, MessagesKanba
         >
           {/* Axis tabs: Board (lifecycle) | Triage (pre-lifecycle classification).
             On the Board, chips on the right show/hide the reference columns
-            (On-hold, Resolved) so agents can focus on Open/In Progress/Pending.
+            (On hold, Resolved) so agents can focus on Open/In Progress/Pending.
             The scope notice — what the board has NO lane for — sits on this same row,
             after the tabs: it used to be a card of its own above them, and that row
             came straight out of the lanes' height. Still outside any empty-state branch,

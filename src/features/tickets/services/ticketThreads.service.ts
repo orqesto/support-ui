@@ -46,7 +46,7 @@ export type TicketThread = {
   isPrimary: boolean;
   addedAt: string;
   owesReply: boolean | null;
-  /** On-hold since / why / until when (null when not on hold). Contingency page, 2026-10-19. */
+  /** On hold since / why / until when (null when not on hold). Contingency page, 2026-10-19. */
   parkedAt: string | null;
   parkedReason: string | null;
   parkedUntil: string | null;

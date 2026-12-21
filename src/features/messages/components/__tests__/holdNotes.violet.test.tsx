@@ -1,6 +1,6 @@
 /**
  * Hold notes (2026-11-09): the backend writes an internal note when a thread goes on hold and when
- * it comes off hold (`source: 'hold'`). They are drawn violet — the On-hold colour — not the amber
+ * it comes off hold (`source: 'hold'`). They are drawn violet — the On hold colour — not the amber
  * of an ordinary note, and they offer no edit or delete (they record an event). An ordinary note,
  * and a note from a backend that sends no `source`, must look exactly as before.
  */
@@ -172,7 +172,7 @@ describe('MessagePanelTabs Notes tab — hold notes', () => {
   });
 });
 
-describe('On-hold chip colour', () => {
+describe('On hold chip colour', () => {
   it('is violet in the inbox, the header and the kanban card', () => {
     for (const meta of [WORKFLOW_STATUS_META.on_hold, LIFECYCLE_COLUMN_BADGE.on_hold]) {
       expect(meta.className).toContain('text-pending');

@@ -282,7 +282,7 @@ export const MergedSection = ({
     setError(null);
     try {
       await conversationMergeService.unmerge(message.id, merge.id);
-      // The restored thread is back in its queue (Needs Routing included): same client as the merge.
+      // The restored thread is back in its queue (Needs routing included): same client as the merge.
       void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
       toast.success(`${getConvUrlId(merge, orgCode)} unmerged — it is its own thread again`);
       onUnmerged(merge.id);

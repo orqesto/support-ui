@@ -681,13 +681,13 @@ describe('routing hint: no "+ rule" (spec 2026-10-14 §4.1)', () => {
 describe('a thread in the Suspicious queue by its follow-up mail', () => {
   const legitimateSnapshot = { spamCheck: { category: 'legitimate', isSpam: false } };
 
-  it('offers Not Spam — Approve, and pressing it classifies approve', async () => {
+  it('offers Not spam, and pressing it classifies approve', async () => {
     const onClassify = vi.fn().mockResolvedValue(undefined);
     renderDetail(
       { ...activeThread, isSuspicious: true, metadata: legitimateSnapshot } as Partial<Message>,
       { onClassify }
     );
-    fireEvent.click(screen.getByRole('button', { name: /Not Spam — Approve/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Not spam$/ }));
     await waitFor(() => expect(onClassify).toHaveBeenCalledTimes(1));
     expect(onClassify.mock.calls[0][0]).toBe('approve');
   });
@@ -697,7 +697,7 @@ describe('a thread in the Suspicious queue by its follow-up mail', () => {
       { ...activeThread, isSuspicious: false, metadata: legitimateSnapshot } as Partial<Message>,
       { onClassify: vi.fn().mockResolvedValue(undefined) }
     );
-    expect(screen.queryByRole('button', { name: /Not Spam — Approve/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Not spam$/ })).toBeNull();
   });
 
   it('an older backend without the flag still reads the conversation category', () => {
@@ -705,6 +705,6 @@ describe('a thread in the Suspicious queue by its follow-up mail', () => {
       { ...activeThread, metadata: { spamCheck: { category: 'suspicious', isSpam: false } } },
       { onClassify: vi.fn().mockResolvedValue(undefined) }
     );
-    expect(screen.getByRole('button', { name: /Not Spam — Approve/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Not spam$/ })).toBeTruthy();
   });
 });

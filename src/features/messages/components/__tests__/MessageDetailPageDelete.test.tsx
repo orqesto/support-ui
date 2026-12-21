@@ -419,10 +419,10 @@ describe('MessageDetailPage — More → Delete thread', () => {
   });
 });
 
-// Needs Routing rows open this page; Move to spam here takes the thread out of the queue, so the
+// Needs routing rows open this page; Move to spam here takes the thread out of the queue, so the
 // badge must refresh at once (the split pane already did; this page did not).
 describe('MessageDetailPage — Move to spam', () => {
-  it('PATCHes the classify and refreshes the Needs Routing badge', async () => {
+  it('PATCHes the classify and refreshes the Needs routing badge', async () => {
     const { invalidate } = renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Move to spam' }));
     await waitFor(() =>

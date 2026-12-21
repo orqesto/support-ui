@@ -26,7 +26,7 @@ import { senderLabel } from '@/lib/visitorEmail';
 
 const PAGE_SIZE = 50;
 
-// Local sort presets — Needs Routing sorts on sender/subject/received (distinct from
+// Local sort presets — Needs routing sorts on sender/subject/received (distinct from
 // the inbox's time/priority/SLA presets), so it keeps its own list rather than sharing.
 const SORT_OPTIONS = [
   { value: 'received_desc', label: 'Received (newest)' },

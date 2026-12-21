@@ -22,7 +22,7 @@ import { unreadBeyondPage } from '@/lib/notificationPageCounts';
  */
 export const CONVERSATION_ASSIGNED_KIND = 'conversation_assigned';
 export const NEW_UNASSIGNED_MESSAGE_KIND = 'new_unassigned_message';
-/** An On-hold thread reached its recheck date — to its owner (contingency page, 2026-10-19). */
+/** An On hold thread reached its recheck date — to its owner (contingency page, 2026-10-19). */
 export const HOLD_RECHECK_KIND = 'hold_recheck_due';
 /** A customer replied to a finished thread and it reopened — to its owner (owner 2026-10-30). */
 export const CUSTOMER_REOPENED_KIND = 'conversation_reopened';

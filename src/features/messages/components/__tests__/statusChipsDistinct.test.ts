@@ -1,6 +1,6 @@
 /**
  * Moving to six colour roles collapsed statuses that used to differ by hue — Open and In
- * Progress both became muted grey, Pending and On-hold both amber, and Needs Routing matched
+ * Progress both became muted grey, Pending and On hold both amber, and Needs routing matched
  * them. A label still names each chip, but the list is scanned by colour, so two statuses
  * that share one look read as one. Each must stay distinguishable at a glance.
  */
@@ -15,7 +15,7 @@ describe('status chips — distinct at a glance', () => {
     expect(new Set(looks).size).toBe(looks.length);
   });
 
-  it('does not paint Needs Routing like any workflow status', () => {
+  it('does not paint Needs routing like any workflow status', () => {
     const routing = getRoutingBadge({ status: 'needs_routing' });
     expect(routing).not.toBeNull();
     const looks = Object.values(WORKFLOW_STATUS_META).map((meta) => norm(meta.className));

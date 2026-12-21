@@ -133,7 +133,7 @@ export type FilterState = {
    *
    * Holds the COLUMN ID rather than a copy of its predicate, so the list applies the very
    * `fixedFilters` object the board applies. The two views cannot then disagree about what
-   * "Spam" or "Not Analysed" contains — which they would within a release if the chip row
+   * "Spam" or "Not analysed" contains — which they would within a release if the chip row
    * carried its own mapping table.
    *
    * Takes precedence over `lifecycle`/`queue`/`status` while set; 'all' means no column.

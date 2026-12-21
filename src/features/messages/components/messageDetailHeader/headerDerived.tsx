@@ -122,7 +122,7 @@ export function getInboxBadge(
       icon: <Sparkles className="w-2.5 h-2.5 animate-pulse" />,
       cls: 'text-ai border-ai-line bg-ai-muted',
     };
-  // The WORK status (Open/In Progress/Pending/On-hold/Resolved, or Closed / Not customer work for
+  // The WORK status (Open/In Progress/Pending/On hold/Resolved, or Closed / Not customer work for
   // a closed thread) is shown by the
   // status SELECT next to this badge — don't duplicate it here. This badge only
   // surfaces Queue-axis overlays the select doesn't: spam/suspicious/re-analysing

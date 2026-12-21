@@ -67,7 +67,7 @@ const SectionLabel = ({ children }: { children: React.ReactNode }) => (
 
 // Spam arrival queue → aggregate row that drills into the inbox filter.
 // NOTE: Suspicious is intentionally NOT here — it is rendered below as a LIVE
-// queue-depth row (like Needs Routing), sourced from the `suspicious_queue`
+// queue-depth row (like Needs routing), sourced from the `suspicious_queue`
 // count, so it only clears when the queue empties rather than on a per-user
 // "reviewed" click. ⚠️ The `suspicious_arrival` kind USED TO drive a Kanban header
 // "N new" badge on the Suspicious column; that column was removed on 2026-09-18 when

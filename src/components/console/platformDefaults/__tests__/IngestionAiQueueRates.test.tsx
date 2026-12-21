@@ -2,7 +2,7 @@
  * Platform Defaults → Mail import → AI queues (`queue.ai_rates`, 2026-12-18): the per-minute rate
  * and the parallel jobs of the background Reanalyse queue (a selection's Reanalyse, the re-analysis
  * after an AI team move, the tracking-page and token-limit catch-ups — NOT a one-thread Reanalyse,
- * which runs at once) and of the team pick for mail held in Needs Routing. Today's fixed values are
+ * which runs at once) and of the team pick for mail held in Needs routing. Today's fixed values are
  * the defaults; an older backend shows none.
  */
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';

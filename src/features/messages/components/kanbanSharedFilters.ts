@@ -27,7 +27,7 @@ export function buildSharedFilters(filters: FilterState): Record<string, string>
    * `queue=needs_routing` is the backend's additive form of the same lens: it ANDs with each
    * column's lifecycle (`messageFilters.ts`, the queue block) and lifts the department scope
    * (`buildMessageQueryConditions` skips the dept filter for that queue, so the mark is
-   * org-wide here exactly as it is on the Needs Routing page). `needs_routing` is a MARK on an
+   * org-wide here exactly as it is on the Needs routing page). `needs_routing` is a MARK on an
    * ordinary thread, not a lane, so the narrowed board keeps the thread in whichever work
    * column it belongs to — see `routingMark.test.ts`.
    */

@@ -98,7 +98,7 @@ export const COLUMNS: KanbanColumnDef[] = [
     iconClass: 'text-muted-foreground',
     emptyText: 'No unanalysed threads',
   },
-  // Needs Routing intentionally NOT a Triage column. `needs_routing` is a MARK on an
+  // Needs routing intentionally NOT a Triage column. `needs_routing` is a MARK on an
   // ordinary thread, not a lane: the thread sits in Open / In Progress / Pending with a
   // routing badge (see `routingMark.test.ts`), the sidebar badge and NeedsRoutingPage count
   // the same rows, and the department picker's "Needs routing" entry narrows THIS board to
@@ -165,7 +165,7 @@ export const COLUMNS: KanbanColumnDef[] = [
      * A `queue` spelling here would overwrite it and leave this column showing every
      * lane-less row in the org while the other nine narrowed — a filter that visibly does
      * nothing on one column, which is the defect that file's comment was written to fix.
-     * On `view` it composes, exactly as Archived / Not Analysed / Spam do. The backend
+     * On `view` it composes, exactly as Archived / Not analysed / Spam do. The backend
      * accepts both spellings and compiles them to one predicate.
      */
     id: 'no_lane',

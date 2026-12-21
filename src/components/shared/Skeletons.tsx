@@ -28,7 +28,7 @@ export const PageSkeleton = ({ label }: { label?: string }) => (
   </div>
 );
 
-/** Skeleton for list/table-style pages (Messages, Tickets, Needs Routing). */
+/** Skeleton for list/table-style pages (Messages, Tickets, Needs routing). */
 export const TableSkeleton = ({ rows = 5 }: { rows?: number }) => (
   <div className="flex flex-col flex-1 p-6 mx-auto space-y-4 w-full">
     <div className="space-y-2">

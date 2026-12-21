@@ -1,6 +1,6 @@
 /**
  * A website visitor who left no email, on the pages that name a thread's or a record's customer —
- * Needs Routing, Deleted threads and the customer records page: "Website visitor (no email)"
+ * Needs routing, Deleted threads and the customer records page: "Website visitor (no email)"
  * (or "no email" under a name), never the placeholder the backend stores. The real pages; only
  * the app frame and their data are supplied.
  */
@@ -90,7 +90,7 @@ const show = (page: React.ReactNode, path = '/') =>
 
 afterEach(cleanup);
 
-describe('Needs Routing', () => {
+describe('Needs routing', () => {
   it('names the visitor in the table and on the cards; keeps a visitor name', async () => {
     data.senders = [PLACEHOLDER, `Dana <${PLACEHOLDER}>`];
     show(<NeedsRoutingPage />);

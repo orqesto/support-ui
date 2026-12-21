@@ -165,7 +165,7 @@ export const MergeConfirmDialog = ({
     setBusy(false);
     setConflictIds(null);
     setNotInTeamIds([]);
-    // A merged-away thread leaves every queue, Needs Routing included. The app's one client
+    // A merged-away thread leaves every queue, Needs routing included. The app's one client
     // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
     // without a provider in their tests.
     void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });

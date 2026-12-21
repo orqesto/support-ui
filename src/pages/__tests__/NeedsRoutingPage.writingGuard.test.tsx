@@ -9,7 +9,7 @@ import type * as MessagesFeature from '@/features/messages';
 import { usePresenceSummaryStore } from '@/features/messages';
 
 /**
- * Thread presence (spec §5.5) on Needs Routing: a move to a team and "Resolve & move to spam" ask
+ * Thread presence (spec §5.5) on Needs routing: a move to a team and "Resolve & move to spam" ask
  * first while a colleague writes a reply on the thread (from the list's presence summary).
  */
 const calls = vi.hoisted(() => ({ route: [] as unknown[][], classify: [] as unknown[][] }));
@@ -101,7 +101,7 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: 1 } as User, selectedOrganizationId: 1 });
 });
 
-describe('Needs Routing — asks before acting while a colleague writes a reply', () => {
+describe('Needs routing — asks before acting while a colleague writes a reply', () => {
   it('route: a writer ⇒ asks; nothing routed until "Move anyway"', async () => {
     writing(true);
     renderPage();

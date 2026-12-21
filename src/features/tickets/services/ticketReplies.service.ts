@@ -28,12 +28,12 @@ export type TicketReplyDelivery = {
   updatedAt: string;
   /** This thread was sent its own reviewed draft, not the reply's text (reply templates P2). */
   hasOwnText: boolean;
-  /** Asked to resolve the thread, or to put it On-hold until this date, once sent. */
+  /** Asked to resolve the thread, or to put it On hold until this date, once sent. */
   resolve: boolean;
   holdUntil: string | null;
 };
 
-/** "Send & put on hold": each thread reached goes On-hold with this reason until this date. */
+/** "Send & put on hold": each thread reached goes On hold with this reason until this date. */
 export type Hold = { reason: string; until: Date };
 
 /** What one recipient would receive (POST …/replies/preview). */

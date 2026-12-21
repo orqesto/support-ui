@@ -18,7 +18,7 @@ import {
  * of one note never disagree.
  *
  * A hold note (written by the backend when the thread goes on or comes off hold) is violet — the
- * On-hold colour — so a reason for waiting never reads as an ordinary amber note. Its text is
+ * On hold colour — so a reason for waiting never reads as an ordinary amber note. Its text is
  * built from metadata (`holdNoteText`), so the date is the viewer's day, not the server's UTC one.
  * A workspace admin may clear its reason here too (`conversationId` + `onNotesChanged` given).
  */

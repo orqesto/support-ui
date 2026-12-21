@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 
 /**
  * A control whose only child is an icon has no accessible name unless one is given
- * explicitly. A staging sweep at a 485px viewport found the Needs Routing card had shed
+ * explicitly. A staging sweep at a 485px viewport found the Needs routing card had shed
  * both of its labels: Route rendered as a bare arrow with no name at all, and spam as a
  * bare ⊘ whose only name was a `title` no touch device shows. Across the app there were
  * 108 such controls.
@@ -17,7 +17,7 @@ import { describe, it, expect } from 'vitest';
  * Two earlier regex versions of this check were wrong in opposite directions and both
  * are the reason it is written against the parser instead:
  *   - the first treated the `'…'` busy-state literal as a label, so it passed against
- *     the exact Needs Routing button it was written for;
+ *     the exact Needs routing button it was written for;
  *   - the second treated `{label}` and `{att.filename}` as unlabelled, flagging a dozen
  *     buttons that render perfectly good text from a prop.
  * Before trusting any change to it, delete one known-good `aria-label` and confirm it

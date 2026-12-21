@@ -111,7 +111,7 @@ export const WORKFLOW_STATUS_META: Record<WorkflowStatus, { label: string; class
 /**
  * CANONICAL work-status derivation — MUST mirror the BE `deriveWorkflowStatus`.
  * Derived from ONE signal, `lastReplyFromClient` (null→Open, true→In Progress,
- * false→Pending), plus the parked overlay (On-hold) and terminal (Resolved). It
+ * false→Pending), plus the parked overlay (On hold) and terminal (Resolved). It
  * ignores the redundant raw `status` sub-values so it can never contradict the
  * flags. Returns null for the Queue axis (filtered) — no work status.
  *
@@ -154,7 +154,7 @@ export const getStatusBadge = (
  * The status label for a row with ONLY the raw `conversations.status` (Related popover's other
  * threads: no parkedAt / lastReplyFromClient), as the board's chip words it in sentence case. Reply
  * sub-values stand in for the flag; a parked thread cannot be seen and reads as its reply state,
- * not On-hold. A status with no work status (`filtered`) keeps its raw name.
+ * not On hold. A status with no work status (`filtered`) keeps its raw name.
  */
 export const bareStatusLabel = (status: string): string => {
   const ours = ['awaiting_response', 'pending'].includes(status) ? false : null;

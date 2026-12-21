@@ -1,6 +1,6 @@
 /**
  * A drag on the Triage board that classifies a thread (onto Spam, or out to approve) changes the
- * Needs Routing / triage counts, so it refreshes the sidebar badge's own query at once instead of
+ * Needs routing / triage counts, so it refreshes the sidebar badge's own query at once instead of
  * waiting for the 60 s poll; one the server refuses changes nothing and leaves it.
  *
  * dnd-kit needs real pointer geometry, which jsdom has none of: the test takes the board's

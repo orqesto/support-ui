@@ -51,7 +51,7 @@ describe('every other chip keeps working as it did', () => {
     // The component builds its chips FROM `COLUMNS` "never from a parallel list", so the test
     // does too. A hand-written list here was wrong on first writing — it invented `pending` and
     // `triage`; the real ids are `awaiting` (labelled "Pending") and there is no triage column
-    // at all, `Triage` being the AXIS heading over Not Analysed / Archived / Spam.
+    // at all, `Triage` being the AXIS heading over Not analysed / Archived / Spam.
     expect(COLUMNS.length).toBeGreaterThan(0);
     for (const col of COLUMNS) {
       expect(quickFilterWouldChange({ columnId: 'all' }, col.id)).toBe(true); // on

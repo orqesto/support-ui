@@ -170,7 +170,7 @@ export const hasNewestSpamCategory = (message: { latestSpamCategory?: string | n
   message.latestSpamCategory !== undefined;
 
 /**
- * The thread is suspicious — the triage state that offers "Not Spam — Approve".
+ * The thread is suspicious — the triage state that offers "Not spam".
  *
  * ⛔ THE QUEUE'S OWN ANSWER FIRST. `isSuspicious` is resolved server-side by the Suspicious
  * queue's predicate: the NEWEST inbound event's verdict, or an agent's mark. The conversation's
@@ -311,7 +311,7 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       return {
         statusText: 'Quarantined · Phishing threat detected',
         statusClass: 'text-destructive',
-        approveLabel: 'Not a Threat — Approve',
+        approveLabel: 'Not a threat',
         approveClass: 'border border-warning-line text-warning hover:bg-warning-muted',
         showMoveToSpam: false,
       };
@@ -319,7 +319,7 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       return {
         statusText: 'Quarantined · Scam detected',
         statusClass: 'text-destructive',
-        approveLabel: 'Not a Threat — Approve',
+        approveLabel: 'Not a threat',
         approveClass: 'border border-warning-line text-warning hover:bg-warning-muted',
         showMoveToSpam: false,
       };

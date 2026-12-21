@@ -1,5 +1,5 @@
 /**
- * The Needs Routing badge (sidebar + bell) reads `useNotificationCounts`. Actions that empty the
+ * The Needs routing badge (sidebar + bell) reads `useNotificationCounts`. Actions that empty the
  * queue (Route, spam, delete…) refresh it by invalidating NOTIFICATION_COUNTS_KEY. They used to
  * invalidate ['needs-routing-count'], a key no query reads since the badge moved to these counts,
  * so the badge kept its old number until the 60 s poll (seen on the local demo 2026-10-15).
@@ -44,7 +44,7 @@ const setup = () => {
   return { client, hook };
 };
 
-describe('the Needs Routing badge refresh key', () => {
+describe('the Needs routing badge refresh key', () => {
   it('invalidating NOTIFICATION_COUNTS_KEY refetches the badge count at once', async () => {
     // Literal on purpose: an undefined key would invalidate every query and pass vacuously.
     expect(NOTIFICATION_COUNTS_KEY).toEqual(['notification-counts']);

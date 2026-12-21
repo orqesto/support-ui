@@ -21,7 +21,7 @@ import type { MessageActivityEntry, MessageNote } from '@/services/message.servi
  * ⛔ Derived ONLY from what the data says: the audit action, a note, or an in-session note edit.
  * `ai`: an automatic answer sent to the customer (`message.auto_reply_sent`, 2026-11-13: the AI's
  * answer or a keyword rule's prepared reply). Auto-routing is rule-based and stays `other`.
- * `hold`: a hold note (the thread went on or came off hold) — violet, the On-hold colour, never
+ * `hold`: a hold note (the thread went on or came off hold) — violet, the On hold colour, never
  * the amber of a note someone typed.
  */
 export type ActivityKind = 'in' | 'out' | 'note' | 'hold' | 'ai' | 'other';
@@ -184,7 +184,7 @@ export function routingDecisionLabel(details: Record<string, unknown> | null): s
 }
 
 /**
- * A status as the feed says it. `pending` in a status change is the On-hold overlay (the hold
+ * A status as the feed says it. `pending` in a status change is the On hold overlay (the hold
  * dialog sets it; the thread's own status is left alone), so it reads "On hold", as the app calls it.
  */
 const statusWord = (status: unknown): string | undefined => {
