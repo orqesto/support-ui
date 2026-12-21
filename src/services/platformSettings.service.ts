@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one normaliser per platform section; the search time limit put it over. */
 import { apiClient } from '@/lib/api-client';
 import {
   normalizeEmbeddingThreads,
@@ -5,6 +6,11 @@ import {
   type EmbeddingThreadsSettings,
 } from './embeddingThreads';
 import { normalizePresence } from './presenceSettings';
+import {
+  normalizeSearchDeadline,
+  type PlatformSearchDeadlineInput,
+  type SearchDeadlineSettings,
+} from './searchDeadlineSettings';
 import type { PlatformPresenceInput, PresenceSettingsView } from './presenceSettings';
 import { getErrorStatus } from '@/lib/errorMessages';
 import {
@@ -178,6 +184,8 @@ export type PlatformSettings = {
    * (`analysisHourly`, 2026-10-19). Absent on a backend that predates it — the card then says so.
    */
   analysisHourly?: AnalysisHourlySettings;
+  /** Thread search request time limit (`searchRequestDeadline`). Absent on an older backend. */
+  searchRequestDeadline?: SearchDeadlineSettings;
   /**
    * Suggested-answer drafting (`drafts`, 2026-10-21): the similarity one KB entry needs before a
    * draft is written from it alone, and how long drafting may take. Absent on a backend that
@@ -363,6 +371,7 @@ type RawPlatformSettings = {
   ingestion?: unknown;
   analysisHourly?: unknown;
   drafts?: unknown;
+  searchRequestDeadline?: unknown;
 };
 
 const isStringArray = (value: unknown): value is string[] =>
@@ -725,6 +734,7 @@ const normalize = (raw: RawPlatformSettings): PlatformSettings => {
   const presence = normalizePresence(ing?.presence);
   const analysisHourly = normalizeAnalysisHourly(raw.analysisHourly);
   const drafts = normalizeDrafts(raw.drafts);
+  const searchRequestDeadline = normalizeSearchDeadline(raw.searchRequestDeadline);
   const provider = field(raw.ai.provider);
   const effectiveProvider = provider.value ?? 'openai';
   return {
@@ -793,6 +803,7 @@ const normalize = (raw: RawPlatformSettings): PlatformSettings => {
     ...(presence ? { presence } : {}),
     ...(analysisHourly ? { analysisHourly } : {}),
     ...(drafts ? { drafts } : {}),
+    ...(searchRequestDeadline ? { searchRequestDeadline } : {}),
   };
 };
 
@@ -877,6 +888,11 @@ export const platformSettingsService = {
   /** PUT the hourly AI call limit / live reserve: a non-empty subset (`analysis-hourly`). */
   updateAnalysisHourly: async (input: PlatformAnalysisHourlyInput): Promise<void> => {
     await apiClient.put(`${BASE}/analysis-hourly`, input);
+  },
+
+  /** PUT the thread search request time limit: a partial (`search-deadline`). */
+  updateSearchDeadline: async (input: PlatformSearchDeadlineInput): Promise<void> => {
+    await apiClient.put(`${BASE}/search-deadline`, input);
   },
 
   /** GET Free's KB starter allowance; null on a backend without the route (404). */

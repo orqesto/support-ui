@@ -1,6 +1,7 @@
 import type {
   MessageThread,
   RawThreadsBody,
+  RowDetail,
   SearchMatch,
   SearchReading,
   ThreadsResponse,
@@ -20,6 +21,9 @@ export class ListTimedOutError extends Error {
   }
 }
 
+/** The row details the backend may leave unread (pageDetailReads.ts); anything else is dropped. */
+const ROW_DETAILS: readonly RowDetail[] = ['assignees', 'tickets', 'labels', 'content'];
+
 /**
  * The reading as sent. Every field may be absent: the frontend deploys before the backend tag,
  * so an older backend sends no `search`, or one without `cutShort`.
@@ -32,8 +36,13 @@ export const normalizeSearchReading = (raw: unknown): SearchReading | null => {
     cutShort?: unknown;
     timedOut?: unknown;
     rankedWithin?: unknown;
+    deadline?: unknown;
+    detailsMissing?: unknown;
   };
   if (!Array.isArray(reading.terms) || typeof reading.asPhrase !== 'boolean') return null;
+  const detailsMissing = Array.isArray(reading.detailsMissing)
+    ? ROW_DETAILS.filter((detail) => (reading.detailsMissing as unknown[]).includes(detail))
+    : [];
   return {
     terms: reading.terms.filter((term): term is string => typeof term === 'string'),
     asPhrase: reading.asPhrase,
@@ -45,6 +54,11 @@ export const normalizeSearchReading = (raw: unknown): SearchReading | null => {
       typeof reading.rankedWithin === 'number' && reading.rankedWithin > 0
         ? reading.rankedWithin
         : null,
+    // A detail left unread IS a cut: the answer is never "whole", whatever `deadline` says, so
+    // the cache's rule for a cut page (never replayed) covers it too.
+    deadline: reading.deadline === true || detailsMissing.length > 0,
+    // Only when something is missing, as the backend sends it: an answer without it is unchanged.
+    ...(detailsMissing.length > 0 ? { detailsMissing } : {}),
   };
 };
 
@@ -80,14 +94,22 @@ export const readThreadsBody = (
     search?.timedOut === true ||
     response.pagination?.countTimedOut === true;
   if (unfinished && !allowTimedOut) throw new ListTimedOutError();
+  const missing = search?.detailsMissing ?? [];
   return {
     ...response,
     ...(Array.isArray(rows)
       ? {
-          data: rows.map((row: MessageThread & { searchMatch?: unknown }) => ({
-            ...row,
-            searchMatch: normalizeSearchMatch(row.searchMatch),
-          })) as unknown as ThreadsResponse['data'],
+          data: rows.map((row: MessageThread & { searchMatch?: unknown }) => {
+            // Each row carries what was NOT read, so it stays unknown wherever the row goes
+            // (cache, board, a patched copy). A spam-log card reads its body with the page and
+            // has no assignee, ticket or label: the cut never touches it.
+            const unknownHere = missing.length > 0 && !String(row.threadId).startsWith('spamlog_');
+            return {
+              ...row,
+              searchMatch: normalizeSearchMatch(row.searchMatch),
+              ...(unknownHere ? { detailsMissing: [...missing] } : {}),
+            };
+          }) as unknown as ThreadsResponse['data'],
         }
       : {}),
     search,

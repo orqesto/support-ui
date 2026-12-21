@@ -25,9 +25,18 @@ type MessagesDataReturn = {
   listTimedOut: boolean;
   setRefreshing: Dispatch<SetStateAction<boolean>>;
   messagesPagination: PaginationMeta;
-  fetchMessages: (page?: number, force?: boolean) => Promise<void>;
+  fetchMessages: (
+    page?: number,
+    force?: boolean,
+    options?: { fullSearch?: boolean }
+  ) => Promise<void>;
   handlePageChange: (page: number) => Promise<void>;
   handleRefresh: () => Promise<void>;
+  /**
+   * "Load all results": the same search and page again, without the backend's request time
+   * limit (`fullSearch`). Offered when the answer on screen says it may be incomplete.
+   */
+  loadAllResults: () => Promise<void>;
   clearCache: () => void;
   /** Change one row in place (an edit the server accepted) without reading the page again. */
   patchThread: (threadId: string, patch: Partial<MessageThread>) => void;
@@ -122,9 +131,17 @@ export const useMessagesData = ({
   const scopeUnknownRef = useRef<{ key: string; at: number } | null>(null);
   const lensIdentityRef = useRef('');
   lensIdentityRef.current = `${selectedDeptKey}|${String(selectedOrganizationId)}`;
+  /**
+   * The question (filters + lens, as `scopeKey` below) "Load all results" was asked for. Every
+   * later read of that SAME question also goes without the request time limit: a refresh, a row
+   * read change, a bulk action or another page otherwise brought the cut answer and its notice
+   * back. The first read of a different search or filter forgets it, so that one, and a later
+   * return to this one, gets the limit again until "Load all results" is asked there.
+   */
+  const fullSearchForRef = useRef<string | null>(null);
 
   const fetchMessages = useCallback(
-    async (page = 1, force = false) => {
+    async (page = 1, force = false, options?: { fullSearch?: boolean }) => {
       /**
        * ONE snapshot, taken before anything is decided, and used for all three of: the
        * cache lookup, the request, and the key the response is filed under.
@@ -148,7 +165,18 @@ export const useMessagesData = ({
 
       if (!force) {
         const cached = getCached(cacheKey);
-        if (cached) {
+        // A page the request time limit cut (`search.deadline`) is never replayed: asked again,
+        // it may come back whole. After "Load all results" the OTHER pages of the same search
+        // were still in the cache, cut, and paging to one brought the notice back (review).
+        if (cached && cached.searchReading?.deadline !== true) {
+          const questionKey = JSON.stringify([
+            threadApiFilters(currentFilters, isKanban),
+            lensIdentityRef.current,
+          ]);
+          // The same rule as a read from the server: a full answer keeps "Load all" for this
+          // search, anything else forgets it once the question differs.
+          if (cached.fullSearch) fullSearchForRef.current = questionKey;
+          else if (fullSearchForRef.current !== questionKey) fullSearchForRef.current = null;
           // A read still in flight was asked for OTHER parameters (typing on, then back to a
           // search already seen). Left running it would land after this and overwrite it.
           inFlightAbortRef.current?.abort();
@@ -233,6 +261,9 @@ export const useMessagesData = ({
           !unknownLately &&
           (scopeAnsweredForRef.current !== scopeKey || snapshot.listScope === null);
         if (askScope) apiFilters.scope = '1';
+        if (options?.fullSearch === true) fullSearchForRef.current = scopeKey;
+        else if (fullSearchForRef.current !== scopeKey) fullSearchForRef.current = null;
+        const fullSearch = fullSearchForRef.current === scopeKey;
 
         const response = await messageService.getThreads(
           Object.keys(apiFilters).length > 0 ? apiFilters : undefined,
@@ -240,7 +271,8 @@ export const useMessagesData = ({
           DEFAULT_LIMIT,
           currentSorting.sortOrder,
           currentSorting.sortBy,
-          { signal: abort.signal, allowTimedOut: true }
+          // The one read that may get a cut answer: this list says so and offers "Load all".
+          { signal: abort.signal, allowTimedOut: true, allowDeadline: true, fullSearch }
         );
 
         if (response.success && response.data) {
@@ -268,7 +300,14 @@ export const useMessagesData = ({
           if (timedOut) {
             setListScope(scope);
           } else {
-            setMessages(response.data, response.pagination, scope, cacheKey, response.search);
+            setMessages(
+              response.data,
+              response.pagination,
+              scope,
+              cacheKey,
+              response.search,
+              fullSearch
+            );
           }
           setThreadsLocal(response.data);
           setMessagesPagination(response.pagination);
@@ -414,6 +453,9 @@ export const useMessagesData = ({
     setRefreshing(false);
   };
 
+  // Forced: the cache holds the cut answer under this same key, and the full one replaces it.
+  const loadAllResults = () => fetchMessages(messagesPagination.page, true, { fullSearch: true });
+
   return {
     threads,
     loading,
@@ -426,6 +468,7 @@ export const useMessagesData = ({
     fetchMessages,
     handlePageChange,
     handleRefresh,
+    loadAllResults,
     clearCache,
     patchThread,
   };

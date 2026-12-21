@@ -7,6 +7,7 @@ import { KbCaptureCard } from '@/components/console/platformDefaults/KbCaptureCa
 import { AiDraftsCard } from '@/components/console/platformDefaults/AiDraftsCard';
 import { CommentConditionGateCard } from '@/components/console/platformDefaults/CommentConditionGateCard';
 import { CustomApiHealthCard } from '@/components/console/platformDefaults/CustomApiHealthCard';
+import { SearchDeadlineCard } from '@/components/console/platformDefaults/SearchDeadlineCard';
 import { AnalysisHourlyCard } from '@/components/console/platformDefaults/AnalysisHourlyCard';
 import { FreeStarterCard } from '@/components/console/platformDefaults/FreeStarterCard';
 import { OfflineTranslationCard } from '@/components/console/platformDefaults/OfflineTranslationCard';
@@ -73,6 +74,7 @@ export const PlatformDefaults = () => {
           />
           <CustomApiHealthCard customApi={query.data.customApi} />
           <AnalysisHourlyCard analysisHourly={query.data.analysisHourly} />
+          <SearchDeadlineCard setting={query.data.searchRequestDeadline} />
           <FreeStarterCard />
           <IngestionCard ingestion={query.data.ingestion} fairOrder={query.data.fairOrder} />
           <EmbeddingThreadsCard embeddingThreads={query.data.embeddingThreads} />

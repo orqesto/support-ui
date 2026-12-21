@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, UserRound } from 'lucide-react';
 import type { MessageThread } from '@/services/message.service';
 import type { AssignableUser } from '@/services/assignment.service';
+import { assignmentService } from '@/services/assignment.service';
 import { AssignmentSelect } from '@/components/admin/AssignmentSelect';
 import { Button } from '@/components/ui/Button';
 import { Popover } from '@/components/ui/Popover';
@@ -11,7 +12,9 @@ import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/lib/utils';
 import { getAvatarColor } from './inboxCardHelpers';
 import { getInitials } from '@/lib/initials';
+import { userFullName } from '@/lib/userName';
 import { useListWritingGuard } from '../presence/useWritingGuard';
+import { rowDetailUnknown } from './rowDetails';
 
 type Props = {
   thread: MessageThread;
@@ -31,6 +34,42 @@ const TRIGGER_CLASSES = {
 } as const;
 
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+
+type Listed = { name: string; photoKey: string | null };
+
+/**
+ * The row's assignee name was not read (search time limit, `detailsMissing` 'assignees'), but
+ * its `assigneeId` was: name them from the workspace's assignable users — the list the filter
+ * bar has already asked for (scopedLookup shares it, so the rows add no request), the same
+ * source the ticket list's AssigneeCell names its owners from. `undefined` while not known
+ * (not asked, or on its way), `null` when the person is not in that list or it failed.
+ */
+const useListedAssignee = (assigneeId: number | null, ask: boolean): Listed | null | undefined => {
+  const [answer, setAnswer] = useState<{ id: number; listed: Listed | null } | null>(null);
+  useEffect(() => {
+    if (!ask || assigneeId === null) return undefined;
+    let live = true;
+    assignmentService
+      .getAssignableUsers()
+      .then((users) => {
+        const user = users.find((candidate) => candidate.id === assigneeId);
+        if (live)
+          setAnswer({
+            id: assigneeId,
+            listed: user
+              ? { name: userFullName(user) || user.email, photoKey: user.photoKey ?? null }
+              : null,
+          });
+      })
+      .catch(() => {
+        if (live) setAnswer({ id: assigneeId, listed: null });
+      });
+    return () => {
+      live = false;
+    };
+  }, [ask, assigneeId]);
+  return ask && answer?.id === assigneeId ? answer.listed : undefined;
+};
 
 /**
  * The assignee avatar — or "Claim" — on a list row or a Kanban card, with its picker.
@@ -54,21 +93,26 @@ export const RowAssignee = ({ thread, size = 'row' }: Props) => {
     name: string;
     photoKey?: string | null;
   } | null>(null);
+  // Assigned, but who was not read: the id is a fact, the null name is not ("unknown, not
+  // empty", owner 2026-12-21). Never "Claim" for it — a colleague's thread looked free.
+  const nameUnknown =
+    !!msg && rowDetailUnknown(thread, 'assignees') && typeof msg.assigneeId === 'number';
+  const listed = useListedAssignee(msg?.assigneeId ?? null, nameUnknown);
 
   if (!msg) return null;
 
-  const effectiveAssigneeId =
-    optimisticAssignee && optimisticAssignee.id !== msg.assigneeId
-      ? optimisticAssignee.id
-      : msg.assigneeId;
-  const effectiveAssigneeName =
-    optimisticAssignee && optimisticAssignee.id !== msg.assigneeId
-      ? optimisticAssignee.name
-      : (msg.assigneeName ?? null);
-  const effectivePhotoKey =
-    optimisticAssignee && optimisticAssignee.id !== msg.assigneeId
-      ? (optimisticAssignee.photoKey ?? null)
+  const optimistic = optimisticAssignee && optimisticAssignee.id !== msg.assigneeId;
+  const serverName = nameUnknown ? (listed?.name ?? null) : (msg.assigneeName ?? null);
+  const effectiveAssigneeId = optimistic ? optimisticAssignee.id : msg.assigneeId;
+  const effectiveAssigneeName = optimistic ? optimisticAssignee.name : serverName;
+  const effectivePhotoKey = optimistic
+    ? (optimisticAssignee.photoKey ?? null)
+    : nameUnknown
+      ? (listed?.photoKey ?? null)
       : (msg.assigneePhotoKey ?? null);
+  // Held by someone whose name this row does not know (not in the assignable list, or the
+  // list is on its way / failed): a neutral avatar, still the re-assign trigger.
+  const unnamedHolder = !optimistic && nameUnknown && !effectiveAssigneeName;
   const isAssigned = effectiveAssigneeId !== null;
   const isMine = effectiveAssigneeId === currentUser?.id;
   const classes = TRIGGER_CLASSES[size];
@@ -99,7 +143,30 @@ export const RowAssignee = ({ thread, size = 'row' }: Props) => {
         width={220}
         align="end"
         trigger={() =>
-          isAssigned && effectiveAssigneeName ? (
+          unnamedHolder ? (
+            <Tooltip
+              content={
+                isMine
+                  ? 'Assigned to you · click to re-assign'
+                  : 'Assigned · name not loaded · click to re-assign'
+              }
+              size="sm"
+            >
+              <button
+                type="button"
+                onClick={openPicker}
+                onPointerDown={stop}
+                aria-label="Re-assign"
+                data-assignee-unknown
+                className={cn(
+                  'inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 bg-muted text-muted-foreground',
+                  classes.avatar
+                )}
+              >
+                <UserRound className="w-3.5 h-3.5" aria-hidden />
+              </button>
+            </Tooltip>
+          ) : isAssigned && effectiveAssigneeName ? (
             <Tooltip
               content={
                 isMine
@@ -161,7 +228,7 @@ export const RowAssignee = ({ thread, size = 'row' }: Props) => {
             type="thread"
             itemId={thread.threadId}
             currentAssigneeId={msg.assigneeId}
-            currentAssigneeName={msg.assigneeName}
+            currentAssigneeName={serverName}
             departmentId={msg.departmentId ?? null}
             onAssign={handleAssigned}
             autoFocus

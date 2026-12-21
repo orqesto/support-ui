@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the page wires every list part; Load all results put it 2 lines over. */
 import { Suspense, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { OpenTabsRow } from '@/components/shared/openTabs';
 import {
@@ -267,6 +268,7 @@ export const MessagesPage = () => {
     fetchMessages,
     handlePageChange,
     handleRefresh,
+    loadAllResults,
     clearCache,
     patchThread,
   } = useMessagesData({ urlSyncedRef, isKanban });
@@ -690,6 +692,7 @@ export const MessagesPage = () => {
                 wideEnoughToSplit={wideEnoughToSplit}
                 split={split}
                 searchReading={searchReading}
+                loadAllResults={loadAllResults}
                 listTimedOut={listTimedOut}
                 searching={searching}
                 threads={threads}

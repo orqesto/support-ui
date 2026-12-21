@@ -12,6 +12,7 @@ describe('normalizeSearchReading', () => {
       cutShort: ['nvoic'],
       timedOut: false,
       rankedWithin: null,
+      deadline: false,
     });
   });
 
@@ -45,6 +46,7 @@ describe('normalizeSearchReading', () => {
       cutShort: ['b'],
       timedOut: false,
       rankedWithin: null,
+      deadline: false,
     });
   });
 });
