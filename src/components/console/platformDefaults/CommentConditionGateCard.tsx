@@ -11,7 +11,9 @@ import {
   setGateTrust,
   startGateRun,
   type GateKind,
+  type GateNotInUseReason,
   type GateRun,
+  type GateTrusted,
   type GateWrong,
   type GateWrongGroup,
 } from '@/services/commentConditionGate';
@@ -105,6 +107,23 @@ const COLUMNS: Record<
 const DEFAULT_TITLE = 'Comment condition check';
 const DEFAULT_DESCRIPTION =
   "A model is trusted to judge whether an agent's comment sets a condition only after it passes a fixed test and an admin switches it on. Models that are not trusted keep the current behaviour. Trust applies to the current prompt only: a prompt change needs a new passing run.";
+
+/** The plain words for why the gate no longer uses a stored trust entry. */
+const NOT_IN_USE_REASON: Record<GateNotInUseReason, string> = {
+  no_recorded_effort: 'trusted before effort was recorded',
+  effort_changed: 'the reasoning effort changed since the test',
+  old_prompt: 'the prompt changed since the test',
+  read_failed: 'could not read the effort record',
+};
+const NOT_IN_USE = 'Not in use — run the test again';
+/** Only an explicit false: an older backend sends no `inUse`, and its entries stay trusted. */
+const notInUse = (entry: GateTrusted): boolean => entry.inUse === false;
+const notInUseText = (entry: GateTrusted): string => {
+  const reason = entry.notInUseReason
+    ? (NOT_IN_USE_REASON as Partial<Record<string, string>>)[entry.notInUseReason]
+    : undefined;
+  return reason ? `${NOT_IN_USE} (${reason})` : NOT_IN_USE;
+};
 
 const groupTitle = (label: string, group: GateWrongGroup): string =>
   group.items.length < group.count
@@ -232,7 +251,15 @@ export const CommentConditionGateCard = ({
     if (finished && !isOlder(run) && !judged.has(key)) judged.set(key, run);
   }
   const isTrusted = (run: { provider: string; model: string }) =>
-    Boolean(state?.trusted.some((entry) => sameModel(entry, run) && !isOlder(entry)));
+    Boolean(
+      state?.trusted.some(
+        (entry) => sameModel(entry, run) && !isOlder(entry) && !notInUse(entry)
+      )
+    );
+  // A stored entry of the model that the gate does not use now: its run must not read as trusted.
+  const isStoredNotInUse = (run: { provider: string; model: string }) =>
+    !isTrusted(run) &&
+    Boolean(state?.trusted.some((entry) => sameModel(entry, run) && notInUse(entry)));
   return (
     <Card>
       <CardHeader>
@@ -326,7 +353,13 @@ export const CommentConditionGateCard = ({
                               onChange={(trusted) =>
                                 trust.mutate({ provider: run.provider, model: run.model, trusted })
                               }
-                              label={isTrusted(run) ? 'Trusted' : 'Not trusted'}
+                              label={
+                                isTrusted(run)
+                                  ? 'Trusted'
+                                  : isStoredNotInUse(run)
+                                    ? NOT_IN_USE
+                                    : 'Not trusted'
+                              }
                               ariaLabel={`Trust ${run.model}`}
                             />
                           )}
@@ -362,7 +395,9 @@ export const CommentConditionGateCard = ({
                       <div>
                         <span>
                           {`${entry.provider} / ${entry.model} - switched on by user ${entry.by} on ${new Date(entry.at).toLocaleString()}`}
-                          {isOlder(entry) && ' (older prompt, not in use)'}
+                          {notInUse(entry)
+                            ? ` - ${notInUseText(entry)}`
+                            : isOlder(entry) && ' (older prompt, not in use)'}
                         </span>
                         {entry.decisions && (
                           <p className="text-xs text-muted-foreground">

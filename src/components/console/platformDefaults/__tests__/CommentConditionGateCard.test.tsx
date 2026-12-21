@@ -478,4 +478,68 @@ describe('CommentConditionGateCard', () => {
       expect(enabled).toHaveLength(1);
     });
   });
+  describe('a trusted entry the gate no longer uses (inUse from the backend)', () => {
+    const entry = (extra: Record<string, unknown> = {}) => ({
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      by: 7,
+      at: '2026-12-08T10:00:00.000Z',
+      promptVersion: 'v-now',
+      ...extra,
+    });
+    const withEntry = (extra: Record<string, unknown> = {}) => ({
+      ...base([run('passed', { caught: 0.99, wronglyCut: 0.03 })]),
+      trusted: [entry(extra)],
+    });
+    it('an entry with inUse false says "Not in use", never "Trusted", on the list and the run', async () => {
+      state = withEntry({ inUse: false, notInUseReason: 'no_recorded_effort' });
+      show();
+      await button();
+      const toggle = screen.getByRole('switch', { name: 'Trust gpt-4o-mini' });
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+      expect(screen.queryByText('Trusted')).not.toBeInTheDocument();
+      expect(screen.getAllByText(/Not in use — run the test again/)).toHaveLength(2);
+      // It is still stored, so it can still be switched off.
+      expect(screen.getByRole('button', { name: 'Switch off gpt-4o-mini' })).toBeInTheDocument();
+    });
+    it('CONTROL: an entry without inUse (an older backend) still reads as trusted', async () => {
+      state = withEntry();
+      show();
+      await button();
+      expect(screen.getByRole('switch', { name: 'Trust gpt-4o-mini' })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      );
+      expect(screen.getByText('Trusted')).toBeInTheDocument();
+      expect(screen.queryByText(/Not in use/)).not.toBeInTheDocument();
+    });
+    it('CONTROL: an entry with inUse true reads as trusted', async () => {
+      state = withEntry({ inUse: true });
+      show();
+      await button();
+      expect(screen.getByText('Trusted')).toBeInTheDocument();
+      expect(screen.queryByText(/Not in use/)).not.toBeInTheDocument();
+    });
+    it.each([
+      ['no_recorded_effort', 'trusted before effort was recorded'],
+      ['effort_changed', 'the reasoning effort changed since the test'],
+      ['old_prompt', 'the prompt changed since the test'],
+      ['read_failed', 'could not read the effort record'],
+    ])('names the reason %s in plain words', async (reason, words) => {
+      state = withEntry({ inUse: false, notInUseReason: reason });
+      show();
+      await button();
+      expect(
+        screen.getByText(new RegExp(`Not in use — run the test again \\(${words}\\)`))
+      ).toBeInTheDocument();
+    });
+    it('an unknown or absent reason still says "Not in use", with no reason', async () => {
+      state = withEntry({ inUse: false, notInUseReason: 'something_new' });
+      show();
+      await button();
+      // The list entry and the run's switch label, each without a reason.
+      expect(screen.getAllByText(/Not in use — run the test again$/)).toHaveLength(2);
+      expect(screen.queryByText(/\(something_new\)|undefined/)).not.toBeInTheDocument();
+    });
+  });
 });
