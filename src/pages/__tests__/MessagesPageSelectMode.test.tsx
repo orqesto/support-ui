@@ -197,6 +197,14 @@ describe('MessagesPage — select mode wiring', () => {
     expect(bar()).toBeNull();
   });
 
+  it('the page mounts the bulk bar inside the dock that stacks the Reanalyse panel above it', () => {
+    renderPage();
+    act(() => row(12).focus());
+    fireEvent.keyDown(row(12), { key: 'x' });
+    // A bare BulkActionBar here would leave the Reanalyse panel nowhere to sit (BulkDock).
+    expect(bar()?.closest('[data-testid="bulk-dock"]')).not.toBeNull();
+  });
+
   it('(2) x and Esc are inert while the detail pane is open', async () => {
     renderPage();
     fireEvent.keyDown(row(11), { key: 'x' });

@@ -10,8 +10,9 @@ import {
 } from '@/components/ui/Dialog';
 import { useCurrentOrgCode } from '@/hooks/useCurrentOrgCode';
 import { NOTIFICATION_COUNTS_KEY } from '@/hooks/useNotificationCounts';
-import { getApiErrorMessage } from '@/lib/errorMessages';
+import { getApiErrorMessage, getErrorBody } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
+import { toast } from '@/lib/toast';
 import { queryClient } from '@/lib/queryClient';
 import { getConvUrlId } from '@/lib/messageHelpers';
 import {
@@ -87,6 +88,8 @@ export const MergeConfirmDialog = ({
   const [error, setError] = useState<string | null>(null);
   /** Set when the backend hands the owner decision back (409). */
   const [conflictIds, setConflictIds] = useState<number[] | null>(null);
+  // Assignees the backend left out of the choice: not in the survivor's team (option (a)).
+  const [notInTeamIds, setNotInTeamIds] = useState<number[]>([]);
 
   const rowKey = rows.map((row) => row.id).join(',');
   useEffect(() => {
@@ -94,6 +97,7 @@ export const MergeConfirmDialog = ({
     setSurvivorId(defaultSurvivor(rows)?.id ?? null);
     setError(null);
     setConflictIds(null);
+    setNotInTeamIds([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowKey, open]);
 
@@ -127,32 +131,58 @@ export const MergeConfirmDialog = ({
 
   const run = async (assigneeId?: number | null) => {
     if (!survivor || others.length === 0) return;
+    // The people the choice already named as outside the team: the toast does not repeat them.
+    const alreadyNamed = notInTeamIds;
     setBusy(true);
     setError(null);
+    let settled: { notInTeamIds: number[] } | undefined;
     try {
-      await conversationMergeService.merge(
+      settled = await conversationMergeService.merge(
         survivor.id,
         others.map((row) => row.id),
         assigneeId
       );
-      setConflictIds(null);
-      // A merged-away thread leaves every queue, Needs Routing included. The app's one client
-      // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
-      // without a provider in their tests.
-      void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
-      onMerged(survivor, others);
     } catch (err) {
+      setBusy(false);
       if (err instanceof MergeAssigneeConflictError) {
         // Not an error: people are working these threads and the backend will not choose.
         setConflictIds(err.assigneeIds);
+        setNotInTeamIds(err.notInTeamIds);
         return;
       }
       logger.error('Failed to merge threads', err);
+      // The person picked from the choice left the team meanwhile. Not re-sent without a choice:
+      // that would merge without the agent confirming who keeps it.
+      if (getErrorBody(err)?.error === 'assignee_not_in_team') {
+        setError("This person is no longer in this thread's team. Reload and try again.");
+        return;
+      }
       setError(
         getApiErrorMessage(err) ?? 'These threads could not be merged. Nothing was changed.'
       );
-    } finally {
-      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    setConflictIds(null);
+    setNotInTeamIds([]);
+    // A merged-away thread leaves every queue, Needs Routing included. The app's one client
+    // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
+    // without a provider in their tests.
+    void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
+    // Outside the merge's try: the merge worked, so nothing below may report it as failed. A fault
+    // in the caller's follow-up is logged, never left as a silent unhandled rejection.
+    try {
+      onMerged(survivor, others);
+    } catch (err) {
+      logger.error('Threads merged, but the follow-up after the merge failed', err);
+    }
+    try {
+      // `settled` is undefined from a stand-in or a backend that answers nothing: no note.
+      const unassigned = (settled?.notInTeamIds ?? []).filter((id) => !alreadyNamed.includes(id));
+      if (unassigned.length > 0)
+        toast.info(`${namesOf(unassigned)} unassigned: not in this thread's team.`);
+    } catch (err) {
+      logger.error('Failed to show the merge team note', err);
     }
   };
 
@@ -160,6 +190,13 @@ export const MergeConfirmDialog = ({
   // number rather than guessed at.
   const nameOf = (userId: number) =>
     rows.find((row) => row.assigneeId === userId)?.assigneeName ?? `Agent #${userId}`;
+  /** "A", "A and B", "A, B and C". */
+  function namesOf(userIds: number[]) {
+    const names = userIds.map(nameOf);
+    return names.length < 2
+      ? names.join('')
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  }
 
   const opened = (row: MergeRow) =>
     row.createdAt && !Number.isNaN(Date.parse(row.createdAt))
@@ -192,6 +229,11 @@ export const MergeConfirmDialog = ({
                 </Button>
               ))}
             </div>
+            {notInTeamIds.length > 0 && (
+              <p className="m-0 text-xs text-muted-foreground">
+                {namesOf(notInTeamIds)} can&apos;t keep it: not in this thread&apos;s team.
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid gap-2.5">

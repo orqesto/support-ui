@@ -15,6 +15,7 @@ export { MessagesListCaption } from './components/MessagesListCaption';
 export { MessagesViewToggle } from './components/MessagesViewToggle';
 export { ThreadBubble } from './components/ThreadBubble';
 export { BulkActionBar } from './components/bulk/BulkActionBar';
+export { BulkDock } from './components/bulk/BulkDock';
 export { BulkConfirmDialog, type BulkConfirmValues } from './components/bulk/BulkConfirmDialog';
 export { BULK_MERGE_MAX, BulkMergeDialog } from './components/bulk/BulkMergeDialog';
 export { describeResult } from './components/bulk/bulkResultMessage';
