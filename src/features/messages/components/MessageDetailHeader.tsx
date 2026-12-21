@@ -86,6 +86,7 @@ export function MessageDetailHeader({
   isFullPage,
   threadCount,
   onRefresh,
+  onMergedAway,
   labelsRefreshKey,
   onContactChanged,
   onDelete,
@@ -698,10 +699,11 @@ export function MessageDetailHeader({
           onOpenChange={setMergePickerOpen}
           message={message}
           onMerged={(survivor, mergedIn) => {
-            // Merged away: the picker has navigated to the survivor; only the surfaces refresh.
+            // Merged away: the picker has navigated to the survivor; only the lists refresh.
+            // Never onRefresh: it re-reads THIS thread, which is deleted now (8 404s, 2026-12-19).
             if (survivor.id === message.id) {
               afterMergeChange({ mergedIn: mergedIn.map(asManualMerge) });
-            } else onRefresh?.();
+            } else onMergedAway?.();
           }}
         />
       )}

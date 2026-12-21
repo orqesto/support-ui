@@ -44,9 +44,11 @@ const { MessageFilterBar } = await import('../MessageFilterBar');
 beforeEach(() => {
   localStorage.clear();
   asked.keys = [];
-  service.list.mockReset().mockResolvedValue([
-    { id: 7, name: SLA_LABELS.breached, filters: { assigneeId: 'me', slaBreached: true } },
-  ]);
+  service.list
+    .mockReset()
+    .mockResolvedValue([
+      { id: 7, name: SLA_LABELS.breached, filters: { assigneeId: 'me', slaBreached: true } },
+    ]);
 });
 afterEach(cleanup);
 

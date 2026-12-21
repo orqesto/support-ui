@@ -233,6 +233,16 @@ describe('Picker callbacks', () => {
     expect((await screen.findByTestId('ticket-chip')).textContent).toBe('#30');
   });
 
+  it('merged INTO this thread: no onMergedAway (it is still here)', async () => {
+    const onMergedAway = vi.fn();
+    render(tree({ onMergedAway }));
+    await waitFor(() => expect(stubs.merge).not.toBeNull());
+    await settle();
+    act(() => stubs.merge!.onMerged!({ id: 1 }, [{ id: 50, publicId: 'SUP-50' }]));
+    await settle();
+    expect(onMergedAway).not.toHaveBeenCalled();
+  });
+
   it('merged INTO this thread, no host onRefresh: no throw, the Merged chip appears', async () => {
     render(tree({ onRefresh: undefined }));
     await waitFor(() => expect(stubs.merge).not.toBeNull());
@@ -243,20 +253,23 @@ describe('Picker callbacks', () => {
     expect(await screen.findByTestId('merged-chip')).toBeTruthy();
   });
 
-  it('merged AWAY (another survivor): only the host refreshes — no merge re-read here', async () => {
+  it('merged AWAY (another survivor): the host refreshes its lists, never this thread', async () => {
+    // onRefresh re-reads THIS thread, which the merge deleted: each read was a 404 (2026-12-19).
     const onRefresh = vi.fn();
-    render(tree({ onRefresh }));
+    const onMergedAway = vi.fn();
+    render(tree({ onRefresh, onMergedAway }));
     await waitFor(() => expect(svc.listMerges).toHaveBeenCalledTimes(1));
     await settle();
     act(() => stubs.merge!.onMerged!({ id: 99 }, [{ id: 1 }]));
     await settle();
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(onMergedAway).toHaveBeenCalledTimes(1);
+    expect(onRefresh).not.toHaveBeenCalled();
     expect(svc.listMerges).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('merged-chip')).toBeNull();
   });
 
-  it('merged AWAY with no host onRefresh: no throw', async () => {
-    render(tree({ onRefresh: undefined }));
+  it('merged AWAY with no host onMergedAway (the full page): no throw', async () => {
+    render(tree({ onRefresh: undefined, onMergedAway: undefined }));
     await waitFor(() => expect(svc.listMerges).toHaveBeenCalledTimes(1));
     await settle();
     expect(() => act(() => stubs.merge!.onMerged!({ id: 99 }, [{ id: 1 }]))).not.toThrow();
