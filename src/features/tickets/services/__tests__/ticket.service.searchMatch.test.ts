@@ -11,7 +11,9 @@ vi.mock('@/lib/api-client', () => ({
 
 const { normalizeTicketSearchMatch, ticketService } = await import('../ticket.service');
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+});
 
 describe('normalizeTicketSearchMatch', () => {
   it('keeps a match with its passage, or a field match without one', () => {

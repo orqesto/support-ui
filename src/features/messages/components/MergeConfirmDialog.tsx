@@ -58,7 +58,7 @@ type Props = {
   rows: MergeRow[];
   onOpenChange: (open: boolean) => void;
   /** Called with the survivor, and the rows merged into it, once the backend has merged. */
-  onMerged: (survivor: MergeRow, mergedIn: MergeRow[]) => void;
+  onMerged: (survivor: MergeRow, mergedIn: MergeRow[]) => void | Promise<void>;
   /** Shown instead of the choice when the merge cannot go ahead (loading, unreadable, mixed channels). */
   notice?: string;
   /** The thread the agent is on, marked "this thread" in the choice (v4). Omitted from a bulk merge. */
@@ -170,11 +170,27 @@ export const MergeConfirmDialog = ({
     // without a provider in their tests.
     void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
     // Outside the merge's try: the merge worked, so nothing below may report it as failed. A fault
-    // in the caller's follow-up is logged, never left as a silent unhandled rejection.
-    try {
-      onMerged(survivor, others);
-    } catch (err) {
+    // in the caller's follow-up, thrown or a rejected promise, is logged and closes the dialog: left
+    // open, a second Merge would re-send threads that are already merged.
+    const followUpFailed = (err: unknown) => {
       logger.error('Threads merged, but the follow-up after the merge failed', err);
+      try {
+        onOpenChange(false);
+      } catch (closeErr) {
+        logger.error('Failed to close the merge dialog', closeErr);
+      }
+    };
+    try {
+      const followUp = onMerged(survivor, others);
+      // An async follow-up keeps Merge busy until it settles: no second Merge of these threads.
+      if (followUp !== undefined) {
+        setBusy(true);
+        void Promise.resolve(followUp)
+          .catch(followUpFailed)
+          .finally(() => setBusy(false));
+      }
+    } catch (err) {
+      followUpFailed(err);
     }
     try {
       // `settled` is undefined from a stand-in or a backend that answers nothing: no note.

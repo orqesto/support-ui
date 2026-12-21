@@ -18,7 +18,9 @@ const renderButton = (longestSeconds: number | null) =>
   );
 
 describe('CancelLongReadsButton', () => {
-  beforeEach(() => cancelLongReads.mockClear());
+  beforeEach(() => {
+    cancelLongReads.mockClear();
+  });
 
   it('stops the reads only after the confirm, and says how many', async () => {
     renderButton(2442);

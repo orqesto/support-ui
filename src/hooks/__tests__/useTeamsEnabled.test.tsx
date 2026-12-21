@@ -38,7 +38,9 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   </QueryClientProvider>
 );
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+});
 
 describe('deriveTeamsEnabled', () => {
   it('the backend flag wins over the count, both ways', () => {

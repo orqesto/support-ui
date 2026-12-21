@@ -21,7 +21,9 @@ const row = (id: number, type: string, config: unknown) => ({
   markImportedWarning: warning,
 });
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+});
 
 describe('integrationsService.getAll — mark-imported warning', () => {
   it('keeps the warning while the setting is on (IMAP and Gmail)', async () => {

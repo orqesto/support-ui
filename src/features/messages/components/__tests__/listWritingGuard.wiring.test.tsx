@@ -136,7 +136,9 @@ describe('the question inside a clickable card or row does not open the thread (
     fireEvent.click(screen.getByRole('button', { name: 'pick Ben' }));
     expect(screen.getByText('Anna is writing a reply — assign anyway?')).toBeInTheDocument();
   };
-  beforeEach(() => open.mockClear());
+  beforeEach(() => {
+    open.mockClear();
+  });
 
   for (const [name, node] of places) {
     it(`${name}: pressing "Assign anyway" assigns and does not open the thread`, () => {

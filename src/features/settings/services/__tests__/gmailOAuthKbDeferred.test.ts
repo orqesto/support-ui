@@ -11,7 +11,9 @@ const request = { code: 'c', state: 's', redirectUri: 'https://x/cb' };
 
 /** BE-X: the callback reply carries `kbMiningDeferred`; dropping it hides "nothing is mined". */
 describe('Gmail callback passes kbMiningDeferred through', () => {
-  beforeEach(() => post.mockReset());
+  beforeEach(() => {
+    post.mockReset();
+  });
 
   it('keeps plan_inactive', async () => {
     post.mockResolvedValue({

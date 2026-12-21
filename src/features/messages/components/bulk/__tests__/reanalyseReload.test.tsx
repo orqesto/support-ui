@@ -22,6 +22,8 @@ vi.mock('@/lib/api-client', () => ({
 }));
 
 const KEY = 'odly.reanalyseRun';
+/** Whose run a stored record is: nobody is signed in in these tests (reanalyseRunScope.test.ts). */
+const MINE = { org: null, user: null };
 const START = Date.UTC(2026, 11, 18, 9, 0, 0);
 
 /** Load the page's modules as a fresh page load does, and the page that shows the panel. */
@@ -146,7 +148,7 @@ describe('a reload of the tab', () => {
   });
 
   it('follows at most 5,000 threads after a reload too (the latest ones)', async () => {
-    sessionStorage.setItem(KEY, JSON.stringify({ ids: range(1, 6000), startedAt: START }));
+    sessionStorage.setItem(KEY, JSON.stringify({ ids: range(1, 6000), startedAt: START, ...MINE }));
     const page = await loadPage();
     expect(page.useReanalyseRunStore.getState().run?.ids).toEqual(range(1001, 5000));
   });
@@ -179,8 +181,8 @@ describe('a stored value this build cannot read is dropped, never guessed at', (
     }
   );
 
-  it('CONTROL: the first stored shape ({ ids, startedAt }) is still followed; its pace starts again', async () => {
-    sessionStorage.setItem(KEY, JSON.stringify({ ids: [7, 8, 8, -3], startedAt: START }));
+  it('CONTROL: a record without checks ({ ids, startedAt } and whose) is followed; its pace starts again', async () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ ids: [7, 8, 8, -3], startedAt: START, ...MINE }));
     answers = [progress({ total: 2, done: 1, pending: 1 })];
     const page = await loadPage();
     render(<page.Page />);
@@ -192,7 +194,12 @@ describe('a stored value this build cannot read is dropped, never guessed at', (
   it('a bad stored check: the run is kept, its pace starts again', async () => {
     sessionStorage.setItem(
       KEY,
-      JSON.stringify({ ids: [7], startedAt: START, samples: [{ at: START, done: 1 }, { at: 'x' }] })
+      JSON.stringify({
+        ids: [7],
+        startedAt: START,
+        samples: [{ at: START, done: 1 }, { at: 'x' }],
+        ...MINE,
+      })
     );
     const page = await loadPage();
     expect(page.useReanalyseRunStore.getState().run).toEqual({

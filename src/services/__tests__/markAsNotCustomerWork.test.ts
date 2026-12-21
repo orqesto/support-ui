@@ -17,7 +17,9 @@ vi.mock('@/lib/api-client', () => ({
 
 const { messageService } = await import('../message.service');
 
-beforeEach(() => post.mockClear());
+beforeEach(() => {
+  post.mockClear();
+});
 
 describe('markAsNotCustomerWork', () => {
   it('posts the disposition to the process endpoint', async () => {

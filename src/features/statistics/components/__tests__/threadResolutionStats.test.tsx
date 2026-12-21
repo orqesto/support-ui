@@ -68,7 +68,9 @@ const renderWith = (ui: React.ReactNode) =>
   );
 
 describe('SLA Performance: thread resolution', () => {
-  beforeEach(() => get.mockReset());
+  beforeEach(() => {
+    get.mockReset();
+  });
 
   it('renders compliance and average resolution by priority', async () => {
     get.mockResolvedValue({

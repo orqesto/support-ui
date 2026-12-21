@@ -18,7 +18,9 @@ const answer = (status: string | undefined, maxDepartments: unknown) => {
 };
 
 describe('departmentService.getPlanTeamLimit', () => {
-  beforeEach(() => get.mockReset());
+  beforeEach(() => {
+    get.mockReset();
+  });
 
   it('a trial has no team limit to show: the plan underneath is Free with 1 team', async () => {
     answer('trialing', 1);

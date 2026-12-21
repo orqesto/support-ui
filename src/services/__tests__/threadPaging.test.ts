@@ -14,7 +14,9 @@ const { normaliseThreadPage, threadPageQuery } = await import('../threadPage');
 
 const rows = [{ id: 40 }, { id: 41 }, { id: 42 }];
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+});
 
 describe('messageService.getThreadMessages', () => {
   it('asks for the latest page, and hands back the bound the backend reported', async () => {

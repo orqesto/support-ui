@@ -23,7 +23,9 @@ vi.mock('@/services/message.service', () => ({
   messageService: { getById: (...args: unknown[]): unknown => getById(...args) },
 }));
 
-const { MergeAssigneeConflictError } = await import('@/features/messages/services/conversationMerge.service');
+const { MergeAssigneeConflictError } = await import(
+  '@/features/messages/services/conversationMerge.service'
+);
 const { MergeConfirmDialog } = await import('../MergeConfirmDialog');
 const { RecipientFields } = await import('../RecipientFields');
 const { BulkActionBar } = await import('../bulk/BulkActionBar');
@@ -49,7 +51,9 @@ const MKT1 = {
   assigneeName: 'Anna',
 };
 
-beforeEach(() => merge.mockReset());
+beforeEach(() => {
+  merge.mockReset();
+});
 
 describe('MergeConfirmDialog', () => {
   it('says what will happen, then merges the newer ticket INTO the older one', async () => {

@@ -4,7 +4,8 @@ import type { FilterSignals } from '@/features/messages/components/aiStateOption
 /**
  * How long the first list fetch of a link with an AI State, or a saved view naming one, waits for
  * the workspace's signals. The read is the shared `received-at-options` one (no request of its
- * own), and the backend bounds it at 8 s: past this the list goes ahead as if every signal were on.
+ * own), and the backend answers within 2 s (FILTER_SIGNALS_DEADLINE_MS, past which it offers every
+ * signal): past this the list goes ahead as if every signal were on.
  */
 export const FILTER_SIGNALS_WAIT_MS = 2000;
 

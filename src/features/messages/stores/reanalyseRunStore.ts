@@ -9,8 +9,15 @@
  * or is hidden. Another tab does not see it (sessionStorage is per tab). A stored value that is
  * corrupt, from another shape or unreadable is dropped, never guessed at; storage that is full or
  * blocked leaves the panel working in memory until the next reload.
+ *
+ * ⛔ A run belongs to the workspace and the person that started it (release audit 2026-12-21):
+ * stored with both, dropped when read under another, and cleared on a switch of either (a sign-out
+ * too). The workspace switcher reloads the page, and sessionStorage outlives that: the panel then
+ * asked about the previous workspace's ids, the server counted every one as gone, and the run
+ * read "merged or deleted".
  */
 import { create } from 'zustand';
+import { identityScope, onIdentitySwitch } from '@/stores/identityScope';
 
 export const REANALYSE_STORAGE_KEY = 'odly.reanalyseRun';
 /**
@@ -26,6 +33,9 @@ export const MAX_SAMPLES = 20;
 export type ProgressSample = { at: number; done: number };
 
 export type ReanalyseRun = { ids: number[]; startedAt: number; samples: ProgressSample[] };
+
+/** The stored record: the run, and whose it is (workspace and person; null when not known). */
+type StoredRun = ReanalyseRun & { org: number | null; user: number | null };
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -45,9 +55,12 @@ const readSamples = (raw: unknown): ProgressSample[] => {
 };
 
 const parseStored = (raw: string): ReanalyseRun | null => {
-  const parsed = JSON.parse(raw) as Partial<Record<keyof ReanalyseRun, unknown>> | null;
+  const parsed = JSON.parse(raw) as Partial<Record<keyof StoredRun, unknown>> | null;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   if (!Array.isArray(parsed.ids) || !isTime(parsed.startedAt)) return null;
+  // Another workspace's or person's run, or one that does not say whose it is: not this tab's now.
+  const { org, user } = identityScope();
+  if (parsed.org !== org || parsed.user !== user) return null;
   const ids = [
     ...new Set(parsed.ids.filter((id): id is number => Number.isInteger(id) && id > 0)),
   ].slice(-MAX_TRACKED);
@@ -90,7 +103,8 @@ const store = (run: ReanalyseRun | null) => {
     return;
   }
   try {
-    sessionStorage.setItem(REANALYSE_STORAGE_KEY, JSON.stringify(run));
+    const stored: StoredRun = { ...run, ...identityScope() };
+    sessionStorage.setItem(REANALYSE_STORAGE_KEY, JSON.stringify(stored));
   } catch {
     // Storage full or blocked: the panel works in memory until a reload. An OLDER record must not
     // survive in its place — after a reload it would show the run with a wrong total.
@@ -127,6 +141,30 @@ interface ReanalyseRunStore {
 const followed = new Set<string>();
 const hidden = new Set<string>();
 
+/**
+ * The threads this tab asked to reanalyse in this page load (every id of the click, before the
+ * request: "could not be queued" arrives while it is still open). The `conversation:ai_reanalysis`
+ * event goes to the whole workspace and does not say who asked, so "Reanalyse did not run" is
+ * said only for these and the followed run's ids (useHeaderEffects).
+ */
+const asked = new Set<number>();
+
+/** Note the threads a bulk Reanalyse of this tab is about to ask for. */
+export const noteReanalyseAsked = (ids: readonly number[]): void => {
+  for (const id of ids) {
+    asked.delete(id); // re-added last: the oldest are dropped first
+    asked.add(id);
+  }
+  for (const id of asked) {
+    if (asked.size <= MAX_TRACKED) break;
+    asked.delete(id);
+  }
+};
+
+/** Whether this tab asked to reanalyse thread `id` (this page load, or the run it follows). */
+export const reanalyseAskedHere = (id: number): boolean =>
+  asked.has(id) || (useReanalyseRunStore.getState().run?.ids.includes(id) ?? false);
+
 export const useReanalyseRunStore = create<ReanalyseRunStore>((set, get) => ({
   run: readStored(),
   finished: false,
@@ -136,10 +174,13 @@ export const useReanalyseRunStore = create<ReanalyseRunStore>((set, get) => ({
     // started a NEW run with only the later batches (a wrong total, a new pace).
     if (clickKey !== undefined && hidden.has(clickKey)) return;
     const { run, finished } = get();
-    if (!run || finished) followed.clear();
+    // ⛔ A later batch of a click the run already follows joins it, even when a check between the
+    // two batches saw nothing pending (finished): otherwise it started a NEW run with only the later
+    // batches — a wrong total, a new pace.
+    const joins = run !== null && (!finished || (clickKey !== undefined && followed.has(clickKey)));
+    if (!joins) followed.clear();
     if (clickKey !== undefined) followed.add(clickKey);
-    const keep: ReanalyseRun =
-      run && !finished ? run : { ids: [], startedAt: Date.now(), samples: [] };
+    const keep: ReanalyseRun = joins ? run : { ids: [], startedAt: Date.now(), samples: [] };
     const next: ReanalyseRun = {
       ids: [...new Set([...keep.ids, ...ids])].slice(-MAX_TRACKED),
       startedAt: keep.startedAt,
@@ -168,3 +209,13 @@ export const useReanalyseRunStore = create<ReanalyseRunStore>((set, get) => ({
   },
   reloadForTests: () => set({ run: readStored(), finished: false }),
 }));
+
+// Another workspace or person in this tab (a switch without a reload, a sign-out from the menu):
+// the run is not theirs.
+onIdentitySwitch(() => {
+  followed.clear();
+  hidden.clear();
+  asked.clear();
+  removeStored();
+  useReanalyseRunStore.setState({ run: null, finished: false });
+});

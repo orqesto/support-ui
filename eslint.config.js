@@ -150,6 +150,16 @@ export default [
           message:
             'Use toBeInactive() / .not.toBeInactive(): a Button out of use is aria-disabled, not disabled.',
         },
+        // Vitest runs a function returned by beforeEach/beforeAll as that hook's teardown. A mock
+        // method (mockReset, mockClear, mockResolvedValue …), vi.fn and vi.spyOn all return the
+        // mock, so `beforeEach(() => get.mockReset())` CALLS the mock after every test: one hidden
+        // extra call, and a false failure when the mock holds a persistent mockRejectedValue.
+        {
+          selector:
+            'CallExpression[callee.name=/^(beforeEach|beforeAll)$/] > ArrowFunctionExpression[expression=true] > CallExpression[callee.property.name=/^(mock|spyOn$|fn$)/]',
+          message:
+            'Use a block body: `beforeEach(() => { x.mockReset(); })`. The concise arrow returns the mock, and Vitest calls it as a teardown.',
+        },
       ],
     },
   },

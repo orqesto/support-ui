@@ -17,7 +17,9 @@ const show = (languages: string[], more = {}) => {
     </QueryClientProvider>
   );
 };
-beforeEach(() => put.mockReset().mockResolvedValue({}));
+beforeEach(() => {
+  put.mockReset().mockResolvedValue({});
+});
 afterEach(cleanup);
 
 describe('OfflineTranslationCard', () => {

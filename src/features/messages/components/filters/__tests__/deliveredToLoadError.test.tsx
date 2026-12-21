@@ -48,7 +48,9 @@ const ROWS = [
   { address: 'sales@shop.example', ours: true, conversations: 2, deliveredConversations: 2 },
 ];
 
-beforeEach(() => getReceivedAtOptions.mockReset());
+beforeEach(() => {
+  getReceivedAtOptions.mockReset();
+});
 afterEach(cleanup);
 
 const openPanel = (dynamic: DynamicOptions) => {

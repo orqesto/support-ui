@@ -4,7 +4,7 @@
  * settles without asking. An older backend (no notInTeamIds) shows no line. Invented data.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type * as MergeServiceModule from '@/features/messages/services/conversationMerge.service';
 
 const merge = vi.fn();
@@ -69,12 +69,12 @@ beforeEach(() => {
 });
 const FAILED = /could not be merged/;
 
-const open = (onMerged = vi.fn()) =>
+const open = (onMerged = vi.fn(), onOpenChange = vi.fn()) =>
   render(
     <MergeConfirmDialog
       open
       rows={[OLDEST, MIDDLE, NEWEST]}
-      onOpenChange={vi.fn()}
+      onOpenChange={onOpenChange}
       onMerged={onMerged}
     />
   );
@@ -129,13 +129,69 @@ describe('merge picker: people outside the team', () => {
     const onMerged = vi.fn(() => {
       throw fault;
     });
-    open(onMerged);
+    const onOpenChange = vi.fn();
+    open(onMerged, onOpenChange);
     fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
     await waitFor(() => expect(onMerged).toHaveBeenCalled());
     await waitFor(() => expect(loggerError).toHaveBeenCalledWith(expect.any(String), fault));
     expect(screen.queryByText(FAILED)).toBeNull();
     // The note still shows: the merge worked.
     expect(toastInfo).toHaveBeenCalledWith("Casey Outside unassigned: not in this thread's team.");
+    // The dialog closes: left open, a second Merge would re-send threads already merged.
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('a caller whose follow-up rejects after a merge that worked is logged and the dialog closes', async () => {
+    merge.mockResolvedValueOnce({ notInTeamIds: [] });
+    const fault = new Error('async follow-up broke');
+    const onMerged = vi.fn(async () => {
+      await Promise.resolve();
+      throw fault;
+    });
+    const onOpenChange = vi.fn();
+    open(onMerged, onOpenChange);
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(loggerError).toHaveBeenCalledWith(expect.any(String), fault));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('an async follow-up keeps Merge busy until it settles', async () => {
+    merge.mockResolvedValueOnce({ notInTeamIds: [] });
+    let settle: () => void = () => undefined;
+    const onMerged = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        })
+    );
+    open(onMerged);
+    const mergeButton = screen.getByRole('button', { name: 'Merge' });
+    fireEvent.click(mergeButton);
+    await waitFor(() => expect(onMerged).toHaveBeenCalled());
+    fireEvent.click(mergeButton);
+    expect(merge).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      settle();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mergeButton).not.toBeInactive());
+  });
+
+  it('a fault while showing the team note is logged, and the merge is not shown as failed', async () => {
+    merge.mockResolvedValueOnce({ notInTeamIds: [11] });
+    const fault = new Error('toast broke');
+    toastInfo.mockImplementationOnce(() => {
+      throw fault;
+    });
+    const onMerged = vi.fn();
+    open(onMerged);
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() =>
+      expect(loggerError).toHaveBeenCalledWith('Failed to show the merge team note', fault)
+    );
+    expect(onMerged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(FAILED)).toBeNull();
   });
 
   it('a pick refused because that person left the team says so in our words, and does not re-send', async () => {

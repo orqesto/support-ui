@@ -39,7 +39,9 @@ const breach = {
 } as unknown as SLABreachNotification;
 
 describe('thread resolution breaches in the bell and the breach list', () => {
-  beforeEach(() => get.mockReset());
+  beforeEach(() => {
+    get.mockReset();
+  });
 
   it('follows the thread SLA line: hidden when thread SLA alerts are off', () => {
     expect(matchesPrefs(breach, prefs())).toBe(true);

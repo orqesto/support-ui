@@ -30,7 +30,9 @@ const field = () => screen.getByLabelText<HTMLInputElement>('Seconds (empty or 0
 const save = () => screen.getAllByRole('button', { name: 'Save' }).at(-1) as HTMLButtonElement;
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
 
-beforeEach(() => state.mutate.mockReset());
+beforeEach(() => {
+  state.mutate.mockReset();
+});
 afterEach(cleanup);
 
 describe('Query time limit', () => {

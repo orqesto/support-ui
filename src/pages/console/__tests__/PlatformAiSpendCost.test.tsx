@@ -102,7 +102,9 @@ const renderPage = () => {
   );
 };
 
-beforeEach(() => get.mockResolvedValue(payload()));
+beforeEach(() => {
+  get.mockResolvedValue(payload());
+});
 afterEach(cleanup);
 
 describe('AI Spend cost', () => {
@@ -293,16 +295,21 @@ describe('what the figure is attributed to', () => {
         orgs: [
           {
             ...org,
-            byModel: [...org.byModel, { ...org.byModel[0], model: 'gpt-4o-mini', rateSource: 'operator' as const }],
+            byModel: [
+              ...org.byModel,
+              { ...org.byModel[0], model: 'gpt-4o-mini', rateSource: 'operator' as const },
+            ],
           },
         ],
       },
     });
     renderPage();
-    expect(await screen.findByText(/^your configured rates \+ workspace rates · excludes/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^your configured rates \+ workspace rates · excludes/)
+    ).toBeInTheDocument();
   });
 
-  it('says so when a workspace\'s own rates could not be read', async () => {
+  it("says so when a workspace's own rates could not be read", async () => {
     const base = payload();
     get.mockResolvedValue({
       ...base,
@@ -316,7 +323,9 @@ describe('what the figure is attributed to', () => {
     });
     renderPage();
     expect(
-      await screen.findByText(/^1 workspace's own rates could not be read — list prices used for it$/)
+      await screen.findByText(
+        /^1 workspace's own rates could not be read — list prices used for it$/
+      )
     ).toBeInTheDocument();
   });
 
@@ -364,7 +373,9 @@ describe('what the figure is attributed to', () => {
     });
     renderPage();
     // Pre-#697 the only source was the env tier rates, and there is no date to quote.
-    expect(await screen.findByText(/configured rates · excludes 1,000 unpriced tokens/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/configured rates · excludes 1,000 unpriced tokens/)
+    ).toBeInTheDocument();
     expect(screen.queryByText(/list prices/)).not.toBeInTheDocument();
   });
 });
@@ -401,7 +412,7 @@ describe('a priced model that still carries unpriced tokens', () => {
 });
 
 describe('the vision tier', () => {
-  it('has a column, so a workspace\'s tier cells account for its tokens', async () => {
+  it("has a column, so a workspace's tier cells account for its tokens", async () => {
     // The backend reports four tiers; the page rendered three. Vision is the
     // token-heaviest managed tier, so a row could state 40,787,419 tokens while its
     // visible cells summed to ~9.7M and nothing explained the rest.

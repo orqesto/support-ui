@@ -23,7 +23,9 @@ const renderIt = () =>
     </QueryClientProvider>
   );
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  get.mockReset();
+});
 afterEach(cleanup);
 
 describe('why a thread is parked', () => {

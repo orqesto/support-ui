@@ -233,7 +233,10 @@ describe('useReanalyseProgress', () => {
   });
 
   it('a reload of the tab keeps tracking the run', async () => {
-    sessionStorage.setItem(REANALYSE_STORAGE_KEY, JSON.stringify({ ids: [7, 8], startedAt: 1 }));
+    sessionStorage.setItem(
+      REANALYSE_STORAGE_KEY,
+      JSON.stringify({ ids: [7, 8], startedAt: 1, org: null, user: null })
+    );
     useReanalyseRunStore.getState().reloadForTests();
     answers = [progress({ total: 2, done: 1, pending: 1 })];
     const { result } = renderHook(() => useReanalyseProgress());

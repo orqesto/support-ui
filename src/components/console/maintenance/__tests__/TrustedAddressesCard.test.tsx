@@ -20,7 +20,9 @@ const renderCard = (state: TrustedAddressesState) =>
     </QueryClientProvider>
   );
 
-beforeEach(() => api.put.mockReset());
+beforeEach(() => {
+  api.put.mockReset();
+});
 afterEach(cleanup);
 
 describe('TrustedAddressesCard', () => {

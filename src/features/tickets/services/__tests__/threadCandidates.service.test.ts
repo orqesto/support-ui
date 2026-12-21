@@ -18,7 +18,9 @@ const row = (id: number, threadSender: string | null, messageSender: string) => 
 });
 
 describe('searchThreadCandidates', () => {
-  beforeEach(() => getThreads.mockReset());
+  beforeEach(() => {
+    getThreads.mockReset();
+  });
 
   it('searches every lifecycle, trimmed, one page of the picker limit', async () => {
     getThreads.mockResolvedValue({ data: [] });

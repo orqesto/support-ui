@@ -168,7 +168,9 @@ describe('MessagePanelTabs — Lookups count (moved off Customer, 2026-10-09)', 
     await waitFor(() => expect(lookupOptions).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  beforeEach(() => availability.mockResolvedValue(true));
+  beforeEach(() => {
+    availability.mockResolvedValue(true);
+  });
 
   /*
     Owner, 2026-10-15: the badge was the number of lookups a press COULD run, which read as "4
