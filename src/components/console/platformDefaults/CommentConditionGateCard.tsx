@@ -252,14 +252,8 @@ export const CommentConditionGateCard = ({
   }
   const isTrusted = (run: { provider: string; model: string }) =>
     Boolean(
-      state?.trusted.some(
-        (entry) => sameModel(entry, run) && !isOlder(entry) && !notInUse(entry)
-      )
+      state?.trusted.some((entry) => sameModel(entry, run) && !isOlder(entry) && !notInUse(entry))
     );
-  // A stored entry of the model that the gate does not use now: its run must not read as trusted.
-  const isStoredNotInUse = (run: { provider: string; model: string }) =>
-    !isTrusted(run) &&
-    Boolean(state?.trusted.some((entry) => sameModel(entry, run) && notInUse(entry)));
   return (
     <Card>
       <CardHeader>
@@ -353,13 +347,10 @@ export const CommentConditionGateCard = ({
                               onChange={(trusted) =>
                                 trust.mutate({ provider: run.provider, model: run.model, trusted })
                               }
-                              label={
-                                isTrusted(run)
-                                  ? 'Trusted'
-                                  : isStoredNotInUse(run)
-                                    ? NOT_IN_USE
-                                    : 'Not trusted'
-                              }
+                              // A stored entry the gate does not use reads "Not trusted" here; its
+                              // reason is on the trusted list only: this row may be a fresh
+                              // passed run that switching on would trust (review 2 LOW-A).
+                              label={isTrusted(run) ? 'Trusted' : 'Not trusted'}
                               ariaLabel={`Trust ${run.model}`}
                             />
                           )}
