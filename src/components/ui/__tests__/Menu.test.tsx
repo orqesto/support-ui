@@ -623,3 +623,67 @@ describe('MenuItem keepOpen focus', () => {
     await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Open' })).toHaveFocus());
   });
 });
+
+describe('Menu whose trigger stops being shown', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Opens the menu with `checkVisibility` on the trigger's wrapper answering `shown()`. */
+  const openWithVisibility = (shown?: () => boolean) => {
+    renderMenu();
+    const trigger = screen.getByRole('button', { name: 'More' });
+    const root = trigger.parentElement as HTMLElement;
+    if (shown) Object.defineProperty(root, 'checkVisibility', { value: shown, configurable: true });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu')).toBeTruthy();
+    return trigger;
+  };
+  const nextFrames = () =>
+    act(async () => {
+      for (let count = 0; count < 3; count += 1)
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+
+  it('closes on a resize that hid its trigger, and leaves focus off the hidden trigger', () => {
+    let shown = true;
+    const trigger = openWithVisibility(() => shown);
+    // The window got narrower: the trigger's column is display:none now.
+    shown = false;
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('closes on the next frame when its trigger is hidden with nothing resized or scrolled', async () => {
+    let shown = true;
+    openWithVisibility(() => shown);
+    await nextFrames();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    shown = false;
+    await nextFrames();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('[control] a shown trigger keeps the menu open through a resize and the frames', async () => {
+    openWithVisibility(() => true);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    await nextFrames();
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
+  it('[control] no checkVisibility (jsdom, an old browser): the trigger counts as shown', async () => {
+    openWithVisibility();
+    expect(
+      typeof (screen.getByRole('button', { name: 'More' }).parentElement as HTMLElement)
+        .checkVisibility
+    ).not.toBe('function');
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    await nextFrames();
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+});

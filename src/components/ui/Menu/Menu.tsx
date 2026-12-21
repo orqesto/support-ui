@@ -61,6 +61,16 @@ const focusedRowInSight = (panel: HTMLElement | null): boolean => {
 };
 
 /**
+ * The trigger is laid out on the page. A trigger in a part the page stopped showing (a column
+ * that is `hidden xl:flex` once the window is narrower) has an all-zero rect, and a panel placed
+ * from it would sit in the window's top-left corner. `checkVisibility` says so where the browser
+ * has it; where it does not (jsdom, whose rects are zeros for every element) the trigger counts
+ * as shown — a zero-rect test would close every menu there.
+ */
+const triggerShown = (root: HTMLElement) =>
+  typeof root.checkVisibility !== 'function' || root.checkVisibility();
+
+/**
  * An action menu: a trigger and a panel of items, portalled to <body> so a scroll container or
  * a table row's overflow never clips it. Closes on Escape, on a click outside, and when an item
  * runs. For picking a VALUE, use `Select`; this is for commands (Open, Copy link, Delete…) and
@@ -104,6 +114,12 @@ export const Menu = ({
     }
     const place = (keepFocused = false) => {
       if (!rootRef.current) return;
+      // Its trigger is no longer shown: the menu closes, focus left alone (a hidden trigger
+      // cannot take it).
+      if (!triggerShown(rootRef.current)) {
+        setOpen(false);
+        return;
+      }
       const rect = rootRef.current.getBoundingClientRect();
       const visibleWidth = document.documentElement.clientWidth;
       const wanted = align === 'end' ? rect.right - width : rect.left;
@@ -159,6 +175,11 @@ export const Menu = ({
     let frame = 0;
     let at = rootRef.current.getBoundingClientRect();
     const follow = () => {
+      // Hidden with nothing resized or scrolled (a class change): closed, no frame asked again.
+      if (rootRef.current && !triggerShown(rootRef.current)) {
+        setOpen(false);
+        return;
+      }
       const rect = rootRef.current?.getBoundingClientRect();
       if (rect && (rect.top !== at.top || rect.left !== at.left)) {
         at = rect;

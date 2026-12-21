@@ -73,7 +73,7 @@ describe('KanbanCard — age', () => {
   });
 });
 
-// The chip reads "AI suggested — review and send" off a stored draft. With AI drafts off that
+// The chip reads "Needs review · draft ready" off a stored draft. With AI drafts off that
 // draft is not offered anywhere, so the card must not send the agent looking for it.
 describe('KanbanCard — AI state chip with AI drafts off', () => {
   const withStoredDraft = () =>
@@ -93,12 +93,12 @@ describe('KanbanCard — AI state chip with AI drafts off', () => {
   it('reads "Needs review" with drafts off', () => {
     aiDrafts.off = true;
     render(<KanbanCard thread={withStoredDraft()} onOpen={() => {}} />);
-    expect(screen.queryByText('AI suggested')).toBeNull();
+    expect(screen.queryByText('Needs review · draft ready')).toBeNull();
     expect(screen.getByText('Needs review')).toBeTruthy();
   });
 
-  it('reads "AI suggested" with drafts on (control)', () => {
+  it('reads "Needs review · draft ready" with drafts on (control)', () => {
     render(<KanbanCard thread={withStoredDraft()} onOpen={() => {}} />);
-    expect(screen.getByText('AI suggested')).toBeTruthy();
+    expect(screen.getByText('Needs review · draft ready')).toBeTruthy();
   });
 });

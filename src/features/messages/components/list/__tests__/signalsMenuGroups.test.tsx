@@ -82,6 +82,8 @@ const group = (menu: HTMLElement, name: string) =>
   within(menu).getByRole('menuitem', { name: new RegExp(`^${name}`) });
 
 const REASON_LABELS = NAMED_REVIEW_REASONS.map((code) => NEEDS_REVIEW_REASON_LABELS[code]);
+/** The chip of a thread flagged for review with a draft stored: a row inside the group. */
+const DRAFT_READY = 'Needs review · draft ready';
 
 beforeEach(() => {
   state.signals = ALL_FILTER_SIGNALS;
@@ -96,7 +98,6 @@ describe('Signals column menu — groups', () => {
       'SLA: most urgent',
       'SLA: least urgent',
       'Needs review ›',
-      'AI suggested',
       'Rule reply ready',
       'Rule suggestion',
       'Suggested reply',
@@ -113,7 +114,7 @@ describe('Signals column menu — groups', () => {
       expect.any(String),
       expect.any(String),
     ]);
-    for (const label of REASON_LABELS)
+    for (const label of [DRAFT_READY, ...REASON_LABELS])
       expect(within(menu).queryByRole('menuitemcheckbox', { name: label })).toBeNull();
     expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Any reason' })).toBeNull();
     // The dropped sub-headings: one AI state heading only.
@@ -124,7 +125,7 @@ describe('Signals column menu — groups', () => {
     expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('🔴 Needs review opens in place: Any reason, then every reason of the options’ section', () => {
+  it('🔴 Needs review opens in place: Any reason, then every chip of the options’ section', () => {
     state.fakeReason = true;
     const { menu, onFilterPatch } = open();
     fireEvent.click(group(menu, 'Needs review'));
@@ -141,10 +142,11 @@ describe('Signals column menu — groups', () => {
         description: 'no named reason',
       })
     ).toBeTruthy();
+    // The draft-ready chip is a review chip like the others: inside, right after the plain one.
+    expect(inside[2]).toBe(DRAFT_READY);
     expect(inside).toContain('Invented reason');
     for (const label of REASON_LABELS) expect(inside).toContain(label);
-    expect(inside).not.toContain('AI suggested');
-    expect(inside).toHaveLength(2 + REASON_LABELS.length + 1);
+    expect(inside).toHaveLength(3 + REASON_LABELS.length + 1);
     // Opening a group changes no filter and keeps the menu open.
     expect(onFilterPatch).not.toHaveBeenCalled();
     expect(screen.getByRole('menu', { name: 'Signals column' })).toBeTruthy();
@@ -178,15 +180,17 @@ describe('Signals column menu — groups', () => {
     expect(within(menu).getByRole('menuitem', { name: 'KB' })).toBeTruthy();
   });
 
-  it('🔴 AI suggested alone: on the top level; the Needs review group stays closed, no count', () => {
+  it('🔴 Needs review · draft ready alone: the group starts open with its check; closed, it counts 1', () => {
     const { menu } = open({ aiState: 'review_draft' });
-    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
-    expect(within(menu).getByRole('menuitem', { name: 'Needs review' })).toBeTruthy();
-    expect(
-      within(menu)
-        .getByRole('menuitemcheckbox', { name: 'AI suggested' })
-        .getAttribute('aria-checked')
-    ).toBe('true');
+    expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('true');
+    const row = within(within(menu).getByRole('group', { name: 'Needs review' })).getByRole(
+      'menuitemcheckbox',
+      { name: DRAFT_READY }
+    );
+    expect(row.getAttribute('aria-checked')).toBe('true');
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('mixed');
+    fireEvent.click(group(menu, 'Needs review'));
+    expect(within(menu).getByRole('menuitem', { name: 'Needs review, 1 selected' })).toBeTruthy();
   });
 
   it('🔴 a pick inside a group patches as today: a CSV union, the menu stays open', () => {
@@ -198,28 +202,33 @@ describe('Signals column menu — groups', () => {
     expect(screen.getByRole('menu', { name: 'Signals column' })).toBeTruthy();
   });
 
-  /** Every row inside the Needs review group: the plain chip and each named reason. */
-  const GROUP_VALUES = ['review', ...NAMED_REVIEW_REASONS.map((code) => `review_reason:${code}`)];
+  /** Every row inside the Needs review group: the plain chip, the draft-ready chip, each reason. */
+  const GROUP_VALUES = [
+    'review',
+    'review_draft',
+    ...NAMED_REVIEW_REASONS.map((code) => `review_reason:${code}`),
+  ];
   const written = (patch: ReturnType<typeof vi.fn>, call = 0) =>
     (patch.mock.calls[call][0] as { aiState: string }).aiState.split(',');
   const anyReason = (menu: HTMLElement) =>
     within(menu).getByRole('menuitemcheckbox', { name: 'Any reason' });
 
-  it('🔴 Any reason = the rows inside the group: adds them all; AI suggested is not one of them', () => {
+  it('🔴 Any reason = the rows inside the group: adds them all, the draft-ready chip with them', () => {
     const { menu, onFilterPatch } = open({ aiState: 'suggested_reply' });
     fireEvent.click(group(menu, 'Needs review'));
     expect(anyReason(menu).getAttribute('aria-checked')).toBe('false');
     fireEvent.click(anyReason(menu));
     expect([...written(onFilterPatch)].sort()).toEqual(['suggested_reply', ...GROUP_VALUES].sort());
+    expect(written(onFilterPatch)).toContain('review_draft');
 
     cleanup();
     const again = open({ aiState: written(onFilterPatch).join(',') });
     expect(anyReason(again.menu).getAttribute('aria-checked')).toBe('true');
     expect(
       within(again.menu)
-        .getByRole('menuitemcheckbox', { name: 'AI suggested' })
+        .getByRole('menuitemcheckbox', { name: DRAFT_READY })
         .getAttribute('aria-checked')
-    ).toBe('false');
+    ).toBe('true');
     fireEvent.click(anyReason(again.menu));
     expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'suggested_reply' });
   });
@@ -235,32 +244,39 @@ describe('Signals column menu — groups', () => {
     expect(next.filter((item) => item === value)).toHaveLength(1);
   });
 
-  it('🔴 every row inside on, AI suggested on too: Any reason ticked; a click takes only the rows inside', () => {
-    const { menu, onFilterPatch } = open({ aiState: ['review_draft', ...GROUP_VALUES].join(',') });
-    expect(anyReason(menu).getAttribute('aria-checked')).toBe('true');
+  it('🔴 every row inside on but the draft-ready chip: Any reason is mixed; a click adds only it', () => {
+    const others = GROUP_VALUES.filter((value) => value !== 'review_draft');
+    const { menu, onFilterPatch } = open({ aiState: ['suggested_reply', ...others].join(',') });
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('mixed');
     fireEvent.click(anyReason(menu));
-    expect(onFilterPatch).toHaveBeenCalledWith({ aiState: 'review_draft' });
+    expect([...written(onFilterPatch)].sort()).toEqual(['suggested_reply', ...GROUP_VALUES].sort());
   });
 
-  it('🔴 an old link (needs_review): Any reason and AI suggested ticked; a click writes explicit values', () => {
+  it('🔴 every row inside on, a row outside on too: Any reason ticked; a click takes only the rows inside', () => {
+    const { menu, onFilterPatch } = open({
+      aiState: ['suggested_reply', ...GROUP_VALUES].join(','),
+    });
+    expect(anyReason(menu).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(anyReason(menu));
+    expect(onFilterPatch).toHaveBeenCalledWith({ aiState: 'suggested_reply' });
+  });
+
+  it('🔴 an old link (needs_review): Any reason and the draft-ready chip ticked; a click writes explicit values', () => {
     const { menu, onFilterPatch } = open({ aiState: 'needs_review' });
     expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('true');
     expect(anyReason(menu).getAttribute('aria-checked')).toBe('true');
     expect(
-      within(menu)
-        .getByRole('menuitemcheckbox', { name: 'AI suggested' })
-        .getAttribute('aria-checked')
+      within(menu).getByRole('menuitemcheckbox', { name: DRAFT_READY }).getAttribute('aria-checked')
     ).toBe('true');
     // A pick elsewhere keeps the same threads in view, now spelled value by value.
     fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Suggested reply' }));
-    expect([...written(onFilterPatch)].sort()).toEqual(
-      ['review_draft', 'suggested_reply', ...GROUP_VALUES].sort()
-    );
+    expect([...written(onFilterPatch)].sort()).toEqual(['suggested_reply', ...GROUP_VALUES].sort());
 
     cleanup();
     const again = open({ aiState: 'needs_review' });
+    // The whole review flag is exactly the rows inside: Any reason takes all of it away.
     fireEvent.click(anyReason(again.menu));
-    expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'review_draft' });
+    expect(again.onFilterPatch).toHaveBeenCalledWith({ aiState: 'all' });
   });
 
   it('🔴 a KB pick inside its group is single, and the menu stays open where it was', () => {

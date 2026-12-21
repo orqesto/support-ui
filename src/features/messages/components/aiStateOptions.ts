@@ -6,8 +6,9 @@ import { CHIP_LABELS } from './signalLabels';
  * picks carries the exact words of the chip it lists, and its value is the one the backend filters
  * on (`aiState`, a CSV: the backend's filterPredicates.ts holds one predicate per value, each the
  * same rule as `getAiState` here). A chip with a suffix ("<reason> · draft ready", "Lead · <stage>")
- * belongs to the option its label starts with. `aiStateChipParity.test.ts` checks both halves
- * against the backend's own fixture table.
+ * belongs to the option named exactly like it, else to the option whose label is its LONGEST
+ * prefix: "Needs review · draft ready" is an option of its own, not the "Needs review" one.
+ * `aiStateChipParity.test.ts` checks both halves against the backend's own fixture table.
  */
 export type AiStateValue =
   | 'review'

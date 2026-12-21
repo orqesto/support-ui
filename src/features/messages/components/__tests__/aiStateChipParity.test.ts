@@ -59,6 +59,16 @@ const ALL_FALSE_SIGNALS: FilterSignals = {
 const options = aiStateOptions(ALL_TRUE_SIGNALS, false);
 const optionFor = (value: string): AiStateOption | undefined =>
   options.find((option) => option.value === value);
+/**
+ * The option a chip's WORDS belong to: the option named exactly like the chip, else the one whose
+ * label is the LONGEST prefix ("<label> · <suffix>"). Longest, not first: "Needs review · draft
+ * ready" is an option of its own and also starts with "Needs review" (another option).
+ */
+const optionForLabel = (chipLabel: string): AiStateOption | undefined =>
+  options.find((option) => option.label === chipLabel) ??
+  options
+    .filter((option) => chipLabel.startsWith(`${option.label} · `))
+    .sort((left, right) => right.label.length - left.label.length)[0];
 
 const messageOf = (row: Fixture): Message =>
   ({
@@ -95,6 +105,8 @@ describe('AI-state chips and filter options are one table', () => {
       // A suffix ("<reason> · draft ready", "Lead · <stage>") counts as the option it starts with.
       const label = option?.label ?? '';
       expect(chip.label === label || chip.label.startsWith(`${label} · `)).toBe(true);
+      // Read back from the words alone, the chip lands on the same option (exact, else longest).
+      expect(optionForLabel(chip.label)?.value).toBe(chip.value);
     });
   });
 
@@ -151,6 +163,21 @@ describe('AI-state chips and filter options are one table', () => {
       }
     }
     expect(REVIEW_FAMILY_VALUES).toHaveLength(NAMED_REVIEW_REASONS.length + 2);
+  });
+
+  it('names the draft-ready review chip and its option alike, apart from the plain "Needs review"', () => {
+    expect(optionFor('review_draft')).toEqual({
+      value: 'review_draft',
+      label: 'Needs review · draft ready',
+      section: 'Needs review',
+    });
+    expect(optionForLabel('Needs review · draft ready')?.value).toBe('review_draft');
+    expect(optionForLabel('Needs review')?.value).toBe('review');
+    // Control: a suffixed reason chip still lands on its reason by prefix.
+    const reason = NAMED_REVIEW_REASONS[0];
+    expect(optionForLabel(`${NEEDS_REVIEW_REASON_LABELS[reason]} · draft ready`)?.value).toBe(
+      `review_reason:${reason}`
+    );
   });
 
   it('labels each named reason with its chip words and puts it under "Needs review"', () => {
