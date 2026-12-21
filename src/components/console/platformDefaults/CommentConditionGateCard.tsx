@@ -109,16 +109,22 @@ const DEFAULT_DESCRIPTION =
   "A model is trusted to judge whether an agent's comment sets a condition only after it passes a fixed test and an admin switches it on. Models that are not trusted keep the current behaviour. Trust applies to the current prompt only: a prompt change needs a new passing run.";
 
 /** The plain words for why the gate no longer uses a stored trust entry. */
-const NOT_IN_USE_REASON: Record<GateNotInUseReason, string> = {
+const NOT_IN_USE_REASON: Record<Exclude<GateNotInUseReason, 'read_failed'>, string> = {
   no_recorded_effort: 'trusted before effort was recorded',
   effort_changed: 'the reasoning effort changed since the test',
   old_prompt: 'the prompt changed since the test',
-  read_failed: 'could not read the effort record',
 };
 const NOT_IN_USE = 'Not in use — run the test again';
+/**
+ * The state of the entry could not be read: a new test run does not fix that, a later read may
+ * (review 3 NIT). Worded as the card's own load error.
+ */
+const NOT_IN_USE_READ_FAILED =
+  'Not in use: the state could not be read. Reload the page or try later.';
 /** Only an explicit false: an older backend sends no `inUse`, and its entries stay trusted. */
 const notInUse = (entry: GateTrusted): boolean => entry.inUse === false;
 const notInUseText = (entry: GateTrusted): string => {
+  if (entry.notInUseReason === 'read_failed') return NOT_IN_USE_READ_FAILED;
   const reason = entry.notInUseReason
     ? (NOT_IN_USE_REASON as Partial<Record<string, string>>)[entry.notInUseReason]
     : undefined;

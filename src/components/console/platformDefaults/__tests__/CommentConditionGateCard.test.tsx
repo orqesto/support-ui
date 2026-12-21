@@ -527,7 +527,6 @@ describe('CommentConditionGateCard', () => {
       ['no_recorded_effort', 'trusted before effort was recorded'],
       ['effort_changed', 'the reasoning effort changed since the test'],
       ['old_prompt', 'the prompt changed since the test'],
-      ['read_failed', 'could not read the effort record'],
     ])('names the reason %s in plain words', async (reason, words) => {
       state = withEntry({ inUse: false, notInUseReason: reason });
       show();
@@ -557,6 +556,19 @@ describe('CommentConditionGateCard', () => {
         expect(screen.getAllByText(/Not in use — run the test again \(/)).toHaveLength(1);
       }
     );
+    // Review 3 NIT: a failed read is not fixed by a new test run, so the entry does not ask for one.
+    it('read_failed: says the state could not be read, to reload or try later; no new run asked', async () => {
+      state = withEntry({ inUse: false, notInUseReason: 'read_failed' });
+      show();
+      await button();
+      expect(
+        screen.getByText(
+          / - Not in use: the state could not be read\. Reload the page or try later\.$/
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/run the test again/)).not.toBeInTheDocument();
+      expect(screen.getByText('Not trusted')).toBeInTheDocument();
+    });
     it('an unknown or absent reason still says "Not in use", with no reason', async () => {
       state = withEntry({ inUse: false, notInUseReason: 'something_new' });
       show();
