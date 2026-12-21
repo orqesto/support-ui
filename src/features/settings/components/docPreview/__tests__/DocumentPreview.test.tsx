@@ -485,7 +485,9 @@ describe('documentation preview: Confluence pages keep their formatting and path
       originalFilename: '1.confluence',
       ...over,
     });
-  beforeEach(() => getAllIntegrations.mockRejectedValue(new Error('forbidden')));
+  beforeEach(() => {
+    getAllIntegrations.mockRejectedValue(new Error('forbidden'));
+  });
 
   it('⛔ renders contentMarkdown when the backend sends it (no chunks request)', async () => {
     getDocumentationFormatted.mockResolvedValue({

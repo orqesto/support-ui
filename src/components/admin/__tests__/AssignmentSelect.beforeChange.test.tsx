@@ -15,7 +15,9 @@ vi.mock('@/services/assignment.service', () => ({
 
 const { AssignmentSelect } = await import('../AssignmentSelect');
 
-beforeEach(() => assignThread.mockClear());
+beforeEach(() => {
+  assignThread.mockClear();
+});
 
 describe('AssignmentSelect beforeChange (thread presence confirm)', () => {
   it('the assign waits for the guard: nothing is written until `run` is called', async () => {

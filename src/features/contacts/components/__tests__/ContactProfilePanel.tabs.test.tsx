@@ -102,7 +102,9 @@ const tabNames = () =>
     .map((button) => button.textContent ?? '')
     .filter((text) => TAB_WORDS.includes(text));
 
-beforeEach(() => lookupsTab.mockReset());
+beforeEach(() => {
+  lookupsTab.mockReset();
+});
 
 describe('ContactProfilePanel — Lookups tab (spec 2026-10-09)', () => {
   it('third tab, named by the rule, holds the panel; Details no longer does', () => {

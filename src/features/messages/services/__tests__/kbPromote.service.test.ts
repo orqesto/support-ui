@@ -15,7 +15,9 @@ const { kbPromoteService } = await import('../kbPromote.service');
 
 const respond = (data: unknown) => post.mockResolvedValue({ data: { success: true, data } });
 
-beforeEach(() => post.mockReset());
+beforeEach(() => {
+  post.mockReset();
+});
 
 describe('kbPromoteService.promote — outcome', () => {
   it('passes the current backend outcome through, hidden and partOfCase included', async () => {

@@ -52,7 +52,9 @@ vi.mock('@/contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' })
 
 import { NeedsRoutingPage } from '../NeedsRoutingPage';
 
-beforeEach(() => classify.mockClear());
+beforeEach(() => {
+  classify.mockClear();
+});
 
 describe('Needs Routing — Resolve & move to spam', () => {
   it('is labelled as a resolve and sends move_to_spam WITH confirm', async () => {

@@ -6,7 +6,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { listOptions } from '@/test/chooseOption';
 
-const svc = vi.hoisted(() => ({ users: [] as object[], assignTicket: vi.fn(() => Promise.resolve()) }));
+const svc = vi.hoisted(() => ({
+  users: [] as object[],
+  assignTicket: vi.fn(() => Promise.resolve()),
+}));
 vi.mock('@/services/assignment.service', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   assignmentService: {
@@ -37,7 +40,9 @@ const openPicker = async () => {
   return screen.getByRole('combobox', { name: 'Assignee' });
 };
 
-beforeEach(() => svc.assignTicket.mockClear());
+beforeEach(() => {
+  svc.assignTicket.mockClear();
+});
 
 describe('AssignmentSelect — mentors', () => {
   it('lists working agents, then the Mentors section; a mentor can still be picked', async () => {

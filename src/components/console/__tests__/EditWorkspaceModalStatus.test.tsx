@@ -32,7 +32,9 @@ const save = async () => {
 };
 const sent = () => updateById.mock.calls[0][1] as Record<string, unknown>;
 
-beforeEach(() => updateById.mockReset().mockResolvedValue({}));
+beforeEach(() => {
+  updateById.mockReset().mockResolvedValue({});
+});
 afterEach(cleanup);
 
 describe('Edit workspace — status', () => {

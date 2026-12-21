@@ -74,7 +74,9 @@ const { Layout } = await import('../Layout');
 const { useAuthStore } = await import('@/stores/authStore');
 
 afterEach(cleanup);
-beforeEach(() => joinOrganizationRoom.mockClear());
+beforeEach(() => {
+  joinOrganizationRoom.mockClear();
+});
 
 const renderAs = (role: 'admin' | 'user', selected: number | null) => {
   useAuthStore.setState({
