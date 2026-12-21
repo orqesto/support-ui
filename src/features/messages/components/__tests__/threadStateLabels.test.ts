@@ -154,7 +154,6 @@ describe('flags, SLA and the dashboard', () => {
     for (const ref of [
       'SLA_LABELS.breached',
       'SLA_LABELS.at_risk',
-      'LIFECYCLE_LABELS.open',
       'LIFECYCLE_LABELS.in_progress',
       'LIFECYCLE_LABELS.awaiting',
       'LIFECYCLE_LABELS.resolved',
@@ -163,6 +162,10 @@ describe('flags, SLA and the dashboard', () => {
     ]) {
       expect(text).toContain(`title: ${ref},`);
     }
+    // "Active" counts every unfinished thread (BE ACTIVE_STATUSES), not the Open lifecycle, so it
+    // keeps its own word: titling it "Open" put two different counts under one name.
+    expect(text).toContain("title: 'Active',");
+    expect(text).not.toContain('title: LIFECYCLE_LABELS.open,');
     for (const old of [
       'SLA Breach',
       'SLA At Risk',

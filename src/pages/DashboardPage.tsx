@@ -624,7 +624,9 @@ export const DashboardPage = () => {
 
   const messageCards = [
     {
-      title: LIFECYCLE_LABELS.open,
+      // Not "Open": it counts every unfinished thread (new, open, pending, on hold, in progress;
+      // statisticsController ACTIVE_STATUSES), a different set from the Open lifecycle.
+      title: 'Active',
       value: stats.activeMessages,
       tone: 'primary' as const,
       onClick: () => navigate('/threads?status=active'),
