@@ -62,7 +62,12 @@ export const useLaneCounts = ({
   const laneCounts = useThreadViewCounts(
     useMemo(
       () => [
-        { key: 'needs_us', filters: { ...defaultFilters, lifecycle: 'needs_us' as const } },
+        // The list a click on Needs us opens (ThreadsFilterBar `onNeedsUs`): the default filters
+        // and the search, nothing else — its count is that list's total (useThreadViewCounts ⛔).
+        {
+          key: 'needs_us',
+          filters: { ...defaultFilters, lifecycle: 'needs_us' as const, search: filters.search },
+        },
         {
           key: 'spam',
           filters: {

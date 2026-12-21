@@ -517,8 +517,9 @@ export const MessagesPage = () => {
   const compactRows = density === 'compact';
   // The header's action buttons drop their words where the column is narrow (split) or on a
   // phone; the tooltip and the accessible name keep them.
-  // Needs us: the list it opens (its own filters, nothing else). Spam: its lane is merged with
-  // the spam log, which the scope counts cannot see, so it is counted the way its list is read.
+  // Needs us: the list it opens (its own filters and the search, nothing else). Spam: its lane is
+  // merged with the spam log, which the scope counts cannot see, so it is counted the way its list
+  // is read.
   const { countsRefreshKey, countsReady, laneCounts } = useLaneCounts({
     countsTick,
     messagesPagination,
