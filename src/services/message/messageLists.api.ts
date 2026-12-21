@@ -8,6 +8,7 @@ import {
 } from '../threadPage';
 import { apiClient } from '@/lib/api-client';
 import { PAGINATION } from '@/lib/constants';
+import { markRestored } from '@/lib/mergedAwayThreads';
 import { postOrGet } from '@/services/searchPost';
 import type { MessageEvent, ApiResponse } from '@/types';
 import type { MessageListItem, MessageDetail } from '@/types/api';
@@ -156,6 +157,8 @@ export const messageListsApi = {
     const query = kind ? `?kind=${kind}` : '';
     const response = await apiClient.get<ApiResponse<MessageDetail>>(`/api/messages/${id}${query}`);
     const detail = response.data.data;
+    // The thread answered as itself, so it is not merged away (any more): its re-reads run again.
+    if (typeof detail?.id === 'number') markRestored(detail.id);
     // Version skew: an older backend sends no `isSuspicious`, so anything but a boolean reads as
     // absent and the header falls back to the conversation's own category (isSuspiciousThread).
     const suspicious: unknown = (detail as { isSuspicious?: unknown } | undefined)?.isSuspicious;

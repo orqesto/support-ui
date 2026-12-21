@@ -15,7 +15,7 @@ import { messageService, type MessageThread } from '@/services/message.service';
 import type { Message } from '@/types';
 import { neighbourThread } from '../components/detailShortcuts';
 import { threadIdForMessage } from '../components/threadForMessage';
-import { wasMergedAway } from '../components/mergedAwayThreads';
+import { wasMergedAway } from '@/lib/mergedAwayThreads';
 import type { SetMessagesPageAlert } from './messagesPageAlert';
 import type { useMessagesData } from './useMessagesData';
 

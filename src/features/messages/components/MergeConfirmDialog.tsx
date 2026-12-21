@@ -29,7 +29,7 @@ import {
   MG_TITLE,
 } from './relatedStyles';
 import { useGuardAction } from '../presence/writingGuardContext';
-import { markMergedAway } from './mergedAwayThreads';
+import { markMergedAway, markRestored } from '@/lib/mergedAwayThreads';
 import { senderLabel } from '@/lib/visitorEmail';
 
 /** What the dialog needs to know about each ticket. A `Message` row satisfies it. */
@@ -167,6 +167,8 @@ export const MergeConfirmDialog = ({
     setConflictIds(null);
     setNotInTeamIds([]);
     markMergedAway(others.map((row) => row.id));
+    // The thread kept is its own (an unmerge elsewhere may have brought it back after a mark).
+    markRestored(survivor.id);
     // A merged-away thread leaves every queue, Needs routing included. The app's one client
     // (the provider's), not useQueryClient: every merge entry point renders this dialog, some
     // without a provider in their tests.

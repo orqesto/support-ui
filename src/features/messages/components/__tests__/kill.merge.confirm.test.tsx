@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type * as MergeServiceModule from '@/features/messages/services/conversationMerge.service';
-import { markRestored, wasMergedAway } from '../mergedAwayThreads';
+import { markMergedAway, markRestored, wasMergedAway } from '@/lib/mergedAwayThreads';
 
 // A plain function, not a vi.fn: in vitest 4 a rejection returned by a module-level vi.fn fails
 // the test even when the component catches it.
@@ -252,6 +252,24 @@ describe('MergeConfirmDialog — the Needs routing badge', () => {
     expect(wasMergedAway(survivor.id)).toBe(false);
     expect(others.length).toBeGreaterThan(0);
     for (const row of others) expect(wasMergedAway(row.id)).toBe(true);
+    for (const row of others) markRestored(row.id);
+  });
+
+  it('the thread kept loses an old merged-away mark (an unmerge elsewhere brought it back)', async () => {
+    const onMerged = vi.fn();
+    render(
+      <MergeConfirmDialog open rows={[OLDEST, NEWEST]} onOpenChange={vi.fn()} onMerged={onMerged} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(onMerged).toHaveBeenCalled());
+    const [survivor, others] = onMerged.mock.calls[0] as [{ id: number }, Array<{ id: number }>];
+    for (const row of others) markRestored(row.id);
+    // Run it again with the kept thread marked first.
+    onMerged.mockClear();
+    markMergedAway([survivor.id]);
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
+    await waitFor(() => expect(onMerged).toHaveBeenCalled());
+    expect(wasMergedAway(survivor.id)).toBe(false);
     for (const row of others) markRestored(row.id);
   });
 

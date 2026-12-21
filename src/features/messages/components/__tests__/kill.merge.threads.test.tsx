@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import type * as MergeServiceModule from '@/features/messages/services/conversationMerge.service';
 import type { Message } from '@/types';
-import { markMergedAway, wasMergedAway } from '../mergedAwayThreads';
+import { markMergedAway, wasMergedAway } from '@/lib/mergedAwayThreads';
 
 const mocks = vi.hoisted(() => ({
   getThreads: vi.fn(),

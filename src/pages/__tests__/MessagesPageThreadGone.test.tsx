@@ -236,7 +236,7 @@ vi.mock('@/features/messages/components/MessageDetail', () => ({
 
 import { MessagesPage } from '../MessagesPage';
 import { messageService } from '@/services/message.service';
-import { markMergedAway, markRestored } from '@/features/messages/shell';
+import { markMergedAway, markRestored } from '@/lib/mergedAwayThreads';
 
 beforeEach(() => {
   localStorage.setItem('messages_view_mode', 'threads');

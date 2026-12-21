@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { GitMerge, Undo2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/Button';
@@ -41,7 +41,7 @@ import {
   REL_SECTION_TITLE,
 } from './relatedStyles';
 import { channelInSentence } from './messageDetailConstants';
-import { markRestored } from './mergedAwayThreads';
+import { markRestored } from '@/lib/mergedAwayThreads';
 import { isNoEmailVisitor, senderLabel } from '@/lib/visitorEmail';
 
 /**
@@ -118,6 +118,8 @@ export const MergePickerDialog = ({
 }: MergePickerDialogProps) => {
   const navigate = useNavigate();
   const location = useLocation();
+  // The list route as the router matches it (a trailing slash or another case is still the list).
+  const onList = useMatch('/threads') !== null;
   const orgCode = useCurrentOrgCode();
   const [query, setQuery] = useState('');
   const [candidates, setCandidates] = useState<Message[]>([]);
@@ -182,7 +184,7 @@ export const MergePickerDialog = ({
       // mode…; only `id` changes, as the bulk merge does), the thread's own page shows the survivor
       // on its own page. A bare `/threads?id=` reset queue and read to All (useMessagesUrlSync).
       const survivorUrlId = getConvUrlId({ id: survivor.id, publicId: survivor.publicId }, orgCode);
-      if (location.pathname === '/threads') {
+      if (onList) {
         const params = new URLSearchParams(location.search);
         params.set('id', survivorUrlId);
         navigate({ pathname: '/threads', search: `?${params.toString()}` });

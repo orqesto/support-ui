@@ -33,5 +33,3 @@ export { useIsPhone, useSafeMediaQuery } from './hooks/useIsPhone';
 export { useSharedLinkWorkspace } from './hooks/useSharedLinkWorkspace';
 export { useMessagesStore } from './stores/messagesStore';
 export { usePresenceReport } from './presence/usePresenceReport';
-/** The threads merged away in this tab (never read again; an unmerge takes one off). */
-export { markMergedAway, markRestored, wasMergedAway } from './components/mergedAwayThreads';

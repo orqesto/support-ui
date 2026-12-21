@@ -115,6 +115,12 @@ describe('a merge from the thread header keeps where the agent is', () => {
     expect([...params.keys()]).toHaveLength(6);
   });
 
+  it('the list with a trailing slash is still the list', async () => {
+    await mergeFrom('/threads/?queue=suspicious&id=TES-SUP-100');
+    await waitFor(() => expect(mocks.where.search).toContain('SUP-7'));
+    expect(new URLSearchParams(mocks.where.search).get('queue')).toBe('suspicious');
+  });
+
   it("the thread's own page: shows the thread it went into on its own page", async () => {
     await mergeFrom('/threads/TES-SUP-100');
     await waitFor(() => expect(mocks.where.pathname).toBe('/threads/TES-SUP-7'));

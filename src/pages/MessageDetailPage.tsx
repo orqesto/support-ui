@@ -262,6 +262,9 @@ export const MessageDetailPage = () => {
                 }}
                 onReadChanged={() => fetchMessage(message.id)}
                 onRefresh={() => fetchMessage(message.id)}
+                // Merged away from here: the picker opened the thread it went into. The list we go
+                // Back to must not show this one from its page cache (as after a delete).
+                onMergedAway={clearListCache}
                 onStatusChanged={() => fetchMessage(message.id)}
                 onApprove={handleApprove}
                 onClassify={handleClassify}
