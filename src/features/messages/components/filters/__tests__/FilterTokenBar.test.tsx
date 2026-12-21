@@ -135,7 +135,7 @@ describe('FilterTokenBar', () => {
 
   it('turns a flag off with false, not with "all"', () => {
     const { onFilterPatch } = setup({ slaBreached: true } as FilterState);
-    fireEvent.click(screen.getByLabelText('Remove SLA Breach filter'));
+    fireEvent.click(screen.getByLabelText('Remove SLA breached filter'));
     expect(onFilterPatch).toHaveBeenCalledWith({ slaBreached: false });
   });
 });

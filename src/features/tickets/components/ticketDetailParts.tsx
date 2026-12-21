@@ -31,7 +31,7 @@ export const PRIORITY_OPTIONS = [
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   pending: 'Pending',
   open: 'Open',
-  in_progress: 'In Progress',
+  in_progress: 'In progress',
   resolved: 'Resolved',
   closed: 'Closed',
 };

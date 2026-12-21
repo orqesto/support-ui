@@ -1,4 +1,5 @@
 import { ChevronDown, X } from 'lucide-react';
+import { LIFECYCLE_LABELS } from '@/lib/threadStateLabels';
 import { ViewPill } from '@/components/shared/ViewPill';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu';
 import { COLUMNS } from '@/features/messages/components/kanbanColumns';
@@ -51,14 +52,14 @@ export const ThreadPrimaryViews = ({
       on={needsUsOn}
       count={needsUsCount}
       onClick={onNeedsUs}
-      title="Open and in progress — leaves out threads waiting on the customer or on hold"
+      title="Open and in progress — leaves out pending and on hold threads"
     >
-      Needs us
+      {LIFECYCLE_LABELS.needs_us}
     </ViewPill>
     <ViewPill
       on={allOn}
       onClick={onAll}
-      title="Everything in the work queue, including pending and on-hold"
+      title="Everything in the work queue, including pending and on hold threads"
     >
       All
     </ViewPill>

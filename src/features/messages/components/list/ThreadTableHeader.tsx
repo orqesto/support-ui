@@ -1,3 +1,4 @@
+import { FILTER_NAME_LABELS } from '@/lib/threadStateLabels';
 import { Fragment, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { ColumnMenu } from '@/components/shared/ColumnMenu';
@@ -71,8 +72,8 @@ const COLUMN: Record<'pri' | 'from' | 'sig' | 'st' | 'as' | 'up', Column> = {
     // The chips and marks this column shows; the marks' filters exist only once the workspace
     // has one (filterSchema, `signals`), and a missing one is left out below.
     sections: [
-      ['AI state', 'aiState'],
-      ['KB', 'kbOutcome', 'group'],
+      [FILTER_NAME_LABELS.aiState, 'aiState'],
+      [FILTER_NAME_LABELS.kbOutcome, 'kbOutcome', 'group'],
     ],
     foldSubsections: true,
     flags: ['slaBreached', 'slaAtRisk', 'hasAttachments', 'hasMergedThreads', 'alsoMatchedTeam'],

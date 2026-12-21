@@ -19,7 +19,7 @@ vi.mock('@/services/message.service', () => ({ messageService: {} }));
 
 import { MessageListItem } from '../MessageListItem';
 import { KanbanCard } from '../KanbanCard';
-import { CHIP_LABELS, KB_FILTER_LABEL, KB_OUTCOME_LABELS } from '../signalLabels';
+import { CHIP_LABELS, KB_OUTCOME_LABELS } from '../signalLabels';
 
 afterEach(cleanup);
 
@@ -47,7 +47,7 @@ const thread = (): MessageThread =>
 const expectBothMarks = () => {
   expect(screen.getByText(CHIP_LABELS.keyword_reply)).toBeTruthy();
   expect(
-    screen.getByText(`${KB_FILTER_LABEL}: ${KB_OUTCOME_LABELS.saved_cleaned}`)
+    screen.getByText(`KB: ${KB_OUTCOME_LABELS.saved_cleaned}`)
   ).toBeTruthy();
 };
 

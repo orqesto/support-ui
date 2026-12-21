@@ -10,6 +10,7 @@
  * frontend is live and the endpoint is not (it ships from `main`, the API through
  * staging), and the source for the one-time upload of what people already saved.
  */
+import { SLA_LABELS } from '@/lib/threadStateLabels';
 import { logger } from '@/lib/logger';
 import { savedViewService, type RemoteSavedView } from '@/features/messages/services/savedView.service';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
@@ -41,7 +42,7 @@ export const BUILT_IN_VIEWS: SavedView[] = [
   // that could not work on the kanban board.
   { name: 'Mine', filters: { assigneeId: 'me' }, builtIn: true },
   { name: 'Unassigned', filters: { assigneeId: 'unassigned' }, builtIn: true },
-  { name: 'Breached', filters: { slaBreached: true }, builtIn: true },
+  { name: SLA_LABELS.breached, filters: { slaBreached: true }, builtIn: true },
 ];
 
 /** This browser's copy. Anything malformed is dropped rather than thrown — a corrupt

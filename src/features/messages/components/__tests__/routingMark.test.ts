@@ -39,7 +39,7 @@ describe('needs_routing is a mark, not a lane', () => {
   it('carries the routing mark alongside the work status, not instead of it', () => {
     const thread = { ...BASE, status: 'needs_routing' as const };
     expect(getStatusBadge(thread)).not.toBeNull();
-    expect(getRoutingBadge(thread)?.label).toBe('Needs Routing');
+    expect(getRoutingBadge(thread)?.label).toBe('Needs routing');
   });
 
   it('marks nothing else', () => {
@@ -49,7 +49,7 @@ describe('needs_routing is a mark, not a lane', () => {
   });
 
   it('keeps filtered on the Queue axis — only needs_routing moved', () => {
-    // `filtered` genuinely is a lane: those threads live in Spam / Not Analysed / Archived.
+    // `filtered` genuinely is a lane: those threads live in Spam / Not analysed / Archived.
     expect(deriveWorkflowStatus({ ...BASE, status: 'filtered' })).toBeNull();
     expect(deriveWorkflowStatus({ ...BASE, status: 'resolved' })).toBe('resolved');
   });

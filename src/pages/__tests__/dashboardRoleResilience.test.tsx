@@ -67,7 +67,7 @@ vi.mock('@/hooks/usePermissions', () => ({
 
 const { DashboardPage } = await import('../DashboardPage');
 
-const slaBreachTile = () => screen.getByText('SLA Breach').closest('[class*="border-l-4"]');
+const slaBreachTile = () => screen.getByText('SLA breached').closest('[class*="border-l-4"]');
 
 afterEach(cleanup);
 
@@ -90,7 +90,7 @@ describe('one forbidden request does not blank the dashboard', () => {
     expect(docs).toHaveTextContent('—');
     expect(docs).not.toHaveTextContent('0');
     // Tickets came through on their own too.
-    expect(screen.getByText('Open').parentElement).toHaveTextContent('3');
+    expect(screen.getAllByText('Open').at(-1)!.parentElement).toHaveTextContent('3');
   });
 
   it('CONTROL: with the documentation stats answering, the tile shows the number', async () => {

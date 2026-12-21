@@ -176,7 +176,7 @@ describe('InboxSmoke', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByText('Awaiting customer')).toBeTruthy();
+    expect(screen.getByText('No reply yet')).toBeTruthy();
   });
 
   it('does NOT badge an ordinary thread', () => {
@@ -187,7 +187,7 @@ describe('InboxSmoke', () => {
         <MessageListItem thread={mockThread} onOpen={onOpen} />
       </MemoryRouter>
     );
-    expect(screen.queryByText('Awaiting customer')).toBeNull();
+    expect(screen.queryByText('No reply yet')).toBeNull();
   });
 
   it('shows only the echo badge when a row is BOTH hidden-orphan and marked', () => {
@@ -209,7 +209,7 @@ describe('InboxSmoke', () => {
       </MemoryRouter>
     );
     expect(screen.getByText('Outbound echo')).toBeTruthy();
-    expect(screen.queryByText('Awaiting customer')).toBeNull();
+    expect(screen.queryByText('No reply yet')).toBeNull();
   });
 
   it('renders message subject', () => {

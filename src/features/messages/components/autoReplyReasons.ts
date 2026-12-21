@@ -44,7 +44,7 @@ const REASON: Record<string, string> = {
   refusal: 'the reply only declined the question',
   refusal_held: 'the reply only declined the question',
   // The website chat's hold of a reply that only declined (its review reason, as on email).
-  blocked_gate: 'the reply only declined the question',
+  blocked_gate: 'a send rule held the reply',
   // Before the gate.
   low_confidence: 'the AI was not sure enough of its answer',
   partial_answer: 'the AI could answer only some of the questions',

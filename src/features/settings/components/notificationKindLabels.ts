@@ -1,3 +1,4 @@
+import { THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
 import type { WorkingHours } from '@/services/notificationSettingsService';
 
 /** Shared choices for the minimum-priority and minimum-severity lines (prefs page, admin page). */
@@ -27,7 +28,7 @@ export const NOTIFICATION_KIND_LABELS: Record<string, string> = {
   sla_ticket_resolution: 'SLA: ticket resolution',
   suspicious_arrival: 'Suspicious mail arrived',
   spam_arrival: 'Spam arrived',
-  one_sided_outbound: 'Mail sent but no replies received',
+  one_sided_outbound: THREAD_MARK_LABELS.no_reply_yet,
   customer_reply_in_spam: 'Customer reply landed in spam',
   kb_review_pending: 'Knowledge base capture waiting for review',
   kb_consolidation_pending: 'Knowledge base merge waiting for review',

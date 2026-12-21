@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -600,7 +601,7 @@ export const NotificationCenter = ({ sla, learning }: Props) => {
                         className="flex gap-3 items-center p-3 w-full h-auto text-sm text-left rounded-lg border bg-background hover:bg-accent border-border"
                       >
                         <GitBranch className="w-4 h-4 shrink-0 text-warning" />
-                        <span className="flex-1 font-medium text-foreground">Needs Routing</span>
+                        <span className="flex-1 font-medium text-foreground">{QUEUE_LABELS.needs_routing}</span>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
                           {needsRoutingCount > 99 ? '99+' : needsRoutingCount}
                         </span>

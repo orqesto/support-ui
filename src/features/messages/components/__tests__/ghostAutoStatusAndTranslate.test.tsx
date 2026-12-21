@@ -304,7 +304,7 @@ describe('the missing-info question that was not sent shows on the card', () => 
       'Held · the customer asks about a restricted topic, or a question in the email states an amount with a unit of measure, so nothing was asked automatically'
     );
     expect(badge.textContent).not.toMatch(/phrase|this workspace holds/);
-    expect(NEEDS_REVIEW_REASON_LABELS.restricted_topic).toBe('Restricted topic or an amount');
+    expect(NEEDS_REVIEW_REASON_LABELS.restricted_topic).toBe('Restricted topic or amount');
     expect(NEEDS_REVIEW_REASON_LABELS.restricted_topic).not.toMatch(/phrase/i);
     expect(NEEDS_REVIEW_REASON_DETAILS.restricted_topic).not.toMatch(/phrase|this workspace holds/);
     expect(NEEDS_REVIEW_REASON_LABELS.hold_phrase).toBe('Held phrase');

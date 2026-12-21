@@ -2,7 +2,7 @@ import { Cog } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { Message } from '@/types';
-import { CHIP_LABELS, KB_FILTER_LABEL, KB_OUTCOME_LABELS, type KbOutcome } from './signalLabels';
+import { CHIP_LABELS, KB_OUTCOME_LABELS, type KbOutcome } from './signalLabels';
 
 const isKbOutcome = (value: unknown): value is KbOutcome =>
   typeof value === 'string' && Object.hasOwn(KB_OUTCOME_LABELS, value);
@@ -34,7 +34,7 @@ export const SignalMarks = ({ message }: { message: Message }) => {
       )}
       {showKb && (
         <Badge variant="default" className={MARK_CLASS}>
-          {`${KB_FILTER_LABEL}: ${KB_OUTCOME_LABELS[kb]}`}
+          {`KB: ${KB_OUTCOME_LABELS[kb]}`}
         </Badge>
       )}
     </>

@@ -1,5 +1,5 @@
 /**
- * The AI State's value list on both surfaces. On a newer backend it is a multi-select of about 29
+ * The AI state's value list on both surfaces. On a newer backend it is a multi-select of about 29
  * options under four sections; the phone sheet draws those headings as the desktop menu does,
  * each once, so the review reasons sit under "Needs review". The list is long enough to be
  * searchable, and its empty search says what it holds — not "No address matches".
@@ -41,11 +41,11 @@ const openSheet = (signals: FilterSignals | null, filters = {} as FilterState) =
       onClearAll={vi.fn()}
     />
   );
-  fireEvent.click(screen.getByText('AI State'));
+  fireEvent.click(screen.getByText('AI state'));
   return { onFilterChange };
 };
 
-describe('phone sheet — AI State', () => {
+describe('phone sheet — AI state', () => {
   it('draws each section heading once, the review reasons under "Needs review"', () => {
     openSheet(ALL_FILTER_SIGNALS);
     // A heading is a DIV; "Needs review" is also an option's label (a span in its row).
@@ -87,13 +87,13 @@ describe('phone sheet — AI State', () => {
 
   it('an empty search names options, not addresses', () => {
     openSheet(ALL_FILTER_SIGNALS);
-    fireEvent.change(screen.getByLabelText('Search AI State'), { target: { value: 'zzzz' } });
+    fireEvent.change(screen.getByLabelText('Search AI state'), { target: { value: 'zzzz' } });
     expect(screen.getByText('No option matches “zzzz”.')).toBeTruthy();
     expect(screen.queryByText(/No address matches/)).toBeNull();
   });
 });
 
-describe('desktop menu — AI State', () => {
+describe('desktop menu — AI state', () => {
   it('draws the help as a list, one item per entry', () => {
     render(
       <FilterTokenBar
@@ -106,7 +106,7 @@ describe('desktop menu — AI State', () => {
       />
     );
     fireEvent.mouseDown(screen.getByLabelText(/filter or search/i));
-    fireEvent.click(screen.getByText('AI State'));
+    fireEvent.click(screen.getByText('AI state'));
     const items = within(screen.getByTestId('filter-help-list')).getAllByRole('listitem');
     expect(items).toHaveLength(expectedHelpItems());
   });
@@ -123,8 +123,8 @@ describe('desktop menu — AI State', () => {
       />
     );
     fireEvent.mouseDown(screen.getByLabelText(/filter or search/i));
-    fireEvent.click(screen.getByText('AI State'));
-    fireEvent.change(screen.getByLabelText('Search AI State'), { target: { value: 'zzzz' } });
+    fireEvent.click(screen.getByText('AI state'));
+    fireEvent.change(screen.getByLabelText('Search AI state'), { target: { value: 'zzzz' } });
     expect(screen.getByText('No option matches “zzzz”.')).toBeTruthy();
   });
 });

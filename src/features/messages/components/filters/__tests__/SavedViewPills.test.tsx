@@ -97,7 +97,7 @@ describe('saved view pills', () => {
 
   it('combines with what is already on instead of replacing it', () => {
     const { patched } = setup({ assigneeId: 'me' } as FilterState);
-    fireEvent.click(screen.getByText('Breached'));
+    fireEvent.click(screen.getByText('SLA breached'));
     expect(patched()).toEqual({ slaBreached: true });
     // The whole point: Mine survives. Replacing is what made the pills disagree with
     // the same two filters applied from the menu.
@@ -107,16 +107,20 @@ describe('saved view pills', () => {
   it('lights every view whose filters are present', () => {
     setup({ assigneeId: 'me', slaBreached: true } as FilterState);
     const pressed = (name: string) =>
-      screen.getByText(name).closest('button')?.getAttribute('aria-pressed');
+      screen
+        .getAllByText(name)
+        .map((el) => el.closest('button'))
+        .find((btn) => btn?.hasAttribute('aria-pressed'))
+        ?.getAttribute('aria-pressed');
     expect(pressed('Mine')).toBe('true');
-    expect(pressed('Breached')).toBe('true');
+    expect(pressed('SLA breached')).toBe('true');
     expect(pressed('Unassigned')).toBe('false');
   });
 
   it('marks the active pill as pressed', () => {
     setup({ assigneeId: 'me' } as FilterState);
     expect(screen.getByText('Mine').closest('button')?.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Breached').closest('button')?.getAttribute('aria-pressed')).toBe(
+    expect(screen.getByText('SLA breached').closest('button')?.getAttribute('aria-pressed')).toBe(
       'false'
     );
   });
@@ -158,12 +162,12 @@ describe('saved view pills', () => {
     setup({} as FilterState, true);
     expect(screen.getByText('Mine')).toBeTruthy();
     expect(screen.getByText('Unassigned')).toBeTruthy();
-    expect(screen.getByText('Breached')).toBeTruthy();
+    expect(screen.getByText('SLA breached')).toBeTruthy();
   });
 
   it('offers every view in list mode', () => {
     setup({} as FilterState);
-    for (const name of ['Mine', 'Unassigned', 'Breached']) {
+    for (const name of ['Mine', 'Unassigned', 'SLA breached']) {
       expect(screen.getByText(name)).toBeTruthy();
     }
   });

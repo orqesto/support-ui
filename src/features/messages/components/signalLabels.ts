@@ -1,9 +1,12 @@
+import { FILTER_NAME_LABELS, THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
+
 /**
  * The words of the thread chips and marks, in one place: the chip (`getAiState`,
  * `getRiskSignals`), its mark and the filter option that lists exactly those threads read them
  * from here, so a filter is named like its chip character for character (owner 2026-12-16).
  *
- * A leaf on purpose (no imports): `inboxCardHelpers` and `aiStateOptions` both use it.
+ * A leaf on purpose (it imports only the lower-layer `@/lib/threadStateLabels`, where the
+ * thread STATE words live): `inboxCardHelpers` and `aiStateOptions` both use it.
  * Suffixed chips ("<reason> · draft ready", "Lead · <stage>") start with these words.
  */
 export const CHIP_LABELS = {
@@ -23,7 +26,7 @@ export const CHIP_LABELS = {
   keyword_reply: 'Keyword auto-reply',
 } as const;
 
-/** The KB mark's outcomes: the mark reads "KB: <label>", the "KB" filter offers "<label>". */
+/** The KB mark's outcomes: the mark reads "KB: <label>", the "KB save" filter offers "<label>". */
 export const KB_OUTCOME_LABELS = {
   saved: 'Saved',
   saved_cleaned: 'Saved · cleaned by Odly',
@@ -33,6 +36,6 @@ export const KB_OUTCOME_LABELS = {
 
 export type KbOutcome = keyof typeof KB_OUTCOME_LABELS;
 
-export const KB_FILTER_LABEL = 'KB';
+export const KB_FILTER_LABEL = FILTER_NAME_LABELS.kbOutcome;
 export const MERGED_THREADS_LABEL = 'Has merged threads';
-export const ALSO_MATCHED_TEAM_LABEL = 'Also matched a team';
+export const ALSO_MATCHED_TEAM_LABEL = THREAD_MARK_LABELS.also_matched_team;

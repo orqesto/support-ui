@@ -34,7 +34,7 @@ const row = (over: Record<string, unknown> = {}) =>
 describe('list AI-state chip', () => {
   it.each([
     ['follow_up_needed', 'Follow-up needed'],
-    ['partial_answer', "AI couldn't answer every question"],
+    ['partial_answer', 'Partly answered'],
   ])('%s: the chip names it', (reason, label) => {
     expect(getAiState(row({ needsReviewReason: reason }), thread)?.label).toBe(label);
   });
@@ -44,7 +44,7 @@ describe('list AI-state chip', () => {
       row({ needsReviewReason: 'partial_answer', metadata: { suggestedAnswer: 'Hello' } }),
       thread
     );
-    expect(state?.label).toBe("AI couldn't answer every question · draft ready");
+    expect(state?.label).toBe('Partly answered · draft ready');
   });
 
   it('CONTROL — another reason keeps the plain "Needs review"', () => {

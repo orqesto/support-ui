@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import {
   createContext,
   useContext,
@@ -131,7 +132,7 @@ const allNavigation: Array<{
   },
   {
     group: 'work',
-    name: 'Needs Routing',
+    name: QUEUE_LABELS.needs_routing,
     href: '/needs-routing',
     icon: GitBranch,
     permission: Permission.VIEW_MESSAGES,

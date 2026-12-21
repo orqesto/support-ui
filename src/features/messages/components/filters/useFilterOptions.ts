@@ -4,6 +4,7 @@
  * One fetch site for all of them, so the desktop bar and the mobile sheet cannot drift
  * onto different option sets — they render from the same object.
  */
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDepartmentContextKey } from '@/hooks/useDepartmentContextKey';
 import { useDepartments } from '@/hooks/useDepartments';
@@ -181,7 +182,7 @@ export const useFilterOptions = (): DynamicOptions => {
       !teamsEnabled
         ? []
         : [
-            { value: 'needs_routing', label: 'Needs Routing' },
+            { value: 'needs_routing', label: QUEUE_LABELS.needs_routing },
             ...departments
               .filter((dept) => dept.active !== false)
               .map((dept) => ({

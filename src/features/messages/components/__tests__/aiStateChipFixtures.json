@@ -612,7 +612,7 @@
     "marks": []
   },
   {
-    "name": "AI suggested: review, unnamed reason, draft stored",
+    "name": "Needs review · draft ready: review, unnamed reason, draft stored",
     "needsHumanReview": true,
     "needsReviewReason": "low_confidence",
     "metadata": {
@@ -631,7 +631,7 @@
     "marks": []
   },
   {
-    "name": "plain review: no reason, no draft",
+    "name": "Needs review: no reason, no draft",
     "needsHumanReview": true,
     "needsReviewReason": null,
     "metadata": {},
@@ -854,7 +854,7 @@
     "marks": []
   },
   {
-    "name": "AI draft waiting (hidden while drafts are off)",
+    "name": "Suggested reply (hidden while drafts are off)",
     "needsHumanReview": false,
     "needsReviewReason": null,
     "metadata": {

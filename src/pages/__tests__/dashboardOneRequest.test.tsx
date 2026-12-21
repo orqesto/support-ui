@@ -84,8 +84,8 @@ describe('the dashboard counts in two requests', () => {
 
   it('one board request for every thread tile, one ticket-counts request, no per-tile reads', async () => {
     render(<DashboardPage />);
-    await waitFor(() => expect(tile('SLA Breach')).toHaveTextContent('7'));
-    expect(screen.getByText('Open').parentElement).toHaveTextContent('3');
+    await waitFor(() => expect(tile('SLA breached')).toHaveTextContent('7'));
+    expect(screen.getAllByText('Open').at(-1)!.parentElement).toHaveTextContent('3');
     expect(getThreadBoard).toHaveBeenCalledTimes(1);
     const [request] = getThreadBoard.mock.calls[0] as [
       { columns: unknown[]; counts: Array<{ id: string; filters: Record<string, string> }> },
@@ -110,7 +110,7 @@ describe('the dashboard counts in two requests', () => {
 
   it('a count the server could not answer stays unknown, not 0', async () => {
     render(<DashboardPage />);
-    await waitFor(() => expect(tile('SLA Breach')).toHaveTextContent('7'));
+    await waitFor(() => expect(tile('SLA breached')).toHaveTextContent('7'));
     const suspicious = screen.getByText('Suspicious').closest('button');
     expect(suspicious).toHaveTextContent('—');
     expect(suspicious).not.toHaveTextContent('0');
@@ -119,8 +119,10 @@ describe('the dashboard counts in two requests', () => {
   it('a failed board request leaves the thread tiles unknown and sends no per-tile searches', async () => {
     getThreadBoard.mockRejectedValue(new Error('server error'));
     render(<DashboardPage />);
-    await waitFor(() => expect(screen.getByText('Open').parentElement).toHaveTextContent('3'));
-    expect(tile('SLA Breach')).toHaveTextContent('—');
+    await waitFor(() =>
+      expect(screen.getAllByText('Open').at(-1)!.parentElement).toHaveTextContent('3')
+    );
+    expect(tile('SLA breached')).toHaveTextContent('—');
     expect(getThreads).not.toHaveBeenCalled();
   });
 });
@@ -134,11 +136,15 @@ describe('opening the dashboard again', () => {
 
   it('within 30 s reuses the tiles it read (staging 2026-11-06: every visit re-sent ~8 reads)', async () => {
     const first = render(<DashboardPage />);
-    await waitFor(() => expect(screen.getByText('Open').parentElement).toHaveTextContent('3'));
+    await waitFor(() =>
+      expect(screen.getAllByText('Open').at(-1)!.parentElement).toHaveTextContent('3')
+    );
     first.unmount();
 
     render(<DashboardPage />);
-    await waitFor(() => expect(screen.getByText('Open').parentElement).toHaveTextContent('3'));
+    await waitFor(() =>
+      expect(screen.getAllByText('Open').at(-1)!.parentElement).toHaveTextContent('3')
+    );
     expect(getThreadBoard).toHaveBeenCalledTimes(1);
     expect(fetchTicketViewCounts).toHaveBeenCalledTimes(1);
   });
@@ -146,7 +152,9 @@ describe('opening the dashboard again', () => {
   it('CONTROL: after 30 s it asks the server again', async () => {
     const start = Date.now();
     const first = render(<DashboardPage />);
-    await waitFor(() => expect(screen.getByText('Open').parentElement).toHaveTextContent('3'));
+    await waitFor(() =>
+      expect(screen.getAllByText('Open').at(-1)!.parentElement).toHaveTextContent('3')
+    );
     first.unmount();
 
     vi.spyOn(Date, 'now').mockReturnValue(start + 31_000);

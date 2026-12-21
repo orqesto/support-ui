@@ -74,13 +74,13 @@ const view = (name: string): SavedView => {
 
 describe('the built-in set', () => {
   it('has no Open/Inbox preset — the Status filter already offers that value', () => {
-    expect(BUILT_IN_VIEWS.map((row) => row.name)).toEqual(['Mine', 'Unassigned', 'Breached']);
+    expect(BUILT_IN_VIEWS.map((row) => row.name)).toEqual(['Mine', 'Unassigned', 'SLA breached']);
   });
 });
 
 describe('viewIsActive — a subset test, so views can combine', () => {
   const mine = view('Mine');
-  const breached = view('Breached');
+  const breached = view('SLA breached');
 
   it('lights up on exactly the view', () => {
     expect(viewIsActive(mine, { assigneeId: 'me' } as FilterState)).toBe(true);

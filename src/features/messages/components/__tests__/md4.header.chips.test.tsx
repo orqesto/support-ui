@@ -68,7 +68,7 @@ describe('H1 — the top row names the channel by its name (v4 "✉ Email · 6 m
 });
 
 describe('H1 — the status menu reads in sentence case, like its chip', () => {
-  it('the current row says "In progress" (not "In Progress"); the others "On-hold", "Resolved"', async () => {
+  it('the current row says "In progress" (not "In Progress"); the others "On hold", "Resolved"', async () => {
     renderHeader();
     const chip = await screen.findByText('In progress');
     const combobox = screen
@@ -77,7 +77,7 @@ describe('H1 — the status menu reads in sentence case, like its chip', () => {
     expect(combobox).toBeTruthy();
     fireEvent.keyDown(combobox as HTMLElement, { key: 'ArrowDown' });
     const rows = (await screen.findAllByRole('option')).map((option) => option.textContent);
-    expect(rows).toEqual(['In progress', 'On-hold', 'Resolved']);
+    expect(rows).toEqual(['In progress', 'On hold', 'Resolved']);
   });
 });
 

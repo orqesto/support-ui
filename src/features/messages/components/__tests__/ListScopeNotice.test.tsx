@@ -73,7 +73,7 @@ describe('ListScopeNotice', () => {
     // Control: the element has text at all, so the not.toContain assertions mean something.
     expect(text).toContain('3,009 hidden');
     expect(text).not.toContain('0 suspicious');
-    expect(text).not.toContain('0 not yet reviewed');
+    expect(text).not.toContain('0 Not analysed');
   });
 
   it('jumps to the lens that actually holds the hidden rows', () => {
@@ -85,13 +85,13 @@ describe('ListScopeNotice', () => {
     // The trailing `undefined` is the `needsListView` flag: these categories DO have a
     // kanban column, so the jump must not also throw the user off the board.
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: /resolved or closed/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Resolved or closed/ }));
     expect(onJump).toHaveBeenCalledWith({ lifecycle: 'resolved', queue: 'all' }, undefined);
 
     // A pick closes the menu: the applied lens shows up as a token in the filter bar.
     expect(screen.queryByRole('menu')).toBeNull();
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: /spam/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Spam/ }));
     expect(onJump).toHaveBeenCalledWith({ queue: 'spam', lifecycle: 'all' }, undefined);
   });
 
@@ -112,7 +112,7 @@ describe('ListScopeNotice', () => {
 
   /**
    * ⛔ REVERSED 2026-09-14, and the test it replaces asserted the behaviour the owner
-   * rejected — twice — in as many words: *"hidden by this view 3 not clickable"*.
+   * rejected — twice — in as many words: *"Hidden by this view 3 not clickable"*.
    *
    * The old reasoning was that `other` has no precise lens, so a button would "land
    * somewhere wrong". True about the lens, and not an answer: the row sits under a heading
@@ -129,7 +129,7 @@ describe('ListScopeNotice', () => {
     const onJump = vi.fn();
     render(<ListScopeNotice scope={withOther} shown={5} onJump={onJump} lensActive />);
     openMenu();
-    const row = screen.getByRole('menuitem', { name: /hidden by this view/ });
+    const row = screen.getByRole('menuitem', { name: /Hidden by this view/ });
     expect(row.textContent).toContain('clear the view');
     fireEvent.click(row);
     // `showKBOnly` is in the delta on purpose: arriving from the knowledge-base row and
@@ -151,7 +151,7 @@ describe('ListScopeNotice', () => {
     };
     render(<ListScopeNotice scope={withOther} shown={5} onJump={vi.fn()} lensActive />);
     openMenu();
-    const row = screen.getByRole('menuitem', { name: /hidden by this view/ });
+    const row = screen.getByRole('menuitem', { name: /Hidden by this view/ });
     expect(row.className).toContain('border-t');
   });
 
@@ -169,13 +169,13 @@ describe('ListScopeNotice', () => {
     };
     render(<ListScopeNotice scope={withOther} shown={5} onJump={vi.fn()} lensActive={false} />);
     openMenu();
-    const label = screen.getByText('hidden by this view');
+    const label = screen.getByText('Hidden by this view');
     expect(label.closest('[role="menuitem"]')).toBeNull();
     // The count must survive losing the button — it is the only figure that names the residue.
     expect(label.parentElement?.textContent).toContain('3');
   });
 
-  it('outbound echoes are a LINK, and one that also leaves the board', () => {
+  it('Outbound echo are a LINK, and one that also leaves the board', () => {
     // These rows match no kanban column and no other queue, so before `outbound_echo`
     // existed they fell into `other` and rendered as an unclickable number — counted by
     // the product and reachable from nowhere in it.
@@ -187,7 +187,7 @@ describe('ListScopeNotice', () => {
     render(<ListScopeNotice scope={withEchoes} shown={5} onJump={onJump} surface="board" />);
 
     openMenu();
-    const chip = screen.getByRole('menuitem', { name: /outbound echoes/ });
+    const chip = screen.getByRole('menuitem', { name: /Outbound echo/ });
     expect(chip.textContent).toContain('3');
     fireEvent.click(chip);
     // The second argument is what tells the page to leave the kanban. Without it the
@@ -197,13 +197,13 @@ describe('ListScopeNotice', () => {
 
   it('treats a missing bucket as unknown, not as zero', () => {
     // An older backend does not send `orphanOutgoing` at all. `?? 0` here would be the
-    // start of rendering "0 outbound echoes" as a fact about a deployment that never
+    // start of rendering "0 Outbound echo" as a fact about a deployment that never
     // counted them.
     render(<ListScopeNotice scope={kangtao} shown={5} onJump={vi.fn()} />);
     openMenu();
     const text = screen.getByTestId('list-scope-notice').textContent ?? '';
     expect(text).toContain('3,009 hidden'); // control
-    expect(text).not.toContain('outbound echoes');
+    expect(text).not.toContain('Outbound echo');
   });
 
   it('does not say "Showing N" on the kanban, where N is not what is on screen', () => {
@@ -221,7 +221,7 @@ describe('ListScopeNotice', () => {
  * The board is not the list, and the notice used to pretend it was.
  *
  * Observed on staging org 21: "Showing 2,880 of 2,910 — 30 not shown on this board ·
- * 2,864 resolved or closed · 2,904 from the knowledge base · 4 awaiting routing".
+ * 2,864 Resolved or closed · 2,904 From knowledge base · 4 Needs routing".
  * Two independent falsehoods in one line:
  *   1. the 2,864 resolved are counted INSIDE the 2,880 and cited as a reason for exclusion;
  *   2. the board rendered 14 cards at the time — the resolved lane is behind a toggle that
@@ -255,21 +255,21 @@ describe('ListScopeNotice — board surface', () => {
   it('does not cite buckets the board has a lane for', () => {
     const text = boardText();
     // boardLanePredicate ORs nine lanes INCLUDING resolved, and applies no KB exclusion.
-    expect(text).not.toContain('resolved or closed');
-    expect(text).not.toContain('from the knowledge base');
-    expect(text).not.toContain('awaiting routing');
-    expect(text).not.toContain('auto-archived');
+    expect(text).not.toContain('Resolved or closed');
+    expect(text).not.toContain('From knowledge base');
+    expect(text).not.toContain('Needs routing');
+    expect(text).not.toContain('Archived');
   });
 
   it('still cites what the board genuinely cannot display', () => {
     // The control for the test above: if the filter were simply dropping everything, this
     // would pass vacuously. `orphanOutgoing` carries needsListView, `other` is the residue.
     const text = boardText();
-    expect(text).toContain('outbound echoes7');
+    expect(text).toContain('Outbound echo7');
     // ⚠️ No `clear the view` here: the board does not pass `lensActive`, so the residue keeps
     // its count and loses the button. Deliberate — the board's own lens is the ten columns,
     // which cover everything, so there is nothing a clear could widen.
-    expect(text).toContain('hidden by this view23');
+    expect(text).toContain('Hidden by this view23');
   });
 
   it('keeps the board panel on the LEFT — its trigger is not right-aligned', () => {
@@ -310,15 +310,15 @@ describe('ListScopeNotice — board surface', () => {
     openMenu();
     const text = screen.getByTestId('list-scope-notice').textContent ?? '';
     expect(text).toContain('Showing');
-    expect(text).toContain('resolved or closed2,864');
-    expect(text).toContain('from the knowledge base2,904');
+    expect(text).toContain('Resolved or closed2,864');
+    expect(text).toContain('From knowledge base2,904');
   });
 });
 
 /**
  * THE REPORTED CONFUSION, and the reason the numbers looked broken.
  *
- * "Showing 53 of 72 — 19 hidden by the current view · 27 waiting on a reply · 11 awaiting
+ * "Showing 53 of 72 — 19 hidden by the current view · 27 Pending · 11 awaiting
  * routing" — one sentence, one separator, so the chips read as a decomposition of the 19
  * and 27-of-19 read as nonsense. The counts were right: each chip is the size of its whole
  * bucket, deliberately, so it matches the list the click opens. It was the SENTENCE that
@@ -355,7 +355,7 @@ describe('a chip is a destination, not a share of the hidden count', () => {
     // holds, which is what the click lands on.
     render(<ListScopeNotice scope={scope} shown={53} onJump={vi.fn()} />);
     openMenu();
-    expect(screen.getByRole('menuitem', { name: /waiting on a reply/ }).textContent).toContain(
+    expect(screen.getByRole('menuitem', { name: /Pending/ }).textContent).toContain(
       '27'
     );
   });
@@ -375,7 +375,7 @@ describe('a chip is a destination, not a share of the hidden count', () => {
     render(<ListScopeNotice scope={scope} shown={53} onJump={vi.fn()} lensActive />);
     openMenu();
     expect(screen.getAllByRole('menuitem')).toHaveLength(5);
-    const residue = screen.getByRole('menuitem', { name: /hidden by this view/ });
+    const residue = screen.getByRole('menuitem', { name: /Hidden by this view/ });
     // The group it must stay OUT of is the one under the "Show instead" heading, which the
     // divider separates. Its own label says what it does instead of naming a bucket.
     expect(residue.className).toContain('border-t');
@@ -405,7 +405,7 @@ describe('a chip is a destination, not a share of the hidden count', () => {
     render(<ListScopeNotice scope={scope} shown={53} onJump={vi.fn()} />);
     const text = screen.getByTestId('list-scope-notice').textContent ?? '';
     expect(text).toContain('Showing 53 of 72 — 19 hidden by the current view');
-    expect(text).not.toContain('6 hidden by this view');
+    expect(text).not.toContain('6 Hidden by this view');
   });
 
   it('says "N of M" in the list caption, the hidden count being the Not shown chip', () => {
@@ -451,8 +451,8 @@ describe('a chip is a destination, not a share of the hidden count', () => {
       );
       expect(screen.getByRole('button', { name: /Not shown/ }).textContent).toContain('6 new');
       openMenu();
-      expect(screen.getByRole('menuitem', { name: /suspicious/ }).textContent).toContain('4 new');
-      expect(screen.getByRole('menuitem', { name: /spam/ }).textContent).toContain('2 new');
+      expect(screen.getByRole('menuitem', { name: /Suspicious/ }).textContent).toContain('4 new');
+      expect(screen.getByRole('menuitem', { name: /Spam/ }).textContent).toContain('2 new');
     });
 
     it('opening the queue marks its arrivals reviewed, and only that queue', () => {
@@ -468,7 +468,7 @@ describe('a chip is a destination, not a share of the hidden count', () => {
         />
       );
       openMenu();
-      fireEvent.click(screen.getByRole('menuitem', { name: /suspicious/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Suspicious/ }));
       expect(onJump).toHaveBeenCalledWith({ queue: 'suspicious', lifecycle: 'all' }, undefined);
       expect(onReviewArrivals).toHaveBeenCalledTimes(1);
       expect(onReviewArrivals).toHaveBeenCalledWith('suspicious');
@@ -504,7 +504,7 @@ describe('a chip is a destination, not a share of the hidden count', () => {
       expect(trigger.textContent).toContain('3,009');
       expect(trigger.textContent).not.toContain('new');
       openMenu();
-      fireEvent.click(screen.getByRole('menuitem', { name: /suspicious/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Suspicious/ }));
       expect(onReviewArrivals).not.toHaveBeenCalled();
     });
   });
@@ -557,10 +557,10 @@ describe('ListScopeNotice — a capped searched scope', () => {
       '176+ hidden by the current view'
     );
     openMenu();
-    expect(screen.getByRole('menuitem', { name: /resolved or closed/ }).textContent).toContain(
+    expect(screen.getByRole('menuitem', { name: /Resolved or closed/ }).textContent).toContain(
       '150+'
     );
-    expect(screen.getByRole('menuitem', { name: /waiting on a reply/ }).textContent).toContain(
+    expect(screen.getByRole('menuitem', { name: /Pending/ }).textContent).toContain(
       '20+'
     );
     const menu = screen.getByRole('menu').textContent ?? '';
