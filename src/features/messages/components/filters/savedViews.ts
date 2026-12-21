@@ -10,6 +10,7 @@
  * frontend is live and the endpoint is not (it ships from `main`, the API through
  * staging), and the source for the one-time upload of what people already saved.
  */
+import { SLA_LABELS } from '@/lib/threadStateLabels';
 import { logger } from '@/lib/logger';
 import { savedViewService, type RemoteSavedView } from '@/features/messages/services/savedView.service';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
@@ -23,6 +24,17 @@ export type SavedView = {
   builtIn?: boolean;
   /** The row's id, once it is one. Absent for built-ins and for local-only views. */
   id?: number;
+};
+
+/**
+ * One key per pill, for React and for the pill's count. The name alone was not one: a person's
+ * view named like a built-in ("SLA breached") shared the built-in's key, so React kept one of the
+ * two pills and both read one count. Built-ins have no id, nor does a view saved on this device
+ * only; a person's views are unique by name (saving a name replaces that view).
+ */
+export const viewKey = (view: SavedView): string => {
+  if (view.builtIn) return `builtin:${view.name}`;
+  return view.id !== undefined ? `id:${view.id}` : `local:${view.name}`;
 };
 
 const STORAGE_KEY = 'odly-inbox-saved-views';
@@ -41,7 +53,7 @@ export const BUILT_IN_VIEWS: SavedView[] = [
   // that could not work on the kanban board.
   { name: 'Mine', filters: { assigneeId: 'me' }, builtIn: true },
   { name: 'Unassigned', filters: { assigneeId: 'unassigned' }, builtIn: true },
-  { name: 'Breached', filters: { slaBreached: true }, builtIn: true },
+  { name: SLA_LABELS.breached, filters: { slaBreached: true }, builtIn: true },
 ];
 
 /** This browser's copy. Anything malformed is dropped rather than thrown — a corrupt

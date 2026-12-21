@@ -29,15 +29,15 @@ vi.mock('@/lib/api-client', () => ({
 
 /** The backend's NEEDS_REVIEW_REASONS entries the send gate added, with this app's words. */
 const GATE_REASONS: [string, string][] = [
-  ['restricted_topic', 'Restricted topic or an amount'],
+  ['restricted_topic', 'Restricted topic or amount'],
   ['hold_phrase', 'Held phrase'],
   ['no_customer_request', 'Not a customer request'],
-  ['needs_lookup_or_action', 'Needs a lookup or an action'],
-  ['own_service_question', 'Question about your own product or service — needs a person'],
+  ['needs_lookup_or_action', 'Needs lookup or action'],
+  ['own_service_question', 'About your own product'],
   ['promises_follow_up', 'Reply promised a follow-up'],
-  ['does_not_answer', 'Reply did not answer the question'],
-  ['unsupported_by_sources', 'Reply went beyond the knowledge base'],
-  ['not_from_knowledge', 'Reply not from the knowledge base'],
+  ['does_not_answer', 'Reply missed the question'],
+  ['unsupported_by_sources', 'Reply beyond the KB'],
+  ['not_from_knowledge', 'Reply not from the KB'],
   ['spam_verdict', 'Spam check not cleared'],
 ];
 
@@ -73,7 +73,7 @@ describe('send gate hold reasons → words', () => {
       row({ needsReviewReason: 'does_not_answer', metadata: { suggestedAnswer: 'Hello' } }),
       thread
     );
-    expect(state?.label).toBe('Reply did not answer the question · draft ready');
+    expect(state?.label).toBe('Reply missed the question · draft ready');
   });
 
   it.each([...GATE_REASONS, ['blocked_gate', 'Held by a send rule'], ['reply_unchecked', '']])(
@@ -131,7 +131,7 @@ describe('send gate hold reasons → words', () => {
       } as Message,
     });
     const badge = await screen.findByTestId('header-restricted-topic-review');
-    expect(badge.textContent).toContain('Restricted topic or an amount');
+    expect(badge.textContent).toContain('Restricted topic or amount');
   });
 });
 
@@ -270,7 +270,7 @@ describe('a reason this bundle does not know (a newer backend)', () => {
       const { container, unmount } = render(
         <MessageSignalBadges message={row({ needsReviewReason: code })} />
       );
-      expect(container.textContent).toContain('Needs Review');
+      expect(container.textContent).toContain('Needs review');
       expect(container.textContent).not.toContain(code);
       expect(container.textContent).not.toContain('·');
       unmount();

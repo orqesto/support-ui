@@ -112,7 +112,7 @@ describe('OutsideViewMatches', () => {
     expect(container.textContent).toMatch(/Also found in other views\s*3/);
     // One heading per place, with its count — the place is what the agent is looking for.
     expect(screen.getByRole('heading', { name: /Resolved or closed\s*2/ })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Knowledge base\s*1/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /From knowledge base\s*1/ })).toBeTruthy();
   });
 
   it('goes to the place a group names, keeping the search', async () => {

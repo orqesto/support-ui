@@ -54,24 +54,24 @@ beforeEach(() => {
   toasts.error.mockReset();
 });
 
-describe('Needs Review badge — the reason', () => {
+describe('Needs review badge — the reason', () => {
   it('shows the reason as a suffix on the full badge', () => {
     render(
       <MessageSignalBadges
         message={msg({ needsHumanReview: true, needsReviewReason: 'plan_limit' })}
       />
     );
-    expect(screen.getByText('Needs Review').textContent).toContain('Plan limit reached');
+    expect(screen.getByText('Needs review').textContent).toContain('Plan limit reached');
   });
 
   it('CONTROL — no reason (older backend) or "other": the plain badge', () => {
     const { unmount } = render(<MessageSignalBadges message={msg({ needsHumanReview: true })} />);
-    expect(screen.getByText('Needs Review').textContent).toBe('Needs Review');
+    expect(screen.getByText('Needs review').textContent).toBe('Needs review');
     unmount();
     render(
       <MessageSignalBadges message={msg({ needsHumanReview: true, needsReviewReason: 'other' })} />
     );
-    expect(screen.getByText('Needs Review').textContent).toBe('Needs Review');
+    expect(screen.getByText('Needs review').textContent).toBe('Needs review');
   });
 });
 

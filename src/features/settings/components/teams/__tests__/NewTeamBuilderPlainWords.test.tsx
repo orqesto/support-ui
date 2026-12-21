@@ -337,7 +337,7 @@ describe('NewTeamBuilder, plain words', () => {
   const NO_AI =
     'AI is not available here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
   const WAITING_ONLY =
-    'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.';
+    'AI team choice for new email is off here. The AI looks only at mail that waits in Needs routing. Add rules under Advanced.';
   const answer = (aiChoice: object | null, mailboxes: object[] = MAILBOXES) =>
     svc.listMailboxes.mockResolvedValue({ mailboxes, aiChoice });
 
@@ -391,7 +391,7 @@ describe('NewTeamBuilder, plain words', () => {
     fireEvent.click(solo);
     expect(
       screen.getByText(
-        /^1 ticked mailbox sends all mail to one team today \(solo@shop.example\). .* Mail that matches neither may wait in Needs Routing.$/
+        /^1 ticked mailbox sends all mail to one team today \(solo@shop.example\). .* Mail that matches neither may wait in Needs routing.$/
       )
     ).toBeTruthy();
     expect(screen.getByLabelText('sales@shop.example')).toBeChecked();

@@ -2,7 +2,7 @@
  * Hold notes, review fixes (2026-11-09):
  *  1. the hold date is the VIEWER's day, built from metadata (the server writes it in UTC);
  *  2. the Activity tab draws hold notes violet, "On hold …" / "Off hold";
- *  4. Pending (waiting on the customer) is amber everywhere; violet is On-hold's alone;
+ *  4. Pending (waiting on the customer) is amber everywhere; violet is On hold's alone;
  *  5. plain-text notes keep their "<…>" text;
  *  6. hold notes are listed but never counted in the Notes badge;
  *  7. a workspace admin may clear a hold note's reason, after an in-app confirm.
@@ -165,7 +165,7 @@ describe('2. Activity tab', () => {
   });
 });
 
-describe('4. Pending is amber, On-hold violet', () => {
+describe('4. Pending is amber, On hold violet', () => {
   const dotOf = (container: HTMLElement) =>
     (container.querySelector('.rounded-full')?.className ?? '').split(/\s+/);
 
@@ -175,7 +175,7 @@ describe('4. Pending is amber, On-hold violet', () => {
     expect(dotOf(container)).not.toContain('bg-pending');
   });
 
-  it('the thread table’s On-hold dot stays a violet ring', () => {
+  it('the thread table’s On hold dot stays a violet ring', () => {
     const { container } = render(<ThreadStatusCell status="on_hold" />);
     expect(dotOf(container)).toContain('border-pending');
   });

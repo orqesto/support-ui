@@ -32,7 +32,7 @@ describe('filter schema — older backend (signals: null)', () => {
   const defs = defsFor(null);
   const ai = defOf(defs, 'aiState');
 
-  it('AI State is single-select with today’s six values', () => {
+  it('AI state is single-select with today’s six values', () => {
     expect(ai?.multi).toBeFalsy();
     expect(ai?.options?.map((option) => option.value)).toEqual([
       'needs_review',
@@ -73,7 +73,7 @@ describe('filter schema — new backend', () => {
     expect(aiLabels(defs)).toContain('Keyword auto-reply');
 
     const kb = defOf(defs, 'kbOutcome');
-    expect(kb).toMatchObject({ label: 'KB', group: 'Flags', kind: 'select' });
+    expect(kb).toMatchObject({ label: 'KB save', group: 'Flags', kind: 'select' });
     expect(kb?.options).toEqual([
       { value: 'saved', label: 'Saved' },
       { value: 'saved_cleaned', label: 'Saved · cleaned by Odly' },

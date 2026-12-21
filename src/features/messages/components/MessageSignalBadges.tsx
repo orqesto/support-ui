@@ -1,3 +1,5 @@
+import { THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
+import { CHIP_LABELS } from './signalLabels';
 import { Paperclip, ShieldX, AlertTriangle, BellRing, BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -197,7 +199,7 @@ export const MessageSignalBadges = ({ message, size = 'md', mode = 'full' }: Pro
         <Tooltip content={needsReviewTooltip(message.needsReviewReason)} size="sm">
           <Badge variant="warning" className={bc}>
             <BellRing className={ic} />
-            {size === 'sm' ? 'Review' : 'Needs Review'}
+            {CHIP_LABELS.review}
             {/* The reason as a short suffix on the full-size badge only; the small one keeps
                 it in the tooltip. Absent/unknown reason ⇒ the plain badge, as before. (Every
                 small caller renders card mode, where a flood hold shows on getAiState's chip.) */}
@@ -281,7 +283,7 @@ export const MessageSignalBadges = ({ message, size = 'md', mode = 'full' }: Pro
         <Tooltip content="AI flagged as needing more information" size="sm">
           <Badge variant="warning" className={bc}>
             <AlertTriangle className={ic} />
-            Needs Info
+            {CHIP_LABELS.needs_info}
           </Badge>
         </Tooltip>
       )}
@@ -295,13 +297,13 @@ export const MessageSignalBadges = ({ message, size = 'md', mode = 'full' }: Pro
         </Tooltip>
       )}
       {(message.metadata as { isFromKBSource?: boolean })?.isFromKBSource && (
-        <Tooltip content="Thread from Knowledge Base source" size="sm">
+        <Tooltip content="Thread from a knowledge base source" size="sm">
           <Badge
             variant="default"
             className={`text-muted-foreground bg-muted ${bc} hover:bg-muted`}
           >
             <BookOpen className={ic} />
-            Knowledge Base
+            {THREAD_MARK_LABELS.from_kb}
           </Badge>
         </Tooltip>
       )}

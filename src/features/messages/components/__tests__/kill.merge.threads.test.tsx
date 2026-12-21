@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import type * as MergeServiceModule from '@/features/messages/services/conversationMerge.service';
 import type { Message } from '@/types';
+import { markMergedAway, wasMergedAway } from '@/lib/mergedAwayThreads';
 
 const mocks = vi.hoisted(() => ({
   getThreads: vi.fn(),
@@ -272,9 +273,12 @@ describe('MergedSection', () => {
     mocks.unmerge.mockResolvedValue(undefined);
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const onUnmerged = vi.fn();
+    markMergedAway([50]);
     renderSection(onUnmerged);
     fireEvent.click(screen.getByRole('button', { name: 'Unmerge TES-SUP-50' }));
     await waitFor(() => expect(onUnmerged).toHaveBeenCalledWith(50));
+    // Its own thread again: it may be read again.
+    expect(wasMergedAway(50)).toBe(false);
     expect(mocks.unmerge).toHaveBeenCalledWith(100, 50);
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       'TES-SUP-50 unmerged — it is its own thread again'

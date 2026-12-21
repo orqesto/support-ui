@@ -210,11 +210,11 @@ describe('AI-state chips and filter options are one table', () => {
 
   it('keeps the list of an older backend (no signals) as it is, with no sections', () => {
     expect(aiStateOptions(null, false)).toEqual([
-      { value: 'needs_review', label: 'Needs Review' },
-      { value: 'needs_info', label: 'Needs Info' },
+      { value: 'needs_review', label: 'Needs review' },
+      { value: 'needs_info', label: 'Needs info' },
       { value: 'bot_handled', label: 'Auto-handled' },
       { value: 'lead', label: 'Lead' },
-      { value: 'no_reply_needed', label: 'No Reply Needed' },
+      { value: 'no_reply_needed', label: 'No reply needed' },
       { value: 'contradiction', label: 'Contradiction' },
     ]);
     expect(aiStateOptions(null, true).map((option) => option.value)).not.toContain('lead');

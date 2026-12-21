@@ -1,3 +1,4 @@
+import { CHIP_LABELS } from './signalLabels';
 import type { ContradictionCheckMetadata } from '@/types/ai';
 import { coverageLabel } from './draftCoverage';
 import { isKeywordRuleDraft, ruleKnowledgeOf } from './keywordRuleDraft';
@@ -18,8 +19,8 @@ export const NEEDS_REVIEW_REASON_LABELS: Record<string, string> = {
   blocked_gate: 'Held by a send rule',
   plan_limit: 'Plan limit reached',
   escalation: 'Escalation phrase',
-  ai_reply_limit: 'Customer replied after the AI',
-  needs_info: 'Needs more information',
+  ai_reply_limit: 'Auto-reply limit reached',
+  needs_info: CHIP_LABELS.needs_info,
   ai_error: 'AI error',
   send_failed: 'Send failed',
   reopened: 'Reopened',
@@ -27,7 +28,7 @@ export const NEEDS_REVIEW_REASON_LABELS: Record<string, string> = {
   lead_escalated: 'Qualified lead',
   flood: 'Too many messages at once',
   // Per-question retrieval (2026-11-16): the AI could answer only some of the questions.
-  partial_answer: "AI couldn't answer every question",
+  partial_answer: 'Partly answered',
   follow_up_needed: 'Follow-up needed',
   // The check on an automatic reply (an answer, a prepared reply's question, the email asking
   // for missing details) could not run, so it was held (2026-11-20).
@@ -36,19 +37,19 @@ export const NEEDS_REVIEW_REASON_LABELS: Record<string, string> = {
   // held keyword-rule or bot answer leaves no draft behind.
   // A restricted topic, or the built-in amount rule (it keeps this reason by design). A listed
   // phrase has its own reason, `hold_phrase`, so it is not named here.
-  restricted_topic: 'Restricted topic or an amount',
+  restricted_topic: 'Restricted topic or amount',
   // A phrase of the workspace's own hold list (its own reason since 2026-11-25).
   hold_phrase: 'Held phrase',
   no_customer_request: 'Not a customer request',
-  needs_lookup_or_action: 'Needs a lookup or an action',
-  own_service_question: 'Question about your own product or service — needs a person',
+  needs_lookup_or_action: 'Needs lookup or action',
+  own_service_question: 'About your own product',
   promises_follow_up: 'Reply promised a follow-up',
-  does_not_answer: 'Reply did not answer the question',
-  unsupported_by_sources: 'Reply went beyond the knowledge base',
-  not_from_knowledge: 'Reply not from the knowledge base',
+  does_not_answer: 'Reply missed the question',
+  unsupported_by_sources: 'Reply beyond the KB',
+  not_from_knowledge: 'Reply not from the KB',
   spam_verdict: 'Spam check not cleared',
   // The reply was written from another team's knowledge on a thread that has a team (2026-11-23).
-  source_other_team: "Answer from another team's knowledge",
+  source_other_team: "Other team's knowledge",
   // A keyword rule's reply needs the customer's order details and the order could not be found
   // for sure, so the reply was kept as a suggestion; the backend adds a note saying what is missing.
   rule_order_unresolved: 'Order details missing',

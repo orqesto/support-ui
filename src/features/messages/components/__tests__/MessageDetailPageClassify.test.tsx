@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
  *
  * MessageDetail gates its whole filtered action block on `isFiltered &&
  * onClassify`, so a page that omits the prop does not merely disable a button —
- * it removes "Not Spam — Approve" and "Move to Spam" from the page entirely. The
+ * it removes "Not spam" and "Move to Spam" from the page entirely. The
  * slide-over passed it and this page did not, which meant the same message
  * offered different actions depending on how it was opened. The Orphaned Outbound
  * list links straight here, so an orphan had no way out of the orphan lens at all.

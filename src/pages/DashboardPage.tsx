@@ -1,3 +1,4 @@
+import { LIFECYCLE_LABELS, QUEUE_LABELS, SLA_LABELS } from '@/lib/threadStateLabels';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { AlertTriangle, AlertCircle, CheckCircle, Timer, Archive } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -543,7 +544,7 @@ export const DashboardPage = () => {
 
   const slaCards = [
     {
-      title: 'SLA Breach',
+      title: SLA_LABELS.breached,
       value: stats.slaBreachCount ?? UNKNOWN_COUNT,
       icon: AlertTriangle,
       color: 'text-destructive',
@@ -554,7 +555,7 @@ export const DashboardPage = () => {
       isClickable: true,
     },
     {
-      title: 'SLA At Risk',
+      title: SLA_LABELS.at_risk,
       value: stats.slaAtRiskCount ?? UNKNOWN_COUNT,
       icon: AlertCircle,
       color: 'text-warning',
@@ -598,7 +599,7 @@ export const DashboardPage = () => {
       isClickable: stats.avgFirstResponseMins !== null,
     },
     {
-      title: 'Resolved',
+      title: LIFECYCLE_LABELS.resolved,
       value: stats.resolvedExclKB ?? UNKNOWN_COUNT,
       icon: CheckCircle,
       color: 'text-success',
@@ -609,7 +610,7 @@ export const DashboardPage = () => {
       isClickable: true,
     },
     {
-      title: 'Closed',
+      title: LIFECYCLE_LABELS.closed,
       value: stats.closedExclKB ?? UNKNOWN_COUNT,
       icon: Archive,
       color: 'text-muted-foreground',
@@ -623,37 +624,39 @@ export const DashboardPage = () => {
 
   const messageCards = [
     {
+      // Not "Open": it counts every unfinished thread (new, open, pending, on hold, in progress;
+      // statisticsController ACTIVE_STATUSES), a different set from the Open lifecycle.
       title: 'Active',
       value: stats.activeMessages,
       tone: 'primary' as const,
       onClick: () => navigate('/threads?status=active'),
     },
     {
-      title: 'Client Replied',
+      title: LIFECYCLE_LABELS.in_progress,
       value: stats.clientReplied,
       tone: 'attention' as const,
       onClick: () => navigate('/threads?status=client_replied'),
     },
     {
-      title: 'Awaiting Response',
+      title: LIFECYCLE_LABELS.awaiting,
       value: stats.awaitingResponse,
       tone: 'caution' as const,
       onClick: () => navigate('/threads?status=awaiting_response'),
     },
     {
-      title: 'Suspicious',
+      title: QUEUE_LABELS.suspicious,
       value: stats.suspiciousMessages,
       tone: 'warning' as const,
       onClick: () => navigate('/threads?status=suspicious'),
     },
     {
-      title: 'Not Analysed',
+      title: QUEUE_LABELS.not_analysed,
       value: stats.notAnalysed,
       tone: 'destructive' as const,
       onClick: () => navigate('/threads?status=not_analysed'),
     },
     {
-      title: 'Resolved',
+      title: LIFECYCLE_LABELS.resolved,
       value: stats.resolvedMessages,
       tone: 'success' as const,
       onClick: () => navigate('/threads?status=resolved'),
@@ -668,7 +671,7 @@ export const DashboardPage = () => {
       onClick: () => navigate('/tickets?status=open'),
     },
     {
-      title: 'In Progress',
+      title: 'In progress',
       value: stats.inProgressTickets,
       tone: 'caution' as const,
       onClick: () => navigate('/tickets?status=in_progress'),

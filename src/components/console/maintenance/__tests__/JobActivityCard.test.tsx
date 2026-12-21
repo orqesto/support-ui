@@ -10,7 +10,7 @@ import { JobActivityCard } from '../JobActivityCard';
 
 const job = (over: Record<string, unknown>) => ({
   job: 'holdRecheckSweep',
-  label: 'On-hold recheck',
+  label: 'On hold recheck',
   mode: 'gated',
   schedule: { kind: 'interval', minutes: 5 },
   partOf: null,

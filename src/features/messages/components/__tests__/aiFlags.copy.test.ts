@@ -25,8 +25,8 @@ describe('needs-review reason → words', () => {
     ['blocked_gate', 'Held by a send rule'],
     ['plan_limit', 'Plan limit reached'],
     ['escalation', 'Escalation phrase'],
-    ['ai_reply_limit', 'Customer replied after the AI'],
-    ['needs_info', 'Needs more information'],
+    ['ai_reply_limit', 'Auto-reply limit reached'],
+    ['needs_info', 'Needs info'],
     ['ai_error', 'AI error'],
     ['send_failed', 'Send failed'],
     ['reopened', 'Reopened'],
@@ -38,7 +38,7 @@ describe('needs-review reason → words', () => {
   });
 
   it('partial answers (2026-11-16): their own words, the explanation in the tooltip', () => {
-    expect(needsReviewReasonLabel('partial_answer')).toBe("AI couldn't answer every question");
+    expect(needsReviewReasonLabel('partial_answer')).toBe('Partly answered');
     expect(needsReviewReasonLabel('follow_up_needed')).toBe('Follow-up needed');
     expect(needsReviewTooltip('partial_answer')).toMatch(/nothing was sent/);
     expect(needsReviewTooltip('follow_up_needed')).toMatch(/colleague will follow up/);
@@ -59,9 +59,7 @@ describe('needs-review reason → words', () => {
       'Needs review: Too many messages at once – saved for you, bot did not answer'
     );
     // Control: the per-thread AI limit keeps its own words.
-    expect(needsReviewTooltip('ai_reply_limit')).toBe(
-      'Needs review: Customer replied after the AI'
-    );
+    expect(needsReviewTooltip('ai_reply_limit')).toBe('Needs review: Auto-reply limit reached');
   });
 
   it.each([['other'], [null], [undefined], ['']])(

@@ -118,6 +118,13 @@ export const detailPanelProps = (
   // Async, as the JSX handlers were (that rule does not check JSX attributes).
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   onRefresh: handleRefreshMessage,
+  // The picker opened the thread it went into (the URL names it); the list and board drop this one.
+  onMergedAway: () => {
+    // Every cached list may still hold it, as after the old refresh (handleRefreshMessage).
+    clearCache();
+    bumpKanban();
+    void fetchMessages(messagesPagination.page, true);
+  },
   onClassify: async (action, createDetectionRule, trainSpamFilter, confirm) => {
     const close = closeWhenDone(selectedMessage.id);
     await messageService.classify(

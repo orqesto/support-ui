@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/types';
 import { SignalMarks } from '../SignalMarks';
-import { CHIP_LABELS, KB_FILTER_LABEL, KB_OUTCOME_LABELS } from '../signalLabels';
+import { CHIP_LABELS, KB_OUTCOME_LABELS } from '../signalLabels';
 
 const msg = (extra: Record<string, unknown>): Message =>
   ({ id: 1, ...extra }) as unknown as Message;
@@ -21,7 +21,7 @@ describe('SignalMarks', () => {
     'KB outcome %s reads "KB: <option label>"',
     (value, label) => {
       render(<SignalMarks message={msg({ kbOutcome: value })} />);
-      expect(screen.getByText(`${KB_FILTER_LABEL}: ${label}`)).toBeTruthy();
+      expect(screen.getByText(`KB: ${label}`)).toBeTruthy();
     }
   );
 

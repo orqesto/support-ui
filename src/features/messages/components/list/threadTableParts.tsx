@@ -59,7 +59,7 @@ export const fitClass = (
 
 /**
  * Status colours — the tickets table's dots, with on-hold hollow (the design's `.tst.hollow`).
- * Pending (waiting on the customer) is amber like its chip; violet is On-hold's alone.
+ * Pending (waiting on the customer) is amber like its chip; violet is On hold's alone.
  */
 const STATUS_DOT: Record<WorkflowStatus, string> = {
   open: 'bg-primary',

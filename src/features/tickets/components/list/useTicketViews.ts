@@ -6,6 +6,7 @@ import { ticketApiFilters } from '../../lib/ticketFilters';
 import {
   BUILT_IN_TICKET_VIEWS,
   filtersOfView,
+  ticketViewKey,
   type TicketView,
   type TicketViewFilters,
 } from '../../lib/ticketViews';
@@ -55,7 +56,7 @@ export const useTicketViews = (currentUserId: number | null, refreshKey: number 
     // event: every refresh is a request for every agent with the list open.
     const timer = setTimeout(() => {
       const asked = views.map((view) => ({
-        id: view.name,
+        id: ticketViewKey(view),
         filters: ticketApiFilters(filtersOfView(view.filters), currentUserId),
       }));
       fetchTicketViewCounts(asked)

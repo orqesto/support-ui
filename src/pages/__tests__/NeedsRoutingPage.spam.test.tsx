@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
- * Needs Routing's spam action is a PERSON's decision, so it records CONFIRMED spam (owner,
+ * Needs routing's spam action is a PERSON's decision, so it records CONFIRMED spam (owner,
  * 2026-09-22: what our filters bin is unconfirmed; an agent resolving as spam confirms it).
  */
 const classify = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue({
@@ -56,7 +56,7 @@ beforeEach(() => {
   classify.mockClear();
 });
 
-describe('Needs Routing — Resolve & move to spam', () => {
+describe('Needs routing — Resolve & move to spam', () => {
   it('is labelled as a resolve and sends move_to_spam WITH confirm', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

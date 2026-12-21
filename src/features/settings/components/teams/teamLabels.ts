@@ -72,7 +72,7 @@ export const aiChoiceOffText = (ai: AiChoice | null): string | null => {
     return 'AI is not available here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
   }
   return ai.waitingMail
-    ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing. Add rules under Advanced.'
+    ? 'AI team choice for new email is off here. The AI looks only at mail that waits in Needs routing. Add rules under Advanced.'
     : 'AI team choice for new email is off here, so this team gets mail only through its rules, or when someone moves it. Add rules under Advanced.';
 };
 
@@ -86,7 +86,7 @@ export const singleTeamText = (names: string[], aiOn: boolean): string => {
   return [
     `${names.length} ticked ${one ? 'mailbox sends' : 'mailboxes send'} all mail to one team today (${shown}).`,
     `Adding this team means ${one ? 'its' : 'their'} mail is sorted between the teams.`,
-    ...(aiOn ? [] : ['Mail that matches neither may wait in Needs Routing.']),
+    ...(aiOn ? [] : ['Mail that matches neither may wait in Needs routing.']),
   ].join(' ');
 };
 
@@ -115,7 +115,7 @@ export const descriptionOnlyText = (ai: AiChoice | null, live: boolean): string 
     return `${noRules} AI team choice is on${live ? ', so this team can start getting mail' : ''}.`;
   }
   if (ai.waitingMail && ai.aiAvailable) {
-    return `${noRules} AI team choice for new email is off here. The AI looks only at mail that waits in Needs Routing.`;
+    return `${noRules} AI team choice for new email is off here. The AI looks only at mail that waits in Needs routing.`;
   }
   const why = ai.aiAvailable ? 'AI team choice is off here' : 'AI is not available here';
   return `This team has no routing rules and ${why}, so it gets mail only when someone moves it to the team. Add routing rules on its page.`;

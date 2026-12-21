@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import {
   createContext,
   useContext,
@@ -86,7 +87,7 @@ type LayoutProps = {
 
 // Sidebar is grouped into Work / Insights / Admin sections. Groups render with a
 // section header; a group whose items are all gated out hides its header too.
-// "Needs Routing" lives in Work per Wave 5 C-2 spec (top-nav triage queue for all
+// "Needs routing" lives in Work per Wave 5 C-2 spec (top-nav triage queue for all
 // VIEW_MESSAGES users so admins stop being the bottleneck). "Deleted Messages" is
 // a recovery tool — moved to Admin and gated to global admin (was misleadingly
 // surfaced to every VIEW_MESSAGES user before).
@@ -131,7 +132,7 @@ const allNavigation: Array<{
   },
   {
     group: 'work',
-    name: 'Needs Routing',
+    name: QUEUE_LABELS.needs_routing,
     href: '/needs-routing',
     icon: GitBranch,
     permission: Permission.VIEW_MESSAGES,

@@ -12,6 +12,17 @@ export type TicketView = {
   builtIn?: boolean;
 };
 
+/**
+ * The key of a view's count: what POST /api/tickets/counts is asked under and the pill reads. The
+ * name alone was not one: a person's view named like a built-in ("Mine") shared the built-in's
+ * count. A view without an id (none today but the built-ins) keeps its name. At most 100
+ * characters on the server.
+ */
+export const ticketViewKey = (view: TicketView): string => {
+  if (view.builtIn) return `builtin:${view.name}`;
+  return view.id !== undefined ? `id:${view.id}` : view.name;
+};
+
 /** The list opens on this view. */
 export const DEFAULT_VIEW_FILTERS: TicketViewFilters = { needs: 'yes' };
 

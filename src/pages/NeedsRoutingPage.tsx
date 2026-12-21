@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { GitBranch, RefreshCw, ArrowRight, AlertCircle, Ban } from 'lucide-react';
@@ -25,7 +26,7 @@ import { senderLabel } from '@/lib/visitorEmail';
 
 const PAGE_SIZE = 50;
 
-// Local sort presets — Needs Routing sorts on sender/subject/received (distinct from
+// Local sort presets — Needs routing sorts on sender/subject/received (distinct from
 // the inbox's time/priority/SLA presets), so it keeps its own list rather than sharing.
 const SORT_OPTIONS = [
   { value: 'received_desc', label: 'Received (newest)' },
@@ -233,7 +234,7 @@ export const NeedsRoutingPage = () => {
           <div>
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <GitBranch className="w-6 h-6" />
-              Needs Routing
+              {QUEUE_LABELS.needs_routing}
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               Threads the routing engine couldn't assign to a team

@@ -1,3 +1,4 @@
+import { THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
 import { X, Info } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -36,7 +37,7 @@ export function NearMissBanner({
           to two more rows, ~120px of the conversation's room. The sentence is now the ⓘ's
           hover (and read out to screen readers); the buttons name just the team. */}
       <div className="flex flex-wrap items-center gap-1.5 px-[9px] py-1 rounded-lg border border-primary-line bg-primary-muted">
-        <span className={`${LABEL} text-primary`}>Also matched</span>
+        <span className={`${LABEL} text-primary`}>{THREAD_MARK_LABELS.also_matched_team}</span>
         {/* Opens to the right: centred under the ⓘ, the sentence ran past the panel's left
             edge and was cut off. */}
         <Tooltip content={nearMissText} side="right" size="sm">

@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from './threadStateLabels';
 import { Mail, MessageCircle, MessageSquare } from 'lucide-react';
 import { isSpamThread } from './spamVerdict';
 
@@ -169,7 +170,7 @@ export const hasNewestSpamCategory = (message: { latestSpamCategory?: string | n
   message.latestSpamCategory !== undefined;
 
 /**
- * The thread is suspicious — the triage state that offers "Not Spam — Approve".
+ * The thread is suspicious — the triage state that offers "Not spam".
  *
  * ⛔ THE QUEUE'S OWN ANSWER FIRST. `isSuspicious` is resolved server-side by the Suspicious
  * queue's predicate: the NEWEST inbound event's verdict, or an agent's mark. The conversation's
@@ -310,7 +311,7 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       return {
         statusText: 'Quarantined · Phishing threat detected',
         statusClass: 'text-destructive',
-        approveLabel: 'Not a Threat — Approve',
+        approveLabel: 'Not a threat',
         approveClass: 'border border-warning-line text-warning hover:bg-warning-muted',
         showMoveToSpam: false,
       };
@@ -318,23 +319,23 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       return {
         statusText: 'Quarantined · Scam detected',
         statusClass: 'text-destructive',
-        approveLabel: 'Not a Threat — Approve',
+        approveLabel: 'Not a threat',
         approveClass: 'border border-warning-line text-warning hover:bg-warning-muted',
         showMoveToSpam: false,
       };
     case 'transactional':
       return {
-        statusText: 'Auto-archived · System / transactional email',
+        statusText: `${QUEUE_LABELS.archived} · System / transactional email`,
         statusClass: 'text-muted-foreground',
-        approveLabel: 'Approve — Move to Open',
+        approveLabel: 'Approve and open',
         approveClass: 'bg-primary text-primary-foreground hover:bg-primary/90',
         showMoveToSpam: false,
       };
     case 'out_of_office':
       return {
-        statusText: 'Auto-archived · Out of office reply',
+        statusText: `${QUEUE_LABELS.archived} · Out of office reply`,
         statusClass: 'text-muted-foreground',
-        approveLabel: 'Approve — Move to Open',
+        approveLabel: 'Approve and open',
         approveClass: 'bg-primary text-primary-foreground hover:bg-primary/90',
         showMoveToSpam: false,
       };
@@ -342,7 +343,7 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       return {
         statusText: 'Filtered — excluded from active inbox',
         statusClass: 'text-muted-foreground',
-        approveLabel: 'Approve — Move to Open',
+        approveLabel: 'Approve and open',
         approveClass: 'bg-primary text-primary-foreground hover:bg-primary/90',
         showMoveToSpam: false,
       };

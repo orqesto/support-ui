@@ -89,7 +89,7 @@ export const ARRIVAL_KIND_BY_COL: Record<string, 'spam_arrival'> = {
 };
 
 // Lifecycle columns the agent can hide to focus on live work. Open/In Progress/
-// Pending are always shown; On-hold (paused) and Resolved (done) are reference
+// Pending are always shown; On hold (paused) and Resolved (done) are reference
 // columns, so they're toggleable + hidden by default. Preference persists per browser.
 export const HIDEABLE_COLS = new Set(['on_hold', 'resolved']);
 
@@ -131,7 +131,7 @@ export const HIDDEN_COLS_KEY = 'kanban_hidden_cols';
 export const loadHiddenCols = (): Set<string> => {
   try {
     const raw = localStorage.getItem(HIDDEN_COLS_KEY);
-    // Default (no saved preference): On-hold + Resolved hidden, so the board opens
+    // Default (no saved preference): On hold + Resolved hidden, so the board opens
     // focused on live work (Open / In Progress / Pending). Once the agent toggles,
     // their choice is saved and wins.
     return raw

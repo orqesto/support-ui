@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -66,7 +67,7 @@ const SectionLabel = ({ children }: { children: React.ReactNode }) => (
 
 // Spam arrival queue → aggregate row that drills into the inbox filter.
 // NOTE: Suspicious is intentionally NOT here — it is rendered below as a LIVE
-// queue-depth row (like Needs Routing), sourced from the `suspicious_queue`
+// queue-depth row (like Needs routing), sourced from the `suspicious_queue`
 // count, so it only clears when the queue empties rather than on a per-user
 // "reviewed" click. ⚠️ The `suspicious_arrival` kind USED TO drive a Kanban header
 // "N new" badge on the Suspicious column; that column was removed on 2026-09-18 when
@@ -600,7 +601,7 @@ export const NotificationCenter = ({ sla, learning }: Props) => {
                         className="flex gap-3 items-center p-3 w-full h-auto text-sm text-left rounded-lg border bg-background hover:bg-accent border-border"
                       >
                         <GitBranch className="w-4 h-4 shrink-0 text-warning" />
-                        <span className="flex-1 font-medium text-foreground">Needs Routing</span>
+                        <span className="flex-1 font-medium text-foreground">{QUEUE_LABELS.needs_routing}</span>
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
                           {needsRoutingCount > 99 ? '99+' : needsRoutingCount}
                         </span>

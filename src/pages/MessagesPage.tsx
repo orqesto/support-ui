@@ -799,10 +799,10 @@ export const MessagesPage = () => {
         runBulkAction={runBulkAction}
         bulkMergeOpen={bulkMergeOpen}
         setBulkMergeOpen={setBulkMergeOpen}
-        orgCode={orgCode}
         bumpKanban={bumpKanban}
         fetchMessages={fetchMessages}
         messagesPagination={messagesPagination}
+        openMessageId={selectedMessage?.id}
       />
 
       {composeMounted && (

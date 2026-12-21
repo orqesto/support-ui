@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useQuery } from '@tanstack/react-query';
 import type { AssignOnReplyPrompt } from './assignOnReplyPrompt';
 import { shouldShowHistoryBanner } from './historyBanner';
+import { ThreadHistoryBanner } from './ThreadHistoryBanner';
 import { MessageDetailHeader } from './MessageDetailHeader';
 import { MessageComposer } from './MessageComposer';
 import { useThreadMergeContext } from './useThreadMergeContext';
@@ -71,6 +72,7 @@ export function MessageDetail({
   onDelete,
   onResolve,
   onRefresh,
+  onMergedAway,
   onStatusChanged,
   onReadChanged,
   onRegisterRequestClose,
@@ -582,6 +584,7 @@ export function MessageDetail({
             isFullPage={fullPage}
             threadCount={threadPage?.total ?? sortedThread.length}
             onRefresh={handleRefresh}
+            onMergedAway={onMergedAway}
             labelsRefreshKey={labelsRefreshKey}
             onContactChanged={handleContactChanged}
             onDelete={onDelete ? handleDelete : undefined}
@@ -598,11 +601,7 @@ export function MessageDetail({
           />
 
           {/* History banner */}
-          {showHistoryBanner && (
-            <div className="flex-shrink-0 px-4 py-1.5 text-[11px] text-warning bg-warning-muted border-b border-warning-line">
-              This thread starts with an outbound message — older history may be missing.
-            </div>
-          )}
+          {showHistoryBanner && <ThreadHistoryBanner />}
 
           <ThreadSendFailedBar
             reason={sendFailedError}

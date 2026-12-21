@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from '@/lib/threadStateLabels';
 import { ShieldAlert, AlertTriangle, Sparkles } from 'lucide-react';
 import type { Message } from '@/types';
 import { ticketDisplayId } from '@/lib/ticketReference';
@@ -106,7 +107,7 @@ export function getInboxBadge(
     };
   if (isSuspicious)
     return {
-      label: 'Suspicious',
+      label: QUEUE_LABELS.suspicious,
       icon: <AlertTriangle className="w-2.5 h-2.5" />,
       cls: 'text-warning bg-warning-muted border-warning-line',
     };
@@ -121,7 +122,7 @@ export function getInboxBadge(
       icon: <Sparkles className="w-2.5 h-2.5 animate-pulse" />,
       cls: 'text-ai border-ai-line bg-ai-muted',
     };
-  // The WORK status (Open/In Progress/Pending/On-hold/Resolved, or Closed / Not customer work for
+  // The WORK status (Open/In Progress/Pending/On hold/Resolved, or Closed / Not customer work for
   // a closed thread) is shown by the
   // status SELECT next to this badge — don't duplicate it here. This badge only
   // surfaces Queue-axis overlays the select doesn't: spam/suspicious/re-analysing
@@ -131,7 +132,7 @@ export function getInboxBadge(
   const hasAnalysis = !!(message.metadata as Record<string, unknown> | undefined)?.analysis;
   if (wf.label === 'Open' && !hasAnalysis)
     return {
-      label: 'Not analysed',
+      label: QUEUE_LABELS.not_analysed,
       icon: null,
       cls: 'text-muted-foreground border-border bg-muted/60',
     };
@@ -140,7 +141,7 @@ export function getInboxBadge(
 
 // Header status control: shows the current (possibly automatic) work status and
 // offers only the MANUAL actions. Automatic statuses (open/in_progress/pending)
-// appear disabled — they're derived from replies, not settable. 'On-hold' and
+// appear disabled — they're derived from replies, not settable. 'On hold' and
 // 'Resolved' are always selectable; 'Open' is selectable only to return a parked
 // or resolved conversation to the live flow (reopen / un-hold).
 // Only the actionable transitions from the current state (keeps the menu clean —

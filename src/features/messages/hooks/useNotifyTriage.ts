@@ -18,7 +18,7 @@ export const useNotifyTriage = (
   const seenSpamArrivals = useRef(spamArrivals);
   useEffect(() => {
     if (notifyTriage && spamArrivals > seenSpamArrivals.current) {
-      toast.info('New in Spam — check it from Triage');
+      toast.info('Spam arrived. Check it in Triage.');
     }
     seenSpamArrivals.current = spamArrivals;
   }, [spamArrivals, notifyTriage]);

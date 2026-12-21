@@ -107,7 +107,7 @@ describe('Signals column menu — groups', () => {
       'Needs info',
       'Contradiction',
       'Keyword auto-reply',
-      'KB ›',
+      'KB save ›',
       expect.any(String),
       expect.any(String),
       expect.any(String),
@@ -122,7 +122,7 @@ describe('Signals column menu — groups', () => {
     expect(within(menu).queryByText('Other')).toBeNull();
     expect(within(menu).queryByText('Marks')).toBeNull();
     expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
-    expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('false');
+    expect(group(menu, 'KB save').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('🔴 Needs review opens in place: Any reason, then every chip of the options’ section', () => {
@@ -158,13 +158,13 @@ describe('Signals column menu — groups', () => {
     expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('true');
     const row = within(menu).getByRole('menuitemcheckbox', { name: REASON_LABELS[0] });
     expect(row.getAttribute('aria-checked')).toBe('true');
-    expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('false');
+    expect(group(menu, 'KB save').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('🔴 a selected KB outcome: the KB group starts open with its check', () => {
     const { menu } = open({ kbOutcome: 'nothing_saved' } as Partial<FilterState>);
-    expect(group(menu, 'KB').getAttribute('aria-expanded')).toBe('true');
-    const checked = within(within(menu).getByRole('group', { name: 'KB' }))
+    expect(group(menu, 'KB save').getAttribute('aria-expanded')).toBe('true');
+    const checked = within(within(menu).getByRole('group', { name: 'KB save' }))
       .getAllByRole('menuitemcheckbox')
       .filter((row) => row.getAttribute('aria-checked') === 'true');
     expect(checked).toHaveLength(1);
@@ -177,7 +177,7 @@ describe('Signals column menu — groups', () => {
     fireEvent.click(group(menu, 'Needs review'));
     expect(group(menu, 'Needs review').getAttribute('aria-expanded')).toBe('false');
     expect(within(menu).getByRole('menuitem', { name: 'Needs review, 1 selected' })).toBeTruthy();
-    expect(within(menu).getByRole('menuitem', { name: 'KB' })).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'KB save' })).toBeTruthy();
   });
 
   it('🔴 Needs review · draft ready alone: the group starts open with its check; closed, it counts 1', () => {
@@ -281,8 +281,8 @@ describe('Signals column menu — groups', () => {
 
   it('🔴 a KB pick inside its group is single, and the menu stays open where it was', () => {
     const { menu, onFilterPatch } = open();
-    fireEvent.click(group(menu, 'KB'));
-    const first = within(within(menu).getByRole('group', { name: 'KB' })).getAllByRole(
+    fireEvent.click(group(menu, 'KB save'));
+    const first = within(within(menu).getByRole('group', { name: 'KB save' })).getAllByRole(
       'menuitemcheckbox'
     )[0];
     fireEvent.click(first);
@@ -291,12 +291,12 @@ describe('Signals column menu — groups', () => {
     expect(Object.keys(patch)).toEqual(['kbOutcome']);
     // Closed, the menu would open again at its top with the group shut: it stays, group open.
     expect(screen.getByRole('menu', { name: 'Signals column' })).toBe(menu);
-    expect(within(menu).getByRole('group', { name: 'KB' })).toBeTruthy();
+    expect(within(menu).getByRole('group', { name: 'KB save' })).toBeTruthy();
   });
 
   it('🔴 an on/off filter keeps the menu open: flags add up, as a multi filter does', () => {
     const { menu, onFilterPatch } = open();
-    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'SLA Breach' }));
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'SLA breached' }));
     expect(onFilterPatch).toHaveBeenCalledWith({ slaBreached: true });
     expect(screen.getByRole('menu', { name: 'Signals column' })).toBe(menu);
   });
@@ -360,7 +360,7 @@ describe('Signals column menu — groups', () => {
         .queryAllByRole('menuitem')
         .filter((row) => row.hasAttribute('aria-expanded'))
     ).toHaveLength(0);
-    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Needs Review' })).toBeTruthy();
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Needs review' })).toBeTruthy();
   });
 
   it('🔴 a long reason in the group runs to two lines, not cut off; its name is the whole label', () => {
@@ -388,8 +388,8 @@ describe('Signals column menu — groups', () => {
 
   it('🔴 the KB outcomes run to two lines too, not cut off', () => {
     const { menu } = open();
-    fireEvent.click(group(menu, 'KB'));
-    const rows = within(within(menu).getByRole('group', { name: 'KB' })).getAllByRole(
+    fireEvent.click(group(menu, 'KB save'));
+    const rows = within(within(menu).getByRole('group', { name: 'KB save' })).getAllByRole(
       'menuitemcheckbox'
     );
     expect(rows).toHaveLength(4);

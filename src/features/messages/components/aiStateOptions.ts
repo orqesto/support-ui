@@ -107,16 +107,16 @@ const KEYWORD_REPLY: AiStateOption = {
 };
 
 /**
- * An older backend (no `signals`) knows only these single values, so its list stays as it is
- * today; only the bot option takes the chip's name, "Auto-handled" (owner 2026-12-16: one name).
+ * An older backend (no `signals`) knows only these single values; each option carries the same
+ * words as the chip it lists (owner 2026-12-16 and 2026-12-21: one name).
  */
 const LEGACY_OPTIONS: AiStateOption[] = [
-  { value: 'needs_review', label: 'Needs Review' },
-  { value: 'needs_info', label: 'Needs Info' },
+  { value: 'needs_review', label: CHIP_LABELS.review },
+  { value: 'needs_info', label: CHIP_LABELS.needs_info },
   { value: 'bot_handled', label: CHIP_LABELS.bot_handled },
-  { value: 'lead', label: 'Lead' },
-  { value: 'no_reply_needed', label: 'No Reply Needed' },
-  { value: 'contradiction', label: 'Contradiction' },
+  { value: 'lead', label: CHIP_LABELS.lead },
+  { value: 'no_reply_needed', label: CHIP_LABELS.no_reply_needed },
+  { value: 'contradiction', label: CHIP_LABELS.contradiction },
 ];
 
 export const aiStateOptions = (

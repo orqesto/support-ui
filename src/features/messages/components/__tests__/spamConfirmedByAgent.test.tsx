@@ -1,7 +1,7 @@
 /**
  * Owner, 2026-09-22 — two layers of spam: what our filters bin is UNCONFIRMED; any agent action
  * that puts a thread in spam is CONFIRMED. These are the two agent paths outside the header caret
- * and Needs Routing (both tested where they live).
+ * and Needs routing (both tested where they live).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
@@ -69,7 +69,7 @@ describe('suspicious banner — Resolve & move to spam', () => {
       />
     );
     // jsdom has no layout: pin the STRUCTURE — one shared column, approve first.
-    const approve = screen.getByRole('button', { name: /Not Spam — Approve/ });
+    const approve = screen.getByRole('button', { name: /^Not spam$/ });
     const spam = screen.getByRole('button', { name: /Resolve & move to spam/ });
     const column = approve.parentElement!;
     expect(spam.parentElement).toBe(column);

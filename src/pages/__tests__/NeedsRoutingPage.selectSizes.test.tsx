@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
- * Needs Routing lines its selects up with what sits beside them (staging visual check,
+ * Needs routing lines its selects up with what sits beside them (staging visual check,
  * 2026-10-08): the filter row's selects are 40px like its search box; the per-row "Route to"
  * select is 32px inside its table row, beside the row's small buttons.
  */
@@ -60,7 +60,7 @@ import { NeedsRoutingPage } from '../NeedsRoutingPage';
 const heightOf = (combobox: HTMLElement) =>
   getComputedStyle(combobox.closest('.select__control') as HTMLElement).height;
 
-describe('Needs Routing — selects match the controls beside them', () => {
+describe('Needs routing — selects match the controls beside them', () => {
   it('filter row at 40px (the search box), the table-row "Route to" at 32px', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

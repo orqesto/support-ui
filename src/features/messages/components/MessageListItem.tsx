@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- two layouts of one row (comfortable card, compact line) share
    every derived value; splitting them would duplicate the derivations, which is how two list
    rows end up disagreeing about the same thread. */
+import { QUEUE_LABELS, THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
 import { memo, useState } from 'react';
 import {
   keepOpenTabOnDoubleClick,
@@ -496,7 +497,9 @@ const MessageListItemRow = ({
           content="No customer message in this thread — we sent, nobody replied, and no one has picked it up in the app. It may be deliberate outreach; it is here so it does not go unnoticed."
           size="sm"
         >
-          <span className={`${chipClass} bg-warning/15 text-warning`}>Awaiting customer</span>
+          <span className={`${chipClass} bg-warning/15 text-warning`}>
+            {THREAD_MARK_LABELS.no_reply_yet}
+          </span>
         </Tooltip>
       )}
 
@@ -506,7 +509,9 @@ const MessageListItemRow = ({
           content="Outbound echo — a sent message we couldn't pair with an inbound parent. No analysis runs on it because there's nothing to ask."
           size="sm"
         >
-          <span className={`${chipClass} bg-muted text-muted-foreground`}>Outbound echo</span>
+          <span className={`${chipClass} bg-muted text-muted-foreground`}>
+            {QUEUE_LABELS.outbound_echo}
+          </span>
         </Tooltip>
       )}
 
@@ -573,7 +578,7 @@ const MessageListItemRow = ({
     <>
       {copyRef}
       {isFromKBSource && (
-        <Tooltip content="From Knowledge Base source" size="sm">
+        <Tooltip content={THREAD_MARK_LABELS.from_kb} size="sm">
           <span className="inline-flex items-center text-muted-foreground/70">
             <BookOpen className="w-3 h-3" />
           </span>

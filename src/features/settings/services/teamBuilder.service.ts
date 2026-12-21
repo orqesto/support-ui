@@ -132,7 +132,7 @@ export type TryEmailInput = {
   draft?: TeamDraft;
 };
 
-/** `team` null = the email would wait in Needs Routing. */
+/** `team` null = the email would wait in Needs routing. */
 export type TryEmailResult = {
   team: { id: number | null; name: string; isDraft: boolean } | null;
   /** Can be false with a team: a likely one, not a clear match. */
@@ -294,7 +294,7 @@ const TRY_AI_STATES = ['used', 'off', 'limit', 'failed', 'not_needed'] as const;
 const oneOf = <T extends string>(values: readonly T[], raw: unknown): T | undefined =>
   values.find((value) => value === raw);
 
-/** Throws when the answer says nothing usable: a guess would read as "waits in Needs Routing". */
+/** Throws when the answer says nothing usable: a guess would read as "waits in Needs routing". */
 const normaliseTry = (raw: unknown): TryEmailResult => {
   const body = objectOf(raw);
   const decidedBy = oneOf(TRY_DECIDED_BY, body.decidedBy);

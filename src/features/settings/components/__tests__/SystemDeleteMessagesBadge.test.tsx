@@ -1,5 +1,5 @@
 /**
- * "Delete Messages" empties every queue, Needs Routing included, so once the server confirms it
+ * "Delete Messages" empties every queue, Needs routing included, so once the server confirms it
  * refreshes the sidebar badge's own query (useNotificationCounts) instead of leaving the old count
  * up until the 60 s poll. A delete the server refuses changes nothing and leaves it.
  */

@@ -135,7 +135,7 @@ describe('TicketComments — hold note review fixes', () => {
     expect(await screen.findByText('second')).toBeInTheDocument();
   });
 
-  it('🔴 4. the tickets table’s Pending dot is amber, not the On-hold violet', () => {
+  it('🔴 4. the tickets table’s Pending dot is amber, not the On hold violet', () => {
     const { container } = render(<StatusDot status="pending" />);
     const dot = (container.querySelector('.rounded-full')?.className ?? '').split(/\s+/);
     expect(dot).toContain('bg-warning');

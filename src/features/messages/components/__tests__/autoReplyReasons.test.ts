@@ -168,7 +168,7 @@ describe('every reason code of the contract has words', () => {
       AUTO_REPLY_REASON_FILTERS.find((option) => option.value === 'own_service_question')
     ).toEqual({
       value: 'own_service_question',
-      label: 'Question about your own product or service',
+      label: 'About your own product',
     });
   });
 

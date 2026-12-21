@@ -71,11 +71,11 @@ describe('list AI-state chip', () => {
 });
 
 describe('full-size signal badge', () => {
-  it('CONTROL — the full-size badge is unchanged: "Needs Review · reason"', () => {
+  it('CONTROL — the full-size badge is unchanged: "Needs review · reason"', () => {
     render(
       <MessageSignalBadges message={row({ needsHumanReview: true, needsReviewReason: 'flood' })} />
     );
-    expect(screen.getByText('Needs Review').textContent).toContain(FLOOD);
+    expect(screen.getByText('Needs review').textContent).toContain(FLOOD);
   });
 });
 

@@ -1,6 +1,6 @@
 /**
  * F2: "No source" is offered only where the list's endpoint understands `messageSourceId=none`
- * (the knowledge base). Needs Routing shares this filter and keeps its options as they were.
+ * (the knowledge base). Needs routing shares this filter and keeps its options as they were.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -59,7 +59,7 @@ describe('MessageSourceFilter "No source"', () => {
     expect(screen.getByText('No source').getAttribute('data-value')).toBe('none');
   });
 
-  it('by default (Needs Routing): no "No source"', async () => {
+  it('by default (Needs routing): no "No source"', async () => {
     mount();
     await waitFor(() => expect(screen.getByText('orders@')).toBeTruthy());
     expect(labels()).toEqual(['All sources', 'orders@']);

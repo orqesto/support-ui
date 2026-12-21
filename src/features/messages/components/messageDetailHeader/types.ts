@@ -12,6 +12,12 @@ export type MessageDetailHeaderProps = {
   isFullPage: boolean;
   threadCount: number;
   onRefresh?: () => void;
+  /**
+   * This thread was merged into another one, and the picker has already opened that one. The
+   * host refreshes what LISTS threads (list, board) and nothing about this thread: it is deleted
+   * now, so every read of it answers 404 "Thread not found". onRefresh re-read it here.
+   */
+  onMergedAway?: () => void;
   onDelete?: () => void;
   onApprove?: () => void;
   onClassify?: (

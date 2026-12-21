@@ -417,7 +417,7 @@ export const TicketUpdateActions = ({
         open={holdOpen}
         onOpenChange={setHoldOpen}
         title={`Send & put ${threads} on hold`}
-        description="Each customer gets the update in their own thread, and each thread goes On-hold until the recheck date — then it comes back to the active list and you are reminded. A customer reply brings it back sooner."
+        description="Each customer gets the update in their own thread, and each thread goes On hold until the recheck date — then it comes back to the active list and you are reminded. A customer reply brings it back sooner."
         confirmText="Send & put on hold"
         busy={sending}
         onConfirm={(hold) => {

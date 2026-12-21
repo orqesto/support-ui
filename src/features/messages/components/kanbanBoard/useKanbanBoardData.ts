@@ -50,7 +50,7 @@ export const useKanbanBoardData = (
   // Which axis's columns are shown. Lifecycle = the work board; Triage = the
   // pre-lifecycle classification queues. (Option A: separate tabs.)
   const [activeTab, setActiveTab] = useState<ColumnAxis>('lifecycle');
-  // Hidden (collapsed) lifecycle columns — only On-hold/Resolved are hideable.
+  // Hidden (collapsed) lifecycle columns — only On hold/Resolved are hideable.
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(loadHiddenCols);
   const toggleCol = useCallback((id: string) => {
     setHiddenCols((prev) => {

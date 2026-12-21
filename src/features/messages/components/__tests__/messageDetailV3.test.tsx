@@ -592,11 +592,11 @@ describe('Send failed bar (v3)', () => {
 describe('routing hint (v3): dismissable', () => {
   it('shows the hint, and its X hides it for this thread', () => {
     renderDetail({ ...activeThread, id: 9101, nearMissDepts: [3] } as Partial<Message>);
-    expect(screen.getByText('Also matched')).toBeTruthy();
+    expect(screen.getByText('Also matched a team')).toBeTruthy();
     // No department list loaded in this harness: the sentence counts it instead of naming it.
     expect(screen.getByText('Routing also scored this for another team.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss routing suggestion' }));
-    expect(screen.queryByText('Also matched')).toBeNull();
+    expect(screen.queryByText('Also matched a team')).toBeNull();
   });
 
   it('stays dismissed when the same thread is opened again; another thread still shows it', () => {
@@ -604,11 +604,11 @@ describe('routing hint (v3): dismissable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss routing suggestion' }));
     cleanup();
     renderDetail({ ...activeThread, id: 9102, nearMissDepts: [3] } as Partial<Message>);
-    expect(screen.queryByText('Also matched')).toBeNull();
+    expect(screen.queryByText('Also matched a team')).toBeNull();
     cleanup();
     // CONTROL: the dismissal is per thread, not global.
     renderDetail({ ...activeThread, id: 9103, nearMissDepts: [3] } as Partial<Message>);
-    expect(screen.getByText('Also matched')).toBeTruthy();
+    expect(screen.getByText('Also matched a team')).toBeTruthy();
   });
 });
 
@@ -620,7 +620,7 @@ describe('routing hint: never the team the thread is already in (demo, 2026-10-1
       departmentId: 3,
       nearMissDepts: [3],
     } as Partial<Message>);
-    expect(screen.queryByText('Also matched')).toBeNull();
+    expect(screen.queryByText('Also matched a team')).toBeNull();
   });
 
   it('control: the same scores on a thread in another team still show the hint', () => {
@@ -630,7 +630,7 @@ describe('routing hint: never the team the thread is already in (demo, 2026-10-1
       departmentId: 5,
       nearMissDepts: [3],
     } as Partial<Message>);
-    expect(screen.getByText('Also matched')).toBeTruthy();
+    expect(screen.getByText('Also matched a team')).toBeTruthy();
   });
 });
 
@@ -649,9 +649,9 @@ describe('routing hint: switching threads in the SAME panel', () => {
     );
     const { rerender } = render(tree(9201));
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss routing suggestion' }));
-    expect(screen.queryByText('Also matched')).toBeNull();
+    expect(screen.queryByText('Also matched a team')).toBeNull();
     rerender(tree(9202));
-    expect(screen.getByText('Also matched')).toBeTruthy();
+    expect(screen.getByText('Also matched a team')).toBeTruthy();
   });
 });
 
@@ -681,13 +681,13 @@ describe('routing hint: no "+ rule" (spec 2026-10-14 §4.1)', () => {
 describe('a thread in the Suspicious queue by its follow-up mail', () => {
   const legitimateSnapshot = { spamCheck: { category: 'legitimate', isSpam: false } };
 
-  it('offers Not Spam — Approve, and pressing it classifies approve', async () => {
+  it('offers Not spam, and pressing it classifies approve', async () => {
     const onClassify = vi.fn().mockResolvedValue(undefined);
     renderDetail(
       { ...activeThread, isSuspicious: true, metadata: legitimateSnapshot } as Partial<Message>,
       { onClassify }
     );
-    fireEvent.click(screen.getByRole('button', { name: /Not Spam — Approve/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Not spam$/ }));
     await waitFor(() => expect(onClassify).toHaveBeenCalledTimes(1));
     expect(onClassify.mock.calls[0][0]).toBe('approve');
   });
@@ -697,7 +697,7 @@ describe('a thread in the Suspicious queue by its follow-up mail', () => {
       { ...activeThread, isSuspicious: false, metadata: legitimateSnapshot } as Partial<Message>,
       { onClassify: vi.fn().mockResolvedValue(undefined) }
     );
-    expect(screen.queryByRole('button', { name: /Not Spam — Approve/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Not spam$/ })).toBeNull();
   });
 
   it('an older backend without the flag still reads the conversation category', () => {
@@ -705,6 +705,6 @@ describe('a thread in the Suspicious queue by its follow-up mail', () => {
       { ...activeThread, metadata: { spamCheck: { category: 'suspicious', isSpam: false } } },
       { onClassify: vi.fn().mockResolvedValue(undefined) }
     );
-    expect(screen.getByRole('button', { name: /Not Spam — Approve/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Not spam$/ })).toBeTruthy();
   });
 });

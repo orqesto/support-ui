@@ -16,6 +16,7 @@ import {
   snapshotForMode,
   viewAppliesTo,
   viewIsActive,
+  viewKey,
   type SavedView,
 } from './savedViews';
 import { useRecentSearches } from './useRecentSearches';
@@ -177,7 +178,7 @@ export const MessageFilterBar = ({
     () =>
       countViews
         ? views.map((view) => ({
-            key: view.name,
+            key: viewKey(view),
             filters: { ...filters, ...viewPatch(view, multi) },
           }))
         : [],
@@ -256,10 +257,10 @@ export const MessageFilterBar = ({
     // Against what applying it writes: a view saved with `needs_review` applies the review values.
     const on = viewIsActive({ ...view, filters: viewPatch(view, multi) }, filters);
     return (
-      <span key={view.name} className="inline-flex relative items-center shrink-0 group/view">
+      <span key={viewKey(view)} className="inline-flex relative items-center shrink-0 group/view">
         <ViewPill
           on={on}
-          count={countViews ? viewCounts[view.name] : undefined}
+          count={countViews ? viewCounts[viewKey(view)] : undefined}
           // A lit pill toggles OFF. `viewIsActive` is an exact match, so when it
           // is lit the active filters ARE the view — clearing everything and
           // clearing "just the view" are the same set.

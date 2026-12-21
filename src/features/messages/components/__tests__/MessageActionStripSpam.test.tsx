@@ -45,7 +45,7 @@ describe('a spam verdict outside triage', () => {
     const onClassify = vi.fn().mockResolvedValue(undefined);
     render(strip({ isSpamFlaggedOutsideTriage: true, onClassify }));
 
-    const button = await screen.findByRole('button', { name: /Not Spam — Approve/ });
+    const button = await screen.findByRole('button', { name: /^Not spam$/ });
     fireEvent.click(button);
 
     await waitFor(() => expect(onClassify).toHaveBeenCalledWith('approve', undefined, undefined));
@@ -60,7 +60,7 @@ describe('a spam verdict outside triage', () => {
 
   it('renders nothing new when the conversation carries no spam verdict', () => {
     // The control. Without it, a branch that rendered unconditionally would pass every assertion
-    // above while putting a "Not Spam" button on every conversation in the app.
+    // above while putting a "Not spam" button on every conversation in the app.
     render(
       strip({
         message: message({ metadata: { spamCheck: { isSpam: false } } }),
@@ -69,7 +69,7 @@ describe('a spam verdict outside triage', () => {
         onClassify: vi.fn(),
       })
     );
-    expect(screen.queryByRole('button', { name: /Not Spam/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Not spam/i })).toBeNull();
   });
 
   it('does not take over the triage states, which have their own richer controls', () => {

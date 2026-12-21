@@ -1,3 +1,4 @@
+import { THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
 import { useState } from 'react';
 import {
   keepOpenTabOnDoubleClick,
@@ -413,7 +414,7 @@ export const KanbanCard = ({
         </Button>
 
         {isFromKBSource && (
-          <Tooltip content="From Knowledge Base source" size="sm">
+          <Tooltip content={THREAD_MARK_LABELS.from_kb} size="sm">
             <span className="inline-flex items-center text-muted-foreground/70">
               <BookOpen className="w-3 h-3" />
             </span>

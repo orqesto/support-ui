@@ -50,7 +50,7 @@ describe('TryEmailPanel', () => {
   it.each([
     [{}, 'Would go to Repairs. Pretty sure.'],
     [{ sure: false }, 'Would probably go to Repairs, but it is not a clear match.'],
-    [{ team: null, sure: false, decidedBy: 'none' }, 'Not sure: it would wait in Needs Routing.'],
+    [{ team: null, sure: false, decidedBy: 'none' }, 'Not sure: it would wait in Needs routing.'],
     [{ decidedBy: 'rules', aiState: 'not_needed' }, 'Decided without AI.'],
     [{ team: null, sure: false, decidedBy: 'none' }, 'The AI was asked and did not choose a team.'],
     [{ aiState: 'off' }, 'AI is off for this workspace, so it was not asked.'],

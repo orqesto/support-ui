@@ -11,6 +11,13 @@
  * here invents a param the API cannot honour — see the notes on `ageRange` and
  * `receivedAt`, which are two DIFFERENT filters that the design prototype conflated.
  */
+import {
+  FILTER_NAME_LABELS,
+  LIFECYCLE_LABELS,
+  QUEUE_LABELS,
+  SLA_LABELS,
+  THREAD_MARK_LABELS,
+} from '@/lib/threadStateLabels';
 import { rangeValue } from './receivedRange';
 import { aiStateOptions, type AiStateOption, type FilterSignals } from '../aiStateOptions';
 import {
@@ -109,12 +116,12 @@ export type OptionsLoadError = { message: string; onRetry: () => void };
 
 const LIFECYCLE: FilterOption[] = [
   // Open OR in progress: the list's default view, so a token can name it.
-  { value: 'needs_us', label: 'Needs us' },
-  { value: 'open', label: 'Open' },
-  { value: 'in_progress', label: 'In Progress' },
-  { value: 'awaiting', label: 'Pending' },
-  { value: 'pending', label: 'On-hold' },
-  { value: 'resolved', label: 'Resolved' },
+  { value: 'needs_us', label: LIFECYCLE_LABELS.needs_us },
+  { value: 'open', label: LIFECYCLE_LABELS.open },
+  { value: 'in_progress', label: LIFECYCLE_LABELS.in_progress },
+  { value: 'awaiting', label: LIFECYCLE_LABELS.awaiting },
+  { value: 'pending', label: LIFECYCLE_LABELS.on_hold },
+  { value: 'resolved', label: LIFECYCLE_LABELS.resolved },
 ];
 
 /**
@@ -124,34 +131,34 @@ const LIFECYCLE: FilterOption[] = [
  * mechanism; this is the filter.
  */
 const THREAD_STATUS: FilterOption[] = [
-  { value: 'open', label: 'Open', dot: '#0ea5e9' },
-  { value: 'in_progress', label: 'In Progress', dot: '#3b82f6' },
-  { value: 'pending', label: 'On-hold', dot: '#8b5cf6' },
-  { value: 'closed', label: 'Closed' },
+  { value: 'open', label: LIFECYCLE_LABELS.open, dot: '#0ea5e9' },
+  { value: 'in_progress', label: LIFECYCLE_LABELS.in_progress, dot: '#3b82f6' },
+  { value: 'pending', label: LIFECYCLE_LABELS.on_hold, dot: '#8b5cf6' },
+  { value: 'closed', label: LIFECYCLE_LABELS.closed },
 ];
 
 const QUEUE: FilterOption[] = [
-  { value: 'not_analysed', label: 'Not Analysed' },
-  { value: 'archived', label: 'Archived' },
-  { value: 'suspicious', label: 'Suspicious' },
-  { value: 'spam', label: 'Spam' },
+  { value: 'not_analysed', label: QUEUE_LABELS.not_analysed },
+  { value: 'archived', label: QUEUE_LABELS.archived },
+  { value: 'suspicious', label: QUEUE_LABELS.suspicious },
+  { value: 'spam', label: QUEUE_LABELS.spam },
   /**
    * The two halves of Spam (SP-D3). They partition `spam` exactly: unconfirmed is the one an
    * agent WORKS — the system put these here and no person has agreed yet — and confirmed is the
    * settled residue. Backend since #757/#772; unreachable from any UI until now.
    */
-  { value: 'spam_unconfirmed', label: 'Spam — to confirm' },
-  { value: 'spam_confirmed', label: 'Spam — confirmed' },
+  { value: 'spam_unconfirmed', label: QUEUE_LABELS.spam_unconfirmed },
+  { value: 'spam_confirmed', label: QUEUE_LABELS.spam_confirmed },
   // Our own sent mail ingestion could not pair with an inbound parent.
   //
   // ⚠️ It is no longer "the only way to reach those rows" — the board's Other column shows
   // them, and `no_lane` below is the broader lens that contains them. Kept because it is the
   // NARROWER, named one: "outbound echo" says what a row is, where "other" only says what it
   // is not.
-  { value: 'outbound_echo', label: 'Outbound Echo' },
+  { value: 'outbound_echo', label: QUEUE_LABELS.outbound_echo },
   // The complement of the board's nine classification lanes. Offered here so thread view can
   // reach what the board's tenth column shows — the two surfaces were reported together.
-  { value: 'no_lane', label: 'Other' },
+  { value: 'no_lane', label: QUEUE_LABELS.no_lane },
 ];
 
 const READ: FilterOption[] = [
@@ -188,7 +195,7 @@ const LINKED: FilterOption[] = [
 const LINKED_TICKET_STATUS: FilterOption[] = [
   { value: 'pending', label: 'Pending' },
   { value: 'open', label: 'Open' },
-  { value: 'in_progress', label: 'In Progress' },
+  { value: 'in_progress', label: 'In progress' },
   { value: 'resolved', label: 'Resolved' },
   { value: 'closed', label: 'Closed' },
 ];
@@ -392,7 +399,7 @@ export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
     },
     {
       key: 'aiState',
-      label: 'AI State',
+      label: FILTER_NAME_LABELS.aiState,
       group: 'AI & links',
       kind: 'select',
       // Several chips at once (a CSV the backend ORs); an older backend knows one value.
@@ -417,12 +424,12 @@ export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
       multi: true,
       options: dynamic.labels,
     },
-    { key: 'slaBreached', label: 'SLA Breach', group: 'Flags', kind: 'flag', tone: 'red' },
-    { key: 'slaAtRisk', label: 'SLA At Risk', group: 'Flags', kind: 'flag', tone: 'amber' },
+    { key: 'slaBreached', label: SLA_LABELS.breached, group: 'Flags', kind: 'flag', tone: 'red' },
+    { key: 'slaAtRisk', label: SLA_LABELS.at_risk, group: 'Flags', kind: 'flag', tone: 'amber' },
     { key: 'hasAttachments', label: 'Attachments', group: 'Flags', kind: 'flag' },
     // Named for what the row in the not-shown menu says, so the token a jump leaves behind
     // is recognisable as the thing that was clicked.
-    { key: 'showKBOnly', label: 'From knowledge base', group: 'Flags', kind: 'flag' },
+    { key: 'showKBOnly', label: THREAD_MARK_LABELS.from_kb, group: 'Flags', kind: 'flag' },
     // The marks and links a thread row shows, each offered only once the workspace has one.
     ...signalDefs(signals),
   ];

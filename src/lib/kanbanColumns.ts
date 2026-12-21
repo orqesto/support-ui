@@ -1,3 +1,4 @@
+import { LIFECYCLE_LABELS, QUEUE_LABELS } from './threadStateLabels';
 import {
   Inbox,
   PlayCircle,
@@ -11,8 +12,8 @@ import {
 } from 'lucide-react';
 
 // Two orthogonal axes (see .planning/status-model-rework-2026-07-09.md):
-//   - lifecycle: the work board (Open → In Progress → Pending → On-hold → Resolved)
-//   - triage:    pre-lifecycle classification (Not Analysed · Needs Routing · Suspicious · Spam)
+//   - lifecycle: the work board (Open → In progress → Pending → On hold → Resolved)
+//   - triage:    pre-lifecycle classification (Not analysed · Needs routing · Suspicious · Spam)
 // Rendered on separate tabs. This ONE tagged model + declarative VALID_TARGETS keeps
 // A (tabs) vs B (one board + divider) a view-layer flag — no data/DnD rewrite to switch.
 export type ColumnAxis = 'lifecycle' | 'triage';
@@ -33,7 +34,7 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'open',
     axis: 'lifecycle',
-    label: 'Open',
+    label: LIFECYCLE_LABELS.open,
     icon: Inbox,
     // lifecycle='open' = unreviewed + client-replied (needs our action). It used to carry
     // excludeSuspicious to keep suspicious-but-open messages off the work board; #756 made
@@ -46,7 +47,7 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'in_progress',
     axis: 'lifecycle',
-    label: 'In Progress',
+    label: LIFECYCLE_LABELS.in_progress,
     icon: PlayCircle,
     fixedFilters: { lifecycle: 'in_progress' },
     accentColor: '#8b5cf6',
@@ -56,20 +57,20 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'awaiting',
     axis: 'lifecycle',
-    label: 'Pending',
+    label: LIFECYCLE_LABELS.awaiting,
     icon: Hourglass,
     // "Pending" = awaiting the customer's response (BE lifecycle='awaiting').
     fixedFilters: { lifecycle: 'awaiting' },
     accentColor: '#f97316',
     iconClass: 'text-warning',
-    emptyText: 'Nothing awaiting the customer',
+    emptyText: 'Nothing pending',
   },
   {
     id: 'on_hold',
     axis: 'lifecycle',
-    label: 'On-hold',
+    label: LIFECYCLE_LABELS.on_hold,
     icon: PauseCircle,
-    // "On-hold" = parked overlay (BE lifecycle='pending' → parked_at IS NOT NULL).
+    // "On hold" = parked overlay (BE lifecycle='pending' → parked_at IS NOT NULL).
     fixedFilters: { lifecycle: 'pending' },
     accentColor: '#8b5cf6',
     iconClass: 'text-pending',
@@ -78,7 +79,7 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'resolved',
     axis: 'lifecycle',
-    label: 'Resolved',
+    label: LIFECYCLE_LABELS.resolved,
     icon: CheckCircle2,
     // lifecycle='resolved' returns resolved + closed (single terminal state).
     fixedFilters: { lifecycle: 'resolved' },
@@ -90,14 +91,14 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'not_analysed',
     axis: 'triage',
-    label: 'Not Analysed',
+    label: QUEUE_LABELS.not_analysed,
     icon: HelpCircle,
     fixedFilters: { view: 'not_analysed' },
     accentColor: '#6b7280',
     iconClass: 'text-muted-foreground',
     emptyText: 'No unanalysed threads',
   },
-  // Needs Routing intentionally NOT a Triage column. `needs_routing` is a MARK on an
+  // Needs routing intentionally NOT a Triage column. `needs_routing` is a MARK on an
   // ordinary thread, not a lane: the thread sits in Open / In Progress / Pending with a
   // routing badge (see `routingMark.test.ts`), the sidebar badge and NeedsRoutingPage count
   // the same rows, and the department picker's "Needs routing" entry narrows THIS board to
@@ -115,7 +116,7 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'archived',
     axis: 'triage',
-    label: 'Archived',
+    label: QUEUE_LABELS.archived,
     icon: Archive,
     // Transactional notification noise (Google alerts, delivery receipts, reports)
     // that not_analysed hides. Visible here so a mis-classified real inbound request
@@ -128,7 +129,7 @@ export const COLUMNS: KanbanColumnDef[] = [
   {
     id: 'spam',
     axis: 'triage',
-    label: 'Spam',
+    label: QUEUE_LABELS.spam,
     icon: Ban,
     fixedFilters: { showSpam: 'true' },
     accentColor: '#ef4444',
@@ -164,12 +165,12 @@ export const COLUMNS: KanbanColumnDef[] = [
      * A `queue` spelling here would overwrite it and leave this column showing every
      * lane-less row in the org while the other nine narrowed — a filter that visibly does
      * nothing on one column, which is the defect that file's comment was written to fix.
-     * On `view` it composes, exactly as Archived / Not Analysed / Spam do. The backend
+     * On `view` it composes, exactly as Archived / Not analysed / Spam do. The backend
      * accepts both spellings and compiles them to one predicate.
      */
     id: 'no_lane',
     axis: 'triage',
-    label: 'Other',
+    label: QUEUE_LABELS.no_lane,
     icon: FileQuestion,
     fixedFilters: { view: 'no_lane' },
     accentColor: '#94a3b8',
@@ -185,11 +186,11 @@ export const COLUMNS: KanbanColumnDef[] = [
 // lifecycle columns have one — triage columns (not_analysed/suspicious/archived/
 // spam) show their signal badges instead, so they map to nothing here.
 export const LIFECYCLE_COLUMN_BADGE: Record<string, { label: string; className: string }> = {
-  open: { label: 'Open', className: 'bg-muted text-muted-foreground' },
-  in_progress: { label: 'In Progress', className: 'bg-muted text-muted-foreground' },
-  awaiting: { label: 'Pending', className: 'bg-warning/15 text-warning' },
-  on_hold: { label: 'On-hold', className: 'bg-pending-muted text-pending' },
-  resolved: { label: 'Resolved', className: 'bg-success/15 text-success' },
+  open: { label: LIFECYCLE_LABELS.open, className: 'bg-muted text-muted-foreground' },
+  in_progress: { label: LIFECYCLE_LABELS.in_progress, className: 'bg-muted text-muted-foreground' },
+  awaiting: { label: LIFECYCLE_LABELS.awaiting, className: 'bg-warning/15 text-warning' },
+  on_hold: { label: LIFECYCLE_LABELS.on_hold, className: 'bg-pending-muted text-pending' },
+  resolved: { label: LIFECYCLE_LABELS.resolved, className: 'bg-success/15 text-success' },
 };
 
 // Triage/queue columns where the shared org-wide read/unread indicator applies. The

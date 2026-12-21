@@ -26,6 +26,7 @@
  * SQL before an integration test stopped them. The counts were right; the sentence was
  * claiming something they never said. They are now labelled as somewhere to GO.
  */
+import { HIDDEN_BUCKET_LABELS } from '@/lib/threadStateLabels';
 import { ChevronDown, EyeOff } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 import { useClickOutside } from '@/features/messages/hooks/useClickOutside';
@@ -101,7 +102,7 @@ const REASONS: Array<{
 }> = [
   {
     key: 'terminal',
-    label: 'resolved or closed',
+    label: HIDDEN_BUCKET_LABELS.terminal,
     filters: { lifecycle: 'resolved', queue: 'all' },
   },
   {
@@ -114,7 +115,7 @@ const REASONS: Array<{
     // the number just clicked. Measured on staging org 21: showKBOnly alone 29, with a
     // stale lifecycle=awaiting 12, with a stale queue=spam **0** — an empty list.
     key: 'knowledgeBase',
-    label: 'from the knowledge base',
+    label: HIDDEN_BUCKET_LABELS.knowledgeBase,
     filters: { showKBOnly: true, lifecycle: 'all', queue: 'all' },
     /**
      * ⛔ NOT `needsListView` — but NOT for the reason written here until 2026-09-14, which
@@ -134,27 +135,27 @@ const REASONS: Array<{
   },
   {
     key: 'awaitingOrReplied',
-    label: 'waiting on a reply',
+    label: HIDDEN_BUCKET_LABELS.awaitingOrReplied,
     filters: { lifecycle: 'awaiting', queue: 'all' },
   },
   {
     key: 'needsRouting',
-    label: 'awaiting routing',
+    label: HIDDEN_BUCKET_LABELS.needsRouting,
     filters: { queue: 'needs_routing', lifecycle: 'all' },
   },
-  { key: 'spam', label: 'spam', filters: { queue: 'spam', lifecycle: 'all' } },
-  { key: 'suspicious', label: 'suspicious', filters: { queue: 'suspicious', lifecycle: 'all' } },
+  { key: 'spam', label: HIDDEN_BUCKET_LABELS.spam, filters: { queue: 'spam', lifecycle: 'all' } },
+  { key: 'suspicious', label: HIDDEN_BUCKET_LABELS.suspicious, filters: { queue: 'suspicious', lifecycle: 'all' } },
   {
     key: 'notAnalysed',
-    label: 'not yet reviewed',
+    label: HIDDEN_BUCKET_LABELS.notAnalysed,
     filters: { queue: 'not_analysed', lifecycle: 'all' },
   },
-  { key: 'archived', label: 'auto-archived', filters: { queue: 'archived', lifecycle: 'all' } },
+  { key: 'archived', label: HIDDEN_BUCKET_LABELS.archived, filters: { queue: 'archived', lifecycle: 'all' } },
   {
     // Was the largest identifiable share of `other`, where it rendered as a number with
     // nothing to click. It now has both a name and the only lens that reaches it.
     key: 'orphanOutgoing',
-    label: 'outbound echoes',
+    label: HIDDEN_BUCKET_LABELS.orphanOutgoing,
     filters: { queue: 'outbound_echo', lifecycle: 'all' },
     needsListView: true,
   },
@@ -172,7 +173,7 @@ const REASONS: Array<{
      * `clear the view` rather than naming a count the landing would contradict.
      */
     key: 'other',
-    label: 'hidden by this view',
+    label: HIDDEN_BUCKET_LABELS.other,
     /**
      * ⚠️ Clears every lens that can narrow this list — `showKBOnly` and `status` included.
      *

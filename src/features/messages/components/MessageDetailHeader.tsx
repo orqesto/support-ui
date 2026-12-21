@@ -86,6 +86,7 @@ export function MessageDetailHeader({
   isFullPage,
   threadCount,
   onRefresh,
+  onMergedAway,
   labelsRefreshKey,
   onContactChanged,
   onDelete,
@@ -155,7 +156,7 @@ export function MessageDetailHeader({
   // The "Also matched" hint, dismissed for this thread for the rest of the session (v3).
   const [nearMissDismissed, setNearMissDismissed] = useState(() => isNearMissDismissed(message.id));
   // Never "Move to <the department it is already in>". The scores are the first route's, and the
-  // thread may have moved since (routed by hand out of Needs Routing, or to a runner-up); the
+  // thread may have moved since (routed by hand out of Needs routing, or to a runner-up); the
   // backend filters this too, but an older backend does not (demo, 2026-10-14).
   // Teams off: one team, so there is nowhere else to move a thread.
   const teamsEnabled = useTeamsEnabled();
@@ -165,7 +166,7 @@ export function MessageDetailHeader({
   useEffect(() => setNearMissDismissed(isNearMissDismissed(message.id)), [message.id]);
   const [showLabelPicker, setShowLabelPicker] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  // On-hold asks why and until when first (holdDialog); the other statuses apply at once.
+  // On hold asks why and until when first (holdDialog); the other statuses apply at once.
   const [holdOpen, setHoldOpen] = useState(false);
   const [updatingPriority, setUpdatingPriority] = useState(false);
   const [updatingCategory, setUpdatingCategory] = useState(false);
@@ -698,10 +699,11 @@ export function MessageDetailHeader({
           onOpenChange={setMergePickerOpen}
           message={message}
           onMerged={(survivor, mergedIn) => {
-            // Merged away: the picker has navigated to the survivor; only the surfaces refresh.
+            // Merged away: the picker has navigated to the survivor; only the lists refresh.
+            // Never onRefresh: it re-reads THIS thread, which is deleted now (8 404s, 2026-12-19).
             if (survivor.id === message.id) {
               afterMergeChange({ mergedIn: mergedIn.map(asManualMerge) });
-            } else onRefresh?.();
+            } else onMergedAway?.();
           }}
         />
       )}

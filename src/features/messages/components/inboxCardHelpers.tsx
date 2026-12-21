@@ -1,3 +1,4 @@
+import { LIFECYCLE_LABELS, QUEUE_LABELS, SLA_LABELS } from '@/lib/threadStateLabels';
 import type { ReactNode } from 'react';
 import type { Message } from '@/types';
 import type { MessageThread } from '@/services/message.service';
@@ -97,17 +98,20 @@ export const AUTOMATIC_WORK_STATUSES: readonly WorkflowStatus[] = [
 
 /** Single source of the label + chip colors per work status (badge, header, select all read this). */
 export const WORKFLOW_STATUS_META: Record<WorkflowStatus, { label: string; className: string }> = {
-  open: { label: 'Open', className: 'bg-foreground/10 text-foreground' },
-  in_progress: { label: 'In Progress', className: 'bg-muted text-muted-foreground' },
-  pending: { label: 'Pending', className: 'text-warning border border-warning-line' },
-  on_hold: { label: 'On-hold', className: 'bg-pending-muted text-pending' },
-  resolved: { label: 'Resolved', className: 'bg-success/15 text-success' },
+  open: { label: LIFECYCLE_LABELS.open, className: 'bg-foreground/10 text-foreground' },
+  in_progress: { label: LIFECYCLE_LABELS.in_progress, className: 'bg-muted text-muted-foreground' },
+  pending: {
+    label: LIFECYCLE_LABELS.awaiting,
+    className: 'text-warning border border-warning-line',
+  },
+  on_hold: { label: LIFECYCLE_LABELS.on_hold, className: 'bg-pending-muted text-pending' },
+  resolved: { label: LIFECYCLE_LABELS.resolved, className: 'bg-success/15 text-success' },
 };
 
 /**
  * CANONICAL work-status derivation — MUST mirror the BE `deriveWorkflowStatus`.
  * Derived from ONE signal, `lastReplyFromClient` (null→Open, true→In Progress,
- * false→Pending), plus the parked overlay (On-hold) and terminal (Resolved). It
+ * false→Pending), plus the parked overlay (On hold) and terminal (Resolved). It
  * ignores the redundant raw `status` sub-values so it can never contradict the
  * flags. Returns null for the Queue axis (filtered) — no work status.
  *
@@ -150,7 +154,7 @@ export const getStatusBadge = (
  * The status label for a row with ONLY the raw `conversations.status` (Related popover's other
  * threads: no parkedAt / lastReplyFromClient), as the board's chip words it in sentence case. Reply
  * sub-values stand in for the flag; a parked thread cannot be seen and reads as its reply state,
- * not On-hold. A status with no work status (`filtered`) keeps its raw name.
+ * not On hold. A status with no work status (`filtered`) keeps its raw name.
  */
 export const bareStatusLabel = (status: string): string => {
   const ours = ['awaiting_response', 'pending'].includes(status) ? false : null;
@@ -176,7 +180,7 @@ export const closedStatusMeta = (
   if (message.status !== 'closed') return null;
   const binned = notCustomerWorkMark({ metadata: message.metadata ?? undefined });
   return {
-    label: binned ? 'Not customer work' : 'Closed',
+    label: binned ? LIFECYCLE_LABELS.not_customer_work : LIFECYCLE_LABELS.closed,
     className: 'bg-muted text-muted-foreground',
   };
 };
@@ -193,7 +197,7 @@ export const getRoutingBadge = (message: {
 }): { label: string; className: string } | null =>
   message.status === 'needs_routing'
     ? {
-        label: 'Needs Routing',
+        label: QUEUE_LABELS.needs_routing,
         className: 'text-foreground border border-dashed border-border-strong',
       }
     : null;
@@ -218,7 +222,7 @@ export const getSuspicionBadge = (message: {
   isSuspicious?: boolean;
 }): { label: string; className: string } | null =>
   message.isSuspicious === true
-    ? { label: 'Suspicious', className: 'bg-warning/15 text-warning' }
+    ? { label: QUEUE_LABELS.suspicious, className: 'bg-warning/15 text-warning' }
     : null;
 
 /** Priority chip for the inbox cards — all four levels. */
@@ -308,14 +312,14 @@ const replyCardText = (message: Message, nowMs: number): SlaCard | null => {
     if (wait.breached) {
       return {
         variant: 'breach',
-        label: 'Breached',
+        label: SLA_LABELS.chip_breached,
         detail: `${formatDuration(wait.elapsed - wait.target)} over`,
       };
     }
     if (wait.atRisk) {
       return {
         variant: 'risk',
-        label: 'At risk',
+        label: SLA_LABELS.chip_at_risk,
         detail: `${formatDuration(wait.target - wait.elapsed)} left`,
       };
     }
@@ -335,14 +339,14 @@ const replyCardText = (message: Message, nowMs: number): SlaCard | null => {
     if (breached) {
       return {
         variant: 'breach',
-        label: 'Breached',
+        label: SLA_LABELS.chip_breached,
         detail: `${formatDuration(elapsed - target)} over`,
       };
     }
     if (atRisk) {
       return {
         variant: 'risk',
-        label: 'At risk',
+        label: SLA_LABELS.chip_at_risk,
         detail: `${formatDuration(target - elapsed)} left`,
       };
     }
@@ -361,14 +365,14 @@ const replyCardText = (message: Message, nowMs: number): SlaCard | null => {
     if (breached) {
       return {
         variant: 'breach',
-        label: 'Breached',
+        label: SLA_LABELS.chip_breached,
         detail: `${formatDuration(elapsed - target)} over`,
       };
     }
     if (atRisk) {
       return {
         variant: 'risk',
-        label: 'At risk',
+        label: SLA_LABELS.chip_at_risk,
         detail: `${formatDuration(target - elapsed)} left`,
       };
     }
@@ -389,13 +393,13 @@ export const getSlaCardText = (message: Message, nowMs: number = Date.now()): Sl
     : res.breached
       ? {
           variant: 'breach',
-          label: 'Breached',
+          label: SLA_LABELS.chip_breached,
           detail: `${formatDuration(res.elapsed - res.target)} over to resolve`,
         }
       : res.atRisk
         ? {
             variant: 'risk',
-            label: 'At risk',
+            label: SLA_LABELS.chip_at_risk,
             detail: `${formatDuration(res.target - res.elapsed)} left to resolve`,
           }
         : null;
@@ -732,7 +736,7 @@ export const getRiskSignals = (message: Message): RiskSignal[] => {
     const confirmedAt = message.spamConfirmedAt;
     signals.push({
       key: 'spam',
-      label: confirmedAt ? 'Spam · confirmed' : 'Spam',
+      label: confirmedAt ? QUEUE_LABELS.spam_confirmed : QUEUE_LABELS.spam,
       tone: 'breach',
       tooltip: confirmedAt
         ? `Confirmed as spam by an agent on ${new Date(confirmedAt).toLocaleDateString()}`
@@ -804,7 +808,7 @@ export const getDirectionText = (
     return { text: 'they replied', tone: 'pending' };
   }
   if (thread.lastReplyFromClient === false) {
-    return { text: 'awaiting them', tone: 'waiting' };
+    return { text: 'pending', tone: 'waiting' };
   }
   if (thread.messageCount <= 1) {
     return { text: 'new', tone: 'new' };

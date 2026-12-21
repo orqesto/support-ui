@@ -1,3 +1,4 @@
+import { NEEDS_REVIEW_REASON_LABELS } from './aiFlagCopy';
 /**
  * Why an automatic reply was held, or how it ended — every reason code the backend writes on an
  * automatic reply's record (`details.reason` of `message.auto_reply_sent` / `_withheld`: the email
@@ -44,7 +45,7 @@ const REASON: Record<string, string> = {
   refusal: 'the reply only declined the question',
   refusal_held: 'the reply only declined the question',
   // The website chat's hold of a reply that only declined (its review reason, as on email).
-  blocked_gate: 'the reply only declined the question',
+  blocked_gate: 'a send rule held the reply',
   // Before the gate.
   low_confidence: 'the AI was not sure enough of its answer',
   partial_answer: 'the AI could answer only some of the questions',
@@ -205,30 +206,36 @@ export const autoReplyReasonWords = (reason: string | null | undefined): string 
 export const autoReplyReasonLabel = (reason: string | null | undefined): string =>
   autoReplyReasonWords(reason) ?? AUTO_REPLY_REASON_UNKNOWN;
 
+/** A review-reason option, named like its chip (one label source: `NEEDS_REVIEW_REASON_LABELS`). */
+const reviewReasonFilter = (code: string): { value: string; label: string } => ({
+  value: code,
+  label: NEEDS_REVIEW_REASON_LABELS[code] ?? code,
+});
+
 /** The reasons the Audit Logs filter offers, most asked-for first. */
 export const AUTO_REPLY_REASON_FILTERS: ReadonlyArray<{ value: string; label: string }> = [
   { value: WOULD_SEND, label: 'Would have been sent (check-only mode)' },
-  { value: 'restricted_topic', label: 'A restricted topic, or an amount with a unit' },
-  { value: 'hold_phrase', label: 'A phrase this workspace holds' },
-  { value: 'reply_unchecked', label: 'Reply could not be checked' },
-  { value: 'needs_lookup_or_action', label: 'Needs a lookup or an action' },
-  { value: 'no_customer_request', label: 'Not a customer request' },
-  { value: 'own_service_question', label: 'Question about your own product or service' },
-  { value: 'promises_follow_up', label: 'Reply promised a follow-up' },
-  { value: 'does_not_answer', label: 'Reply did not answer the question' },
-  { value: 'unsupported_by_sources', label: 'Reply went beyond the knowledge base' },
-  { value: 'not_from_knowledge', label: 'Reply not from the knowledge base' },
-  { value: 'source_other_team', label: "Answer from another team's knowledge" },
+  reviewReasonFilter('restricted_topic'),
+  reviewReasonFilter('hold_phrase'),
+  reviewReasonFilter('reply_unchecked'),
+  reviewReasonFilter('needs_lookup_or_action'),
+  reviewReasonFilter('no_customer_request'),
+  reviewReasonFilter('own_service_question'),
+  reviewReasonFilter('promises_follow_up'),
+  reviewReasonFilter('does_not_answer'),
+  reviewReasonFilter('unsupported_by_sources'),
+  reviewReasonFilter('not_from_knowledge'),
+  reviewReasonFilter('source_other_team'),
   { value: 'rule_not_asked', label: 'Message does not ask what the rule answers' },
-  { value: 'low_confidence', label: 'AI not sure enough' },
-  { value: 'partial_answer', label: 'Only some questions answered' },
+  reviewReasonFilter('low_confidence'),
+  reviewReasonFilter('partial_answer'),
   { value: 'refusal', label: 'Reply only declined the question' },
-  { value: 'spam_verdict', label: 'Spam check not cleared' },
+  reviewReasonFilter('spam_verdict'),
   { value: 'sender_reply_limit', label: 'Too many automatic replies to one sender' },
   { value: 'plan_not_entitled', label: 'Plan does not include automatic replies' },
   { value: 'plan_allotment_reached', label: "Month's automatic replies used up" },
   { value: 'newer_message', label: 'Customer wrote again first' },
-  { value: 'send_failed', label: 'Reply could not be sent' },
+  reviewReasonFilter('send_failed'),
 ];
 
 /** Where an automatic reply went out, as the record's `channel` names it. */

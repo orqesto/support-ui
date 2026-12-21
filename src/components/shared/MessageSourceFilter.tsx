@@ -20,7 +20,7 @@ interface MessageSourceFilterProps {
 /**
  * Reusable message-source (channel) filter. Self-fetches the org's sources from the
  * VIEW_MESSAGES-scoped `/api/messages/sources` endpoint so it drops into any list view
- * (Needs Routing now; Q&A-Pairs / KB-Documents next). Soft filter — always offers an
+ * (Needs routing now; Q&A-Pairs / KB-Documents next). Soft filter — always offers an
  * "All sources" reset so results never appear to vanish.
  */
 export const MessageSourceFilter = ({

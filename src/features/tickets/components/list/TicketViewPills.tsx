@@ -13,7 +13,13 @@ import { Input } from '@/components/ui/Input';
 import { ViewPill } from '@/components/shared/ViewPill';
 import { Label } from '@/components/ui/Label';
 import type { TicketFilters } from '@/features/tickets/stores/ticketsStore';
-import { activeView, filtersOfView, viewFiltersOf, type TicketView } from '../../lib/ticketViews';
+import {
+  activeView,
+  filtersOfView,
+  ticketViewKey,
+  viewFiltersOf,
+  type TicketView,
+} from '../../lib/ticketViews';
 
 type TicketViewPillsProps = {
   filters: TicketFilters;
@@ -66,7 +72,7 @@ export const TicketViewPills = ({
     <div role="group" aria-label="Saved views" className="flex flex-wrap gap-1.5 items-center">
       {views.map((view) => {
         const on = current === view;
-        const count = counts[view.name];
+        const count = counts[ticketViewKey(view)];
         return (
           <span
             key={view.id ?? view.name}

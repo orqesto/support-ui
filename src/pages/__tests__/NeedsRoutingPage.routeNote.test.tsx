@@ -83,7 +83,7 @@ beforeEach(() => {
   toastInfo.calls = [];
 });
 
-describe('Needs Routing — every route counts', () => {
+describe('Needs routing — every route counts', () => {
   it('has no "Create routing rule" checkbox', async () => {
     renderPage();
     await screen.findAllByRole('combobox', { name: 'Team to route to' });
@@ -110,7 +110,7 @@ describe('Needs Routing — every route counts', () => {
     expect(toastInfo.calls).toHaveLength(0);
   });
 
-  it('refreshes the Needs Routing badge counts after a route (the key the badge reads)', async () => {
+  it('refreshes the Needs routing badge counts after a route (the key the badge reads)', async () => {
     const client = new QueryClient();
     const invalidated: unknown[] = [];
     const original = client.invalidateQueries.bind(client);

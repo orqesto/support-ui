@@ -84,7 +84,7 @@ describe('MessageActionStrip — action set per status', () => {
  * Orphaned outbound: our own sent mail with no inbound parent, saved as
  * `status='filtered'` + `metadata.orphanOutgoing`. It is never spam-classified,
  * so it carries no `spamCheck.category` and falls to the default filtered
- * metadata — whose button is literally "Approve — Move to Open", the only way
+ * metadata — whose button is literally "Approve and open", the only way
  * out of the orphan lens.
  */
 describe('MessageActionStrip — orphaned outbound', () => {
@@ -93,7 +93,7 @@ describe('MessageActionStrip — orphaned outbound', () => {
     metadata: { orphanOutgoing: true, orphanReason: 'no_parent_match' },
   });
 
-  it('offers "Approve — Move to Open" for an orphan', () => {
+  it('offers "Approve and open" for an orphan', () => {
     render(
       <MessageActionStrip
         message={orphan}
@@ -104,7 +104,7 @@ describe('MessageActionStrip — orphaned outbound', () => {
         setReopenDialogOpen={vi.fn()}
       />
     );
-    expect(screen.getByText('Approve — Move to Open')).toBeTruthy();
+    expect(screen.getByText('Approve and open')).toBeTruthy();
   });
 
   it('renders NOTHING actionable when onClassify is missing', () => {
@@ -120,7 +120,7 @@ describe('MessageActionStrip — orphaned outbound', () => {
         setReopenDialogOpen={vi.fn()}
       />
     );
-    expect(screen.queryByText('Approve — Move to Open')).toBeNull();
+    expect(screen.queryByText('Approve and open')).toBeNull();
   });
 
   it('calls classify with approve when clicked', () => {
@@ -136,7 +136,7 @@ describe('MessageActionStrip — orphaned outbound', () => {
         setReopenDialogOpen={vi.fn()}
       />
     );
-    screen.getByText('Approve — Move to Open').click();
+    screen.getByText('Approve and open').click();
     expect(onClassify).toHaveBeenCalledWith('approve', undefined, undefined);
   });
 });

@@ -12,10 +12,10 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 
 /**
- * On-hold with a reason and a recheck date (contingency page, owner 2026-10-19): "there should be a
+ * On hold with a reason and a recheck date (contingency page, owner 2026-10-19): "there should be a
  * reason for it, and a notification when it should be rechecked" — presets 1 day / 3 days / 1 week,
  * or a date. When the date comes the thread goes back to the active list and its owner is told.
- * Used by the thread header's On-hold and by the ticket page's "Send & put on hold".
+ * Used by the thread header's On hold and by the ticket page's "Send & put on hold".
  */
 export type HoldPreset = '1d' | '3d' | '1w' | 'custom';
 

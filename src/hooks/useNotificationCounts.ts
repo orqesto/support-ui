@@ -23,7 +23,7 @@ export type ArrivalKind = 'suspicious_arrival' | 'spam_arrival';
 export type QueueDepthKind = 'needs_routing' | 'suspicious_queue';
 
 /**
- * Prefix of every scope's counts query — the key the Needs Routing badge (sidebar + bell) reads.
+ * Prefix of every scope's counts query — the key the Needs routing badge (sidebar + bell) reads.
  * An action that can empty a queue (route, spam, delete…) invalidates THIS to refresh the badge at
  * once instead of at the next 60 s poll.
  */
@@ -100,9 +100,9 @@ const listenForCountChanges = (invalidate: () => void): (() => void) => {
   // The mirror image: marking a thread unread restores its arrival notification for
   // the team, so the badge has to come back just as promptly as it went away.
   const handleUnread = () => invalidate();
-  // A colleague routed a conversation out of Needs Routing. The server pings the whole org
+  // A colleague routed a conversation out of Needs routing. The server pings the whole org
   // room on every manual route, and no notification row changes, so none of the pings above
-  // fire: without this, other agents' Needs Routing badge waited for the 60s poll.
+  // fire: without this, other agents' Needs routing badge waited for the 60s poll.
   const handleRouted = () => invalidate();
   subscribeToEvent('notification:new', handleNew);
   subscribeToEvent('notification:removed', handleRemoved);
@@ -147,7 +147,7 @@ export const useNotificationCounts = () => {
     staleTime: 30_000,
     enabled: orgId !== null,
     // Org/dept are part of the queryKey, so a switch otherwise drops every count back to
-    // `undefined`: badges blink out and the Needs Routing nav item (gated on
+    // `undefined`: badges blink out and the Needs routing nav item (gated on
     // `needs_routing > 0`) disappears and reappears. Holding the previous scope's values
     // for the moment the new ones are in flight avoids that churn.
     //

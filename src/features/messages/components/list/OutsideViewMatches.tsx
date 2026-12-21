@@ -1,3 +1,4 @@
+import { HIDDEN_BUCKET_LABELS } from '@/lib/threadStateLabels';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MessageListItem } from '@/features/messages/components/MessageListItem';
 import { scopeReasonJump } from '@/features/messages/components/ListScopeNotice';
@@ -20,18 +21,7 @@ import type { FilterState } from '@/features/messages/stores/messagesStore';
 type Place = keyof ListScope['hiddenBecause'];
 
 /** What each "Not shown" bucket is called where an agent reads it as a place. */
-const PLACE_TITLE: Record<Place, string> = {
-  terminal: 'Resolved or closed',
-  knowledgeBase: 'Knowledge base',
-  awaitingOrReplied: 'Waiting on a reply',
-  needsRouting: 'Awaiting routing',
-  spam: 'Spam',
-  suspicious: 'Suspicious',
-  notAnalysed: 'Not yet reviewed',
-  archived: 'Auto-archived',
-  orphanOutgoing: 'Outbound echoes',
-  other: 'Hidden by this view',
-};
+const PLACE_TITLE: Record<Place, string> = HIDDEN_BUCKET_LABELS;
 /** A bucket a newer backend adds: still a place, never a blank heading. */
 const placeTitle = (place: string): string => PLACE_TITLE[place as Place] ?? 'Elsewhere';
 
