@@ -1,6 +1,11 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultFilters, type FilterState } from '@/features/messages/stores/messagesStore';
+import {
+  defaultFilters,
+  needsUsLens,
+  useMessagesStore,
+  type FilterState,
+} from '@/features/messages/stores/messagesStore';
 
 /**
  * The Needs us pill counts the list its click opens (`onNeedsUs` in ThreadsFilterBar): the
@@ -20,12 +25,16 @@ vi.mock('@/hooks/useDepartmentContextKey', () => ({ useDepartmentContextKey: () 
 const { useLaneCounts } = await import('../useLaneCounts');
 const { threadApiFilters } = await import('../threadApiFilters');
 
-/** What a click on Needs us lands on, spelled as ThreadsFilterBar's `onNeedsUs` writes it. */
-const clickLandsOn = (filters: FilterState): FilterState => ({
-  ...defaultFilters,
-  lifecycle: 'needs_us',
-  search: filters.search,
-});
+/**
+ * What a click on Needs us lands on: `onNeedsUs` is `patchFilters(needsUsLens(search))`, and
+ * `setFilters` MERGES the patch into the current filters. Run through the real store, so a key
+ * the lens leaves out survives here exactly as it does in the app.
+ */
+const clickLandsOn = (filters: FilterState): FilterState => {
+  useMessagesStore.setState({ filters });
+  useMessagesStore.getState().setFilters(needsUsLens(filters.search));
+  return useMessagesStore.getState().filters;
+};
 
 const countParams = async (filters: FilterState) => {
   renderHook(() =>
@@ -57,6 +66,19 @@ beforeEach(() => {
 });
 
 describe('Needs us count = the list its click opens', () => {
+  it('🔴 a lens left over from before the click (KB only, received at) is gone from both', async () => {
+    const filters = {
+      ...defaultFilters,
+      lifecycle: 'all',
+      search: 'parcel',
+      showKBOnly: true,
+      receivedAt: 'help@example.com',
+    } as FilterState;
+    const { call, expected } = await countParams(filters);
+    expect(JSON.stringify(expected)).not.toMatch(/showKBOnly|receivedAt/);
+    expect(call, 'the count asks for the list the click opens').toBeDefined();
+  });
+
   it('🔴 carries the search, as the click keeps it', async () => {
     const filters: FilterState = { ...defaultFilters, lifecycle: 'needs_us', search: 'parcel' };
     const { call, expected } = await countParams(filters);

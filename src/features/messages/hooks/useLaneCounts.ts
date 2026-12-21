@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { MessageThread } from '@/services/message.service';
 import type { MessagesDisplayMode } from '@/types';
-import { defaultFilters, type FilterState } from '../stores/messagesStore';
+import { needsUsLens, type FilterState } from '../stores/messagesStore';
 import { useThreadViewCounts } from './useThreadViewCounts';
 import type { useMessagesData } from './useMessagesData';
 
@@ -62,12 +62,9 @@ export const useLaneCounts = ({
   const laneCounts = useThreadViewCounts(
     useMemo(
       () => [
-        // The list a click on Needs us opens (ThreadsFilterBar `onNeedsUs`): the default filters
-        // and the search, nothing else — its count is that list's total (useThreadViewCounts ⛔).
-        {
-          key: 'needs_us',
-          filters: { ...defaultFilters, lifecycle: 'needs_us' as const, search: filters.search },
-        },
+        // The same lens a click on Needs us opens (ThreadsFilterBar `onNeedsUs`), so the count is
+        // that list's total (useThreadViewCounts ⛔).
+        { key: 'needs_us', filters: needsUsLens(filters.search) },
         {
           key: 'spam',
           filters: {

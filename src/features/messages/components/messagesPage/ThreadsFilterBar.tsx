@@ -3,7 +3,7 @@ import type { useNotificationCounts } from '@/hooks/useNotificationCounts';
 import type { Count } from '@/lib/listTotals';
 import type { ListScope } from '@/services/message.service';
 import type { MessagesDisplayMode } from '@/types';
-import { defaultFilters, type FilterState } from '../../stores/messagesStore';
+import { defaultFilters, needsUsLens, type FilterState } from '../../stores/messagesStore';
 import type { useLaneCounts } from '../../hooks/useLaneCounts';
 import { MessageFilterBar } from '../filters/MessageFilterBar';
 import {
@@ -136,13 +136,7 @@ export const ThreadsFilterBar = ({
                 needsUsCount={laneCounts.needs_us}
                 // Both views replace the filters but KEEP the search: an agent who
                 // searched under Needs us and pressed All had to type it again.
-                onNeedsUs={() =>
-                  patchFilters({
-                    ...defaultFilters,
-                    lifecycle: 'needs_us',
-                    search: filters.search,
-                  })
-                }
+                onNeedsUs={() => patchFilters(needsUsLens(filters.search))}
                 // ⛔ Not `clearFilters`: on the thread list that returns to Needs us
                 // (#728), which made All a no-op. All clears to everything.
                 onAll={() => patchFilters({ ...defaultFilters, search: filters.search })}
