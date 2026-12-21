@@ -94,7 +94,9 @@ vi.mock('@/lib/socketManager', () => ({
   subscribeToEvent: vi.fn(),
   unsubscribeFromEvent: vi.fn(),
 }));
-vi.mock('@/features/messages/hooks/usePhoneOpensMessageAsPage', () => ({ usePhoneOpensMessageAsPage: () => false }));
+vi.mock('@/features/messages/hooks/usePhoneOpensMessageAsPage', () => ({
+  usePhoneOpensMessageAsPage: () => false,
+}));
 // Captures the page's setter so a test can change the open message the way Back / ?id= does —
 // without going through a card click, so the captured card goes stale.
 vi.mock('@/features/messages/hooks/useMessagesUrlSync', () => ({
@@ -110,7 +112,9 @@ vi.mock('@/hooks/useNotificationCounts', () => ({
   NOTIFICATION_COUNTS_KEY: ['notification-counts'],
   useNotificationCounts: () => ({ counts: {}, clearKind: vi.fn() }),
 }));
-vi.mock('@/features/messages/hooks/useSharedLinkWorkspace', () => ({ useSharedLinkWorkspace: () => undefined }));
+vi.mock('@/features/messages/hooks/useSharedLinkWorkspace', () => ({
+  useSharedLinkWorkspace: () => undefined,
+}));
 vi.mock('@/hooks/useCurrentOrgCode', () => ({ useCurrentOrgCode: () => 'COR' }));
 vi.mock('@/features/settings/hooks/useAiDraftsOff', () => ({
   useAiDraftsOff: () => ({ off: false, resolved: true }),
@@ -232,6 +236,7 @@ vi.mock('@/features/messages/components/MessageDetail', () => ({
 
 import { MessagesPage } from '../MessagesPage';
 import { messageService } from '@/services/message.service';
+import { markMergedAway, markRestored } from '@/features/messages/shell';
 
 beforeEach(() => {
   localStorage.setItem('messages_view_mode', 'threads');
@@ -291,6 +296,20 @@ describe('MessagesPage — the open thread is gone for this agent', () => {
     });
     expect(screen.getByTestId('detail-pane')).toHaveTextContent('12');
     expect(mocks.toastWarning).not.toHaveBeenCalled();
+  });
+
+  it('a thread merged away in this tab is not read again (it is deleted: 404)', async () => {
+    renderPage();
+    await openDetail(12);
+    const before = vi.mocked(messageService.getById).mock.calls.length;
+    markMergedAway([12]);
+    statusChanged();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(vi.mocked(messageService.getById).mock.calls.length).toBe(before);
+    expect(mocks.toastWarning).not.toHaveBeenCalled();
+    markRestored(12);
   });
 
   it('[control] a successful re-read keeps the panel', async () => {

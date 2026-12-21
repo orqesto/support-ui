@@ -120,6 +120,8 @@ export const detailPanelProps = (
   onRefresh: handleRefreshMessage,
   // The picker opened the thread it went into (the URL names it); the list and board drop this one.
   onMergedAway: () => {
+    // Every cached list may still hold it, as after the old refresh (handleRefreshMessage).
+    clearCache();
     bumpKanban();
     void fetchMessages(messagesPagination.page, true);
   },

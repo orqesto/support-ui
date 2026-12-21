@@ -15,6 +15,7 @@ import { messageService, type MessageThread } from '@/services/message.service';
 import type { Message } from '@/types';
 import { neighbourThread } from '../components/detailShortcuts';
 import { threadIdForMessage } from '../components/threadForMessage';
+import { wasMergedAway } from '../components/mergedAwayThreads';
 import type { SetMessagesPageAlert } from './messagesPageAlert';
 import type { useMessagesData } from './useMessagesData';
 
@@ -206,7 +207,8 @@ export const useThreadDetailActions = ({
    */
   const rereadSelectedMessage = useCallback(async () => {
     const openId = selectedMessage?.id;
-    if (openId === undefined) return;
+    // Merged away: the next thread is on its way (mergedAwayThreads.ts); this one is deleted.
+    if (openId === undefined || wasMergedAway(openId)) return;
     try {
       const response = await messageService.getById(openId);
       if (response.success && response.data) {

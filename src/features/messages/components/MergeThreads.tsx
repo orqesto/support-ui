@@ -38,6 +38,7 @@ import {
   REL_SECTION_TITLE,
 } from './relatedStyles';
 import { channelInSentence } from './messageDetailConstants';
+import { markRestored } from './mergedAwayThreads';
 import { isNoEmailVisitor, senderLabel } from '@/lib/visitorEmail';
 
 /**
@@ -282,6 +283,7 @@ export const MergedSection = ({
     setError(null);
     try {
       await conversationMergeService.unmerge(message.id, merge.id);
+      markRestored(merge.id);
       // The restored thread is back in its queue (Needs routing included): same client as the merge.
       void queryClient.invalidateQueries({ queryKey: NOTIFICATION_COUNTS_KEY });
       toast.success(`${getConvUrlId(merge, orgCode)} unmerged — it is its own thread again`);
