@@ -487,12 +487,59 @@ export function aiRerouteLabel(
   return `Team/category re-decided${how}: ${placeOf(details['from'], names)} → ${placeOf(details['to'], names)}`;
 }
 
+/**
+ * Why a merge folded this thread into another (`matchedBy`, BE conversationMerge.ts `MergeMatch`).
+ * The bridges and sweeps (same sender and subject) and any code not listed read "same
+ * conversation": never the raw code.
+ */
+const MERGE_REASON_LABEL: Record<string, string> = {
+  'manual-merge': 'Merged into another ticket by an agent',
+  'manual-reprocess': 'Merged into another ticket when an agent reprocessed it',
+  'gmail-thread-override':
+    'Merged automatically into another ticket — Gmail filed our reply as a new thread',
+  'mailbox-copy':
+    'Merged automatically into another ticket — the same email reached two team mailboxes',
+  'imported-adopt':
+    'Merged automatically into another ticket — an imported email joined the live ticket',
+  'zendesk-same-client':
+    'Merged automatically into another ticket — imported emails of one ticket were on several threads',
+};
+
+/**
+ * `message.thread_bridge_merged`, written on the ABSORBED thread (the survivor is in
+ * `mergedIntoConversationId`). It carries no user, so the row's actor is "System" even for an
+ * agent's merge: the label says who.
+ */
+const threadMergedLabel = (details: Record<string, unknown> | null): string => {
+  const reason = details?.['matchedBy'];
+  const known =
+    typeof reason === 'string' && Object.prototype.hasOwnProperty.call(MERGE_REASON_LABEL, reason);
+  return known
+    ? MERGE_REASON_LABEL[reason]
+    : 'Merged automatically into another ticket — same conversation';
+};
+
+/**
+ * `message.thread_unmerged`, written on the restored thread with the agent who undid it as the
+ * row's actor. `mergedBy` is an actor id (`user:7`), not a name, so it is not shown.
+ */
+const threadUnmergedLabel = (details: Record<string, unknown> | null): string => {
+  const moved = details?.['movedEvents'];
+  if (typeof moved !== 'number' || !Number.isFinite(moved) || moved < 1)
+    return 'Merge undone — this ticket is on its own again';
+  const when = shortDate(details?.['mergedAt']);
+  const emails = moved === 1 ? '1 email' : `${moved} emails`;
+  return `Merge undone — ${emails} moved back to this ticket${when ? ` (merged ${when})` : ''}`;
+};
+
 export function auditEntryLabel(
   action: string,
   details: Record<string, unknown> | null,
   names?: RerouteNames
 ): string {
   if (action === 'message.ai_reroute') return aiRerouteLabel(details, names);
+  if (action === 'message.thread_bridge_merged') return threadMergedLabel(details);
+  if (action === 'message.thread_unmerged') return threadUnmergedLabel(details);
   if (action === 'ticket.kb_capture') return kbCaptureLabel(details);
   if (action === 'kb.promote') return 'Promoted to the knowledge base';
   // The save to the KB runs after the resolve; its own entry says what it did.
