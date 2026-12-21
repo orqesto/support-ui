@@ -29,7 +29,7 @@ vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), info: vi.fn(), error:
 const { BulkDialogs } = await import('../BulkDialogs');
 
 const survivor = { id: 12, publicId: 'SUP-12' } as MergeRow;
-const START = '/threads?id=ABC-SUP-11&view=split';
+const START = '/threads?id=ABC-SUP-11&lifecycle=all&queue=suspicious&read=unread&mode=board';
 
 const Where = () => {
   captured.search = useLocation().search;
@@ -70,8 +70,12 @@ describe('bulk merge and the open panel', () => {
     const { params, fetchMessages } = mergeWith([11, 12, 13], 11);
     expect(params.get('id')).toBe(getConvUrlId(survivor, 'ABC'));
     expect(params.get('id')).not.toBe('ABC-SUP-11');
-    // The rest of the URL (filters, layout) stays.
-    expect(params.get('view')).toBe('split');
+    // Every filter of the list's URL stays (a bare `?id=` reset queue and read to All).
+    expect(params.get('lifecycle')).toBe('all');
+    expect(params.get('queue')).toBe('suspicious');
+    expect(params.get('read')).toBe('unread');
+    expect(params.get('mode')).toBe('board');
+    expect([...params.keys()]).toHaveLength(5);
     expect(fetchMessages).toHaveBeenCalledTimes(1);
   });
 

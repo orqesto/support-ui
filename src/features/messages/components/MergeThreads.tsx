@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { GitMerge, Undo2 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/Button';
@@ -17,7 +17,10 @@ import { getApiErrorMessage } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
 import { queryClient } from '@/lib/queryClient';
 import { getConvUrlId } from '@/lib/messageHelpers';
-import { conversationMergeService, type ManualMerge } from '@/features/messages/services/conversationMerge.service';
+import {
+  conversationMergeService,
+  type ManualMerge,
+} from '@/features/messages/services/conversationMerge.service';
 import { messageService } from '@/services/message.service';
 import { threadRowMessage } from '@/features/tickets/shell';
 import type { Message } from '@/types';
@@ -114,6 +117,7 @@ export const MergePickerDialog = ({
   onMerged,
 }: MergePickerDialogProps) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const orgCode = useCurrentOrgCode();
   const [query, setQuery] = useState('');
   const [candidates, setCandidates] = useState<Message[]>([]);
@@ -174,9 +178,15 @@ export const MergePickerDialog = ({
     if (survivor.id !== message.id) {
       // This thread was merged away — show the one that now holds its messages. Navigate FIRST:
       // refreshing here would reload a thread that no longer exists and flash an error.
-      navigate(
-        `/threads?id=${getConvUrlId({ id: survivor.id, publicId: survivor.publicId }, orgCode)}`
-      );
+      // Where the agent is stays: the list keeps every filter of its URL (queue, read, the board
+      // mode…; only `id` changes, as the bulk merge does), the thread's own page shows the survivor
+      // on its own page. A bare `/threads?id=` reset queue and read to All (useMessagesUrlSync).
+      const survivorUrlId = getConvUrlId({ id: survivor.id, publicId: survivor.publicId }, orgCode);
+      if (location.pathname === '/threads') {
+        const params = new URLSearchParams(location.search);
+        params.set('id', survivorUrlId);
+        navigate({ pathname: '/threads', search: `?${params.toString()}` });
+      } else navigate(`/threads/${survivorUrlId}`);
     }
     onMerged?.(survivor, mergedIn);
   };
@@ -221,7 +231,9 @@ export const MergePickerDialog = ({
                     <span className="text-[13px] font-medium truncate">
                       {candidate.subject?.trim() ? candidate.subject : '(no subject)'}
                     </span>
-                    {candidate.sender && <span className={MG_DIM}>{senderLabel(candidate.sender)}</span>}
+                    {candidate.sender && (
+                      <span className={MG_DIM}>{senderLabel(candidate.sender)}</span>
+                    )}
                   </span>
                   <Button
                     variant="outline"
