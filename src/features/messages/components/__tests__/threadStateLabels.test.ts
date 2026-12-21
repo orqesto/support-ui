@@ -14,7 +14,15 @@ import { ALL_FILTER_SIGNALS, aiStateOptions } from '../aiStateOptions';
 import { NEEDS_REVIEW_REASON_LABELS } from '../aiFlagCopy';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS, type FilterDef } from '../filters/filterSchema';
 import { BUILT_IN_VIEWS } from '../filters/savedViews';
-import { closedStatusMeta, getRoutingBadge, WORKFLOW_STATUS_META } from '../inboxCardHelpers';
+import { getFilteredCategoryMeta } from '@/lib/messageHelpers';
+import { AUTO_REPLY_REASON_FILTERS } from '../autoReplyReasons';
+import {
+  closedStatusMeta,
+  getRoutingBadge,
+  getSuspicionBadge,
+  WORKFLOW_STATUS_META,
+} from '../inboxCardHelpers';
+import { getInboxBadge } from '../messageDetailHeader/headerDerived';
 import { STATUS_DISPLAY, STATUS_MENU_LABELS } from '../messageDetailConstants/statusDisplay';
 import { CHIP_LABELS, KB_FILTER_LABEL, KB_OUTCOME_LABELS } from '../signalLabels';
 
@@ -195,6 +203,37 @@ describe('flags, SLA and the dashboard', () => {
     expect(legacy.find((entry) => entry.value === 'no_reply_needed')?.label).toBe(
       CHIP_LABELS.no_reply_needed
     );
+  });
+});
+
+describe('the other places that name a state', () => {
+  it('the suspicious chip on a row and in the thread header read the map', () => {
+    expect(getSuspicionBadge({ isSuspicious: true })?.label).toBe(QUEUE_LABELS.suspicious);
+    const badge = getInboxBadge({ status: 'open', metadata: {} } as never, {
+      isSpam: false,
+      isFiltered: false,
+      isSuspicious: true,
+      aiReanalysisInFlight: false,
+    });
+    expect(badge?.label).toBe(QUEUE_LABELS.suspicious);
+  });
+
+  it('the Needs routing page heading reads the map', () => {
+    expect(source('pages/NeedsRoutingPage.tsx')).toContain('{QUEUE_LABELS.needs_routing}');
+  });
+
+  it('an archived transactional mail is called Archived', () => {
+    expect(getFilteredCategoryMeta('transactional').statusText).toBe(
+      `${QUEUE_LABELS.archived} · System / transactional email`
+    );
+  });
+
+  it('the Audit Logs reason filter names each review reason like its chip', () => {
+    const shared = AUTO_REPLY_REASON_FILTERS.filter((entry) =>
+      Object.hasOwn(NEEDS_REVIEW_REASON_LABELS, entry.value)
+    );
+    expect(shared.length).toBeGreaterThanOrEqual(14);
+    for (const entry of shared) expect(entry.label).toBe(NEEDS_REVIEW_REASON_LABELS[entry.value]);
   });
 });
 

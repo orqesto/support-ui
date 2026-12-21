@@ -218,7 +218,7 @@ export const TicketThreads = ({
   }, [refreshKey]);
 
   /*
-    Each delivery that finishes changes its thread: "updated", On-hold until …, Remove refused.
+    Each delivery that finishes changes its thread: "updated", On hold until …, Remove refused.
     The socket's message:replied fires when the mail leaves — BEFORE the thread is put on hold and
     the delivery marked sent — so the last thread of a send stayed as it was (staging 2026-10-19).
     The replies poll runs until every delivery is done; reload whenever one more has finished.

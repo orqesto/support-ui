@@ -35,7 +35,7 @@ const NO_MAILBOX = {
 };
 
 const headline = ({ team, sure }: TryEmailResult): string => {
-  if (!team) return 'Not sure: it would wait in Needs Routing.';
+  if (!team) return 'Not sure: it would wait in Needs routing.';
   return sure
     ? `Would go to ${team.name}. Pretty sure.`
     : `Would probably go to ${team.name}, but it is not a clear match.`;

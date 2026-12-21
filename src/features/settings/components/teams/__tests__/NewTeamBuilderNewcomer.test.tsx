@@ -128,7 +128,7 @@ describe('New team: what the done text says about the AI', () => {
     svc.listMailboxes.mockResolvedValue({ mailboxes: MAILBOXES, aiChoice });
     renderBuilder();
     const done = await makeTeam();
-    expect(within(done).getByText(/only at mail that waits in Needs Routing/)).toBeTruthy();
+    expect(within(done).getByText(/only at mail that waits in Needs routing/)).toBeTruthy();
     expect(within(done).queryByText(/only through its rules/)).toBeNull();
   });
 
@@ -151,7 +151,7 @@ describe('New team: what the done text says about the AI', () => {
         'This team has no routing rules and AI is not available here, so it gets mail only when someone moves it to the team. Add routing rules on its page.'
       )
     ).toBeTruthy();
-    expect(within(done).queryByText(/is off here|Needs Routing/)).toBeNull();
+    expect(within(done).queryByText(/is off here|Needs routing/)).toBeNull();
   });
 
   it('unknown keeps the general sentence', async () => {

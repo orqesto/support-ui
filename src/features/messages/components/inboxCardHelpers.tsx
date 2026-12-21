@@ -222,7 +222,7 @@ export const getSuspicionBadge = (message: {
   isSuspicious?: boolean;
 }): { label: string; className: string } | null =>
   message.isSuspicious === true
-    ? { label: 'Suspicious', className: 'bg-warning/15 text-warning' }
+    ? { label: QUEUE_LABELS.suspicious, className: 'bg-warning/15 text-warning' }
     : null;
 
 /** Priority chip for the inbox cards — all four levels. */

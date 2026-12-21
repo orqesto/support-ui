@@ -1,3 +1,4 @@
+import { QUEUE_LABELS } from './threadStateLabels';
 import { Mail, MessageCircle, MessageSquare } from 'lucide-react';
 import { isSpamThread } from './spamVerdict';
 
@@ -324,7 +325,7 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       };
     case 'transactional':
       return {
-        statusText: 'Auto-archived · System / transactional email',
+        statusText: `${QUEUE_LABELS.archived} · System / transactional email`,
         statusClass: 'text-muted-foreground',
         approveLabel: 'Approve — Move to Open',
         approveClass: 'bg-primary text-primary-foreground hover:bg-primary/90',
@@ -332,7 +333,7 @@ export const getFilteredCategoryMeta = (category?: string): FilteredCategoryMeta
       };
     case 'out_of_office':
       return {
-        statusText: 'Auto-archived · Out of office reply',
+        statusText: `${QUEUE_LABELS.archived} · Out of office reply`,
         statusClass: 'text-muted-foreground',
         approveLabel: 'Approve — Move to Open',
         approveClass: 'bg-primary text-primary-foreground hover:bg-primary/90',

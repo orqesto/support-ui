@@ -180,7 +180,7 @@ const AI_QUEUE_FIELDS: FieldDef[] = [
   {
     key: 'heldPickPerMinute',
     label: 'Team pick for held mail: per minute',
-    hint: 'The most emails waiting in Needs Routing that get their AI team and category pick per minute. Each one is an AI call. Real speed = the lower of this rate and parallel jobs × AI calls per minute per job. Default 60. Takes effect within about a minute, no restart.',
+    hint: 'The most emails waiting in Needs routing that get their AI team and category pick per minute. Each one is an AI call. Real speed = the lower of this rate and parallel jobs × AI calls per minute per job. Default 60. Takes effect within about a minute, no restart.',
   },
   {
     key: 'heldPickParallelJobs',

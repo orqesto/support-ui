@@ -433,7 +433,7 @@ describe('Audit Logs — the automatic replies view (backend 2026-11-23)', () =>
     await waitFor(() =>
       expect(lastAsked().reason).toBe('refusal,refusal_held,kb_refusal,blocked_gate')
     );
-    await pick('Filter by reason', 'Reply not from the knowledge base');
+    await pick('Filter by reason', 'Reply not from the KB');
     await waitFor(() =>
       expect(lastAsked().reason).toBe('not_from_knowledge,send_gate:not_from_knowledge')
     );

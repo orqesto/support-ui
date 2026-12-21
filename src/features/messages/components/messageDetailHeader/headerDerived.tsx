@@ -107,7 +107,7 @@ export function getInboxBadge(
     };
   if (isSuspicious)
     return {
-      label: 'Suspicious',
+      label: QUEUE_LABELS.suspicious,
       icon: <AlertTriangle className="w-2.5 h-2.5" />,
       cls: 'text-warning bg-warning-muted border-warning-line',
     };

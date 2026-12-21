@@ -160,7 +160,7 @@ describe("a hold's own line (`details.why`) in the Activity", () => {
 
   it('the Audit Logs filter names both cases of restricted_topic, under the same key', () => {
     expect(AUTO_REPLY_REASON_FILTERS.find((filter) => filter.value === 'restricted_topic')).toEqual(
-      { value: 'restricted_topic', label: 'A restricted topic, or an amount with a unit' }
+      { value: 'restricted_topic', label: 'Restricted topic or amount' }
     );
   });
 });
