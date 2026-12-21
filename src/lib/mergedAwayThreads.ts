@@ -9,9 +9,23 @@
  * colleague does not leave this tab's panel unread until a reload (review of #1117).
  */
 const mergedAway = new Set<number>();
+/** Counts the marks, so a read can tell whether a merge marked a thread while it was out. */
+let marks = 0;
 
 export const markMergedAway = (ids: readonly number[]): void => {
+  marks += 1;
   for (const id of ids) mergedAway.add(id);
+};
+
+/** Taken when a read by id is sent; give it back to `markRestoredByRead` with the answer. */
+export const markCount = (): number => marks;
+
+/**
+ * A read by id answered with this thread itself. Only a read sent AFTER the last mark proves it:
+ * one sent before a merge can answer with the thread after the merge marked it (review of #1117).
+ */
+export const markRestoredByRead = (id: number, sentAt: number): void => {
+  if (sentAt === marks) mergedAway.delete(id);
 };
 
 export const markRestored = (id: number): void => {
