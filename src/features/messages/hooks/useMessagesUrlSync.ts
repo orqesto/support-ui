@@ -366,7 +366,11 @@ export const useMessagesUrlSync = ({
         const recalled = recalledSearch(organizationId);
         if (recalled) urlFilters.search = recalled;
       }
-      setFilters({ ...defaultFilters, ...urlFilters });
+      // ⛔ The lenses the URL never holds come from the store, or Back from a thread and a reload
+      // drop them: `receivedAt` (an address, kept out of the URL on purpose, see the writer below)
+      // and `excludeAwaitingResponse`. A legacy link that names `receivedAt` still wins.
+      const { receivedAt, excludeAwaitingResponse } = useMessagesStore.getState().filters;
+      setFilters({ ...defaultFilters, receivedAt, excludeAwaitingResponse, ...urlFilters });
 
       urlSyncedRef.current = true;
 

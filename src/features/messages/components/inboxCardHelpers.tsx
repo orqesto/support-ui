@@ -541,7 +541,7 @@ const computeSlaTone = (message: Message): SlaTone => {
  *
  * Sources (mirrors BE `aiSuggested` filter at messageFilters.ts:420 — needs
  * `metadata.suggestedAnswer != null` AND `needsHumanReview = true`):
- *   - "AI suggested"  → needsHumanReview && metadata.suggestedAnswer != null
+ *   - "Needs review · draft ready" → needsHumanReview && metadata.suggestedAnswer != null
  *   - "Needs review"  → needsHumanReview (without suggested answer)
  *   - "Lead"          → thread.isLead (with optional stage)
  *   - "No reply needed" → noReplyNeededShown (the latest email; an auto-replied thread with a later

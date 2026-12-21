@@ -8,7 +8,7 @@
  */
 export const CHIP_LABELS = {
   review: 'Needs review',
-  review_draft: 'AI suggested',
+  review_draft: 'Needs review · draft ready',
   rule_reply_ready: 'Rule reply ready',
   rule_suggestion: 'Rule suggestion',
   suggested_reply: 'Suggested reply',

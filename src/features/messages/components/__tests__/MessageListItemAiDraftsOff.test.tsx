@@ -5,7 +5,7 @@ import type { MessageThread } from '@/services/message.service';
 
 /**
  * Same rule as the kanban card, on the list row: with AI drafts off the stored draft behind
- * "AI suggested — review and send" is not offered anywhere, so the row must not claim it.
+ * "Needs review · draft ready" is not offered anywhere, so the row must not claim it.
  */
 
 const aiDrafts = vi.hoisted(() => ({ off: false }));
@@ -57,12 +57,12 @@ describe('MessageListItem — AI state chip with AI drafts off', () => {
   it('reads "Needs review" with drafts off', () => {
     aiDrafts.off = true;
     renderRow();
-    expect(screen.queryByText('AI suggested')).toBeNull();
+    expect(screen.queryByText('Needs review · draft ready')).toBeNull();
     expect(screen.getByText('Needs review')).toBeTruthy();
   });
 
-  it('reads "AI suggested" with drafts on (control)', () => {
+  it('reads "Needs review · draft ready" with drafts on (control)', () => {
     renderRow();
-    expect(screen.getByText('AI suggested')).toBeTruthy();
+    expect(screen.getByText('Needs review · draft ready')).toBeTruthy();
   });
 });

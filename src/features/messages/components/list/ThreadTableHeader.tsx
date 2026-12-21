@@ -162,8 +162,6 @@ export const pickAllPatch = (
 
 /** The AI state's sub-heading whose reasons fold into one row of that name. */
 const REVIEW_SECTION: AiStateSection = 'Needs review';
-/** A review chip kept on the top level: a draft waits to be sent — it is not a reason. */
-const REVIEW_KEPT_ON_TOP: AiStateValue = 'review_draft';
 /** The plain chip, flagged with no named reason: in the group, said apart from "Any reason". */
 const REVIEW_PLAIN: AiStateValue = 'review';
 
@@ -188,11 +186,11 @@ export const ThreadTableHeader = ({
   const preset = sortingToPreset(sorting);
 
   /**
-   * The options without their sub-headings, the review section's reasons in one row that opens in
-   * place: "Any reason", then each of the section's chips but AI suggested, which stays on the top
-   * level. "Any reason" is exactly the rows inside: ticked when all are, adds the missing ones,
-   * takes all of them away (AI suggested untouched). Membership is the options' own `section`, so
-   * a new reason lands in the row by itself.
+   * The options without their sub-headings, the review section's chips in one row that opens in
+   * place: "Any reason", then each of the section's chips, "Needs review · draft ready" included
+   * (owner 2026-12-21: it is a review chip like the others). "Any reason" is exactly the rows
+   * inside: ticked when all are, adds the missing ones, takes all of them away. Membership is the
+   * options' own `section`, so a new reason lands in the row by itself.
    */
   const foldedOptions = (
     def: FilterDef,
@@ -200,8 +198,7 @@ export const ThreadTableHeader = ({
     isOn: (value: string) => boolean,
     pick: (option: FilterOption, hint?: string, inGroup?: boolean) => JSX.Element
   ) => {
-    const inReview = options.filter((option) => option.section === REVIEW_SECTION);
-    const folded = inReview.filter((option) => option.value !== REVIEW_KEPT_ON_TOP);
+    const folded = options.filter((option) => option.section === REVIEW_SECTION);
     if (!folded.length) return options.map((option) => pick(option));
     const inside = folded.map((option) => option.value);
     const count = folded.filter((option) => isOn(option.value)).length;

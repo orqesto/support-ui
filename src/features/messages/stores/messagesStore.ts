@@ -308,7 +308,24 @@ export const defaultFilters: FilterState = {
   kbOutcome: 'all',
   hasMergedThreads: false,
   alsoMatchedTeam: false,
-};
+  receivedAt: undefined,
+  showKBOnly: false,
+  excludeAwaitingResponse: undefined,
+  // ⛔ Every FilterState key is named here. `setFilters` MERGES, so the views that replace the
+  // filters ({ ...defaultFilters, … }) keep any key missing from this object: a Needs us click
+  // kept `showKBOnly` while its count (built from these defaults) did not, and the pill said
+  // more than the list. The `satisfies` makes a new key without a default a type error.
+} satisfies { [K in keyof Required<FilterState>]: FilterState[K] };
+
+/**
+ * The list a click on Needs us opens, and so the list its count reads (useThreadViewCounts ⛔):
+ * the default filters, the Needs us lifecycle and the search the agent typed, nothing else.
+ */
+export const needsUsLens = (search: FilterState['search']): FilterState => ({
+  ...defaultFilters,
+  lifecycle: 'needs_us',
+  search,
+});
 
 export const messagesCacheKey = (
   filters: FilterState,
