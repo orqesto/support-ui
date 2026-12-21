@@ -27,7 +27,14 @@ type DepartmentsQueryData = {
  * Besides the query result, returns `teamsEnabled` as the backend sent it (undefined on an
  * older backend, null while nothing is loaded). Read it through `useTeamsEnabled`, which derives a value when it is missing.
  */
-export const useDepartments = ({ includeInactive = false }: { includeInactive?: boolean } = {}) => {
+export const useDepartments = ({
+  includeInactive = false,
+  enabled = true,
+}: {
+  includeInactive?: boolean;
+  /** False: nothing is read (yet); a list already cached is still returned. */
+  enabled?: boolean;
+} = {}) => {
   // Departments are per-workspace, so the cache entry must be too — same shape as
   // `useNotificationCounts`. Keyed on `['departments']` alone, an
   // in-place org switch (the console's WorkspaceShell repoints the context on mount)
@@ -52,7 +59,7 @@ export const useDepartments = ({ includeInactive = false }: { includeInactive?: 
         return { departments, teamsEnabled, teamPlan };
       },
       staleTime: 5 * 60 * 1000, // 5 min
-      enabled: providedClient !== undefined,
+      enabled: providedClient !== undefined && enabled,
     },
     providedClient ?? getNoProviderClient()
   );

@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react';
 import type React from 'react';
 import { subscribeToEvent, unsubscribeFromEvent } from '@/lib/socketManager';
 import { toast } from '@/lib/toast';
+import { useAuthStore } from '@/stores/authStore';
 import type { Message } from '@/types';
+import { reanalyseAskedHere } from '../../stores/reanalyseRunStore';
 import type { useHeaderFocusReturn } from '../useHeaderFocusReturn';
 
 /** Why a queued re-analysis ended without a result (`conversation:ai_reanalysis` failed `message`). */
 const FAILED_WORDS: Record<string, string> = {
-  quota: 'Reanalyse did not run: this workspace has no AI it can use right now.',
   not_a_conversation: 'Reanalyse did not run: this thread is no longer available.',
   in_spam: 'Reanalyse did not run: this thread is in the spam lane.',
   no_inbound: 'Reanalyse did not run: the thread has no incoming message to analyse.',
@@ -59,6 +60,9 @@ export function useAiReanalysisSync({
         conversationId?: number;
         state?: 'pending' | 'complete' | 'failed';
         message?: string;
+        trigger?: string;
+        /** Who asked (a person's Reanalyse); absent from an older backend. */
+        actorUserId?: number;
       };
       if (ev.conversationId !== message.id) return;
       if (ev.state === 'pending') {
@@ -66,9 +70,24 @@ export function useAiReanalysisSync({
         return;
       }
       if (ev.state === 'complete' || ev.state === 'failed') {
-        // A failed run (bulk or single) ends the in-flight badge too; `message` says why.
+        // Every run that ends (complete or failed, any trigger) ends the in-flight badge; a failed
+        // one's `message` says why.
         setAiReanalysisInFlight(false);
-        if (ev.state === 'failed' && ev.message && FAILED_WORDS[ev.message])
+        // ⛔ Said only where it was asked for: the event reaches every agent in the workspace. Not
+        // for the automatic re-analysis after a customer's reply (`not_queued` is sent for every
+        // trigger), only for a person's Reanalyse (`manual`) of a thread this tab asked for, and
+        // not when the event names another person as the one who asked (a colleague's run of the
+        // same thread). An older backend names nobody: then this tab's own record decides alone.
+        const askedBySomeoneElse =
+          typeof ev.actorUserId === 'number' && ev.actorUserId !== useAuthStore.getState().user?.id;
+        if (
+          ev.state === 'failed' &&
+          ev.trigger === 'manual' &&
+          ev.message &&
+          FAILED_WORDS[ev.message] &&
+          !askedBySomeoneElse &&
+          reanalyseAskedHere(message.id)
+        )
           toast.warning(FAILED_WORDS[ev.message]);
         onRefreshRef.current?.();
       }

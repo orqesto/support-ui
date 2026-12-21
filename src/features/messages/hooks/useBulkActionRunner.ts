@@ -17,7 +17,7 @@ import {
   TIMED_OUT_TEXT,
 } from '../services/bulkBatches';
 import { useBulkBatchRunStore } from '../stores/bulkBatchRunStore';
-import { useReanalyseRunStore } from '../stores/reanalyseRunStore';
+import { noteReanalyseAsked, useReanalyseRunStore } from '../stores/reanalyseRunStore';
 import type { useMessagesData } from './useMessagesData';
 
 type Data = ReturnType<typeof useMessagesData>;
@@ -56,6 +56,18 @@ export const useBulkActionRunner = ({
   const runBulkAction = useCallback(
     async (values: BulkConfirmValues) => {
       if (!bulkAction) return;
+      // ⛔ One split run at a time in this page load (release audit 2026-12-21, LOW-1). The run
+      // outlives the page (Back unmounts it, the batches go on), and its "Batch x of y", its unsent
+      // record and its "Leave site?" guard are one slot each: a second run's numbers showed in the
+      // first's place, and the first's end dropped the guard while the second still had batches
+      // to send. Refused, not queued: the agent sees why and can try again when it has finished.
+      const sending = useBulkBatchRunStore.getState().progress;
+      if (sending) {
+        toast.error(
+          `A bulk action is still being sent (batch ${sending.batch} of ${sending.of}). Try again when it has finished.`
+        );
+        return;
+      }
       setBulkRunning(true);
       // ⛔ The run's OWN selection, fixed at the click. When it ends, these threads (and only
       // these) leave the selection; the threads of its failed batches come back for the retry.
@@ -78,6 +90,8 @@ export const useBulkActionRunner = ({
       // This click, for the Reanalyse panel: Hide holds for all of its batches (reanalyseRunStore).
       clickCount += 1;
       const clickKey = `click-${clickCount}`;
+      // "Reanalyse did not run" is said only in the tab that asked (useHeaderEffects).
+      if (bulkAction === 'reanalyse') noteReanalyseAsked(runIds);
       try {
         // A selection over the server's 100-thread cap (every action but create_ticket, see
         // bulkBatches.ts NOT_SPLIT): batches of 100, one after another. A Reanalyse batch's queued
