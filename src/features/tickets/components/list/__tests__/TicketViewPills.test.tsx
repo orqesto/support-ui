@@ -11,7 +11,10 @@ const setup = (filters = filtersOfView({ needs: 'yes' })) => {
   const props = {
     filters,
     views,
-    counts: { 'Needs us': 12, Mine: 4, 'Billing incidents': 2 } as Record<string, number | undefined>,
+    counts: { 'builtin:Needs us': 12, 'builtin:Mine': 4, 'id:9': 2 } as Record<
+      string,
+      number | undefined
+    >,
     onApply: vi.fn(),
     onSave: vi.fn().mockResolvedValue(undefined),
     onDelete: vi.fn(),
@@ -23,7 +26,10 @@ const setup = (filters = filtersOfView({ needs: 'yes' })) => {
 describe('TicketViewPills', () => {
   it('lights the view that matches the filters', () => {
     setup();
-    expect(screen.getByRole('button', { name: /Needs us/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Needs us/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByRole('button', { name: /^Mine/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -67,5 +73,24 @@ describe('TicketViewPills', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete view Billing incidents' }));
     expect(props.onDelete).toHaveBeenCalledWith(saved);
     expect(screen.queryByRole('button', { name: 'Delete view Mine' })).toBeNull();
+  });
+
+  it('a view named like a built-in ("Mine") keeps its own count', () => {
+    const mine: TicketView = { id: 11, name: 'Mine', filters: { owes: 'yes' } };
+    render(
+      <TicketViewPills
+        filters={filtersOfView({ needs: 'yes' })}
+        views={[...BUILT_IN_TICKET_VIEWS, mine]}
+        counts={{ 'builtin:Mine': 4, 'id:11': 6 }}
+        onApply={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn()}
+      />
+    );
+    const pills = screen.getAllByRole('button', { name: /^Mine/ });
+    expect(pills.map((pill) => pill.textContent?.replace('Mine', '').trim()).sort()).toEqual([
+      '4',
+      '6',
+    ]);
   });
 });
