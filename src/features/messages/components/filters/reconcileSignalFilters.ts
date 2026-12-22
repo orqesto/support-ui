@@ -11,8 +11,9 @@ import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSyn
  *   the one value its list knows, Made by goes; the KB, merged and also-matched filters, which a
  *   backend without `signals` does not know, go too.
  * - A backend that serves them: the AI State keeps the served values (an old one rewritten),
- *   Made by only where it is offered (the workspace has keyword replies), and each signal filter
- *   only where its signal is on.
+ *   Made by stays (where the workspace has no keyword replies, the bar still offers it while it
+ *   is set: an old keyword link lists nothing, honestly, instead of every AI reply), and each
+ *   signal filter only where its signal is on.
  *
  * Returns only what changes; `null` when everything already fits. A failed read is every signal
  * on (getFilterSignals), so it changes nothing that a newer backend knows.
@@ -27,8 +28,7 @@ export const reconcileSignalFilters = (
   const nextAiState = normalizeAiStateCsv(aiState, served) ?? 'all';
   if (nextAiState !== aiState) patch.aiState = nextAiState;
 
-  const madeByOffered = served && signals?.keywordReply === true;
-  if (filters.madeBy && filters.madeBy !== 'all' && !madeByOffered) patch.madeBy = 'all';
+  if (filters.madeBy && filters.madeBy !== 'all' && !served) patch.madeBy = 'all';
 
   if (filters.kbOutcome && filters.kbOutcome !== 'all' && !signals?.kbOutcome) {
     patch.kbOutcome = 'all';

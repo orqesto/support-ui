@@ -161,6 +161,7 @@ describe('the token and the request carry Made by only where it refines', () => 
   });
 });
 
+const headerSignals = vi.hoisted(() => ({ keywordReply: true }));
 vi.mock('@/features/messages/components/filters/useFilterOptions', () => ({
   useFilterOptions: () => ({
     assignees: [],
@@ -169,7 +170,7 @@ vi.mock('@/features/messages/components/filters/useFilterOptions', () => ({
     labels: [],
     aliases: [],
     signals: {
-      keywordReply: true,
+      keywordReply: headerSignals.keywordReply,
       kbOutcome: false,
       mergedThreads: false,
       alsoMatched: false,
@@ -181,7 +182,10 @@ vi.mock('@/features/messages/components/filters/useFilterOptions', () => ({
 vi.mock('@/features/messages/hooks/useLeadsHidden', () => ({ useLeadsHidden: () => false }));
 
 describe('the table header’s Signals menu', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    headerSignals.keywordReply = true;
+  });
   const open = (filters: Partial<FilterState> = {}) => {
     const onFilterPatch = vi.fn();
     render(
@@ -224,6 +228,18 @@ describe('the table header’s Signals menu', () => {
     expect(rows(menu)).toEqual(expect.arrayContaining(['AI', 'Keyword rule']));
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Keyword rule' }));
     expect(onFilterPatch).toHaveBeenCalledWith({ madeBy: 'keyword_rule' });
+  });
+
+  it('no keyword replies: an old link’s Made by is still offered, so it can be changed', () => {
+    headerSignals.keywordReply = false;
+    const { menu } = open({ aiState: 'auto_handled', madeBy: 'keyword_rule' });
+    expect(rows(menu)).toEqual(expect.arrayContaining(['AI', 'Keyword rule']));
+  });
+
+  it('CONTROL: no keyword replies and no Made by set: not offered', () => {
+    headerSignals.keywordReply = false;
+    const { menu } = open({ aiState: 'auto_handled' });
+    expect(rows(menu)).not.toContain('Keyword rule');
   });
 
   it('clearing the column clears Made by too', () => {

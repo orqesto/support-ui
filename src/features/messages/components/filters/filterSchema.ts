@@ -249,10 +249,12 @@ export const subApplies = (def: FilterDef, value: string | undefined): boolean =
 /**
  * Made by, under the AI State: who made the reply a Suggestion or Auto-handled thread names.
  * Offered only by a backend that serves the signals, and only where the workspace has keyword
- * replies (`signals.keywordReply`): elsewhere every such reply is the AI's.
+ * replies (`signals.keywordReply`): elsewhere every such reply is the AI's. Also offered while
+ * Made by is set (`madeByActive`: an old keyword link where there are none), so its token shows
+ * and it can be changed or cleared.
  */
-const madeBySub = (signals: FilterSignals | null): FilterDef['sub'] =>
-  servesThreadSignals(signals) && signals?.keywordReply
+const madeBySub = (signals: FilterSignals | null, madeByActive?: boolean): FilterDef['sub'] =>
+  servesThreadSignals(signals) && (signals?.keywordReply || madeByActive)
     ? {
         key: 'madeBy',
         label: 'Made by',
@@ -294,6 +296,8 @@ export type DynamicOptions = {
    * known.
    */
   signalsState?: 'loading' | 'waited' | 'known';
+  /** Made by is set in the current filters: its sub-choice is offered even without keyword replies. */
+  madeByActive?: boolean;
 };
 
 export const EMPTY_DYNAMIC_OPTIONS: DynamicOptions = {
@@ -435,7 +439,9 @@ export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
       negatable: true,
       help: aiStateHelp(aiOptions),
       options: aiOptions,
-      ...(madeBySub(signals) ? { sub: madeBySub(signals) } : {}),
+      ...(madeBySub(signals, dynamic.madeByActive)
+        ? { sub: madeBySub(signals, dynamic.madeByActive) }
+        : {}),
     },
     {
       key: 'linked',

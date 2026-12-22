@@ -154,7 +154,11 @@ export const ThreadTableHeader = ({
 }) => {
   const dynamic = useFilterOptions();
   const leadsHidden = useLeadsHidden();
-  const defs = useMemo(() => buildFilterDefs({ ...dynamic, leadsHidden }), [dynamic, leadsHidden]);
+  const madeByActive = Boolean(filters.madeBy && filters.madeBy !== 'all');
+  const defs = useMemo(
+    () => buildFilterDefs({ ...dynamic, leadsHidden, madeByActive }),
+    [dynamic, leadsHidden, madeByActive]
+  );
   const preset = sortingToPreset(sorting);
 
   const menu = (id: keyof typeof COLUMN, className: string) => {

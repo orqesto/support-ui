@@ -93,7 +93,11 @@ export const MessageFilterBar = ({
 }) => {
   const dynamic = useFilterOptions();
   const leadsHidden = useLeadsHidden();
-  const defs = useMemo(() => buildFilterDefs({ ...dynamic, leadsHidden }), [dynamic, leadsHidden]);
+  const madeByActive = Boolean(filters.madeBy && filters.madeBy !== 'all');
+  const defs = useMemo(
+    () => buildFilterDefs({ ...dynamic, leadsHidden, madeByActive }),
+    [dynamic, leadsHidden, madeByActive]
+  );
   const tokens = useMemo(() => tokensOf(defs, filters, isKanban), [defs, filters, isKanban]);
 
   const [sheetOpen, setSheetOpen] = useState(false);

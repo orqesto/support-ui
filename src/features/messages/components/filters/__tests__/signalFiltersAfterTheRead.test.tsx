@@ -185,6 +185,25 @@ describe('filters set before the answer, made to fit it', () => {
   });
 });
 
+describe('Made by set where the workspace has no keyword replies', () => {
+  it('the bar shows its token, and nothing clears it', async () => {
+    options.signals = { ...ALL_ON, keywordReply: false };
+    const { onFilterPatch } = setup({
+      aiState: 'auto_handled',
+      madeBy: 'keyword_rule',
+    } as FilterState);
+    expect((await screen.findAllByText(/Auto-handled · Keyword rule/)).length).toBeGreaterThan(0);
+    expect(onFilterPatch).not.toHaveBeenCalledWith(expect.objectContaining({ madeBy: 'all' }));
+  });
+
+  it('CONTROL: without Made by set, the token names only the value', async () => {
+    options.signals = { ...ALL_ON, keywordReply: false };
+    setup({ aiState: 'auto_handled', madeBy: 'all' } as FilterState);
+    expect((await screen.findAllByText(/Auto-handled/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Keyword rule/)).toBeNull();
+  });
+});
+
 describe('reconcileSignalFilters', () => {
   const base = { aiState: 'all' } as FilterState;
 
@@ -204,16 +223,18 @@ describe('reconcileSignalFilters', () => {
     ).toEqual({ aiState: 'lead', madeBy: 'all' });
   });
 
-  it('newer backend: a stored needs_review reads as Needs review; Made by only with keyword replies', () => {
+  it('newer backend: a stored needs_review reads as Needs review; Made by is kept', () => {
     expect(reconcileSignalFilters({ ...base, aiState: 'needs_review' }, ALL_ON)).toEqual({
       aiState: 'review',
     });
+    // An old keyword link in a workspace with no keyword replies: Made by stays, so its token
+    // shows and the list is honestly empty (clearing it would list every AI reply instead).
     expect(
       reconcileSignalFilters(
         { ...base, aiState: 'suggestion', madeBy: 'keyword_rule' },
         { ...ALL_ON, keywordReply: false }
       )
-    ).toEqual({ madeBy: 'all' });
+    ).toBeNull();
     expect(
       reconcileSignalFilters({ ...base, aiState: 'suggestion', madeBy: 'keyword_rule' }, ALL_ON)
     ).toBeNull();

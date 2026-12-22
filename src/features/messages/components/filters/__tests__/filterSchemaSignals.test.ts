@@ -91,6 +91,14 @@ describe('filter schema — new backend', () => {
     expect(defOf(defs, 'alsoMatchedTeam')).toBeUndefined();
   });
 
+  it('no keyword replies: Made by is offered only while it is set (an old link)', () => {
+    const signals = { ...ALL_TRUE, keywordReply: false };
+    const offered = buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals, madeByActive: true });
+    expect(defOf(offered, 'aiState')?.sub?.key).toBe('madeBy');
+    const notSet = buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals, madeByActive: false });
+    expect(defOf(notSet, 'aiState')?.sub).toBeUndefined();
+  });
+
   it('signals all true: every new filter is offered, named like its mark', () => {
     const defs = defsFor(ALL_TRUE);
     expect(defOf(defs, 'aiState')?.sub?.key).toBe('madeBy');
