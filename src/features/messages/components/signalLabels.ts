@@ -1,16 +1,20 @@
 import { FILTER_NAME_LABELS, THREAD_MARK_LABELS } from '@/lib/threadStateLabels';
 
 /**
- * The words of the thread chips and marks, in one place: the chip (`getAiState`,
- * `getRiskSignals`), its mark and the filter option that lists exactly those threads read them
- * from here, so a filter is named like its chip character for character (owner 2026-12-16).
+ * The words of the thread chips and marks, in one place: the next-step chip (`nextStepChip`), the
+ * facts beside it (`getRiskSignals`, `SignalMarks`) and the filter option that lists exactly those
+ * threads read them from here, so a filter is named like its chip character for character (owner
+ * 2026-12-16).
  *
  * A leaf on purpose (it imports only the lower-layer `@/lib/threadStateLabels`, where the
  * thread STATE words live): `inboxCardHelpers` and `aiStateOptions` both use it.
- * Suffixed chips ("<reason> · draft ready", "Lead · <stage>") start with these words.
+ * The keys below `customer_waits` are the older filter options' words: the cards no longer show
+ * them, and the Signals filter still offers them until it moves to the served values.
  */
 export const CHIP_LABELS = {
   review: 'Needs review',
+  suggestion: 'Suggestion',
+  customer_waits: 'Customer waits',
   review_draft: 'Needs review · draft ready',
   rule_reply_ready: 'Rule reply ready',
   rule_suggestion: 'Rule suggestion',

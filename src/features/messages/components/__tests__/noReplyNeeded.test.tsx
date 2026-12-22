@@ -1,19 +1,17 @@
 /**
  * "No reply needed" (owner 2026-11-17): a customer email that only thanks or confirms gets no AI
- * draft; the backend marks the thread `metadata.noReplyNeeded = {eventId, at}`. The inbox card says
- * so while nothing on the row contradicts it, and the thread says so in place of "No suggestion
- * found" while that email is the customer's latest.
+ * draft; the backend marks the thread `metadata.noReplyNeeded = {eventId, at}`. The thread says so
+ * in place of "No suggestion found" while that email is the customer's latest. (The card shows no
+ * "No reply needed" chip any more: such a thread has no next step, thread signals 2026-12-22.)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook, screen } from '@testing-library/react';
-import { getAiState, noReplyNeededShown } from '../inboxCardHelpers';
 import { MessageGhostBubble } from '../MessageGhostBubble';
 import { useThreadEvents } from '../messageDetail/useThreadEvents';
 import { MARKER_READ_BACKOFF_MS, useNoReplyNoteState } from '../messageDetail/useNoReplyNote';
 import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 import { messageService } from '@/services/message.service';
 import type { Message, MessageEvent } from '@/types';
-import type { MessageThread } from '@/services/message.service';
 
 const socketHandlers = vi.hoisted(() => new Map<string, Set<(data: unknown) => void>>());
 vi.mock('@/lib/socketManager', () => ({
@@ -27,87 +25,6 @@ vi.mock('@/lib/socketManager', () => ({
     socketHandlers.get(name)?.delete(handler),
 }));
 const emit = (name: string) => socketHandlers.get(name)?.forEach((handler) => handler(undefined));
-
-const thread = { isLead: false } as unknown as MessageThread;
-const MARKED_AT = '2026-11-17T21:30:00.000Z';
-const card = (metadata: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
-  ({
-    id: 1,
-    status: 'open',
-    needsHumanReview: false,
-    lastReplyFromClient: true,
-    lastReplyAt: '2026-11-17T21:27:00.000Z',
-    metadata,
-    ...extra,
-  }) as unknown as Message;
-const marked = { noReplyNeeded: { eventId: 7, at: MARKED_AT } };
-
-describe('inbox card — "No reply needed" chip', () => {
-  it('shows for a thread the backend marked, the customer having written last', () => {
-    expect(getAiState(card(marked), thread)?.label).toBe('No reply needed');
-  });
-
-  it('never promises the AI draft button (it is off when drafts are off)', () => {
-    expect(getAiState(card(marked), thread)?.tooltip).not.toMatch(/still writes|by hand/);
-  });
-
-  it.each([
-    ['no marker', card({})],
-    ['a marker of another shape', card({ noReplyNeeded: true })],
-    ['a string id', card({ noReplyNeeded: { eventId: '7', at: MARKED_AT } })],
-    ['our reply is the last word', card(marked, { lastReplyFromClient: false })],
-    ['a draft stored by hand', card({ ...marked, suggestedAnswer: { answer: 'hi' } })],
-  ])('no chip with %s', (_label, message) => {
-    expect(noReplyNeededShown(message, thread)).toBe(false);
-  });
-
-  it('a thread we never answered (lastReplyFromClient null) shows it — as the thread view does', () => {
-    expect(noReplyNeededShown(card(marked, { lastReplyFromClient: null }), thread)).toBe(true);
-  });
-
-  it('trusts the backend marker: no row-time rule of its own (the backend clears a stale one)', () => {
-    expect(noReplyNeededShown(card({ noReplyNeeded: { eventId: 7 } }), thread)).toBe(true);
-  });
-
-  it('a resolved or closed thread (its latest message) has no chip — the thread view shows none', () => {
-    expect(noReplyNeededShown(card(marked, { status: 'resolved' }), thread)).toBe(false);
-    const closedLatest = {
-      ...thread,
-      latestMessage: card(marked, { status: 'closed' }),
-    } as MessageThread;
-    expect(noReplyNeededShown(card(marked, { status: 'open' }), closedLatest)).toBe(false);
-  });
-
-  it("the row gives no reply flag: the thread's says our reply was last — no chip", () => {
-    const answered = { ...thread, lastReplyFromClient: false } as unknown as MessageThread;
-    expect(noReplyNeededShown(card(marked, { lastReplyFromClient: undefined }), answered)).toBe(
-      false
-    );
-  });
-
-  it('a stored draft (an object, as the backend filter reads it) hides the chip', () => {
-    const stored = card({ ...marked, suggestedAnswer: { answer: 'old' } });
-    expect(noReplyNeededShown(stored, thread)).toBe(false);
-    // Not a draft object: the filter lists the thread, so the card shows the chip.
-    expect(noReplyNeededShown(card({ ...marked, suggestedAnswer: 'text' }), thread)).toBe(true);
-  });
-
-  it('a review reason keeps its chip; a STALE "Auto-handled" from an earlier email does not', () => {
-    expect(getAiState(card(marked, { needsHumanReview: true }), thread)?.label).toBe(
-      'Needs review'
-    );
-    expect(getAiState(card({ ...marked, autoReply: { sent: true } }), thread)?.label).toBe(
-      'No reply needed'
-    );
-    // CONTROL: without a marker the auto-replied thread still reads "Auto-handled".
-    expect(getAiState(card({ autoReply: { sent: true } }), thread)?.label).toBe('Auto-handled');
-    // The bot_handled filter's column decides when the list sends it (review of #980).
-    expect(getAiState(card({}, { botHandled: true }), thread)?.label).toBe('Auto-handled');
-    expect(
-      getAiState(card({ autoReply: { sent: true } }, { botHandled: false }), thread)
-    ).toBeNull();
-  });
-});
 
 const event = (id: number, extra: Record<string, unknown> = {}) =>
   ({

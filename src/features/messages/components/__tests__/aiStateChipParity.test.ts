@@ -1,27 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render } from '@testing-library/react';
-import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/types';
-import type { MessageThread } from '@/services/message.service';
-import { getAiState, getRiskSignals } from '../inboxCardHelpers';
-import { SignalMarks } from '../SignalMarks';
+import { getRiskSignals } from '../inboxCardHelpers';
 import { NAMED_REVIEW_REASONS, NEEDS_REVIEW_REASON_LABELS } from '../aiFlagCopy';
-import {
-  aiStateOptions,
-  REVIEW_FAMILY_VALUES,
-  type AiStateOption,
-  type FilterSignals,
-} from '../aiStateOptions';
+import { aiStateOptions, type AiStateOption, type FilterSignals } from '../aiStateOptions';
 
 /**
- * One name per chip: the AI filter option a chip belongs to carries the chip's own label, and its
- * value is the one the backend filters on. The fixture table is the backend's own
- * (tests/integration/aiStateChipFixtures.json on the backend), copied byte for byte: the backend
- * proves each row matches exactly its `expected` filter, this suite proves the card shows exactly
- * that chip. Do not edit the JSON here; a row that fails is a real difference between the two.
+ * One name per option: the AI filter options and the backend fixture table (the backend's own
+ * tests/integration/aiStateChipFixtures.json, copied byte for byte). The card no longer computes
+ * a chip from these rows (thread signals 2026-12-22: it renders the served `nextStep`), so the
+ * chip-per-row check is gone; what stays checks the filter options until they move to the
+ * served values. Do not edit the JSON here.
  */
 type Fixture = {
   name: string;
@@ -81,33 +72,10 @@ const messageOf = (row: Fixture): Message =>
     lastReplyFromClient: row.lastReplyFromClient,
     botHandled: row.botHandled,
   }) as unknown as Message;
-const threadOf = (row: Fixture): MessageThread =>
-  ({ isLead: row.isLead }) as unknown as MessageThread;
-
-const SETTINGS = [
-  { draftsOff: false, column: 'expected' },
-  { draftsOff: true, column: 'expectedWhenDraftsOff' },
-] as const;
 
 describe('AI-state chips and filter options are one table', () => {
   it('reads the backend fixture table (control: it is not empty)', () => {
     expect(fixtures.length).toBeGreaterThan(50);
-  });
-
-  describe.each(SETTINGS)('AI drafts off = $draftsOff', ({ draftsOff, column }) => {
-    it.each(fixtures.map((row) => [row.name, row] as const))('%s', (_name, row) => {
-      const chip = getAiState(messageOf(row), threadOf(row), draftsOff);
-      const expected = row[column];
-      expect(chip?.value ?? null).toBe(expected);
-      if (!chip) return;
-      const option = optionFor(chip.value);
-      expect(option, `no filter option for ${chip.value}`).toBeDefined();
-      // A suffix ("<reason> · draft ready", "Lead · <stage>") counts as the option it starts with.
-      const label = option?.label ?? '';
-      expect(chip.label === label || chip.label.startsWith(`${label} · `)).toBe(true);
-      // Read back from the words alone, the chip lands on the same option (exact, else longest).
-      expect(optionForLabel(chip.label)?.value).toBe(chip.value);
-    });
   });
 
   it('reaches every main-chip option from some fixture', () => {
@@ -125,44 +93,14 @@ describe('AI-state chips and filter options are one table', () => {
     expect(mainChipValues).toHaveLength(NAMED_REVIEW_REASONS.length + 8);
   });
 
-  it('names the Needs info and Contradiction options like the flags the card shows', () => {
-    for (const value of ['needs_info', 'contradiction']) {
+  it('names the Contradiction option like the flag the card shows', () => {
+    for (const value of ['contradiction']) {
       const label = optionFor(value)?.label;
       for (const row of fixtures) {
         const shown = getRiskSignals(messageOf(row)).some((signal) => signal.label === label);
         expect(shown, `${row.name}: ${value}`).toBe(row.marks.includes(value));
       }
     }
-  });
-
-  it('shows the Keyword auto-reply mark, named like its option, exactly on the rows that have it', () => {
-    const label = optionFor('keyword_reply')?.label;
-    expect(label).toBe('Keyword auto-reply');
-    // Control: the fixture has rows with the mark and rows without.
-    expect(fixtures.some((row) => row.marks.includes('keyword_reply'))).toBe(true);
-    expect(fixtures.some((row) => !row.marks.includes('keyword_reply'))).toBe(true);
-    for (const row of fixtures) {
-      const keywordReply =
-        row.keywordReplyRuleId !== null && row.keywordReplyRuleName !== null
-          ? { ruleId: row.keywordReplyRuleId, ruleName: row.keywordReplyRuleName }
-          : null;
-      const message = { ...messageOf(row), keywordReply } as Message;
-      const { container, unmount } = render(createElement(SignalMarks, { message }));
-      const text = container.textContent;
-      unmount();
-      expect(text, row.name).toBe(row.marks.includes('keyword_reply') ? label : '');
-    }
-  });
-
-  it('REVIEW_FAMILY_VALUES is exactly the chips of threads flagged for review', () => {
-    for (const { draftsOff } of SETTINGS) {
-      for (const row of fixtures) {
-        const value = getAiState(messageOf(row), threadOf(row), draftsOff)?.value ?? null;
-        const inFamily = value !== null && REVIEW_FAMILY_VALUES.includes(value);
-        expect(inFamily, `${row.name} (drafts off: ${draftsOff})`).toBe(row.needsHumanReview);
-      }
-    }
-    expect(REVIEW_FAMILY_VALUES).toHaveLength(NAMED_REVIEW_REASONS.length + 2);
   });
 
   it('names the draft-ready review chip and its option alike, apart from the plain "Needs review"', () => {

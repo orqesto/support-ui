@@ -202,7 +202,7 @@ export const MessageSignalBadges = ({ message, size = 'md', mode = 'full' }: Pro
             {CHIP_LABELS.review}
             {/* The reason as a short suffix on the full-size badge only; the small one keeps
                 it in the tooltip. Absent/unknown reason ⇒ the plain badge, as before. (Every
-                small caller renders card mode, where a flood hold shows on getAiState's chip.) */}
+                small caller renders card mode, where the card shows the backend's next-step chip.) */}
             {size !== 'sm' && needsReviewReasonLabel(message.needsReviewReason) && (
               <span className="font-normal opacity-80">
                 · {needsReviewReasonLabel(message.needsReviewReason)}
@@ -380,12 +380,28 @@ const CardModeBadges = ({ message, size }: { message: Message; size: 'sm' | 'md'
   const sla = getSlaCardText(message);
   const risks = getRiskSignals(message);
 
-  // Determine the single top alert + overflow. SLA wins when present
-  // (it's the most actionable single fact on the card).
+  // Determine the single top alert + overflow. A Spam / Suspicious warning wins: it is the card's
+  // ONE suspicion pill (the separate mark left the card, D-16), and a suspicious thread shown as
+  // ordinary mail is worse than a hidden one. The SLA stays visible in the spine's colour and the
+  // `+N`. Otherwise SLA wins when present (it's the most actionable single fact on the card).
   let top: { kind: 'sla'; sla: NonNullable<typeof sla> } | { kind: 'risk'; risk: (typeof risks)[number] } | null =
     null;
   let overflow: typeof risks = [];
-  if (sla) {
+  const warning = risks[0]?.key === 'spam' || risks[0]?.key === 'suspicious' ? risks[0] : null;
+  if (warning) {
+    top = { kind: 'risk', risk: warning };
+    const slaEntry = sla
+      ? [
+          {
+            key: 'sla',
+            label: `SLA ${sla.label.toLowerCase()}`,
+            tone: sla.variant === 'breach' ? ('breach' as const) : ('risk' as const),
+            tooltip: sla.detail,
+          },
+        ]
+      : [];
+    overflow = [...slaEntry, ...risks.slice(1)];
+  } else if (sla) {
     top = { kind: 'sla', sla };
     overflow = risks;
   } else if (risks[0]) {

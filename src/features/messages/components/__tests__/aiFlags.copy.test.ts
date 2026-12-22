@@ -6,13 +6,12 @@ import {
   needsReviewReasonLabel,
   needsReviewTooltip,
 } from '../aiFlagCopy';
-import { getAiState, getRiskSignals } from '../inboxCardHelpers';
+import { getRiskSignals } from '../inboxCardHelpers';
 import { analysisInfoValue } from '../AnalysisDegradedHint';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS } from '../filters/filterSchema';
 import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import type { Message } from '@/types';
 import type { ContradictionCheckMetadata } from '@/types/ai';
-import type { MessageThread } from '@/services/message.service';
 
 /**
  * The AI flags explained (old-AI-features audit, 2026-10-21). Every new field is optional: an
@@ -94,37 +93,8 @@ describe('auto-assign reason → words', () => {
   });
 });
 
-const thread = { isLead: false } as unknown as MessageThread;
 const msg = (over: Partial<Message> & { metadata?: Record<string, unknown> }) =>
   ({ id: 1, needsHumanReview: false, metadata: {}, ...over }) as unknown as Message;
-
-describe('card AI-state chip carries the reason in its tooltip', () => {
-  it('a reason: label stays short, tooltip names it', () => {
-    const state = getAiState(
-      msg({ needsHumanReview: true, needsReviewReason: 'plan_limit' }),
-      thread
-    );
-    expect(state).toEqual({
-      value: 'review',
-      label: 'Needs review',
-      tooltip: 'Needs review: Plan limit reached',
-    });
-  });
-
-  it('CONTROL — an older backend (no reason): the plain "Needs review"', () => {
-    expect(getAiState(msg({ needsHumanReview: true }), thread)?.tooltip).toBe('Needs review');
-  });
-
-  it('a lead reads "Lead", not "Qualified lead" — with its stage when there is one', () => {
-    const lead = { isLead: true } as unknown as MessageThread;
-    expect(getAiState(msg({}), lead)).toEqual({ value: 'lead', label: 'Lead', tooltip: 'Lead' });
-    expect(getAiState(msg({ metadata: { leadState: { stage: 'needs_budget' } } }), lead)).toEqual({
-      value: 'lead',
-      label: 'Lead · needs budget',
-      tooltip: 'Lead · stage: needs budget',
-    });
-  });
-});
 
 const flagged = (dismissedAt?: string): ContradictionCheckMetadata =>
   ({

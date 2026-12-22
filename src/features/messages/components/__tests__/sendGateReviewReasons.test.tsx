@@ -9,7 +9,6 @@ import { render, screen } from '@testing-library/react';
 import { message, renderHeader } from './md4.header.utils';
 import type { Message } from '@/types';
 import type { components } from '@/types/generated/api';
-import type { MessageThread } from '@/services/message.service';
 import {
   NAMED_REVIEW_REASONS,
   NEEDS_REVIEW_REASON_DETAILS,
@@ -17,7 +16,6 @@ import {
   needsReviewReasonLabel,
   needsReviewTooltip,
 } from '../aiFlagCopy';
-import { getAiState } from '../inboxCardHelpers';
 import { MessageSignalBadges } from '../MessageSignalBadges';
 
 vi.mock('@/lib/api-client', () => ({
@@ -41,7 +39,6 @@ const GATE_REASONS: [string, string][] = [
   ['spam_verdict', 'Spam check not cleared'],
 ];
 
-const thread = { isLead: false } as unknown as MessageThread;
 const row = (over: Record<string, unknown> = {}) =>
   ({
     id: 7,
@@ -55,66 +52,18 @@ const row = (over: Record<string, unknown> = {}) =>
   }) as unknown as Message;
 
 describe('send gate hold reasons → words', () => {
-  it.each(GATE_REASONS)('%s: label, a one-line explanation, the list chip', (code, label) => {
+  it.each(GATE_REASONS)('%s: label and a one-line explanation', (code, label) => {
     expect(needsReviewReasonLabel(code)).toBe(label);
     const detail = NEEDS_REVIEW_REASON_DETAILS[code];
     expect(detail).toMatch(/sent/);
     expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
     expect(NAMED_REVIEW_REASONS).toContain(code);
-    expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
-      value: `review_reason:${code}`,
-      label,
-      tooltip: `Needs review: ${detail}`,
-    });
   });
 
-  it('a held reply whose draft is stored: the chip names the reason AND the ready draft', () => {
-    const state = getAiState(
-      row({ needsReviewReason: 'does_not_answer', metadata: { suggestedAnswer: 'Hello' } }),
-      thread
-    );
-    expect(state?.label).toBe('Reply missed the question · draft ready');
-  });
-
-  it.each([...GATE_REASONS, ['blocked_gate', 'Held by a send rule'], ['reply_unchecked', '']])(
-    '%s with a stored draft: the tooltip does not invite sending it',
-    (code) => {
-      const state = getAiState(
-        row({ needsReviewReason: code, metadata: { suggestedAnswer: 'Hello' } }),
-        thread
-      );
-      expect(state?.tooltip).toBe(
-        `A person must answer — the draft is for reference · ${needsReviewTooltip(code)}`
-      );
-      expect(state?.tooltip).not.toMatch(/review and send/);
-    }
-  );
-
-  it('CONTROL — a hold that is not the gate’s (flood) with a draft: review and send, as before', () => {
-    const state = getAiState(
-      row({ needsReviewReason: 'flood', metadata: { suggestedAnswer: 'Hello' } }),
-      thread
-    );
-    expect(state?.tooltip).toMatch(/^AI prepared a draft reply — review and send · /);
-  });
-
-  it('send_failed names itself on the chip, with its existing label', () => {
+  it('send_failed names itself, with its existing label', () => {
     expect(NAMED_REVIEW_REASONS).toContain('send_failed');
-    expect(getAiState(row({ needsReviewReason: 'send_failed' }), thread)).toEqual({
-      value: 'review_reason:send_failed',
-      label: 'Send failed',
-      tooltip: 'Needs review: Send failed',
-    });
-    expect(
-      getAiState(
-        row({ needsReviewReason: 'send_failed', metadata: { suggestedAnswer: 'Hello' } }),
-        thread
-      )
-    ).toEqual({
-      value: 'review_reason:send_failed',
-      label: 'Send failed · draft ready',
-      tooltip: 'AI prepared a draft reply — review and send · Needs review: Send failed',
-    });
+    expect(needsReviewReasonLabel('send_failed')).toBe('Send failed');
+    expect(needsReviewTooltip('send_failed')).toBe('Needs review: Send failed');
   });
 
   it.each(GATE_REASONS)('%s: the full badge carries the label', (code, label) => {
@@ -136,22 +85,6 @@ describe('send gate hold reasons → words', () => {
 });
 
 describe('a reply held because it only declined (blocked_gate)', () => {
-  const held = row({ needsReviewReason: 'blocked_gate' });
-
-  it('names itself on the list chip, with and without a stored draft', () => {
-    expect(getAiState(held, thread)).toEqual({
-      value: 'review_reason:blocked_gate',
-      label: 'Held by a send rule',
-      tooltip: 'Needs review: Held by a send rule',
-    });
-    expect(
-      getAiState(
-        row({ needsReviewReason: 'blocked_gate', metadata: { suggestedAnswer: 'Hello' } }),
-        thread
-      )?.label
-    ).toBe('Held by a send rule · draft ready');
-  });
-
   it('names itself in the thread header', async () => {
     renderHeader({
       message: { ...message, needsHumanReview: true, needsReviewReason: 'blocked_gate' } as Message,
@@ -160,10 +93,8 @@ describe('a reply held because it only declined (blocked_gate)', () => {
     expect(badge.textContent).toContain('Held by a send rule');
   });
 
-  it('CONTROL — a reason that is not named keeps the plain chip and no header pill', async () => {
-    expect(getAiState(row({ needsReviewReason: 'low_confidence' }), thread)?.label).toBe(
-      'Needs review'
-    );
+  it('CONTROL — a reason that is not named has no words of its own and no header pill', async () => {
+    expect(NAMED_REVIEW_REASONS).not.toContain('low_confidence');
     renderHeader({
       message: {
         ...message,
@@ -232,26 +163,13 @@ describe("a keyword rule's reply that lacks the order details (rule_order_unreso
   const detail =
     "A keyword rule's reply needs the customer's order details that could not be found automatically — see the note on the thread";
 
-  it('names itself on the list chip and the badge, the tooltip points to the note', () => {
+  it('names itself on the badge, the tooltip points to the note', () => {
     expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
-    expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
-      value: 'review_reason:rule_order_unresolved',
-      label: 'Order details missing',
-      tooltip: `Needs review: ${detail}`,
-    });
+    expect(needsReviewReasonLabel(code)).toBe('Order details missing');
     const { container } = render(
       <MessageSignalBadges message={row({ needsReviewReason: code })} />
     );
     expect(container.textContent).toContain('· Order details missing');
-  });
-
-  it('with its kept reply stored: the draft is for reference, never "review and send"', () => {
-    const state = getAiState(
-      row({ needsReviewReason: code, metadata: { suggestedAnswer: 'Hello' } }),
-      thread
-    );
-    expect(state?.label).toBe('Order details missing · draft ready');
-    expect(state?.tooltip).toMatch(/^A person must answer — the draft is for reference · /);
   });
 });
 
@@ -262,11 +180,6 @@ describe('a reason this bundle does not know (a newer backend)', () => {
       const fallback = "Needs review — see the thread's Activity for why";
       expect(needsReviewReasonLabel(code)).toBeNull();
       expect(needsReviewTooltip(code)).toBe(fallback);
-      expect(getAiState(row({ needsReviewReason: code }), thread)).toEqual({
-        value: 'review',
-        label: 'Needs review',
-        tooltip: fallback,
-      });
       const { container, unmount } = render(
         <MessageSignalBadges message={row({ needsReviewReason: code })} />
       );
