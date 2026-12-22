@@ -109,4 +109,12 @@ describe('ghost bubble — only on Cc, the draft warns', () => {
     expect(screen.getByText('Hi there')).toBeInTheDocument();
     expect(screen.queryByTestId('cc-only-warning')).not.toBeInTheDocument();
   });
+  it('shows the attached-file warning when the draft carries fileAbsenceWarning', () => {
+    renderChain({}, { ...draft, fileAbsenceWarning: true });
+    expect(screen.getByTestId('file-absence-warning')).toHaveTextContent('This draft says something is missing from the attached file; check the file before sending.');
+  });
+  it('control: no fileAbsenceWarning, no attached-file warning', () => {
+    renderChain({}, draft);
+    expect(screen.queryByTestId('file-absence-warning')).not.toBeInTheDocument();
+  });
 });

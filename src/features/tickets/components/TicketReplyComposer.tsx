@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- one cohesive composer; the AI-draft note notices put it 4 lines over. */
 import { AiDraftNoteNotices, type DraftNoteInfo } from '@/components/shared/AiDraftNoteNotices';
+import { FileAbsenceWarning } from '@/components/shared/FileAbsenceWarning';
 import { TicketComposerTools, useInsertTemplate } from './ticketComposerTools';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Paperclip, X } from 'lucide-react';
@@ -170,6 +171,7 @@ export const TicketReplyComposer = ({
   */
   const [beforeAi, setBeforeAi] = useState<string | null>(null);
   const [draftNote, setDraftNote] = useState<DraftNoteInfo | null>(null);
+  const [draftFileWarning, setDraftFileWarning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [sending, setSending] = useState(false);
@@ -287,8 +289,9 @@ export const TicketReplyComposer = ({
     setComposing,
     setError,
     setNotice,
-    apply: (html, note) => {
+    apply: (html, note, fileWarning) => {
       setDraftNote(note);
+      setDraftFileWarning(fileWarning);
       setBeforeAi((prev) => prev ?? draft);
       setEditor(html);
     },
@@ -659,6 +662,7 @@ export const TicketReplyComposer = ({
       {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
       {/* Only while the AI draft is in the box: undo and a ticket change end it. */}
       <AiDraftNoteNotices info={beforeAi !== null ? draftNote : null} />
+      <FileAbsenceWarning warn={beforeAi !== null && draftFileWarning} className="text-xs" />
       {error && <p className="text-sm text-destructive">{error}</p>}
       {refused.length > 0 && (
         <ul className="space-y-0.5" aria-label="Threads given no draft">

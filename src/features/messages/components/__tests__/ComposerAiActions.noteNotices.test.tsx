@@ -129,4 +129,26 @@ describe('ComposerAiActions: what the draft says about the agent note', () => {
       expect(screen.queryByTestId('ai-draft-leak-warning')).not.toBeInTheDocument();
     });
   });
+
+  describe('a draft that only says the attached file lacks something (fileAbsenceWarning)', () => {
+    const generate = (data: Record<string, unknown>) =>
+      composeReply.mockResolvedValue({ data: { text: 'The list is not shown here.', ...data } });
+
+    it('shows the warning on a generate press; undo takes it away', async () => {
+      generate({ fileAbsenceWarning: true });
+      render(<Host initial="<p></p>" />);
+      pressDraft();
+      expect(await screen.findByTestId('file-absence-warning')).toHaveTextContent('This draft says something is missing from the attached file; check the file before sending.');
+      fireEvent.click(screen.getByRole('button', { name: /undo/ }));
+      expect(screen.queryByTestId('file-absence-warning')).not.toBeInTheDocument();
+    });
+
+    it('control: no field (or false), no warning', async () => {
+      generate({ fileAbsenceWarning: false });
+      render(<Host initial="<p></p>" />);
+      pressDraft();
+      await waitFor(() => expect(onApplied).toHaveBeenCalled());
+      expect(screen.queryByTestId('file-absence-warning')).not.toBeInTheDocument();
+    });
+  });
 });

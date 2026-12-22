@@ -191,6 +191,8 @@ export type GhostOption = {
   declinedWhy?: string;
   /** The team is only copied on the mail: the draft carries a warning (BE `ccCheck`). */
   ccCheck?: CcCheck;
+  /** The draft only says something is missing from an attached file (BE `fileAbsenceWarning`). */
+  fileAbsenceWarning?: true;
 };
 
 /**
@@ -281,6 +283,8 @@ export type SuggestedAnswerMeta = {
   declinedWhy?: string;
   /** The team is only copied on the mail (a re-check said it asks us, or could not run). */
   ccCheck?: CcCheck;
+  /** The draft only says something is missing from an attached file: the draft warns. */
+  fileAbsenceWarning?: boolean;
   /** A held automatic reply: the review reason it was held with, and the confidence bar. */
   heldReason?: string;
   heldThreshold?: number;
@@ -410,6 +414,7 @@ export function toGhostOption(sa: SuggestedAnswerMeta | undefined | null): Ghost
     ...(autoStatus ? { autoStatus } : {}),
     ...(docSource ? { docSource } : {}),
     ...(isCcCheck(sa.ccCheck) ? { ccCheck: sa.ccCheck } : {}),
+    ...(sa.fileAbsenceWarning === true ? { fileAbsenceWarning: true as const } : {}),
   };
 }
 

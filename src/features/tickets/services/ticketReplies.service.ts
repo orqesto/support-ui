@@ -51,6 +51,8 @@ export type ComposedUpdate = {
   noteCheck?: 'split' | 'unchecked';
   leftOut?: string[];
   leakWarning?: boolean;
+  /** Only sent when true: the update only says something is missing from an attached file. */
+  fileAbsenceWarning?: boolean;
 };
 
 /** The preview shows at most this many recipients. */
