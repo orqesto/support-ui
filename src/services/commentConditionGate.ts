@@ -59,7 +59,6 @@ export type GateRun = {
 
 /** Why the backend no longer uses a stored trust entry. */
 export type GateNotInUseReason =
-  | 'no_recorded_effort'
   | 'effort_changed'
   | 'old_prompt'
   | 'read_failed';

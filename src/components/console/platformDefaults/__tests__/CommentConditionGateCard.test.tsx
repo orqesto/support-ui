@@ -492,7 +492,7 @@ describe('CommentConditionGateCard', () => {
       trusted: [entry(extra)],
     });
     it('an entry with inUse false says "Not in use" on the list, never "Trusted"; the run says "Not trusted"', async () => {
-      state = withEntry({ inUse: false, notInUseReason: 'no_recorded_effort' });
+      state = withEntry({ inUse: false, notInUseReason: 'effort_changed' });
       show();
       await button();
       const toggle = screen.getByRole('switch', { name: 'Trust gpt-4o-mini' });
@@ -524,7 +524,6 @@ describe('CommentConditionGateCard', () => {
       expect(screen.queryByText(/Not in use/)).not.toBeInTheDocument();
     });
     it.each([
-      ['no_recorded_effort', 'trusted before effort was recorded'],
       ['effort_changed', 'the reasoning effort changed since the test'],
       ['old_prompt', 'the prompt changed since the test'],
     ])('names the reason %s in plain words', async (reason, words) => {

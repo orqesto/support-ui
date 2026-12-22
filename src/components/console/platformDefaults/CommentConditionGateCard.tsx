@@ -110,7 +110,6 @@ const DEFAULT_DESCRIPTION =
 
 /** The plain words for why the gate no longer uses a stored trust entry. */
 const NOT_IN_USE_REASON: Record<Exclude<GateNotInUseReason, 'read_failed'>, string> = {
-  no_recorded_effort: 'trusted before effort was recorded',
   effort_changed: 'the reasoning effort changed since the test',
   old_prompt: 'the prompt changed since the test',
 };
