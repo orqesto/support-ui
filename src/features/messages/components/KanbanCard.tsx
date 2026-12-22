@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { useDepartments } from '@/hooks/useDepartments';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { useCurrentOrgCode } from '@/hooks/useCurrentOrgCode';
-import { getChannelIcon, formatConvId, getConvUrlId } from '@/lib/messageHelpers';
+import { getChannelIcon, formatConvId, getConvUrlId, isTriageMessage } from '@/lib/messageHelpers';
 import { cn, safeCssColor } from '@/lib/utils';
 import {
   HEADER_CHIP,
@@ -38,9 +38,14 @@ import { SignalMarks } from './SignalMarks';
 import { RowPresence } from '../presence/RowPresence';
 import { isFromPortal } from './isFromPortal';
 import { RowAssignee } from './RowAssignee';
-import { SPINE_BG, getPriorityBadge, getSpine, hasAttachments } from './inboxCardHelpers';
+import {
+  SPINE_BG,
+  closedStatusMeta,
+  getPriorityBadge,
+  getSpine,
+  hasAttachments,
+} from './inboxCardHelpers';
 import { nextStepChip } from './nextStepChip';
-import { TRIAGE_READ_COLUMN_IDS } from './kanbanColumns';
 import {
   SELECT_GROUP_CLASS,
   TOUCH_PRESS_GUARD_CLASS,
@@ -61,8 +66,9 @@ type KanbanCardProps = {
    */
   weRepliedLast?: boolean;
   /**
-   * The kanban column this card is rendered in. Used to scope the read/unread
-   * indicator to the triage columns (suspicious, not_analysed, archived, spam).
+   * The kanban column this card is rendered in. The card no longer reads it: the read/unread
+   * indicator follows the thread (isTriageMessage), as on the list (D-17). Callers and
+   * DraggableMessageCard still pass it.
    */
   colId?: string;
   /**
@@ -81,7 +87,6 @@ type KanbanCardProps = {
 export const KanbanCard = ({
   thread,
   onOpen,
-  colId,
   selected,
   onToggleSelected,
   selectMode = false,
@@ -136,14 +141,18 @@ export const KanbanCard = ({
   const spine = getSpine(signalMessage, thread);
   const nextStep = nextStepChip(signalMessage);
   const priorityBadge = getPriorityBadge(msg.priority);
-  // Per-user read/unread — only on the triage queues (suspicious, not_analysed,
-  // archived, spam), where "have I reviewed this?" is the signal. Unread shows a
-  // dot + bold sender; read is dimmed.
-  const isTriageCol = colId ? TRIAGE_READ_COLUMN_IDS.has(colId) : false;
-  const showUnreadDot = isTriageCol && thread.isRead === false;
+  // The Resolved lane holds closed threads too (the backend's terminal lane); a closed card says
+  // so in closedStatusMeta's words, as its list row does — never read as Resolved (D-11).
+  const closedChip = closedStatusMeta(msg);
+  // Per-user read/unread — the list row's one rule (isTriageMessage: suspicious, not_analysed,
+  // archived, spam), where "have I reviewed this?" is the signal (D-17). It is the THREAD's, not
+  // the lane's: a suspicious thread sits in a work lane and still shows it. Unread shows a dot +
+  // bold sender; read is dimmed.
+  const showsRead = isTriageMessage(msg);
+  const showUnreadDot = showsRead && thread.isRead === false;
   const senderClass = showUnreadDot
     ? 'font-bold'
-    : isTriageCol && thread.isRead === true
+    : showsRead && thread.isRead === true
       ? 'font-semibold text-muted-foreground'
       : 'font-semibold';
 
@@ -319,6 +328,13 @@ export const KanbanCard = ({
         )}
         <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
         <SignalMarks message={signalMessage} />
+        {closedChip && (
+          <span
+            className={`inline-block h-5 leading-5 px-1.5 rounded text-[11px] font-semibold max-w-full truncate ${closedChip.className}`}
+          >
+            {closedChip.label}
+          </span>
+        )}
 
         {priorityBadge && (
           <span

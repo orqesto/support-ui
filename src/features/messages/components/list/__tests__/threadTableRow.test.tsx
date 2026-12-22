@@ -23,8 +23,14 @@ import { MessageListItem } from '../../MessageListItem';
 
 afterEach(cleanup);
 
-const row = (over: { status: string; sender?: string; metadata?: Record<string, unknown> }) =>
+const row = (over: {
+  status: string;
+  sender?: string;
+  metadata?: Record<string, unknown>;
+  lastReplyFromClient?: boolean | null;
+}) =>
   ({
+    lastReplyFromClient: over.lastReplyFromClient,
     threadId: 'conv_7',
     publicId: 'TRA-SUP-7',
     sender: over.sender ?? 'Ada Lovelace <ada@shop.example>',
@@ -73,6 +79,30 @@ describe('thread table row', () => {
     );
     // An open thread with no warning: its blue spine yields to the current-row marker.
     expect(document.querySelector('span[aria-hidden="true"].w-\\[3px\\]')).toBeNull();
+  });
+
+  it('a closed thread reads Closed in the status cell, never Resolved (D-11)', () => {
+    renderRow(row({ status: 'closed' }));
+    expect(screen.getAllByText('Closed').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Resolved')).toBeNull();
+  });
+
+  it('a binned thread reads Not customer work in the status cell (D-11)', () => {
+    renderRow(
+      row({
+        status: 'closed',
+        metadata: { notCustomerWork: { by: 1, at: '2026-12-01T10:00:00Z', reason: null } },
+      })
+    );
+    expect(screen.getAllByText('Not customer work').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Resolved')).toBeNull();
+  });
+
+  it('the card chip reads whose turn from the thread when the latest message has none (D-12)', () => {
+    // The spine and the table cell already fall back to the thread; the chip said Open.
+    renderRow(row({ status: 'open', lastReplyFromClient: false }), 'comfortable');
+    expect(screen.getAllByText('Pending').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Open')).toBeNull();
   });
 
   it('keeps the dash for not-analysed mail, which has no status', () => {

@@ -59,9 +59,10 @@ import {
   getPriorityBadge,
   getSpine,
   getRoutingBadge,
-  getStatusBadge,
+  closedStatusMeta,
   hasAttachments,
-  deriveWorkflowStatus,
+  rowStatusOf,
+  threadStatusBadge,
 } from './inboxCardHelpers';
 import { PriorityIcon } from '@/features/tickets/shell';
 import { nextStepChip } from './nextStepChip';
@@ -179,7 +180,7 @@ const MessageListItemRow = ({
   const signalMessage = thread.latestIncomingMessage ?? msg;
   const spine = getSpine(signalMessage, thread);
   const nextStep = nextStepChip(signalMessage);
-  const statusBadge = getStatusBadge(msg);
+  const statusBadge = threadStatusBadge(msg, thread);
   /** Synthetic spam_log row (`spamlog_NN`, negative id) — see the chip below. */
   const isBlockedSpamLog = thread.threadId.startsWith('spamlog_');
   // Separate axis from the work status: a thread can be awaiting routing AND open.
@@ -623,11 +624,8 @@ const MessageListItemRow = ({
           ? cls
           : '';
     const wide = (cls: `${'md' | 'xl'}:${string}`) => fitClass(fit, cls);
-    const status = deriveWorkflowStatus({
-      status: msg.status,
-      parkedAt: msg.parkedAt,
-      lastReplyFromClient: msg.lastReplyFromClient ?? thread.lastReplyFromClient,
-    });
+    const status = rowStatusOf(msg, thread);
+    const statusWord = closedStatusMeta(msg)?.label;
     return (
       <div
         {...rowProps}
@@ -699,7 +697,7 @@ const MessageListItemRow = ({
         </div>
         <div className={cn(wide('xl:flex'), ONE_LINE_SIGNALS)}>{signals}</div>
         <div className={wide('md:block')}>
-          <ThreadStatusCell status={status} />
+          <ThreadStatusCell status={status} label={statusWord} />
         </div>
         <div className={cn(wide('md:flex'), 'justify-end items-center gap-1.5')}>
           <RowPresence conversationId={msg.id} />
@@ -725,7 +723,7 @@ const MessageListItemRow = ({
           )}
         >
           {msg.priority && <PriorityIcon priority={msg.priority} />}
-          <ThreadStatusCell status={status} />
+          <ThreadStatusCell status={status} label={statusWord} />
           <span className={cn('flex', ONE_LINE_SIGNALS)}>{signals}</span>
           <span className="flex-1" />
           {copyRef}

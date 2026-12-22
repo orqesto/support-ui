@@ -137,6 +137,30 @@ describe('H2 — the Related popover’s rows', () => {
     });
   });
 
+  it('a parked thread reads On hold, as on its own card (D-13)', async () => {
+    // Park keeps the raw reply state (awaiting_response) and stamps parkedAt; the row has both.
+    svc.ticketsOfThread.mockResolvedValue({
+      unavailable: false,
+      hiddenCount: 0,
+      rows: [ticket({ ticketId: 9 })],
+    });
+    svc.threadsOfTicket.mockResolvedValue({
+      unavailable: false,
+      hiddenCount: 0,
+      rows: [
+        thread(1),
+        thread(60, { status: 'awaiting_response', parkedAt: '2026-12-01T10:00:00Z' }),
+      ],
+    });
+    renderHeader();
+    const popover = await openPopover();
+    const row = (await within(popover).findByRole('link', { name: 'Open TES-SUP-60' })).closest(
+      'li'
+    )!;
+    expect(row.textContent).toContain('On hold');
+    expect(row.textContent).not.toContain('Pending');
+  });
+
   it.each([
     [1, '+ 1 ticket in teams you cannot open.'],
     [2, '+ 2 tickets in teams you cannot open.'],

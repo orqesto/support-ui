@@ -38,6 +38,23 @@ describe('threadSections — Group by status', () => {
     ]);
   });
 
+  it('a closed thread heads its own Closed section after Resolved, never under Resolved (D-11)', () => {
+    const out = threadSections([thread('x', 'closed', null), thread('y', 'resolved', null)], true);
+    expect(out.map((row) => row.section && [row.section.status, row.section.count])).toEqual([
+      ['resolved', 1],
+      ['closed', 1],
+    ]);
+  });
+
+  it('reads whose turn from the thread when the latest message has none (D-12)', () => {
+    const row = {
+      threadId: 'p',
+      lastReplyFromClient: false,
+      latestMessage: { id: 1, status: 'open', parkedAt: null },
+    } as unknown as MessageThread;
+    expect(threadSections([row], true)[0].section?.status).toBe('pending');
+  });
+
   it('ungrouped: the rows as they are, no headings', () => {
     const out = threadSections(rows, false);
     expect(out.map((row) => row.thread.threadId)).toEqual(['a', 'b', 'c', 'd', 'e']);

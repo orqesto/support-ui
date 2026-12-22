@@ -46,15 +46,10 @@ export const getSpine = (message: Message, thread: MessageThread): SpineColor =>
   if (slaTone === 'breach') return 'red';
   if (slaTone === 'risk') return 'amber';
 
-  const statusMessage = thread.latestMessage ?? message;
   // Closed (and not-customer-work) wears a grey chip, "never Resolved's green" (closedStatusMeta),
   // so its edge is calm too — not the green `deriveWorkflowStatus`'s `resolved` would give it.
-  if (statusMessage.status === 'closed') return 'calm';
-  const status = deriveWorkflowStatus({
-    status: statusMessage.status,
-    parkedAt: statusMessage.parkedAt,
-    lastReplyFromClient: statusMessage.lastReplyFromClient ?? thread.lastReplyFromClient,
-  });
+  const status = rowStatusOf(thread.latestMessage ?? message, thread);
+  if (status === 'closed') return 'calm';
   if (status === 'resolved') return 'green';
   if (status === 'open' || status === 'in_progress') return 'blue';
   if (status === 'pending' || status === 'on_hold') return 'calm';
@@ -143,17 +138,53 @@ export const getStatusBadge = (
 };
 
 /**
- * The status label for a row with ONLY the raw `conversations.status` (Related popover's other
- * threads: no parkedAt / lastReplyFromClient), as the board's chip words it in sentence case. Reply
- * sub-values stand in for the flag; a parked thread cannot be seen and reads as its reply state,
- * not On hold. A status with no work status (`filtered`) keeps its raw name.
+ * What one status rule reads off a thread row: its latest message's status and hold, and whose
+ * turn it is — the latest message's flag, else the thread's (D-12). The chip, the spine, the
+ * table cell and the status sections all read THIS, so they cannot disagree on a row whose latest
+ * message carries no flag.
  */
-export const bareStatusLabel = (status: string): string => {
+export const threadStatusInput = (
+  message: Pick<Message, 'status' | 'parkedAt' | 'lastReplyFromClient'> &
+    Partial<Pick<Message, 'metadata'>>,
+  thread: Pick<MessageThread, 'lastReplyFromClient'>
+) => ({
+  status: message.status,
+  parkedAt: message.parkedAt,
+  lastReplyFromClient: message.lastReplyFromClient ?? thread.lastReplyFromClient,
+  metadata: message.metadata,
+});
+
+/** The status chip of a thread row (list card): `getStatusBadge` on `threadStatusInput`. */
+export const threadStatusBadge = (
+  message: Parameters<typeof threadStatusInput>[0],
+  thread: Parameters<typeof threadStatusInput>[1]
+) => getStatusBadge(threadStatusInput(message, thread));
+
+/**
+ * A row's status as the table cell, the status sections and the spine show it: the work status,
+ * except that `closed` stays `closed` — it derives to the Resolved work status, but it is not a
+ * resolution and never reads "Resolved" (D-11; closedStatusMeta words it).
+ */
+export type RowStatus = WorkflowStatus | 'closed';
+export const rowStatusOf = (
+  message: Parameters<typeof threadStatusInput>[0],
+  thread: Parameters<typeof threadStatusInput>[1]
+): RowStatus | null =>
+  message.status === 'closed' ? 'closed' : deriveWorkflowStatus(threadStatusInput(message, thread));
+
+/**
+ * The status label for a row with only the raw `conversations.status` and its hold (Related
+ * popover's other threads: no lastReplyFromClient), as the board's chip words it in sentence case.
+ * Reply sub-values stand in for the flag. A parked thread reads On hold, as on its own card (D-13):
+ * a park keeps the raw reply state and stamps `parkedAt`. A status with no work status
+ * (`filtered`) keeps its raw name.
+ */
+export const bareStatusLabel = (status: string, parkedAt: string | null = null): string => {
   const ours = ['awaiting_response', 'pending'].includes(status) ? false : null;
   const fromClient = ['client_replied', 'in_progress'].includes(status) ? true : ours;
   const badge = getStatusBadge({
     status: status as Message['status'],
-    parkedAt: null,
+    parkedAt,
     lastReplyFromClient: fromClient,
   });
   return badge ? sentenceCase(badge.label) : statusLabel(status);
@@ -420,6 +451,7 @@ export type SlaInfo = {
  * - Finished (resolved / closed) and never answered: nothing. It used to fall through to the live
  *   branch and keep counting up in red after close (34 such tickets on prod, 2026-09-24).
  * - Finished and answered: the RECORD ("5h/1h missed"), muted, no bar — ODL-HR-1.
+ * - Open, answered, and nobody waiting (the backend's wait clock is null): the same record (D-20).
  * - Otherwise: unchanged — the recorded first reply, or the live clock.
  */
 export const computeSlaInfo = (message: Message, nowMs: number = Date.now()): SlaInfo | null => {
@@ -459,7 +491,10 @@ export const computeSlaInfo = (message: Message, nowMs: number = Date.now()): Sl
       finished && recorded !== null
         ? recorded > target
         : message.slaResponseBreached === true || elapsed > target;
-    if (finished) {
+    // Finished, or nobody waiting on an open thread (the backend sends the wait clock and it is
+    // null): the number is history. The card shows no pill and the Breached filter leaves the
+    // thread out, so the header does not raise it in red either (D-20) — it reads as a record.
+    if (finished || wait === null) {
       return {
         elapsed,
         target,

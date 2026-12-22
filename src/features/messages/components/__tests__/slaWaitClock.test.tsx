@@ -97,6 +97,34 @@ describe('SLA clock from the first unanswered message', () => {
     expect(screen.queryByText('SLA')).toBeNull();
   });
 
+  it('nobody waiting on an open thread: the late first reply is a muted record, not a red alarm (D-20)', () => {
+    // First reply 3h after a 1h SLA, then the customer only thanked: nobody waits. The card shows
+    // nothing and the Breached filter leaves it out, so the header must not say "missed" in red.
+    const message = thread({
+      slaWaitStartedAt: null,
+      firstResponseAt: ago(10),
+      actualResponseSeconds: 180 * 60,
+      slaResponseBreached: true,
+      lastReplyFromClient: true,
+    });
+    expect(getSlaCardText(message, NOW)).toBeNull();
+    const info = computeSlaInfo(message, NOW);
+    expect(info?.record).toBe(true);
+    expect(info?.colorClasses).not.toContain('destructive');
+  });
+
+  it('control — an older backend (no wait field): the open thread keeps the red record', () => {
+    const message = thread({
+      slaWaitStartedAt: undefined,
+      firstResponseAt: ago(10),
+      actualResponseSeconds: 180 * 60,
+      slaResponseBreached: true,
+    });
+    const info = computeSlaInfo(message, NOW);
+    expect(info?.record).toBe(false);
+    expect(info?.colorClasses).toContain('destructive');
+  });
+
   it('a finished thread runs no clock whatever the wait says', () => {
     const message = thread({ status: 'resolved' });
     expect(slaWaitClock(message, NOW)).toBeNull();
