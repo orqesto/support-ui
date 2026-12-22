@@ -82,6 +82,32 @@ describe('phone sheet — AI state', () => {
   });
 });
 
+describe('phone sheet — Made by under the AI state', () => {
+  const SERVED: FilterSignals = { ...ALL_FILTER_SIGNALS, lead: true, keywordReply: true };
+
+  it('offered once Suggestion is picked; a tap writes madeBy', () => {
+    const { onFilterChange } = openSheet(SERVED, { aiState: 'suggestion' } as FilterState);
+    expect(screen.getByText('Made by')).toBeTruthy();
+    fireEvent.click(screen.getByText('Keyword rule'));
+    expect(onFilterChange).toHaveBeenCalledWith('madeBy', 'keyword_rule');
+  });
+
+  it('a tap on the chosen one clears it (a link’s Made by can be undone here)', () => {
+    const { onFilterChange } = openSheet(SERVED, {
+      aiState: 'auto_handled',
+      madeBy: 'keyword_rule',
+    } as FilterState);
+    fireEvent.click(screen.getByText('Keyword rule'));
+    expect(onFilterChange).toHaveBeenCalledWith('madeBy', 'all');
+  });
+
+  it('CONTROL: not beside a value it does not refine', () => {
+    openSheet(SERVED, { aiState: 'review' } as FilterState);
+    expect(screen.queryByText('Made by')).toBeNull();
+    expect(screen.queryByText('Keyword rule')).toBeNull();
+  });
+});
+
 describe('desktop menu — AI state', () => {
   it('draws the help as a list, one item per entry', () => {
     render(
