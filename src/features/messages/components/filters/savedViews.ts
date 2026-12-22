@@ -16,6 +16,7 @@ import { savedViewService, type RemoteSavedView } from '@/features/messages/serv
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { keyAppliesInMode } from './filterSchema';
 import { migrateSignalFilters } from './migrateSignalFilters';
+import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import { isRecord } from '@/lib/isRecord';
 
 export type SavedView = {
@@ -69,11 +70,9 @@ export const readLocalSavedViews = (): SavedView[] => {
       (row): row is SavedView =>
         isRecord(row) && typeof row.name === 'string' && isRecord(row.filters)
     );
-    // Old AI State values are rewritten by the backend's rules, and the copy is written back once:
-    // a second read finds nothing to change and writes nothing.
-    const migrated = views.map(migrateView);
-    if (migrated.some((view, index) => view !== views[index])) persistSavedViews(migrated);
-    return migrated;
+    // Read as stored: an old AI State value is rewritten when the view is APPLIED (viewPatch), for
+    // the backend that answers — an older backend still knows some of the old values.
+    return views;
   } catch (err) {
     logger.error('Saved views: could not read storage', err);
     return [];
@@ -97,17 +96,27 @@ const clearSavedViewStorage = (): void => {
 };
 
 /**
- * A view whose old AI State values read as the served ones (migrateSignalFilters, the rules the
- * backend's deploy pass rewrites the server's views by); the SAME view when nothing changes.
+ * What applying a view writes, for the backend that answers (`served`: it serves the thread
+ * signals). On such a backend an old AI State value reads as the served one
+ * (migrateSignalFilters, the rules the backend's deploy pass rewrites the server's views by — a
+ * view the pass has not reached, or this browser's copy, applies the same). On an older backend
+ * the AI State keeps its first value that backend knows, and Made by goes (normalizeAiStateCsv).
  */
-const migrateView = (view: SavedView): SavedView => {
-  const filters = migrateSignalFilters(view.filters);
-  return filters === view.filters ? view : { ...view, filters };
+export const viewPatch = (view: SavedView, served: boolean): Partial<FilterState> => {
+  const filters = served ? migrateSignalFilters(view.filters) : view.filters;
+  const raw = (filters as { aiState?: string }).aiState;
+  if (raw === undefined) return filters;
+  const aiState = normalizeAiStateCsv(raw, served) ?? 'all';
+  if (served) return { ...filters, aiState };
+  const { madeBy: _madeBy, ...rest } = filters;
+  return { ...rest, aiState };
 };
 
-/** A server view the deploy pass has not reached yet reads as the served values too (in memory). */
-const fromRemote = (row: RemoteSavedView): SavedView =>
-  migrateView({ id: row.id, name: row.name, filters: row.filters });
+const fromRemote = (row: RemoteSavedView): SavedView => ({
+  id: row.id,
+  name: row.name,
+  filters: row.filters,
+});
 
 /**
  * Where a user's own views are coming from right now.

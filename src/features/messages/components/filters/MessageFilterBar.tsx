@@ -18,12 +18,12 @@ import {
   viewIsActive,
   viewKey,
   type SavedView,
+  viewPatch,
 } from './savedViews';
 import { useRecentSearches } from './useRecentSearches';
 import { useSavedViews } from './useSavedViews';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
-import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import { readFilterSignals } from '@/features/messages/hooks/readFilterSignals';
 import { reconcileSignalFilters } from './reconcileSignalFilters';
 import { servesThreadSignals } from '../aiStateOptions';
@@ -36,21 +36,6 @@ import { useThreadViewCounts } from '@/features/messages/hooks/useThreadViewCoun
  * through the same `onFilterChange`, so URL sync, the query layer and the store are
  * untouched; only the way you reach a filter changed.
  */
-/**
- * What applying a view writes, for the backend that answers (`served`: it serves the thread
- * signals). Views were read through migrateSignalFilters (savedViews.ts), so an old value already
- * reads as the served one; for an older backend the AI State keeps its first value that backend
- * knows, and Made by goes (normalizeAiStateCsv).
- */
-const viewPatch = (view: SavedView, served: boolean): Partial<FilterState> => {
-  const raw = (view.filters as { aiState?: string }).aiState;
-  if (raw === undefined) return view.filters;
-  const aiState = normalizeAiStateCsv(raw, served) ?? 'all';
-  if (served) return { ...view.filters, aiState };
-  const { madeBy: _madeBy, ...rest } = view.filters;
-  return { ...rest, aiState };
-};
-
 const namesAiState = (view: SavedView): boolean =>
   (view.filters as { aiState?: string }).aiState !== undefined;
 

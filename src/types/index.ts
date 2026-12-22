@@ -39,7 +39,7 @@ export type SignalMadeBy = 'ai' | 'keyword_rule';
 /** Why a stored reply was withdrawn. */
 export type DraftWithdrawnReason = 'rule_off' | 'rule_deleted' | 'drafts_off' | 'answered' | 'newer_email';
 
-export type ChannelType ='email' | 'telegram' | 'slack' | 'chat' | 'whatsapp' | 'other';
+export type ChannelType = 'email' | 'telegram' | 'slack' | 'chat' | 'whatsapp' | 'other';
 // Drives which integrations count as message sources in the inbox filter, the spam-log
 // filter and the dashboard. 'whatsapp' was missed when the channel shipped, so WhatsApp
 // sources existed but were filtered out of all three.

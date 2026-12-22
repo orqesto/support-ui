@@ -23,7 +23,11 @@ import { apiClient } from '@/lib/api-client';
 import { installTransport, ok, routeAbsent, type WireHandler } from '@/test/apiTransport';
 import { useMessagesUrlSync } from '@/features/messages/hooks/useMessagesUrlSync';
 import { defaultFilters, useMessagesStore } from '@/features/messages/stores/messagesStore';
-import { loadSavedViews, readLocalSavedViews } from '../../components/filters/savedViews';
+import {
+  loadSavedViews,
+  readLocalSavedViews,
+  viewPatch,
+} from '../../components/filters/savedViews';
 
 const SERVED = {
   keywordReply: true,
@@ -141,30 +145,33 @@ describe('saved views', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('local views are rewritten once in storage; a second read writes nothing', () => {
-    localStorage.setItem(
-      KEY,
-      JSON.stringify([
-        { name: 'Rules', filters: { aiState: 'rule_reply_ready,lead' } },
-        { name: 'Mine', filters: { assigneeId: 'me' } },
-      ])
-    );
-    expect(readLocalSavedViews()).toEqual([
-      { name: 'Rules', filters: { aiState: 'suggestion,lead', madeBy: 'keyword_rule' } },
-      { name: 'Mine', filters: { assigneeId: 'me' } },
-    ]);
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Array<{ filters: unknown }>;
-    expect(stored[0].filters).toEqual({
-      aiState: 'suggestion,lead',
-      madeBy: 'keyword_rule',
-    });
-
+  it('local views are read as stored — an old value is not rewritten in storage', () => {
+    // An older backend still knows `needs_info`; rewriting the copy on read dropped its filter for
+    // good. The rewrite happens when the view is APPLIED, for the backend that answers (viewPatch).
+    const views = [
+      { name: 'Info', filters: { aiState: 'needs_info', lifecycle: 'needs_us' } },
+      { name: 'Rules', filters: { aiState: 'rule_reply_ready,lead' } },
+    ];
+    localStorage.setItem(KEY, JSON.stringify(views));
     const write = vi.spyOn(Storage.prototype, 'setItem');
-    readLocalSavedViews();
+    expect(readLocalSavedViews()).toEqual(views);
     expect(write).not.toHaveBeenCalled();
   });
 
-  it('a server view the deploy pass has not reached yet reads as the served values', async () => {
+  it('applied on a backend that serves the signals, an old view writes the served values', () => {
+    const view = { name: 'Rules', filters: { aiState: 'rule_reply_ready,lead' } };
+    expect(viewPatch(view, true)).toEqual({ aiState: 'suggestion,lead', madeBy: 'keyword_rule' });
+  });
+
+  it('applied on an older backend, an old view keeps the value that backend knows', () => {
+    const view = {
+      name: 'Info',
+      filters: { aiState: 'needs_info', lifecycle: 'needs_us' as const },
+    };
+    expect(viewPatch(view, false)).toEqual({ aiState: 'needs_info', lifecycle: 'needs_us' });
+  });
+
+  it('a server view the deploy pass has not reached yet applies as the served values', async () => {
     service.list.mockResolvedValue([
       {
         id: 1,
@@ -175,6 +182,6 @@ describe('saved views', () => {
       },
     ]);
     const loaded = await loadSavedViews();
-    expect(loaded.views[0].filters).toEqual({ aiState: 'review' });
+    expect(viewPatch(loaded.views[0], true)).toEqual({ aiState: 'review' });
   });
 });
