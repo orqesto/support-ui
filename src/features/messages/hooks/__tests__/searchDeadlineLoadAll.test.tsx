@@ -485,3 +485,134 @@ describe('row details the time limit left unread (search.detailsMissing)', () =>
     expect(result.current.threads[0]).not.toHaveProperty('detailsMissing');
   });
 });
+
+/**
+ * The request time limit cut the PAGE itself: no rows, `timedOut`, and `search.deadline` (BE
+ * threadListBounds + searchRequestDeadline). The timed-out notice offers "Load all results" —
+ * without it the limit left a dead end. A list stopped by the older per-read limits (no
+ * `deadline`: the limit off, or a full search) keeps the plain notice and no button.
+ */
+describe('a page the time limit cut empty', () => {
+  const STOPPED = /^This search stopped at its time limit before any thread loaded\./;
+  const OLD_TIMEOUT = /^This search took too long and was stopped, so no threads are shown\./;
+  const timedOutAnswer = (deadline: boolean) =>
+    ({
+      ...answer({ ...reading(deadline ? true : undefined), timedOut: true }),
+      timedOut: true,
+    }) as unknown as Response;
+  const fullAnswer = () =>
+    ({
+      ...answer(reading()),
+      data: [{ threadId: 't1' }],
+      pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasMore: false },
+    }) as unknown as Response;
+  const Harness = () => {
+    const data = useMessagesData({ urlSyncedRef: { current: true } });
+    return (
+      <SearchReadingNotice
+        reading={data.searchReading}
+        onLoadAll={data.loadAllResults}
+        listTimedOut={data.listTimedOut}
+      />
+    );
+  };
+
+  it('offers Load all results, and it re-runs the same search with fullSearch', async () => {
+    const calls = vi
+      .spyOn(messageService, 'getThreads')
+      .mockImplementation((_filters, _page, _limit, _order, _by, options) =>
+        Promise.resolve(options?.fullSearch === true ? fullAnswer() : timedOutAnswer(true))
+      );
+    render(<Harness />);
+    await waitFor(() => expect(screen.getByText(STOPPED)).toBeTruthy());
+    expect(screen.queryByText(OLD_TIMEOUT)).toBeNull();
+    expect(calls.mock.calls[0][5]?.fullSearch).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load all results' }));
+
+    await waitFor(() => expect(screen.queryByText(STOPPED)).toBeNull());
+    const last = calls.mock.calls[calls.mock.calls.length - 1];
+    expect(last[5]?.fullSearch).toBe(true);
+    expect(last[0]).toMatchObject({ search: 'refund' });
+    expect(screen.queryByRole('button', { name: 'Load all results' })).toBeNull();
+  });
+
+  it('CONTROL: an old-limit timeout (no deadline) keeps the plain notice and no button', async () => {
+    vi.spyOn(messageService, 'getThreads').mockResolvedValue(timedOutAnswer(false));
+    render(<Harness />);
+    await waitFor(() => expect(screen.getByText(OLD_TIMEOUT)).toBeTruthy());
+    expect(screen.queryByText(STOPPED)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Load all results' })).toBeNull();
+  });
+
+  it('a full search that times out too (no deadline) offers no Load all again', async () => {
+    vi.spyOn(messageService, 'getThreads').mockImplementation(
+      (_filters, _page, _limit, _order, _by, options) =>
+        Promise.resolve(timedOutAnswer(options?.fullSearch !== true))
+    );
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Load all results' }));
+    await waitFor(() => expect(screen.getByText(OLD_TIMEOUT)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Load all results' })).toBeNull();
+  });
+
+  it('the "found in other views" notice offers it too when the limit cut the page', () => {
+    const onLoadAll = vi.fn();
+    const cut = { ...reading(true), timedOut: true };
+    const { rerender } = render(
+      <SearchReadingNotice reading={cut} elsewhere={3} onLoadAll={onLoadAll} />
+    );
+    expect(screen.getByText(/did not finish in time/)).toBeTruthy();
+    // A notice with a control is a labelled status, like the "may be incomplete" one.
+    expect(screen.getByRole('status', { name: 'Search not finished' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load all results' }));
+    expect(onLoadAll).toHaveBeenCalledTimes(1);
+    rerender(
+      <SearchReadingNotice
+        reading={{ ...reading(), timedOut: true }}
+        elsewhere={3}
+        onLoadAll={onLoadAll}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Load all results' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Search not finished' })).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('the "found in other views" notice keeps no button for a caller without Load all', () => {
+    render(<SearchReadingNotice reading={{ ...reading(true), timedOut: true }} elsewhere={2} />);
+    expect(screen.getByText(/did not finish in time/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Load all results' })).toBeNull();
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('a Load all that fails frees the button and keeps the notice, so it can be tried again', async () => {
+    let failFull: (error: Error) => void = () => undefined;
+    const calls = vi
+      .spyOn(messageService, 'getThreads')
+      .mockImplementation((_filters, _page, _limit, _order, _by, options) =>
+        options?.fullSearch === true
+          ? new Promise<Response>((_resolve, reject) => {
+              failFull = reject;
+            })
+          : Promise.resolve(timedOutAnswer(true))
+      );
+    render(<Harness />);
+    const element = await screen.findByRole('button', { name: 'Load all results' });
+    fireEvent.click(element);
+    await waitFor(() => expect(element.getAttribute('aria-disabled')).toBe('true'));
+    expect(calls.mock.calls[calls.mock.calls.length - 1][5]?.fullSearch).toBe(true);
+    await act(async () => {
+      failFull(new Error('network down'));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(element.getAttribute('aria-disabled')).not.toBe('true'));
+    expect(screen.getByText(STOPPED)).toBeTruthy();
+  });
+
+  it('a caller that offers no Load all (tickets) keeps the plain timed-out notice', () => {
+    render(<SearchReadingNotice reading={{ ...reading(true), timedOut: true }} />);
+    expect(screen.getByText(OLD_TIMEOUT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Load all results' })).toBeNull();
+  });
+});

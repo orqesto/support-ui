@@ -22,6 +22,10 @@ import type { RowDetail, SearchReading } from '@/services/message.service';
  * - deadline: the request's time limit cut part of the answer (planning, count, scope or
  *   snippets), so it may be incomplete; `detailsMissing` names the row details it left unread. `onLoadAll` asks the same search again without the limit;
  *   the full answer carries no `deadline` and the line goes. An older backend never sends it.
+ *   When the limit cut the PAGE itself (`timedOut` AND `deadline`), the timed-out notice offers
+ *   "Load all results" too: without it the limit left a dead end. A list stopped by the older
+ *   per-read limits only (no `deadline`: the limit off, or the read was already `fullSearch`)
+ *   keeps no button — asking again without the limit would not help.
  */
 export const SearchReadingNotice = ({
   reading,
@@ -44,14 +48,38 @@ export const SearchReadingNotice = ({
       </Alert>
     ) : null;
   }
+  // The request time limit cut this list's page (not the older per-read limits): "Load all" helps.
+  const cutByLimit = reading.timedOut && reading.deadline === true && onLoadAll !== undefined;
   if (reading.timedOut && elsewhere > 0) {
     return (
-      <Alert variant="warning">
+      <Alert
+        variant="warning"
+        {...(cutByLimit ? { role: 'status' as const, label: 'Search not finished' } : {})}
+      >
         This view's search did not finish in time, so its threads are not listed. The search found{' '}
         {elsewhere === 1
           ? '1 matching thread in another view'
           : `${elsewhere.toLocaleString()} matching threads in other views`}{' '}
         — open <b>Not shown</b> above to go to {elsewhere === 1 ? 'it' : 'them'}.
+        {cutByLimit && (
+          <div className="mt-2">
+            <LoadAllButton onLoadAll={onLoadAll} />
+          </div>
+        )}
+      </Alert>
+    );
+  }
+  if (cutByLimit) {
+    return (
+      <Alert variant="warning" role="status" label="No threads loaded">
+        <div className="flex flex-wrap gap-3 justify-between items-center">
+          <span>
+            This search stopped at its time limit before any thread loaded. That does not mean
+            nothing matches. Load all results to search without the limit, or add another word or a
+            filter (team, status or date).
+          </span>
+          <LoadAllButton onLoadAll={onLoadAll} />
+        </div>
       </Alert>
     );
   }
@@ -120,33 +148,37 @@ const IncompleteNotice = ({
 }: {
   onLoadAll?: () => Promise<void> | void;
   detailsMissing: RowDetail[];
-}) => {
+}) => (
+  <Alert variant="warning" role="status" label="The result may be incomplete">
+    <div className="flex flex-wrap gap-3 justify-between items-center">
+      <span>
+        This search stopped at its time limit, so the result may be incomplete.
+        {detailsMissing.length > 0 &&
+          ` Some details of the threads shown were not loaded: ${listed(
+            detailsMissing.map((detail) => ROW_DETAIL_WORDS[detail])
+          )}. Where they look empty, they are unknown.`}
+      </span>
+      <LoadAllButton onLoadAll={onLoadAll} />
+    </div>
+  </Alert>
+);
+
+/** "Load all results": the same search without the request time limit; busy while it reads. */
+const LoadAllButton = ({ onLoadAll }: { onLoadAll?: () => Promise<void> | void }) => {
   const [loadingAll, setLoadingAll] = useState(false);
+  if (!onLoadAll) return null;
   return (
-    <Alert variant="warning" role="status" label="The result may be incomplete">
-      <div className="flex flex-wrap gap-3 justify-between items-center">
-        <span>
-          This search stopped at its time limit, so the result may be incomplete.
-          {detailsMissing.length > 0 &&
-            ` Some details of the threads shown were not loaded: ${listed(
-              detailsMissing.map((detail) => ROW_DETAIL_WORDS[detail])
-            )}. Where they look empty, they are unknown.`}
-        </span>
-        {onLoadAll && (
-          <Button
-            size="sm"
-            variant="outline"
-            isLoading={loadingAll}
-            disabled={loadingAll}
-            onClick={() => {
-              setLoadingAll(true);
-              void Promise.resolve(onLoadAll()).finally(() => setLoadingAll(false));
-            }}
-          >
-            Load all results
-          </Button>
-        )}
-      </div>
-    </Alert>
+    <Button
+      size="sm"
+      variant="outline"
+      isLoading={loadingAll}
+      disabled={loadingAll}
+      onClick={() => {
+        setLoadingAll(true);
+        void Promise.resolve(onLoadAll()).finally(() => setLoadingAll(false));
+      }}
+    >
+      Load all results
+    </Button>
   );
 };
