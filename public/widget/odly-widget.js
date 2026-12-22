@@ -805,6 +805,12 @@
   // it asks for the email in the visitor's language, then escalates.
   function requestConnect() {
     if (!sessionKey || escalated || isLoading) return;
+    // The server asks for the email, the emailed code and the name in the chat itself
+    // (`contactInChat`): the visitor types each answer as a message, no form or code box.
+    if (widgetConfig && widgetConfig.contactInChat === true) {
+      sendConnectRequest();
+      return;
+    }
     if (hasEmail && verificationAvailable()) {
       // Offer the code first; Skip (or a failure) still hands off.
       verifyState = 'offer';
