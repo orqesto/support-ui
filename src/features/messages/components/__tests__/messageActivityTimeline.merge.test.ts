@@ -61,9 +61,9 @@ describe('messageActivityTimeline — merges', () => {
       'Merge undone — 1 email moved back to this ticket'
     );
     // Never "user:7" — that is an id, not a name; the row's own actor is the agent who undid it.
-    expect(
-      auditEntryLabel('message.thread_unmerged', { mergedBy: 'user:7', movedEvents: 0 })
-    ).toBe('Merge undone — this ticket is on its own again');
+    expect(auditEntryLabel('message.thread_unmerged', { mergedBy: 'user:7', movedEvents: 0 })).toBe(
+      'Merge undone — this ticket is on its own again'
+    );
     expect(auditEntryLabel('message.thread_unmerged', null)).toBe(
       'Merge undone — this ticket is on its own again'
     );
@@ -87,6 +87,100 @@ describe('messageActivityTimeline — merges', () => {
         who: 'agent@example.com',
         kind: 'other',
       },
+    ]);
+  });
+
+  // The thread that STAYS (owner 2026-12-22): BE conversationMerge.ts `message.thread_merged_in`
+  // on the survivor, details `mergedFromConversationId` + `matchedBy`; userId = the agent for an
+  // agent's merge, none for an automatic one.
+  const mergedIn = (matchedBy?: unknown) =>
+    auditEntryLabel('message.thread_merged_in', {
+      mergedFromConversationId: 41,
+      ...(matchedBy === undefined ? {} : { matchedBy }),
+    });
+
+  it('the thread that stays: an agent merge says an agent merged another ticket in', () => {
+    expect(mergedIn('manual-merge')).toBe('Merged in from another ticket by an agent');
+    expect(mergedIn('manual-reprocess')).toBe(
+      'Merged in from another ticket when an agent reprocessed it'
+    );
+  });
+
+  it('the thread that stays: an automatic merge says why — the Gmail fold apart from the rest', () => {
+    expect(mergedIn('gmail-thread-override')).toBe(
+      'Merged in automatically from another ticket — Gmail filed our reply as a new thread'
+    );
+    expect(mergedIn('mailbox-copy')).toBe(
+      'Merged in automatically from another ticket — the same email reached two team mailboxes'
+    );
+    expect(mergedIn('imported-adopt')).toBe(
+      'Merged in automatically from another ticket — an imported email joined the live ticket'
+    );
+    expect(mergedIn('zendesk-same-client')).toBe(
+      'Merged in automatically from another ticket — imported emails of one ticket were on several threads'
+    );
+    for (const reason of ['reverse-bridge', 'unspecified', 'new-code', 7]) {
+      expect(mergedIn(reason)).toBe(
+        'Merged in automatically from another ticket — same conversation'
+      );
+    }
+    expect(mergedIn()).toBe('Merged in automatically from another ticket — same conversation');
+    expect(auditEntryLabel('message.thread_merged_in', null)).toBe(
+      'Merged in automatically from another ticket — same conversation'
+    );
+  });
+
+  it("the thread that stays, after an Unmerge: the agent's undo row says the emails went back", () => {
+    // conversationMergeController.ts: `message.update` { action: 'unmerge_conversation', restoredId, movedEvents }.
+    const undo = (details: Record<string, unknown>) =>
+      auditEntryLabel('message.update', {
+        action: 'unmerge_conversation',
+        restoredId: 41,
+        ...details,
+      });
+    expect(undo({ movedEvents: 2 })).toBe('Merge undone — 2 emails went back to their own ticket');
+    expect(undo({ movedEvents: 1 })).toBe('Merge undone — 1 email went back to its own ticket');
+    expect(undo({})).toBe('Merge undone — the merged ticket is on its own again');
+    // CONTROL: any other update keeps its own label.
+    expect(auditEntryLabel('message.update', { action: 'something_else' })).toBe('Thread updated');
+  });
+
+  it('the survivor timeline: merged in, then undone, each with who did it', () => {
+    expect(activityKindOf('message.thread_merged_in')).toBe('other');
+    const entries: MessageActivityEntry[] = [
+      {
+        id: 1,
+        action: 'message.thread_merged_in',
+        details: { mergedFromConversationId: 41, matchedBy: 'manual-merge' },
+        createdAt: '2026-12-02T10:00:00.000Z',
+        userId: 7,
+        userEmail: 'agent@example.com',
+      },
+      {
+        id: 2,
+        action: 'message.thread_merged_in',
+        details: { mergedFromConversationId: 43, matchedBy: 'gmail-thread-override' },
+        createdAt: '2026-12-02T11:00:00.000Z',
+        userId: null,
+        userEmail: null,
+      },
+      {
+        id: 3,
+        action: 'message.update',
+        details: { action: 'unmerge_conversation', restoredId: 41, movedEvents: 2 },
+        createdAt: '2026-12-02T12:00:00.000Z',
+        userId: 8,
+        userEmail: 'lead@example.com',
+      },
+    ];
+    expect(buildTimeline(entries, [], []).map(({ label, who }) => ({ label, who }))).toEqual([
+      { label: 'Merged in from another ticket by an agent', who: 'agent@example.com' },
+      {
+        label:
+          'Merged in automatically from another ticket — Gmail filed our reply as a new thread',
+        who: 'System',
+      },
+      { label: 'Merge undone — 2 emails went back to their own ticket', who: 'lead@example.com' },
     ]);
   });
 });

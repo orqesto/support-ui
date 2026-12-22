@@ -488,21 +488,35 @@ export function aiRerouteLabel(
 }
 
 /**
- * Why a merge folded this thread into another (`matchedBy`, BE conversationMerge.ts `MergeMatch`).
- * The bridges and sweeps (same sender and subject) and any code not listed read "same
- * conversation": never the raw code.
+ * Why a merge folded two threads into one (`matchedBy`, BE conversationMerge.ts `MergeMatch`).
+ * An agent's merge says who; an automatic one says why. The bridges and sweeps (same sender and
+ * subject) and any code not listed read "same conversation": never the raw code.
  */
-const MERGE_REASON_LABEL: Record<string, string> = {
-  'manual-merge': 'Merged into another ticket by an agent',
-  'manual-reprocess': 'Merged into another ticket when an agent reprocessed it',
-  'gmail-thread-override':
-    'Merged automatically into another ticket — Gmail filed our reply as a new thread',
-  'mailbox-copy':
-    'Merged automatically into another ticket — the same email reached two team mailboxes',
-  'imported-adopt':
-    'Merged automatically into another ticket — an imported email joined the live ticket',
-  'zendesk-same-client':
-    'Merged automatically into another ticket — imported emails of one ticket were on several threads',
+const AGENT_MERGE_WORDS: Record<string, string> = {
+  'manual-merge': 'by an agent',
+  'manual-reprocess': 'when an agent reprocessed it',
+};
+const AUTOMATIC_MERGE_REASON: Record<string, string> = {
+  'gmail-thread-override': 'Gmail filed our reply as a new thread',
+  'mailbox-copy': 'the same email reached two team mailboxes',
+  'imported-adopt': 'an imported email joined the live ticket',
+  'zendesk-same-client': 'imported emails of one ticket were on several threads',
+};
+const ownWords = (table: Record<string, string>, key: unknown): string | null =>
+  typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+
+/** "Merged into another ticket …" (the absorbed thread) or "Merged in from another ticket …". */
+const mergeLabel = (details: Record<string, unknown> | null, direction: 'into' | 'in'): string => {
+  const reason = details?.['matchedBy'];
+  const agent = ownWords(AGENT_MERGE_WORDS, reason);
+  if (agent)
+    return direction === 'into'
+      ? `Merged into another ticket ${agent}`
+      : `Merged in from another ticket ${agent}`;
+  const why = ownWords(AUTOMATIC_MERGE_REASON, reason) ?? 'same conversation';
+  return direction === 'into'
+    ? `Merged automatically into another ticket — ${why}`
+    : `Merged in automatically from another ticket — ${why}`;
 };
 
 /**
@@ -510,13 +524,28 @@ const MERGE_REASON_LABEL: Record<string, string> = {
  * `mergedIntoConversationId`). It carries no user, so the row's actor is "System" even for an
  * agent's merge: the label says who.
  */
-const threadMergedLabel = (details: Record<string, unknown> | null): string => {
-  const reason = details?.['matchedBy'];
-  const known =
-    typeof reason === 'string' && Object.prototype.hasOwnProperty.call(MERGE_REASON_LABEL, reason);
-  return known
-    ? MERGE_REASON_LABEL[reason]
-    : 'Merged automatically into another ticket — same conversation';
+const threadMergedLabel = (details: Record<string, unknown> | null): string =>
+  mergeLabel(details, 'into');
+
+/**
+ * `message.thread_merged_in`, written on the thread that STAYS (owner 2026-12-22; the absorbed
+ * thread is in `mergedFromConversationId`). An agent's merge carries the agent as the row's actor;
+ * an automatic one has none ("System"). Kept after an Unmerge, which then shows its own row.
+ */
+const threadMergedInLabel = (details: Record<string, unknown> | null): string =>
+  mergeLabel(details, 'in');
+
+/**
+ * The survivor's half of an Unmerge: `message.update` { action: 'unmerge_conversation',
+ * restoredId, movedEvents } (BE conversationMergeController.ts), with the agent as the actor.
+ */
+const survivorUnmergeLabel = (details: Record<string, unknown> | null): string => {
+  const moved = details?.['movedEvents'];
+  if (typeof moved !== 'number' || !Number.isFinite(moved) || moved < 1)
+    return 'Merge undone — the merged ticket is on its own again';
+  return moved === 1
+    ? 'Merge undone — 1 email went back to its own ticket'
+    : `Merge undone — ${moved} emails went back to their own ticket`;
 };
 
 /**
@@ -540,6 +569,7 @@ export function auditEntryLabel(
   if (action === 'message.ai_reroute') return aiRerouteLabel(details, names);
   if (action === 'message.thread_bridge_merged') return threadMergedLabel(details);
   if (action === 'message.thread_unmerged') return threadUnmergedLabel(details);
+  if (action === 'message.thread_merged_in') return threadMergedInLabel(details);
   if (action === 'ticket.kb_capture') return kbCaptureLabel(details);
   if (action === 'kb.promote') return 'Promoted to the knowledge base';
   // The save to the KB runs after the resolve; its own entry says what it did.
@@ -603,6 +633,7 @@ export function auditEntryLabel(
     if (detail === 'move_to_spam') return 'Moved to spam';
     if (detail === 'mark_unprocessed') return 'Marked as unprocessed';
     if (detail === 'approve') return 'Approved';
+    if (detail === 'unmerge_conversation') return survivorUnmergeLabel(details);
     return 'Thread updated';
   }
   return ACTION_LABEL[action] ?? action;
