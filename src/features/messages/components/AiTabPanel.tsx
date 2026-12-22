@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { similarResultsCache } from '@/lib/similarResultsCache';
-import { BookOpen, MessageSquare } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import type { Message } from '@/types';
 import type {
   ChunkReference,
@@ -28,10 +26,8 @@ import {
   priorityLabel,
   toGhostOption,
   isPlainRuleDraft,
-  type GhostInsertSource,
   type SuggestedAnswerMeta,
   type StoredSuggestedAnswer,
-  type KBSourceRef,
 } from './messageDetailConstants';
 import { AnalysisDegradedHint, analysisInfoValue } from './AnalysisDegradedHint';
 import { StoredDraftWarnings } from './CcOnlyWarning';
@@ -39,6 +35,13 @@ import { suggestionSublabelOf } from './aiFlagCopy';
 import { writtenFromKbEntry } from './keywordRuleDraft';
 import { RuleDraftChangedNotice } from './RuleDraftChangedNotice';
 import { useIsWorkspaceAdmin } from '@/hooks/useIsWorkspaceAdmin';
+import { liveStoredDraft } from './liveStoredDraft';
+import {
+  GHOST_LABEL,
+  SourceLinks,
+  SuggestedReplySources,
+  type ReplyOption,
+} from './SuggestedReplySources';
 import { isNoEmailVisitor, senderLabel } from '@/lib/visitorEmail';
 
 // Moved to `@/types/similarResult` (modularity task F2); re-exported for existing importers.
@@ -74,23 +77,6 @@ const senderAddress = (sender?: string): string => {
   return sender.match(/<([^>]+)>/)?.[1] ?? sender.trim();
 };
 
-/**
- * A source's title as the link reads it: no "Q:" prefix, no markup — and NOT cut. It used to be
- * `.slice(0, 80)`, which ended a long title mid-word with no ellipsis ("…already in tr", demo
- * 2026-10-15). The link's CSS `truncate` adds the "…" where the row runs out of room, and the
- * full title goes in its `title` tooltip.
- */
-const sourceTitle = (raw: string | undefined): string | undefined => {
-  if (!raw) return undefined;
-  // The browser's own parser reads the markup (a one-pass tag regex leaves `<scr<b>ipt>` as
-  // `<script>` — CodeQL incomplete-sanitization); its text then loses any stray angle bracket.
-  // A DOMParser document is inert: nothing in it loads or runs.
-  const parsed = new DOMParser().parseFromString(raw.replace(/^Q:\s*/i, ''), 'text/html');
-  const text = (parsed.body.textContent ?? '').replace(/[<>]/g, '').trim();
-  if (!text) return undefined;
-  return text;
-};
-
 /** A knowledge-base ENTRY (Q&A pair, document, manual entry): the KB page opens it by `?id=`. */
 const kbEntryHref = (id: number | undefined): string | undefined =>
   id ? `/knowledge-base?id=${id}` : undefined;
@@ -102,34 +88,6 @@ const declinedWhyOf = (draft: {
 }): string | undefined => {
   if (draft.declined !== true || typeof draft.declinedWhy !== 'string') return undefined;
   return draft.declinedWhy.trim() || undefined;
-};
-
-type ReplyOption = {
-  id: string;
-  label: string;
-  sublabel?: string;
-  /** Why the check did not confirm a rule's kept reply: muted text under the pill. */
-  note?: string;
-  answer: string;
-  type: 'lead' | 'documentation' | 'similar';
-  /** The source an insert reports, when it is not the type's default (a KB-written draft). */
-  insertSource?: GhostInsertSource;
-  documentationId?: number;
-  /**
-   * Where the source link opens. A KB hit (`source: 'documentation'` from similar-resolved) is a
-   * KNOWLEDGE-BASE ENTRY id, opened by `?id=`; `?docId=…#documentation` is the uploaded
-   * Documentation tab's own param and opened that empty upload tab instead (demo, 2026-10-14).
-   */
-  sourceHref?: string;
-  documentTitle?: string;
-  messageId?: number;
-  content?: string;
-  subject?: string | null;
-  sender?: string;
-  references?: KBReference[] | ChunkReference[];
-  kbSources?: KBSourceRef[];
-  similarity?: number;
-  attachments?: KBAttachment[];
 };
 
 type Props = {
@@ -156,8 +114,6 @@ export { similarResultsCache };
 
 /** v4 `.k-sum-card`: the Summary and Reason cards. */
 const SUM_CARD = 'rounded-[9px] border border-border bg-card px-3 py-2.5';
-/** v4's small ghost label, in sentence case rather than the shouting uppercase LABEL. */
-const GHOST_LABEL = 'text-[11px] font-medium text-faint-foreground';
 
 export function AiTabPanel({
   message,
@@ -179,8 +135,9 @@ export function AiTabPanel({
     to be on; with drafts off the agent gets the past replies and KB matches, which people wrote.
     A PLAIN keyword rule's kept reply is the team's own text, not a model's: offered either way.
     A rule's knowledge answer is model-written: hidden with drafts off like any other.
+    A withdrawn draft is never offered (liveStoredDraft, design §3.4).
   */
-  const storedSuggestion = message.metadata?.suggestedAnswer as StoredSuggestedAnswer | undefined;
+  const storedSuggestion = liveStoredDraft(message) as StoredSuggestedAnswer | undefined;
   const offerStored = isPlainRuleDraft(storedSuggestion) || (aiDraftsKnown && !aiDraftsOff);
   const suggestedAnswer = offerStored && !hideStoredDraft ? storedSuggestion : undefined;
   const autoReply = message.metadata?.autoReply as AutoReply | undefined;
@@ -428,7 +385,14 @@ export function AiTabPanel({
     });
   });
 
-  const activeOption = options.find((opt) => opt.id === selectedId) ?? options[0];
+  // ONE prepared reply (design §3.4): with the stored draft offered, the matches are its SOURCES,
+  // listed under it and insertable on their own — not alternative replies in the switcher. With
+  // none, they are offered as replies, as before (design §11).
+  const draftOffered = options[0]?.id === 'suggested';
+  const sources = draftOffered ? options.slice(1) : [];
+  const activeOption = draftOffered
+    ? options[0]
+    : (options.find((opt) => opt.id === selectedId) ?? options[0]);
 
   /** The analysis facets, in staging's order, each only when the backend sent it. */
   const infoValue = analysisInfoValue(analysis);
@@ -451,6 +415,16 @@ export function AiTabPanel({
       ? [{ label: 'Priority', value: priorityLabel(analysis.suggestedPriority) }]
       : []),
   ];
+
+  /** Where an option came from: its document, its KB entries, the past reply it reuses. */
+  const sourceLinks = (option: ReplyOption) => (
+    <SourceLinks
+      option={option}
+      onViewKBSources={setViewKBSources}
+      onViewLeadSources={setViewLeadSources}
+      onViewOriginal={setViewOriginal}
+    />
+  );
 
   return (
     <div className={section === 'analysis' ? 'space-y-2.5' : 'space-y-1.5'}>
@@ -515,7 +489,7 @@ export function AiTabPanel({
             </div>
           )}
 
-          {options.length > 1 && (
+          {!draftOffered && options.length > 1 && (
             // Toggle buttons in a named group (staging's plain buttons + aria-pressed): tab roles
             // promised arrow-key movement and a tabpanel that this row does not have.
             <div
@@ -546,7 +520,7 @@ export function AiTabPanel({
             </div>
           )}
 
-          {options.length === 1 && activeOption && (
+          {(draftOffered || options.length === 1) && activeOption && (
             <div className="flex min-w-0">
               <span className={`${PILL} cursor-default ${PILL_BASE[activeOption.type]}`}>
                 <PillText option={activeOption} />
@@ -572,95 +546,18 @@ export function AiTabPanel({
                 answer={activeOption.answer}
                 className="text-[13px] leading-[1.6] text-foreground"
               />
-              {activeOption.documentationId && (
-                <div className="pt-2 border-t border-hair flex items-center gap-1.5 text-[12px] min-w-0">
-                  <BookOpen className="flex-shrink-0 w-3 h-3 text-muted-foreground" />
-                  {activeOption.references && activeOption.references.length > 1 ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setViewKBSources(activeOption);
-                      }}
-                      title={sourceTitle(activeOption.documentTitle)}
-                      className="inline-block min-w-0 max-w-full p-0 h-auto text-[12px] text-primary hover:text-primary/80 truncate"
-                    >
-                      {sourceTitle(activeOption.documentTitle) ?? 'View sources'}
-                    </Button>
-                  ) : (
-                    <Link
-                      to={
-                        activeOption.sourceHref ?? documentationHref(activeOption.documentationId)
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(event) => event.stopPropagation()}
-                      title={sourceTitle(activeOption.documentTitle)}
-                      className="min-w-0 text-[12px] text-primary hover:text-primary/80 truncate"
-                    >
-                      {sourceTitle(activeOption.documentTitle) ?? 'View in Knowledge Base'}
-                    </Link>
-                  )}
-                </div>
-              )}
-              {activeOption.kbSources &&
-                activeOption.kbSources.length > 0 &&
-                !activeOption.documentationId && (
-                  <div className="pt-2 border-t border-hair flex items-center gap-1.5 text-[12px] min-w-0">
-                    <BookOpen className="flex-shrink-0 w-3 h-3 text-ai" />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setViewLeadSources(activeOption);
-                      }}
-                      title={
-                        activeOption.kbSources.length === 1
-                          ? sourceTitle(activeOption.kbSources[0].title)
-                          : undefined
-                      }
-                      className="inline-block min-w-0 max-w-full p-0 h-auto text-[12px] text-ai hover:text-ai/80 truncate"
-                    >
-                      {activeOption.kbSources.length === 1
-                        ? (sourceTitle(activeOption.kbSources[0].title) ?? 'View source')
-                        : `Combined from ${activeOption.kbSources.length} sources (${Math.round((activeOption.kbSources.reduce((sum, source) => sum + source.similarity, 0) / activeOption.kbSources.length) * 100)}%)`}
-                    </Button>
-                  </div>
-                )}
-              {activeOption.messageId !== undefined &&
-                activeOption.messageId > 0 &&
-                !activeOption.documentationId &&
-                !activeOption.kbSources && (
-                  <div className="pt-2 border-t border-hair flex items-center gap-1.5 text-[12px]">
-                    <MessageSquare className="flex-shrink-0 w-3 h-3 text-warning" />
-                    {activeOption.content ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setViewOriginal(activeOption);
-                        }}
-                        className="p-0 h-auto text-[12px] text-warning hover:text-warning"
-                      >
-                        View original message
-                      </Button>
-                    ) : (
-                      <Link
-                        to={`/threads/${activeOption.messageId}`}
-                        onClick={(event) => event.stopPropagation()}
-                        className="text-[12px] text-warning hover:text-warning"
-                      >
-                        View original message
-                      </Link>
-                    )}
-                  </div>
-                )}
+              {sourceLinks(activeOption)}
             </>
           )}
         </div>
+      )}
+
+      {section !== 'analysis' && !listLoading && sources.length > 0 && (
+        <SuggestedReplySources
+          sources={sources}
+          onGhostClick={onGhostClick}
+          renderLinks={sourceLinks}
+        />
       )}
 
       {/* v4: a past reply was written to ANOTHER customer — said beside the card, every time it is

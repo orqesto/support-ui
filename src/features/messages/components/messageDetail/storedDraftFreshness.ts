@@ -148,6 +148,22 @@ export function storedDraftFreshness(
 }
 
 /**
+ * The thread's verdict on its stored draft. A backend that serves the thread signals (it sends
+ * `draftWithdrawn`, null or set) withdraws a draft for an earlier email itself (`newer_email`) and
+ * an answered one (`answered`), so its stored row is truthful: nothing is hidden and nothing is held
+ * back while the events are read (D-1, design §5.4). An older backend deletes late or not at all:
+ * the guess above stays for it.
+ */
+export function threadStoredDraft(
+  message: { metadata?: Record<string, unknown> | null; draftWithdrawn?: unknown },
+  sortedThread: readonly MessageEvent[],
+  eventsState: ThreadEventsState
+): StoredDraftFreshness {
+  if (message.draftWithdrawn !== undefined) return { draftHidden: false, pending: false };
+  return storedDraftFreshness(message.metadata, sortedThread, eventsState);
+}
+
+/**
  * Is email `eventId` the customer's latest (the backend's pick, see above), an older one, or not
  * known from the loaded events? The draft rule and the "No reply needed" marker both read this.
  */

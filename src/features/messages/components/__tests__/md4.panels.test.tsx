@@ -207,7 +207,7 @@ describe('P3 — KB tab: suggested reply card and the entries saved from this th
     expect(screen.queryByRole('button', { name: /^use in reply$/i })).toBeNull();
   });
 
-  it('source pills keep staging labels, mark the selected one, and a past reply shows the privacy hint', async () => {
+  it('the stored draft keeps its staging label; a past reply is listed under it, its address and the privacy hint with it', async () => {
     similar.mockResolvedValue({
       success: true,
       data: [
@@ -236,23 +236,24 @@ describe('P3 — KB tab: suggested reply card and the entries saved from this th
         section="suggested"
       />
     );
-    // Toggle buttons in a named group — not tabs, which promise arrow keys and a tabpanel.
+    // One reply (design §3.4): its pill names it, no switcher; the past reply is a source.
+    const sources = await screen.findByTestId('suggested-reply-sources');
     expect(screen.queryByRole('tablist')).toBeNull();
-    const group = await screen.findByRole('group', { name: 'Suggestion source' });
-    const docs = within(group).getByRole('button', { name: 'DOCS Answers the question' });
-    const past = within(group).getByRole('button', {
-      name: 'PAST REPLY 82% → j.nowak@example.net',
+    expect(screen.queryByRole('group', { name: 'Suggestion source' })).toBeNull();
+    const card = screen.getByTestId('suggested-reply-card');
+    expect(within(card).getByText('DOCS').parentElement?.textContent).toBe(
+      'DOCS Answers the question'
+    );
+    const insert = within(sources).getByRole('button', {
+      name: 'Insert PAST REPLY 82% → j.nowak@example.net',
     });
-    // The explicit name is the pill's visible words — the two cannot drift apart.
-    for (const pill of [docs, past]) expect(pill.getAttribute('aria-label')).toBe(pill.textContent);
-    expect(docs.getAttribute('aria-pressed')).toBe('true');
-    expect(past.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.queryByTestId('past-reply-hint')).toBeNull();
-    await userEvent.click(past);
-    expect(past.getAttribute('aria-pressed')).toBe('true');
-    expect(docs.getAttribute('aria-pressed')).toBe('false');
+    // The row's visible words are the ones its Insert names — the two cannot drift apart.
+    const row = insert.closest('li') as HTMLElement;
+    expect(within(row).getByText('PAST REPLY').parentElement?.textContent).toBe(
+      'PAST REPLY 82% → j.nowak@example.net'
+    );
     // Exact: the old "with their name removed" was false for "Thanks Marta" / "Dear Mr. Smith".
-    expect(screen.getByTestId('past-reply-hint').textContent).toBe(
+    expect(within(sources).getByTestId('past-reply-hint').textContent).toBe(
       'A reply sent to another customer. Check it for their name or account details before you use it.'
     );
   });

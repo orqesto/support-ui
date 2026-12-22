@@ -3,7 +3,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { MessageEvent } from '@/types';
-import { storedDraftFreshness, type ThreadEventsState } from '../storedDraftFreshness';
+import {
+  storedDraftFreshness,
+  threadStoredDraft,
+  type ThreadEventsState,
+} from '../storedDraftFreshness';
 import { insertSourceOf, toGhostOption } from '../../messageDetailConstants';
 
 const event = (id: number, type: string, extra: Record<string, unknown> = {}) =>
@@ -237,5 +241,31 @@ describe('storedDraftFreshness — the draft kept from an automatic reply that d
 
   it('CONTROL — a draft without the mark stays offered after an agent reply, as before', () => {
     expect(hidden(draft({ answersEventId: 3 }), [...thread, sent(4)])).toBe(false);
+  });
+});
+
+/**
+ * A backend that serves the thread signals (it sends `draftWithdrawn`, null or set) withdraws an
+ * older draft itself when a newer email lands (`newer_email`) and an answered one (`answered`): the
+ * stored row is truthful, so the thread no longer guesses (D-1). An older backend keeps the hide.
+ */
+describe('threadStoredDraft — the served row decides on a backend that serves the signals', () => {
+  const older = draft({ answersEventId: 1 });
+  it('served: a draft naming an earlier email is offered (the backend withdraws it if stale)', () => {
+    expect(threadStoredDraft({ metadata: older, draftWithdrawn: null }, thread, 'loaded')).toEqual({
+      draftHidden: false,
+      pending: false,
+    });
+  });
+
+  it('served: nothing is held back while the events are read', () => {
+    expect(threadStoredDraft({ metadata: older, draftWithdrawn: null }, thread, 'pending')).toEqual(
+      { draftHidden: false, pending: false }
+    );
+  });
+
+  it('CONTROL — an older backend (no draftWithdrawn): the hide stays', () => {
+    expect(threadStoredDraft({ metadata: older }, thread, 'loaded').draftHidden).toBe(true);
+    expect(threadStoredDraft({ metadata: older }, thread, 'pending').pending).toBe(true);
   });
 });

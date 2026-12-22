@@ -66,19 +66,21 @@ vi.mock('@/features/messages/components/SimilarMessagesDialog', () => ({
 
 let nextId = 9100;
 const onGhostClick = vi.fn<(answer: string, source: string) => void>();
-const renderPanel = (withHandler: boolean) => {
+const renderPanel = (withHandler: boolean, withDraft = true) => {
   const message = {
     id: nextId++, // a fresh id per test: the panel caches results per conversation
     sender: 'a@b.example',
     channel: 'email',
     createdAt: '2026-09-22T10:00:00Z',
-    metadata: {
-      suggestedAnswer: {
-        answer: 'Our plans start at 10 EUR.',
-        source: 'lead_qualification',
-        kbSources: [{ id: 5, type: 'documentation', title: 'Pricing', similarity: 0.9 }],
-      },
-    },
+    metadata: withDraft
+      ? {
+          suggestedAnswer: {
+            answer: 'Our plans start at 10 EUR.',
+            source: 'lead_qualification',
+            kbSources: [{ id: 5, type: 'documentation', title: 'Pricing', similarity: 0.9 }],
+          },
+        }
+      : {},
   } as unknown as Message;
   render(
     <MemoryRouter>
@@ -91,29 +93,29 @@ const renderPanel = (withHandler: boolean) => {
   );
 };
 
-const pick = async (pill: RegExp) => {
-  const group = await screen.findByRole('group', { name: 'Suggestion source' });
-  await userEvent.click(within(group).getByRole('button', { name: pill }));
+/**
+ * With the stored draft offered, the matches are its sources (design §3.4): each one's dialog
+ * opens from its own row under the reply, the draft's from the reply itself — no switching first.
+ */
+const shown = async () => {
+  await screen.findByTestId('suggested-reply-sources');
 };
 
 const DIALOGS = [
   {
     name: 'KB sources',
-    pill: /^KB/,
     opener: 'Sizing guide',
     title: 'Knowledge Base Sources',
     source: 'documentation',
   },
   {
     name: 'lead KB sources',
-    pill: /^LEAD/,
     opener: 'Pricing',
     title: 'Lead KB Sources',
     source: 'lead_qualification',
   },
   {
     name: 'View original message',
-    pill: /^PAST REPLY/,
     opener: 'View original message',
     title: 'Original Message',
     source: 'message',
@@ -121,10 +123,10 @@ const DIALOGS = [
 ];
 
 describe('AiTabPanel — the source dialogs offer "use" only with a reply to use it in', () => {
-  for (const { name, pill, opener, title, source } of DIALOGS) {
+  for (const { name, opener, title, source } of DIALOGS) {
     it(`${name}: without onGhostClick the dialog has no insert control`, async () => {
       renderPanel(false);
-      await pick(pill);
+      await shown();
       await userEvent.click(screen.getByRole('button', { name: opener }));
       const dialog = await screen.findByRole('dialog', { name: title });
       expect(within(dialog).queryByText('Use This Answer')).toBeNull();
@@ -132,7 +134,7 @@ describe('AiTabPanel — the source dialogs offer "use" only with a reply to use
 
     it(`CONTROL ${name}: with onGhostClick the dialog offers it`, async () => {
       renderPanel(true);
-      await pick(pill);
+      await shown();
       await userEvent.click(screen.getByRole('button', { name: opener }));
       const dialog = await screen.findByRole('dialog', { name: title });
       expect(within(dialog).getByText('Use This Answer')).toBeInTheDocument();
@@ -143,7 +145,7 @@ describe('AiTabPanel — the source dialogs offer "use" only with a reply to use
       // tag the reply records, and the close were all unproven.
       onGhostClick.mockClear();
       renderPanel(true);
-      await pick(pill);
+      await shown();
       await userEvent.click(screen.getByRole('button', { name: opener }));
       const dialog = await screen.findByRole('dialog', { name: title });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Use This Answer' }));
@@ -154,6 +156,7 @@ describe('AiTabPanel — the source dialogs offer "use" only with a reply to use
   }
 });
 
+// With no stored draft the matches are offered as replies in the switcher, as before (design §11).
 describe('AiTabPanel — the selected source pill is drawn as selected', () => {
   /** The 1.5px own-colour border of v4 `.k-pill.on` (PILL_ACTIVE); the others keep PILL_BASE. */
   const isDrawnActive = (pill: HTMLElement) => {
@@ -162,7 +165,7 @@ describe('AiTabPanel — the selected source pill is drawn as selected', () => {
   };
 
   it('only the pressed pill carries the active style — and it moves with the selection', async () => {
-    renderPanel(true);
+    renderPanel(true, false);
     const group = await screen.findByRole('group', { name: 'Suggestion source' });
     const pills = within(group).getAllByRole('button');
     expect(pills.length).toBeGreaterThanOrEqual(2);
@@ -170,13 +173,13 @@ describe('AiTabPanel — the selected source pill is drawn as selected', () => {
     const pressed = () => pills.filter((pill) => pill.getAttribute('aria-pressed') === 'true');
     expect(pressed()).toHaveLength(1);
     expect(drawn()).toEqual(pressed());
-    const kb = within(group).getByRole('button', { name: /^KB/ });
-    expect(isDrawnActive(kb)).toBe(false);
+    const past = within(group).getByRole('button', { name: /^PAST REPLY/ });
+    expect(isDrawnActive(past)).toBe(false);
     // Unselected, each pill still wears its own source colour (PILL_BASE).
-    expect(kb.className.split(/\s+/)).toContain('text-primary');
-    await userEvent.click(kb);
-    expect(drawn()).toEqual([kb]);
-    expect(pressed()).toEqual([kb]);
-    expect(kb.className.split(/\s+/)).toContain('text-primary');
+    expect(past.className.split(/\s+/)).toContain('text-warning');
+    await userEvent.click(past);
+    expect(drawn()).toEqual([past]);
+    expect(pressed()).toEqual([past]);
+    expect(past.className.split(/\s+/)).toContain('text-warning');
   });
 });

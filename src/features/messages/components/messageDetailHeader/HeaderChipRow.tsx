@@ -219,25 +219,25 @@ export function HeaderChipRow({
           {inboxBadge.label}
         </span>
       )}
-      {/* A flood hold (owner 2026-11-13): the bot stopped answering this chat — say why here,
-          not only on the list's tooltip. Any other review reason, and an older backend that
-          never sends `flood`, show nothing new. */}
+      {/* Needs review, and why. A backend that serves the thread signals decides (`nextStep`):
+          the card says "Needs review", the thread names the reason (design §3.1, D-9) — every
+          reason, plain "Needs review" when none is stored. An older backend: only a named
+          reason shows (a flood hold, 2026-11-13; a partial answer, 2026-11-16), as before. */}
       {(() => {
-        // A flood hold, or a partial AI answer that owes a follow-up (2026-11-16): say so here.
-        const named = namedReviewReason(message);
-        if (!named) return null;
+        const served = message.nextStep !== undefined;
+        if (served && message.nextStep !== 'review') return null;
+        const reason = served ? (message.needsReviewReason ?? '') : namedReviewReason(message);
+        if (reason === null) return null;
+        const label = NEEDS_REVIEW_REASON_LABELS[reason] ?? 'Needs review';
         return (
-          <Tooltip
-            content={NEEDS_REVIEW_REASON_DETAILS[named] ?? NEEDS_REVIEW_REASON_LABELS[named]}
-            size="sm"
-          >
+          <Tooltip content={NEEDS_REVIEW_REASON_DETAILS[reason] ?? label} size="sm">
             <Badge
               variant="warning"
               className={`inline-flex gap-1 items-center ${PHONE_CHIP}`}
-              data-testid={`header-${named.replaceAll('_', '-')}-review`}
+              data-testid={`header-${(reason || 'needs').replaceAll('_', '-')}-review`}
             >
               <BellRing className="w-2.5 h-2.5" />
-              {NEEDS_REVIEW_REASON_LABELS[named]}
+              {label}
             </Badge>
           </Tooltip>
         );

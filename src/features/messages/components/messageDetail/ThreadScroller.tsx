@@ -205,6 +205,7 @@ export function ThreadScroller({
               setPanelOpen(true);
             }}
             conversationId={message.id}
+            withdrawnReason={message.draftWithdrawn?.reason}
           />
         )}
       </div>
