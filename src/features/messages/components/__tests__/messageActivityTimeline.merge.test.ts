@@ -29,8 +29,9 @@ describe('messageActivityTimeline — merges', () => {
     expect(merged('mailbox-copy')).toBe(
       'Merged automatically into another ticket — the same email reached two team mailboxes'
     );
+    // The LIVE thread goes into the imported ticket of the same email (BE importedEventAdoption.ts).
     expect(merged('imported-adopt')).toBe(
-      'Merged automatically into another ticket — an imported email joined the live ticket'
+      'Merged automatically into another ticket — the imported copy of this conversation'
     );
     expect(merged('zendesk-same-client')).toBe(
       'Merged automatically into another ticket — imported emails of one ticket were on several threads'
@@ -113,8 +114,9 @@ describe('messageActivityTimeline — merges', () => {
     expect(mergedIn('mailbox-copy')).toBe(
       'Merged in automatically from another ticket — the same email reached two team mailboxes'
     );
+    // The imported ticket stays and takes in the live thread.
     expect(mergedIn('imported-adopt')).toBe(
-      'Merged in automatically from another ticket — an imported email joined the live ticket'
+      'Merged in automatically from another ticket — the live copy of this imported conversation'
     );
     expect(mergedIn('zendesk-same-client')).toBe(
       'Merged in automatically from another ticket — imported emails of one ticket were on several threads'
@@ -182,5 +184,146 @@ describe('messageActivityTimeline — merges', () => {
       },
       { label: 'Merge undone — 2 emails went back to their own ticket', who: 'lead@example.com' },
     ]);
+  });
+
+  // An agent's merge and its undo also write generic `message.update` rows
+  // (conversationMergeController.ts): merge_conversations { mergedIds } on the survivor, merged_into
+  // { survivorId } on the absorbed thread, unmerged_from { survivorId, movedEvents } on the restored
+  // one. Hidden when the specific row of the same merge is there; labelled on an older thread.
+  const at = (minute: number, second = 0) =>
+    `2026-12-02T10:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}.000Z`;
+  let nextId = 100;
+  const row = (
+    action: string,
+    details: Record<string, unknown>,
+    createdAt: string,
+    userEmail: string | null = 'agent@example.com'
+  ): MessageActivityEntry => ({
+    id: (nextId += 1),
+    action,
+    details,
+    createdAt,
+    userId: userEmail ? 7 : null,
+    userEmail,
+  });
+  const labels = (entries: MessageActivityEntry[]) =>
+    buildTimeline(entries, [], []).map((item) => item.label);
+
+  it('an older thread with only the generic rows: each says what happened, never "Thread updated"', () => {
+    const update = (details: Record<string, unknown>) => auditEntryLabel('message.update', details);
+    expect(update({ action: 'merge_conversations', mergedIds: [41] })).toBe(
+      'Merged with another ticket'
+    );
+    expect(update({ action: 'merge_conversations', mergedIds: [41, 43, 44] })).toBe(
+      'Merged with 3 other tickets'
+    );
+    expect(update({ action: 'merge_conversations' })).toBe('Merged with another ticket');
+    expect(update({ action: 'merged_into', survivorId: 42 })).toBe('Merged into another ticket');
+    expect(update({ action: 'unmerged_from', survivorId: 42, movedEvents: 2 })).toBe(
+      'Merge undone — 2 emails moved back to this ticket'
+    );
+    expect(update({ action: 'unmerged_from', survivorId: 42 })).toBe(
+      'Merge undone — this ticket is on its own again'
+    );
+    expect(
+      labels([
+        row('message.update', { action: 'merged_into', survivorId: 42 }, at(0)),
+        row('message.update', { action: 'unmerged_from', survivorId: 42, movedEvents: 1 }, at(5)),
+      ])
+    ).toEqual(['Merged into another ticket', 'Merge undone — 1 email moved back to this ticket']);
+  });
+
+  it('the survivor of an agent merge: one line per merged ticket, no generic line beside them', () => {
+    expect(
+      labels([
+        row(
+          'message.thread_merged_in',
+          { mergedFromConversationId: 41, matchedBy: 'manual-merge' },
+          at(0, 1)
+        ),
+        row(
+          'message.thread_merged_in',
+          { mergedFromConversationId: 43, matchedBy: 'manual-merge' },
+          at(0, 1)
+        ),
+        row('message.update', { action: 'merge_conversations', mergedIds: [41, 43] }, at(0, 2)),
+      ])
+    ).toEqual([
+      'Merged in from another ticket by an agent',
+      'Merged in from another ticket by an agent',
+    ]);
+  });
+
+  it('a merged and then unmerged thread: the specific lines only', () => {
+    expect(
+      labels([
+        row('message.update', { action: 'merged_into', survivorId: 42 }, at(0, 2)),
+        row(
+          'message.thread_bridge_merged',
+          { mergedIntoConversationId: 42, matchedBy: 'manual-merge' },
+          at(0, 1),
+          null
+        ),
+        row(
+          'message.update',
+          { action: 'unmerged_from', survivorId: 42, movedEvents: 2 },
+          at(9, 2)
+        ),
+        row(
+          'message.thread_unmerged',
+          { unmergedFromConversationId: 42, matchedBy: 'manual-merge', movedEvents: 2 },
+          at(9, 1)
+        ),
+      ])
+    ).toEqual([
+      'Merged into another ticket by an agent',
+      'Merge undone — 2 emails moved back to this ticket',
+    ]);
+  });
+
+  it('CONTROLS: a generic row stays when the specific row is not of the same merge', () => {
+    // One of two merged tickets has no specific row: the generic row still says what happened.
+    expect(
+      labels([
+        row(
+          'message.thread_merged_in',
+          { mergedFromConversationId: 41, matchedBy: 'manual-merge' },
+          at(0, 1)
+        ),
+        row('message.update', { action: 'merge_conversations', mergedIds: [41, 43] }, at(0, 2)),
+      ])
+    ).toEqual(['Merged in from another ticket by an agent', 'Merged with 2 other tickets']);
+    // Another survivor's merge, or the same pair merged again much later.
+    expect(
+      labels([
+        row(
+          'message.thread_bridge_merged',
+          { mergedIntoConversationId: 99, matchedBy: 'manual-merge' },
+          at(0, 1),
+          null
+        ),
+        row('message.update', { action: 'merged_into', survivorId: 42 }, at(0, 2)),
+        row('message.thread_unmerged', { unmergedFromConversationId: 42, movedEvents: 1 }, at(1)),
+        row('message.update', { action: 'unmerged_from', survivorId: 42, movedEvents: 1 }, at(9)),
+      ])
+    ).toEqual([
+      'Merged into another ticket by an agent',
+      'Merged into another ticket',
+      'Merge undone — 1 email moved back to this ticket',
+      'Merge undone — 1 email moved back to this ticket',
+    ]);
+    // One specific row covers ONE generic row: two merges of the same pair, one specific row.
+    expect(
+      labels([
+        row(
+          'message.thread_bridge_merged',
+          { mergedIntoConversationId: 42, matchedBy: 'manual-merge' },
+          at(0, 1),
+          null
+        ),
+        row('message.update', { action: 'merged_into', survivorId: 42 }, at(0, 2)),
+        row('message.update', { action: 'merged_into', survivorId: 42 }, at(0, 3)),
+      ])
+    ).toEqual(['Merged into another ticket by an agent', 'Merged into another ticket']);
   });
 });
