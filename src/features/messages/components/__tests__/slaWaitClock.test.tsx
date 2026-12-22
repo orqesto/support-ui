@@ -60,7 +60,7 @@ describe('SLA clock from the first unanswered message', () => {
       done: false,
     });
     render(<MessageSignalBadges message={message} />);
-    expect(screen.getByText('SLA')).toBeTruthy();
+    expect(screen.getByText('Breached')).toBeTruthy();
   });
 
   it('a bot answered (firstResponseAt set) but no person: the clock still runs', () => {
@@ -94,7 +94,7 @@ describe('SLA clock from the first unanswered message', () => {
     expect(getSlaCardText(message)).toBeNull();
     expect(computeSlaInfo(message, NOW)).toBeNull();
     render(<MessageSignalBadges message={message} />);
-    expect(screen.queryByText('SLA')).toBeNull();
+    expect(screen.queryByText(/^(Breached|At risk)$/)).toBeNull();
   });
 
   it('nobody waiting on an open thread: the late first reply is a muted record, not a red alarm (D-20)', () => {

@@ -380,7 +380,7 @@ const MessageListItemRow = ({
           <span className={`${chipClass} bg-ai-muted text-ai`}>{nextStep.label}</span>
         </Tooltip>
       )}
-      <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
+      <MessageSignalBadges message={signalMessage} size="sm" />
       <SignalMarks message={signalMessage} />
 
       {/*

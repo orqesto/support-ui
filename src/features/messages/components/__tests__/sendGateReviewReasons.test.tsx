@@ -5,7 +5,7 @@
  * never the raw code, never a blank. Invented data.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { message, renderHeader } from './md4.header.utils';
 import type { Message } from '@/types';
 import type { components } from '@/types/generated/api';
@@ -13,10 +13,10 @@ import {
   NAMED_REVIEW_REASONS,
   NEEDS_REVIEW_REASON_DETAILS,
   NEEDS_REVIEW_REASON_LABELS,
+  NEEDS_REVIEW_UNKNOWN_REASON,
   needsReviewReasonLabel,
-  needsReviewTooltip,
+  reviewReasonChip,
 } from '../aiFlagCopy';
-import { MessageSignalBadges } from '../MessageSignalBadges';
 
 vi.mock('@/lib/api-client', () => ({
   apiClient: new Proxy(
@@ -56,19 +56,23 @@ describe('send gate hold reasons → words', () => {
     expect(needsReviewReasonLabel(code)).toBe(label);
     const detail = NEEDS_REVIEW_REASON_DETAILS[code];
     expect(detail).toMatch(/sent/);
-    expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
+    expect(reviewReasonChip(code)).toEqual({ label, tooltip: detail });
     expect(NAMED_REVIEW_REASONS).toContain(code);
   });
 
   it('send_failed names itself, with its existing label', () => {
     expect(NAMED_REVIEW_REASONS).toContain('send_failed');
     expect(needsReviewReasonLabel('send_failed')).toBe('Send failed');
-    expect(needsReviewTooltip('send_failed')).toBe('Needs review: Send failed');
+    expect(reviewReasonChip('send_failed')).toEqual({
+      label: 'Send failed',
+      tooltip: NEEDS_REVIEW_REASON_DETAILS['send_failed'] ?? 'Send failed',
+    });
   });
 
-  it.each(GATE_REASONS)('%s: the full badge carries the label', (code, label) => {
-    render(<MessageSignalBadges message={row({ needsReviewReason: code })} />);
-    expect(screen.getByText(`· ${label}`)).toBeInTheDocument();
+  it.each(GATE_REASONS)('%s: the thread header carries the label', async (code, label) => {
+    renderHeader({ message: { ...message, ...row({ needsReviewReason: code }) } as Message });
+    const badge = await screen.findByTestId(`header-${code.replaceAll('_', '-')}-review`);
+    expect(badge.textContent).toContain(label);
   });
 
   it('the thread header names a restricted topic, with the explanation behind it', async () => {
@@ -163,13 +167,11 @@ describe("a keyword rule's reply that lacks the order details (rule_order_unreso
   const detail =
     "A keyword rule's reply needs the customer's order details that could not be found automatically — see the note on the thread";
 
-  it('names itself on the badge, the tooltip points to the note', () => {
-    expect(needsReviewTooltip(code)).toBe(`Needs review: ${detail}`);
-    expect(needsReviewReasonLabel(code)).toBe('Order details missing');
-    const { container } = render(
-      <MessageSignalBadges message={row({ needsReviewReason: code })} />
-    );
-    expect(container.textContent).toContain('· Order details missing');
+  it('names itself in the thread header, the tooltip points to the note', async () => {
+    expect(reviewReasonChip(code)).toEqual({ label: 'Order details missing', tooltip: detail });
+    renderHeader({ message: { ...message, ...row({ needsReviewReason: code }) } as Message });
+    const badge = await screen.findByTestId('header-rule-order-unresolved-review');
+    expect(badge.textContent).toContain('Order details missing');
   });
 });
 
@@ -177,37 +179,47 @@ describe('a reason this bundle does not know (a newer backend)', () => {
   it.each([['ask_unchecked'], ['some_future_hold'], ['constructor']])(
     '%s: "Needs review" pointing to the Activity, never the code',
     (code) => {
-      const fallback = "Needs review — see the thread's Activity for why";
       expect(needsReviewReasonLabel(code)).toBeNull();
-      expect(needsReviewTooltip(code)).toBe(fallback);
-      const { container, unmount } = render(
-        <MessageSignalBadges message={row({ needsReviewReason: code })} />
-      );
-      expect(container.textContent).toContain('Needs review');
-      expect(container.textContent).not.toContain(code);
-      expect(container.textContent).not.toContain('·');
-      unmount();
+      expect(reviewReasonChip(code)).toEqual({
+        label: 'Needs review',
+        tooltip: NEEDS_REVIEW_UNKNOWN_REASON,
+      });
+    }
+  );
+
+  it.each([['some_future_hold'], ['constructor']])(
+    'a backend that serves the signals: the header says "Needs review" for %s, never the code',
+    async (code) => {
+      renderHeader({
+        message: { ...message, ...row({ needsReviewReason: code, nextStep: 'review' }) } as Message,
+      });
+      const badge = await screen.findByTestId(`header-${code.replaceAll('_', '-')}-review`);
+      expect(badge.textContent).toBe('Needs review');
     }
   );
 
   it.each([[null], [undefined], ['other']])(
     'CONTROL — no reason (%s): the plain "Needs review" tooltip',
     (code) => {
-      expect(needsReviewTooltip(code)).toBe('Needs review');
+      expect(reviewReasonChip(code)).toEqual({ label: 'Needs review', tooltip: 'Needs review' });
     }
   );
 
   it('CONTROL — a known reason keeps its own tooltip, not the fallback', () => {
-    expect(needsReviewTooltip('spam_verdict')).toBe(
-      `Needs review: ${NEEDS_REVIEW_REASON_DETAILS['spam_verdict']}`
+    expect(reviewReasonChip('spam_verdict').tooltip).toBe(
+      NEEDS_REVIEW_REASON_DETAILS['spam_verdict']
     );
   });
 
-  it('CONTROL — a known reason does put its words on the badge', () => {
-    const { container } = render(
-      <MessageSignalBadges message={row({ needsReviewReason: 'spam_verdict' })} />
-    );
-    expect(container.textContent).toContain('· Spam check not cleared');
+  it('CONTROL — a known reason does put its words on the header chip', async () => {
+    renderHeader({
+      message: {
+        ...message,
+        ...row({ needsReviewReason: 'spam_verdict', nextStep: 'review' }),
+      } as Message,
+    });
+    const badge = await screen.findByTestId('header-spam-verdict-review');
+    expect(badge.textContent).toBe('Spam check not cleared');
   });
 
   it('the thread header shows no reason chip for it', async () => {

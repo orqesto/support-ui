@@ -66,12 +66,6 @@ type KanbanCardProps = {
    */
   weRepliedLast?: boolean;
   /**
-   * The kanban column this card is rendered in. The card no longer reads it: the read/unread
-   * indicator follows the thread (isTriageMessage), as on the list (D-17). Callers and
-   * DraggableMessageCard still pass it.
-   */
-  colId?: string;
-  /**
    * Bulk selection. Absent = the board is not in selection mode and no checkbox is drawn, so a
    * card outside the inbox (or before this feature reaches a surface) renders exactly as before.
    */
@@ -326,7 +320,7 @@ export const KanbanCard = ({
             </span>
           </Tooltip>
         )}
-        <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
+        <MessageSignalBadges message={signalMessage} size="sm" />
         <SignalMarks message={signalMessage} />
         {closedChip && (
           <span

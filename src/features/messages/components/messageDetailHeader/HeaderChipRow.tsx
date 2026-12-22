@@ -8,11 +8,7 @@ import { getInitials } from '@/lib/initials';
 import { formatDay } from '@/lib/utils';
 import type { Message, TicketPriority, ThreadStatus } from '@/types';
 import type { computeSlaInfo, WorkflowStatus } from '../inboxCardHelpers';
-import {
-  namedReviewReason,
-  NEEDS_REVIEW_REASON_DETAILS,
-  NEEDS_REVIEW_REASON_LABELS,
-} from '../aiFlagCopy';
+import { namedReviewReason, reviewReasonChip } from '../aiFlagCopy';
 import {
   CHIP_SENTENCE,
   HEADER_PRIORITY_OPTIONS,
@@ -228,9 +224,9 @@ export function HeaderChipRow({
         if (served && message.nextStep !== 'review') return null;
         const reason = served ? (message.needsReviewReason ?? '') : namedReviewReason(message);
         if (reason === null) return null;
-        const label = NEEDS_REVIEW_REASON_LABELS[reason] ?? 'Needs review';
+        const { label, tooltip } = reviewReasonChip(reason);
         return (
-          <Tooltip content={NEEDS_REVIEW_REASON_DETAILS[reason] ?? label} size="sm">
+          <Tooltip content={tooltip} size="sm">
             <Badge
               variant="warning"
               className={`inline-flex gap-1 items-center ${PHONE_CHIP}`}

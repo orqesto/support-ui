@@ -25,7 +25,6 @@ vi.mock('@/lib/messageHelpers', () => ({
   getCategoryDisplay: vi.fn().mockReturnValue(null),
   hasMessageAttachments: vi.fn().mockReturnValue(false),
   getSpamCheck: vi.fn().mockReturnValue(null),
-  getFilteredCategoryLabel: vi.fn().mockReturnValue(null),
   humanizeSignalFlag: vi.fn().mockReturnValue(''),
   // Added by the per-user read/unread triage work (MessageListItem:116).
   isTriageMessage: vi.fn().mockReturnValue(false),

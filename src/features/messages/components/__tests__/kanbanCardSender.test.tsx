@@ -54,11 +54,7 @@ describe('KanbanCard — sender', () => {
 describe('KanbanCard — the status words the list uses', () => {
   it('a closed card in the Resolved lane says Closed (D-11)', () => {
     render(
-      <KanbanCard
-        thread={thread('ada@shop.example', { status: 'closed' })}
-        onOpen={() => {}}
-        colId="resolved"
-      />
+      <KanbanCard thread={thread('ada@shop.example', { status: 'closed' })} onOpen={() => {}} />
     );
     expect(screen.getByText('Closed')).toBeTruthy();
   });
@@ -71,7 +67,6 @@ describe('KanbanCard — the status words the list uses', () => {
           metadata: { notCustomerWork: { by: 1, at: '2026-12-01T10:00:00Z', reason: null } },
         })}
         onOpen={() => {}}
-        colId="resolved"
       />
     );
     expect(screen.getByText('Not customer work')).toBeTruthy();
@@ -79,11 +74,7 @@ describe('KanbanCard — the status words the list uses', () => {
 
   it('a resolved card carries no extra status chip — the lane says it (control)', () => {
     render(
-      <KanbanCard
-        thread={thread('ada@shop.example', { status: 'resolved' })}
-        onOpen={() => {}}
-        colId="resolved"
-      />
+      <KanbanCard thread={thread('ada@shop.example', { status: 'resolved' })} onOpen={() => {}} />
     );
     expect(screen.queryByText('Closed')).toBeNull();
     expect(screen.queryByText('Resolved')).toBeNull();
@@ -96,24 +87,18 @@ describe('KanbanCard — one unread rule with the list (D-17)', () => {
 
   it('an unread suspicious thread in a work lane shows the dot, as its list row does', () => {
     render(
-      <KanbanCard
-        thread={unread({ status: 'open', isSuspicious: true })}
-        onOpen={() => {}}
-        colId="open"
-      />
+      <KanbanCard thread={unread({ status: 'open', isSuspicious: true })} onOpen={() => {}} />
     );
     expect(screen.getByLabelText('Unread')).toBeTruthy();
   });
 
   it('an unread ordinary thread in a work lane shows no dot (control)', () => {
-    render(<KanbanCard thread={unread({ status: 'open' })} onOpen={() => {}} colId="open" />);
+    render(<KanbanCard thread={unread({ status: 'open' })} onOpen={() => {}} />);
     expect(screen.queryByLabelText('Unread')).toBeNull();
   });
 
   it('an unread not-analysed thread in its triage lane shows the dot (control)', () => {
-    render(
-      <KanbanCard thread={unread({ status: 'filtered' })} onOpen={() => {}} colId="not_analysed" />
-    );
+    render(<KanbanCard thread={unread({ status: 'filtered' })} onOpen={() => {}} />);
     expect(screen.getByLabelText('Unread')).toBeTruthy();
   });
 });

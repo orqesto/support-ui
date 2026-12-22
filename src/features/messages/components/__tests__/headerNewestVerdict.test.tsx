@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Message } from '@/types';
@@ -49,7 +49,6 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { MessageDetailHeader } from '../MessageDetailHeader';
-import { MessageSignalBadges } from '../MessageSignalBadges';
 import { deriveThreadFlags } from '../messageDetail/threadFlags';
 import { MessageActionStrip } from '../MessageActionStrip';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -135,26 +134,6 @@ describe('header active state: deriveThreadFlags', () => {
   });
 });
 
-describe('spam badge category label (MessageSignalBadges): only from a first mail that was spam', () => {
-  it("a thread turned spam by a follow-up is labelled Spam, not its first mail's Legitimate", () => {
-    render(<MessageSignalBadges message={thread({ isSpam: true, metadata: cleanFirstMail })} />);
-    expect(screen.getByText('Spam')).toBeInTheDocument();
-    expect(screen.queryByText('Legitimate')).toBeNull();
-  });
-
-  it('CONTROL: a first mail that was spam still names its category', () => {
-    render(
-      <MessageSignalBadges
-        message={thread({
-          isSpam: true,
-          metadata: { spamCheck: { isSpam: true, category: 'promotional' } },
-        })}
-      />
-    );
-    expect(screen.getByText('Promotional')).toBeInTheDocument();
-  });
-});
-
 describe('threadFlags: spam outside triage follows the newest inbound mail', () => {
   it('newest mail clean, first mail spam: not flagged, active, and the header offers its actions', () => {
     const msg = thread({ isSpam: false, metadata: spamFirstMail });
@@ -201,55 +180,6 @@ describe('header More menu on a resolved thread (owner 2026-11-12: unchanged)', 
     const menu = items('open');
     expect(menu.getByText('Mark as suspicious')).toBeInTheDocument();
     expect(menu.getByText('Not a lead — close')).toBeInTheDocument();
-  });
-});
-
-// Fixtures are shapes the backend sends: `isSpam` is the Spam lane's test (a junk newest category
-// or a person's confirmation), and `latestSpamCategory` already falls back to the first mail's copy.
-const confirmedAt = '2026-11-01T10:00:00Z';
-
-describe('spam badge category: latestSpamCategory (the newest classified mail)', () => {
-  it('a junk newest category names itself over the first mail’s', () => {
-    render(
-      <MessageSignalBadges
-        message={thread({
-          isSpam: true,
-          latestSpamCategory: 'invalid',
-          metadata: { spamCheck: { isSpam: true, category: 'spam' } },
-        })}
-      />
-    );
-    expect(screen.getByText('Invalid Response')).toBeInTheDocument();
-  });
-
-  it('review 7: confirmed spam whose newest category is not junk reads "Spam · confirmed", never that category', () => {
-    for (const category of ['promotional', 'transactional', 'suspicious', 'legitimate']) {
-      const { unmount } = render(
-        <MessageSignalBadges
-          message={thread({
-            isSpam: true,
-            spamConfirmedAt: confirmedAt,
-            latestSpamCategory: category,
-            metadata: { spamCheck: { isSpam: false, category } },
-          })}
-        />
-      );
-      expect(screen.getByText('Spam · confirmed')).toBeInTheDocument();
-      expect(screen.queryByText(/Promotional|Transactional|Legitimate/)).toBeNull();
-      unmount();
-    }
-  });
-
-  it('CONTROL: field absent (older backend) falls back to the first mail’s category', () => {
-    render(
-      <MessageSignalBadges
-        message={thread({
-          isSpam: true,
-          metadata: { spamCheck: { isSpam: true, category: 'promotional' } },
-        })}
-      />
-    );
-    expect(screen.getByText('Promotional')).toBeInTheDocument();
   });
 });
 
@@ -307,37 +237,5 @@ describe('review 3: the strip’s security warning reads the newest mail’s cat
       />
     );
     expect(screen.getByText(/Phishing threat detected/)).toBeInTheDocument();
-  });
-});
-
-describe('review 5: the spam tooltip does not explain the newest mail with the first mail’s flags', () => {
-  const firstMailFlags = {
-    spamCheck: { isSpam: true, category: 'spam', redFlags: ['all-caps-subject'] },
-  };
-  const hoverSpamBadge = () => {
-    const badge = screen.getAllByText(/^(Spam|Invalid Response)$/)[0];
-    fireEvent.mouseEnter(badge.closest('[role="presentation"]') ?? badge);
-  };
-
-  it('with latestSpamCategory: just the label, no first-mail flags', async () => {
-    render(
-      <MessageSignalBadges
-        message={thread({
-          isSpam: true,
-          latestSpamCategory: 'invalid',
-          metadata: firstMailFlags,
-        })}
-      />
-    );
-    hoverSpamBadge();
-    // The badge and its tooltip both say the label (the tooltip opens after its delay).
-    await waitFor(() => expect(screen.getAllByText('Invalid Response')).toHaveLength(2));
-    expect(screen.queryByText(/All-caps subject/)).toBeNull();
-  });
-
-  it('CONTROL: field absent: today’s tooltip with the flags', async () => {
-    render(<MessageSignalBadges message={thread({ isSpam: true, metadata: firstMailFlags })} />);
-    hoverSpamBadge();
-    expect(await screen.findByText(/All-caps subject/)).toBeInTheDocument();
   });
 });

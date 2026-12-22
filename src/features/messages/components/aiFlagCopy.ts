@@ -197,34 +197,6 @@ export const NAMED_REVIEW_REASONS = [
 ] as const;
 export type NamedReviewReason = (typeof NAMED_REVIEW_REASONS)[number];
 
-/**
- * The send gate's holds: the reply was judged unfit to go out as it is, so a stored draft is not
- * something to "review and send" — a person answers, the draft is there to read.
- */
-const SEND_GATE_HOLDS: readonly string[] = [
-  // Held because the check on the reply could not run: the same — a person answers.
-  'reply_unchecked',
-  'restricted_topic',
-  'hold_phrase',
-  'no_customer_request',
-  'needs_lookup_or_action',
-  'own_service_question',
-  'promises_follow_up',
-  'does_not_answer',
-  'unsupported_by_sources',
-  'not_from_knowledge',
-  'spam_verdict',
-  'source_other_team',
-  // The kept reply lacks the order details: a person answers, the draft is there to read.
-  'rule_order_unresolved',
-  'blocked_gate',
-];
-export const DRAFT_REVIEW_AND_SEND = 'AI prepared a draft reply — review and send';
-export const DRAFT_FOR_REFERENCE = 'A person must answer — the draft is for reference';
-/** What the chip's tooltip says about a stored draft, by why the thread needs review. */
-export const draftTooltipLead = (reason: string | null | undefined): string =>
-  SEND_GATE_HOLDS.includes(reason ?? '') ? DRAFT_FOR_REFERENCE : DRAFT_REVIEW_AND_SEND;
-
 export const namedReviewReason = (
   thread:
     | { needsHumanReview?: boolean | null; needsReviewReason?: string | null }
@@ -253,14 +225,27 @@ export const needsReviewReasonLabel = (code: string | null | undefined): string 
 export const NEEDS_REVIEW_UNKNOWN_REASON = "Needs review — see the thread's Activity for why";
 
 /**
- * "Needs review: Low confidence draft"; for a code this bundle does not know, a pointer to the
- * Activity; the plain "Needs review" only when there is no reason (or `other`).
+ * The thread header's review chip: the reason's words, its one-line explanation behind them. A
+ * code this bundle does not know (a newer backend) reads "Needs review" with a pointer to the
+ * Activity, never the code; no reason (or `other`) the plain "Needs review". Own keys only: a
+ * code such as `constructor` must not read an Object prototype member as its words.
  */
-export const needsReviewTooltip = (code: string | null | undefined): string => {
-  const reason = needsReviewReasonLabel(code);
-  if (!reason) return code && code !== 'other' ? NEEDS_REVIEW_UNKNOWN_REASON : NEEDS_REVIEW_LABEL;
-  const detail = code ? NEEDS_REVIEW_REASON_DETAILS[code] : undefined;
-  return `${NEEDS_REVIEW_LABEL}: ${detail ?? reason}`;
+export const reviewReasonChip = (
+  code: string | null | undefined
+): { label: string; tooltip: string } => {
+  const label = needsReviewReasonLabel(code);
+  if (!label) {
+    const known = !code || code === 'other';
+    return {
+      label: NEEDS_REVIEW_LABEL,
+      tooltip: known ? NEEDS_REVIEW_LABEL : NEEDS_REVIEW_UNKNOWN_REASON,
+    };
+  }
+  const detail =
+    code && Object.prototype.hasOwnProperty.call(NEEDS_REVIEW_REASON_DETAILS, code)
+      ? NEEDS_REVIEW_REASON_DETAILS[code]
+      : undefined;
+  return { label, tooltip: detail ?? label };
 };
 
 /** Why the router picked this assignee (`autoRoutedReason` on the thread). */

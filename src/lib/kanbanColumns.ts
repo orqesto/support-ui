@@ -106,7 +106,7 @@ export const COLUMNS: KanbanColumnDef[] = [
   // the same cards a second time under a lane they are not in.
   // Suspicious is NOT a column either, for the same reason and since 2026-09-18. It is a
   // VERDICT MARK on an ordinary thread: the thread sits in Open / In Progress / Awaiting and
-  // carries a Suspicious badge (`getSuspicionBadge`, fed by the backend's `isSuspicious`,
+  // carries a Suspicious mark (`threadWarning`, fed by the backend's `warning` / `isSuspicious`,
   // which is the very predicate the Suspicious chip claims rows by). It used to have a
   // collapsed column AND `excludeSuspicious` pinned into those three work columns, so the
   // thread appeared in neither place anyone was looking. The chip in the filter bar is how

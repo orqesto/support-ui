@@ -16,12 +16,7 @@ import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS, type FilterDef } from '../filte
 import { BUILT_IN_VIEWS } from '../filters/savedViews';
 import { getFilteredCategoryMeta } from '@/lib/messageHelpers';
 import { AUTO_REPLY_REASON_FILTERS } from '../autoReplyReasons';
-import {
-  closedStatusMeta,
-  getRoutingBadge,
-  getSuspicionBadge,
-  WORKFLOW_STATUS_META,
-} from '../inboxCardHelpers';
+import { closedStatusMeta, getRoutingBadge, WORKFLOW_STATUS_META } from '../inboxCardHelpers';
 import { getInboxBadge } from '../messageDetailHeader/headerDerived';
 import { STATUS_DISPLAY, STATUS_MENU_LABELS } from '../messageDetailConstants/statusDisplay';
 import { CHIP_LABELS, KB_FILTER_LABEL, KB_OUTCOME_LABELS } from '../signalLabels';
@@ -208,7 +203,6 @@ describe('flags, SLA and the dashboard', () => {
 
 describe('the other places that name a state', () => {
   it('the suspicious chip on a row and in the thread header read the map', () => {
-    expect(getSuspicionBadge({ isSuspicious: true })?.label).toBe(QUEUE_LABELS.suspicious);
     const badge = getInboxBadge({ status: 'open', metadata: {} } as never, {
       isSpam: false,
       isSuspicious: true,
