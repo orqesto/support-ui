@@ -579,10 +579,26 @@ type RiskSignal = {
 };
 
 /** The spam / suspicious pill: the served `warning`, else (an older backend) today's rule. */
-const warningSignal = (message: Message): RiskSignal | null => {
+/**
+ * The thread's spam warning — the ONE rule the card, the filter and the thread header read
+ * (D-14): the backend's served `warning` when it sends the field; an older backend, the spam
+ * verdict (`isSpamThread`) and the suspicious one. Never "filtered" alone: that status also holds
+ * Not analysed, Archived and our own outbound echoes.
+ */
+export const threadWarning = (message: Message): 'spam' | 'suspicious' | null => {
   const served = message.warning;
-  const spam = served === undefined ? isSpamThread(message) : served === 'spam';
-  if (spam) {
+  if (served !== undefined) return served === 'spam' || served === 'suspicious' ? served : null;
+  if (isSpamThread(message)) return 'spam';
+  const suspicious =
+    typeof message.isSuspicious === 'boolean'
+      ? isSuspiciousThread(message)
+      : getSpamCheck(message)?.category === 'suspicious';
+  return suspicious ? 'suspicious' : null;
+};
+
+const warningSignal = (message: Message): RiskSignal | null => {
+  const warning = threadWarning(message);
+  if (warning === 'spam') {
     /**
      * SP-D1: whether a PERSON has agreed is a different fact from the system's verdict, and it is
      * what the two halves of the Spam queue partition on. Saying it on the card is what stops two
@@ -598,13 +614,7 @@ const warningSignal = (message: Message): RiskSignal | null => {
         : 'Marked as spam by the filter — nobody has confirmed it yet',
     };
   }
-  const suspicious =
-    served !== undefined
-      ? served === 'suspicious'
-      : typeof message.isSuspicious === 'boolean'
-        ? isSuspiciousThread(message)
-        : getSpamCheck(message)?.category === 'suspicious';
-  return suspicious
+  return warning === 'suspicious'
     ? {
         key: 'suspicious',
         label: QUEUE_LABELS.suspicious,

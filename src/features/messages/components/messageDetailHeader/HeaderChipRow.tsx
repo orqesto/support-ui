@@ -242,7 +242,8 @@ export function HeaderChipRow({
           </Tooltip>
         );
       })()}
-      {message.isLead && (
+      {/* The served `lead` (lead teams only), as the card reads it; an older backend, isLead. */}
+      {(message.lead ?? message.isLead) && (
         <span
           className={`text-success bg-success-muted border-success-line ${CHIP_SENTENCE} ${PHONE_CHIP}`}
         >

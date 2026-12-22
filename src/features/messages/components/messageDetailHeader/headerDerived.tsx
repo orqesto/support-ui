@@ -85,21 +85,19 @@ export function getInboxBadge(
   message: Message,
   {
     isSpam,
-    isFiltered,
     isSuspicious,
     aiReanalysisInFlight,
   }: {
     /**
-     * The thread's spam verdict (`isSpamThread`, lib/spamVerdict): the backend's lane flag, not the
-     * first mail's frozen `metadata.spamCheck`.
+     * The thread's warning is spam (`threadWarning`: the served `warning`, else `isSpamThread`) —
+     * the card's rule; never "filtered" alone (D-14). `isSuspicious` the same for suspicious.
      */
     isSpam: boolean;
-    isFiltered: boolean;
     isSuspicious: boolean;
     aiReanalysisInFlight: boolean;
   }
 ): InboxBadge | null {
-  if (isSpam || isFiltered)
+  if (isSpam)
     return {
       label: message.spamConfirmedAt ? 'Spam · confirmed' : 'Spam',
       icon: <ShieldAlert className="w-2.5 h-2.5" />,

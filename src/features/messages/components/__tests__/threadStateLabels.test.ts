@@ -211,7 +211,6 @@ describe('the other places that name a state', () => {
     expect(getSuspicionBadge({ isSuspicious: true })?.label).toBe(QUEUE_LABELS.suspicious);
     const badge = getInboxBadge({ status: 'open', metadata: {} } as never, {
       isSpam: false,
-      isFiltered: false,
       isSuspicious: true,
       aiReanalysisInFlight: false,
     });
