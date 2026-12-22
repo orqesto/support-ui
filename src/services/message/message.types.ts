@@ -212,7 +212,28 @@ export type SearchReading = {
    * walk.ts). null otherwise, and on an older backend.
    */
   rankedWithin: number | null;
+  /**
+   * The backend's request time limit cut part of this answer (`search.deadline`), so it may be
+   * incomplete; "Load all results" asks again without the limit. False on an older backend.
+   */
+  deadline?: boolean;
+  /**
+   * Row details the time limit left unread (`search.detailsMissing`, only with `deadline`). Every
+   * row of the answer then carries placeholder values for them that are NOT facts (`detailsMissing`
+   * on MessageThread). Absent on an older backend and on a whole answer; never empty.
+   */
+  detailsMissing?: RowDetail[];
 };
+
+/**
+ * A detail the backend reads for the page's rows after the page itself (pageDetailReads.ts). Cut
+ * by the request time limit, the rows carry placeholders for it:
+ *  - 'assignees': `assigneeId` kept, `assigneeName` and `assigneePhotoKey` null;
+ *  - 'tickets': `hasTicket` false, `linkedTicketStatus` null, `ticketCount` 0;
+ *  - 'labels': `latestMessage.labels` [];
+ *  - 'content': the preview `latestMessage.content` null.
+ */
+export type RowDetail = 'assignees' | 'tickets' | 'labels' | 'content';
 
 /**
  * Where a listed thread matched the typed search (backend threadSearchMatch.ts). `snippet` only for
@@ -380,6 +401,12 @@ export type MessageThread = {
    * bucket that names where this match is. Absent from a backend without that option.
    */
   foundIn?: keyof ListScope['hiddenBecause'];
+  /**
+   * Set by `readThreadsBody` from the answer's `search.detailsMissing`: these details of this row
+   * were not read, so their fields hold placeholders — UNKNOWN, never "no assignee / no ticket /
+   * no labels / no text". Read through `rowDetailUnknown`. Absent on a whole answer.
+   */
+  detailsMissing?: RowDetail[];
 };
 
 /**

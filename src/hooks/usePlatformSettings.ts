@@ -16,6 +16,7 @@ import {
   type ReasoningInput,
 } from '@/services/platformSettings.service';
 import type { PlatformRoutingInput } from '@/services/routingSettings';
+import type { PlatformSearchDeadlineInput } from '@/services/searchDeadlineSettings';
 
 const KEY = ['platform', 'settings'] as const;
 const FREE_STARTER_KEY = ['platform', 'settings', 'free-starter'] as const;
@@ -252,3 +253,13 @@ export const useTestPlatformStorage = () =>
   useMutation({
     mutationFn: (input: DefaultStorageInput) => platformSettingsService.testStorage(input),
   });
+
+export const useUpdatePlatformSearchDeadline = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PlatformSearchDeadlineInput) =>
+      platformSettingsService.updateSearchDeadline(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onError: (error: unknown) => toast.failure('save the search time limit', error),
+  });
+};

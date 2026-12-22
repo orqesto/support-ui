@@ -45,6 +45,7 @@ type ThreadListViewProps = {
   wideEnoughToSplit: boolean;
   split: boolean;
   searchReading: Data['searchReading'];
+  loadAllResults: Data['loadAllResults'];
   listTimedOut: boolean;
   searching: boolean;
   threads: MessageThread[];
@@ -83,6 +84,7 @@ export const ThreadListView = ({
   wideEnoughToSplit,
   split,
   searchReading,
+  loadAllResults,
   listTimedOut,
   searching,
   threads,
@@ -191,6 +193,7 @@ export const ThreadListView = ({
           read as the answer to the new search while it is on its way. */}
       <SearchReadingNotice
         reading={searchReading}
+        onLoadAll={loadAllResults}
         listTimedOut={listTimedOut}
         elsewhere={hiddenKnown(listScope)}
       />

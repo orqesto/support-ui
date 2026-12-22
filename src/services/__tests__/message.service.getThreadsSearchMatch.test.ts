@@ -37,6 +37,7 @@ describe('getThreads', () => {
       cutShort: [],
       timedOut: false,
       rankedWithin: null,
+      deadline: false,
     });
   });
 });

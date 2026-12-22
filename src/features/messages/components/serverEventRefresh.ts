@@ -1,5 +1,6 @@
 import type { MessageThread } from '@/services/message.service';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
+import { rowDetailUnknown } from './rowDetails';
 
 /** The org-wide socket events the Threads page follows, besides new mail. */
 export type ServerChangeEvent =
@@ -58,7 +59,8 @@ const filteredTeams = (filters: FilterState): Set<number> | null => {
  *  1. `ticket:updated` names a ticket, not a thread. A ticket's status shows on its thread's row
  *     (the chip) and is a filter (`linkedTicketStatus`); it moves nothing else — a ticket that
  *     resolves its threads announces that with its own `conversation:updated`. No row on screen
- *     with a ticket and no ticket filter ⇒ nothing on screen can change.
+ *     with a ticket (or whose tickets were not read) and no ticket filter ⇒ nothing on screen can
+ *     change.
  *  2. `conversation:routed` (to `departmentId`) and `conv:status_changed` (carries the thread's
  *     `departmentId`) about a thread NOT on screen, while the list is filtered to other teams: the
  *     thread is in none of them, so it cannot enter.
@@ -80,7 +82,11 @@ export const refreshForServerEvent = (
     const ticketFilter =
       (view.filters.linked ?? 'all') !== 'all' ||
       (view.filters.linkedTicketStatus ?? 'all') !== 'all';
-    const ticketOnScreen = view.rows.some((row) => row.hasTicket || (row.ticketCount ?? 0) > 0);
+    // A row whose tickets were not read (search time limit) MAY have one: its "no ticket" is a
+    // placeholder, and the chip this event changes could be on it.
+    const ticketOnScreen = view.rows.some(
+      (row) => row.hasTicket || (row.ticketCount ?? 0) > 0 || rowDetailUnknown(row, 'tickets')
+    );
     return ticketFilter || ticketOnScreen ? 'list' : 'counts';
   }
 

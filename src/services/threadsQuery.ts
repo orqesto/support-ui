@@ -33,7 +33,35 @@ export type ThreadsRequest = {
   sortBy: string;
   /** Aborts the request when a newer list read replaces it (a search typed further). */
   signal?: AbortSignal;
+  /**
+   * The backend's search time limit may cut this read (the answer then says `search.deadline`
+   * and its rows may carry unread details). ONLY the thread list sets it: it is the one view
+   * that says a result may be incomplete and offers "Load all results". Every other read of a
+   * typed search (board, counters, pickers, probes, any future caller) sends `fullSearch` and
+   * gets the whole answer, as before the time limit existed.
+   */
+  allowDeadline?: boolean;
+  /**
+   * "Load all results": no request time limit for this read even where `allowDeadline` (the
+   * backend's per-read limits stay).
+   */
+  fullSearch?: boolean;
 };
+
+/**
+ * Whether this read asks the backend to drop its search time limit (`fullSearch`). Only a typed
+ * search has that limit — the backend's own rule (inTypedSearchRequest: a non-blank `search`) —
+ * so any other read is sent exactly as before, without the key. A backend without the time
+ * limit ignores the key: it reads its known fields by name.
+ */
+export const sendsFullSearch = ({
+  filters,
+  allowDeadline = false,
+  fullSearch = false,
+}: Pick<ThreadsRequest, 'filters' | 'allowDeadline' | 'fullSearch'>): boolean =>
+  typeof filters.search === 'string' &&
+  filters.search.trim().length > 0 &&
+  (fullSearch || !allowDeadline);
 
 export const fetchThreads = async <T>({
   filters,
@@ -42,7 +70,10 @@ export const fetchThreads = async <T>({
   sortOrder,
   sortBy,
   signal,
+  allowDeadline,
+  fullSearch,
 }: ThreadsRequest): Promise<T> => {
+  const full = sendsFullSearch({ filters, allowDeadline, fullSearch });
   if (threadsSearchSupported !== false) {
     try {
       const response = await apiClient.post<T>(
@@ -53,6 +84,7 @@ export const fetchThreads = async <T>({
           limit,
           ...(sortOrder ? { sortOrder } : {}),
           ...(sortBy !== 'time' ? { sortBy } : {}),
+          ...(full ? { fullSearch: true } : {}),
         },
         { signal, readOnly: true }
       );
@@ -83,6 +115,7 @@ export const fetchThreads = async <T>({
   });
   if (sortOrder) params.append('sortOrder', sortOrder);
   if (sortBy !== 'time') params.append('sortBy', sortBy);
+  if (full) params.append('fullSearch', '1');
 
   const response = await apiClient.get<T>(`/api/messages/threads?${params.toString()}`, {
     signal,
@@ -125,7 +158,9 @@ export type ThreadBoardRequest = {
 export const fetchThreadBoard = async <T>(request: ThreadBoardRequest): Promise<T | null> => {
   if (threadBoardSupported === false) return null;
   try {
-    const response = await apiClient.post<T>('/api/messages/threads/board', request, { readOnly: true });
+    const response = await apiClient.post<T>('/api/messages/threads/board', request, {
+      readOnly: true,
+    });
     threadBoardSupported = true;
     return response.data;
   } catch (err) {

@@ -23,6 +23,7 @@ export type {
   ContactsResponse,
   ListScope,
   SearchReading,
+  RowDetail,
   SearchMatch,
   ThreadsResponse,
   ThreadBoardAnswer,

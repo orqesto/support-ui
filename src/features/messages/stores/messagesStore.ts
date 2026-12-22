@@ -228,6 +228,11 @@ type CacheEntry = {
    * again from the cache must still say it was cut short.
    */
   searchReading?: SearchReading | null;
+  /**
+   * Read with `fullSearch` ("Load all results"): a hit sends the next reads of this search
+   * without the time limit too. On the entry, so it lives exactly as long as the rows do.
+   */
+  fullSearch?: boolean;
   timestamp: number;
 };
 
@@ -263,13 +268,15 @@ type MessagesState = {
     pagination: PaginationMeta;
     listScope: ListScope | null;
     searchReading: SearchReading | null;
+    fullSearch: boolean;
   } | null;
   setMessages: (
     threads: MessageThread[],
     pagination: PaginationMeta,
     listScope: ListScope | null,
     cacheKey: string,
-    searchReading?: SearchReading | null
+    searchReading?: SearchReading | null,
+    fullSearch?: boolean
   ) => void;
   /** Restore the notice for a page served from cache. */
   setListScope: (listScope: ListScope | null) => void;
@@ -378,15 +385,30 @@ export const useMessagesStore = create<MessagesState>()(
           // and, correctly, says "no information" rather than inventing a zero.
           listScope: entry.listScope ?? null,
           searchReading: entry.searchReading ?? null,
+          fullSearch: entry.fullSearch === true,
         };
       },
 
-      setMessages: (threads, pagination, listScope, cacheKey, searchReading = null) => {
+      setMessages: (
+        threads,
+        pagination,
+        listScope,
+        cacheKey,
+        searchReading = null,
+        fullSearch = false
+      ) => {
         const state = get();
         set({
           cache: {
             ...state.cache,
-            [cacheKey]: { threads, pagination, listScope, searchReading, timestamp: Date.now() },
+            [cacheKey]: {
+              threads,
+              pagination,
+              listScope,
+              searchReading,
+              ...(fullSearch ? { fullSearch: true } : {}),
+              timestamp: Date.now(),
+            },
           },
           currentPage: pagination.page,
           listScope,

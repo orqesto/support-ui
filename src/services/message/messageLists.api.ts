@@ -57,8 +57,19 @@ export const messageListsApi = {
       | 'priority_sla'
       | 'last_client_reply'
       | 'last_our_reply' = 'time',
-    /** `allowTimedOut`: the thread list only — it shows the "took too long" notice itself. */
-    options?: { signal?: AbortSignal; allowTimedOut?: boolean }
+    /**
+     * `allowTimedOut`: the thread list only — it shows the "took too long" notice itself.
+     * `allowDeadline`: the thread list only — it shows the "may be incomplete" notice, so only
+     * it may get an answer the search time limit cut; every other read gets the whole answer
+     * (see ThreadsRequest.allowDeadline).
+     * `fullSearch`: "Load all results" — no request time limit for this read.
+     */
+    options?: {
+      signal?: AbortSignal;
+      allowTimedOut?: boolean;
+      allowDeadline?: boolean;
+      fullSearch?: boolean;
+    }
   ): Promise<ThreadsResponse> => {
     const response = await fetchThreads<RawThreadsBody>({
       filters: cleanFilters(filters),
@@ -67,6 +78,8 @@ export const messageListsApi = {
       sortOrder,
       sortBy,
       signal: options?.signal,
+      allowDeadline: options?.allowDeadline === true,
+      fullSearch: options?.fullSearch === true,
     });
     return readThreadsBody(response, options?.allowTimedOut === true);
   },
