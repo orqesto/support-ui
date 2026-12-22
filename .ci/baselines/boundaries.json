@@ -1,6 +1,6 @@
 {
   "featureToFeature": {
-    "total": 123,
+    "total": 121,
     "pairs": {
       "components/layout -> feature:processing": 2,
       "components/layout -> feature:subscription": 3,
@@ -16,7 +16,7 @@
       "feature:messages -> feature:admin": 2,
       "feature:messages -> feature:contacts": 3,
       "feature:messages -> feature:custom-api": 3,
-      "feature:messages -> feature:settings": 8,
+      "feature:messages -> feature:settings": 6,
       "feature:messages -> feature:subscription": 4,
       "feature:messages -> feature:tickets": 6,
       "feature:onboarding -> feature:settings": 5,

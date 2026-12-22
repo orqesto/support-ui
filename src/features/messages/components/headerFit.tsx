@@ -25,10 +25,9 @@ export const HEADER_SENDER = 'order-1 flex items-center min-w-0 basis-[88px] gro
 
 /**
  * A chip in a HEADER_LEAD: placed at its icon's width (add `min-w-[…]`), widens with room. Add
- * HEADER_SUSPICION or HEADER_TEAM for its place in the layout order.
+ * HEADER_TEAM for its place in the layout order.
  */
 export const HEADER_CHIP = 'flex basis-0 grow max-w-max';
-export const HEADER_SUSPICION = 'order-2';
 export const HEADER_TEAM = 'order-3';
 
 /**
