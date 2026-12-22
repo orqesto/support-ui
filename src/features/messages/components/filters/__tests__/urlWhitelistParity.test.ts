@@ -60,6 +60,7 @@ describe('filter schema ↔ URL whitelist parity', () => {
       kbOutcome: true,
       mergedThreads: true,
       alsoMatched: true,
+      lead: true,
     };
     const aiValues = (signals: typeof allSignals | null) =>
       buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals })
@@ -68,6 +69,8 @@ describe('filter schema ↔ URL whitelist parity', () => {
     const single = aiValues(null);
     const multi = aiValues(allSignals);
     expect(single.length).toBeGreaterThan(0);
+    expect(multi.length).toBeGreaterThan(single.length - 1);
+    expect(multi).toContain('suggestion');
     for (const value of single) expect(normalizeAiStateCsv(value, false)).toBe(value);
     for (const value of multi) expect(normalizeAiStateCsv(value, true)).toBe(value);
     expect(normalizeAiStateCsv(multi.join(','), true)).toBe(multi.join(','));

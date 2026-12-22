@@ -26,6 +26,7 @@ import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
 import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import { readFilterSignals } from '@/features/messages/hooks/readFilterSignals';
 import { reconcileSignalFilters } from './reconcileSignalFilters';
+import { servesThreadSignals } from '../aiStateOptions';
 import { useThreadViewCounts } from '@/features/messages/hooks/useThreadViewCounts';
 
 /**
@@ -36,15 +37,18 @@ import { useThreadViewCounts } from '@/features/messages/hooks/useThreadViewCoun
  * untouched; only the way you reach a filter changed.
  */
 /**
- * What applying a view writes, for the backend that answers (`multi`: it sends `signals`). A view
- * saved with `needs_review` still lists every review-flagged thread; one saved with several values
- * keeps its first value an older backend knows (normalizeAiStateCsv).
+ * What applying a view writes, for the backend that answers (`served`: it serves the thread
+ * signals). Views were read through migrateSignalFilters (savedViews.ts), so an old value already
+ * reads as the served one; for an older backend the AI State keeps its first value that backend
+ * knows, and Made by goes (normalizeAiStateCsv).
  */
-const viewPatch = (view: SavedView, multi: boolean): Partial<FilterState> => {
+const viewPatch = (view: SavedView, served: boolean): Partial<FilterState> => {
   const raw = (view.filters as { aiState?: string }).aiState;
-  return raw === undefined
-    ? view.filters
-    : { ...view.filters, aiState: normalizeAiStateCsv(raw, multi) ?? 'all' };
+  if (raw === undefined) return view.filters;
+  const aiState = normalizeAiStateCsv(raw, served) ?? 'all';
+  if (served) return { ...view.filters, aiState };
+  const { madeBy: _madeBy, ...rest } = view.filters;
+  return { ...rest, aiState };
 };
 
 const namesAiState = (view: SavedView): boolean =>
@@ -138,7 +142,7 @@ export const MessageFilterBar = ({
   // read is the shared one already in flight, not a request of its own).
   const signals = dynamic.signals ?? null;
   const signalsState = dynamic.signalsState ?? 'known';
-  const multi = signals !== null;
+  const served = servesThreadSignals(signals);
 
   // Once the answer is in, what was set before it (a link, a view, the stored filters) is made to
   // fit it: an older backend keeps one AI State and none of the signal filters; a filter whose
@@ -164,13 +168,15 @@ export const MessageFilterBar = ({
   const applyView = useCallback(
     (view: SavedView) => {
       if (signalsState === 'known' || !namesAiState(view)) {
-        onFilterPatch(viewPatch(view, multi));
+        onFilterPatch(viewPatch(view, served));
         return;
       }
       // Not in yet: an older backend (`null`) gets one value; unknown past the wait, several.
-      void readFilterSignals().then((read) => onFilterPatch(viewPatch(view, read !== null)));
+      void readFilterSignals().then((read) =>
+        onFilterPatch(viewPatch(view, servesThreadSignals(read)))
+      );
     },
-    [onFilterPatch, signalsState, multi]
+    [onFilterPatch, signalsState, served]
   );
 
   // Each view's count is the total of the list its click lands on — the same patch, merged.
@@ -179,10 +185,10 @@ export const MessageFilterBar = ({
       countViews
         ? views.map((view) => ({
             key: viewKey(view),
-            filters: { ...filters, ...viewPatch(view, multi) },
+            filters: { ...filters, ...viewPatch(view, served) },
           }))
         : [],
-    [countViews, views, filters, multi]
+    [countViews, views, filters, served]
   );
   // Held while a view's AI State cannot be read yet (at most FILTER_SIGNALS_WAIT_MS), so its count
   // is asked once, for the right list.
@@ -255,7 +261,7 @@ export const MessageFilterBar = ({
   /** Saved-view pills, Save as view and Clear all — shared by the desktop row and the phone. */
   const viewPills = views.map((view) => {
     // Against what applying it writes: a view saved with `needs_review` applies the review values.
-    const on = viewIsActive({ ...view, filters: viewPatch(view, multi) }, filters);
+    const on = viewIsActive({ ...view, filters: viewPatch(view, served) }, filters);
     return (
       <span key={viewKey(view)} className="inline-flex relative items-center shrink-0 group/view">
         <ViewPill

@@ -36,6 +36,11 @@ export type ReceivedAtSignals = {
   kbOutcome: boolean;
   mergedThreads: boolean;
   alsoMatched: boolean;
+  /**
+   * Lead qualification is set up (a live lead team). Sent only by a backend that serves the thread
+   * signals (2026-12-22): its presence is how the filters tell that backend from an older one.
+   */
+  lead?: boolean;
 };
 
 /** Every signal on: the answer for a failed read (error, non-2xx, timeout), as the backend does. */
@@ -44,6 +49,7 @@ export const ALL_RECEIVED_AT_SIGNALS: ReceivedAtSignals = {
   kbOutcome: true,
   mergedThreads: true,
   alsoMatched: true,
+  lead: true,
 };
 
 /** A field that is there but not `false` counts as present: a filter is offered, never hidden. */
@@ -55,6 +61,8 @@ export const normaliseReceivedAtSignals = (raw: unknown): ReceivedAtSignals | nu
     kbOutcome: signals.kbOutcome !== false,
     mergedThreads: signals.mergedThreads !== false,
     alsoMatched: signals.alsoMatched !== false,
+    // Kept absent when absent: an older backend that sends `signals` without it.
+    ...(typeof signals.lead === 'boolean' ? { lead: signals.lead } : {}),
   };
 };
 

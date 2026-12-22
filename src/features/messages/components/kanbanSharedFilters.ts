@@ -1,4 +1,5 @@
 import { assigneeApiParams } from '@/features/messages/hooks/assigneeApiParams';
+import { madeByApiParam } from '@/features/messages/components/aiStateOptions';
 import { negateApiParam } from '@/features/messages/hooks/negateApiParam';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 
@@ -61,6 +62,8 @@ export function buildSharedFilters(filters: FilterState): Record<string, string>
     const negate = negateApiParam(filters.negate, ['aiState']);
     if (negate) api.negate = negate;
   }
+  // Made by, only beside the values it refines (threadApiFilters).
+  Object.assign(api, madeByApiParam(filters));
   // The Received filter is offered on the board and was never sent from it — the token
   // sat there looking applied while every column ignored it.
   if (filters.ageRange && filters.ageRange !== 'all') api.ageRange = filters.ageRange;

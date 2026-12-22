@@ -8,17 +8,20 @@ import { describe, expect, it } from 'vitest';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS, type FilterDef } from '../filterSchema';
 import type { FilterSignals } from '../../aiStateOptions';
 
+/** A backend that serves the thread signals sends `lead`. */
 const ALL_TRUE: FilterSignals = {
   keywordReply: true,
   kbOutcome: true,
   mergedThreads: true,
   alsoMatched: true,
+  lead: true,
 };
 const ALL_FALSE: FilterSignals = {
   keywordReply: false,
   kbOutcome: false,
   mergedThreads: false,
   alsoMatched: false,
+  lead: false,
 };
 
 const defsFor = (signals: FilterSignals | null): FilterDef[] =>
@@ -51,18 +54,38 @@ describe('filter schema — older backend (signals: null)', () => {
   });
 
   it('offers none of the new filters', () => {
-    expect(aiLabels(defs)).not.toContain('Keyword auto-reply');
+    expect(ai?.sub).toBeUndefined();
     expect(defOf(defs, 'kbOutcome')).toBeUndefined();
     expect(defOf(defs, 'hasMergedThreads')).toBeUndefined();
     expect(defOf(defs, 'alsoMatchedTeam')).toBeUndefined();
   });
 });
 
+describe('filter schema — an older backend that sends signals without lead', () => {
+  it('the same six single values (it fails closed on a served value), signal filters as its signals say', () => {
+    const { lead: _lead, ...unserved } = ALL_TRUE;
+    const defs = defsFor(unserved);
+    const ai = defOf(defs, 'aiState');
+    expect(ai?.multi).toBeFalsy();
+    expect(ai?.options?.map((option) => option.value)).toEqual([
+      'needs_review',
+      'needs_info',
+      'bot_handled',
+      'lead',
+      'no_reply_needed',
+      'contradiction',
+    ]);
+    expect(ai?.sub).toBeUndefined();
+    expect(defOf(defs, 'kbOutcome')).toBeDefined();
+  });
+});
+
 describe('filter schema — new backend', () => {
-  it('signals all false: multi-select, no keyword option, no KB / merged / also-matched', () => {
+  it('signals all false: multi-select, no Lead, no Made by, no KB / merged / also-matched', () => {
     const defs = defsFor(ALL_FALSE);
     expect(defOf(defs, 'aiState')?.multi).toBe(true);
-    expect(aiLabels(defs)).not.toContain('Keyword auto-reply');
+    expect(aiLabels(defs)).not.toContain('Lead');
+    expect(defOf(defs, 'aiState')?.sub).toBeUndefined();
     expect(defOf(defs, 'kbOutcome')).toBeUndefined();
     expect(defOf(defs, 'hasMergedThreads')).toBeUndefined();
     expect(defOf(defs, 'alsoMatchedTeam')).toBeUndefined();
@@ -70,7 +93,7 @@ describe('filter schema — new backend', () => {
 
   it('signals all true: every new filter is offered, named like its mark', () => {
     const defs = defsFor(ALL_TRUE);
-    expect(aiLabels(defs)).toContain('Keyword auto-reply');
+    expect(defOf(defs, 'aiState')?.sub?.key).toBe('madeBy');
 
     const kb = defOf(defs, 'kbOutcome');
     expect(kb).toMatchObject({ label: 'KB save', group: 'Flags', kind: 'select' });
@@ -111,43 +134,31 @@ describe('filter schema — new backend', () => {
     const runs = options
       .map((option) => option.section)
       .filter((section, index, all) => section !== all[index - 1]);
-    expect(runs).toEqual(['Needs review', 'Reply waiting', 'Other', 'Marks']);
-    expect(options.find((option) => option.value === 'review_draft')?.section).toBe('Needs review');
-    expect(options.find((option) => option.value === 'keyword_reply')?.section).toBe('Marks');
+    expect(runs).toEqual(['Next step', 'Facts']);
   });
 
-  it('the help has one entry per option offered, the review reasons as one', () => {
-    const ai = defOf(defsFor(ALL_TRUE), 'aiState');
-    const options = ai?.options ?? [];
-    const reasons = options.filter((option) => option.value.startsWith('review_reason:'));
-    expect(reasons.length).toBe(18);
-    const entries = ai?.help as string[];
-    expect(Array.isArray(entries)).toBe(true);
-    expect(entries).toHaveLength(options.length - reasons.length + 1);
-    for (const option of options.filter((opt) => !reasons.includes(opt))) {
-      expect(entries.filter((entry) => entry.startsWith(`${option.label} — `))).toHaveLength(1);
+  it('the help has one entry per option offered, on a served backend and an older one', () => {
+    for (const signals of [ALL_TRUE, null]) {
+      const ai = defOf(defsFor(signals), 'aiState');
+      const options = ai?.options ?? [];
+      const entries = ai?.help as string[];
+      expect(Array.isArray(entries)).toBe(true);
+      expect(entries).toHaveLength(options.length);
+      for (const option of options) {
+        expect(entries.filter((entry) => entry.startsWith(`${option.label} — `))).toHaveLength(1);
+      }
+      expect(helpText(ai)).not.toContain('undefined');
     }
-    expect(
-      entries.filter((entry) => reasons.every((reason) => entry.includes(reason.label)))
-    ).toHaveLength(1);
-    expect(helpText(ai)).not.toContain('undefined');
-    // An older backend's list too.
-    const legacy = defOf(defsFor(null), 'aiState');
-    for (const option of legacy?.options ?? []) expect(helpText(legacy)).toContain(option.label);
-    expect(helpText(legacy)).not.toContain('undefined');
   });
 
-  it('the keyword auto-reply entry says sent or prepared, and that the mark stays', () => {
+  it('the Auto-handled entry says the mark stays after a reply or resolve', () => {
     const entries = defOf(defsFor(ALL_TRUE), 'aiState')?.help as string[];
-    const entry = entries.find((line) => line.startsWith('Keyword auto-reply — '));
-    expect(entry).toBe(
-      'Keyword auto-reply — a keyword rule sent or prepared a reply on this thread (the mark stays after a reply or resolve)'
+    expect(entries.find((line) => line.startsWith('Auto-handled — '))).toMatch(
+      /stays after a reply or resolve/
     );
-    expect(
-      entries.some((line) => line.endsWith('a keyword rule’s reply is ready and not sent yet'))
-    ).toBe(true);
     // Control: a neighbouring entry keeps its meaning.
-    expect(entries).toContain('Lead — identified as a business lead');
-    expect(entries.join('\n')).not.toContain('replied on the thread');
+    expect(entries.find((line) => line.startsWith('Customer waits — '))).toMatch(
+      /nothing is prepared/
+    );
   });
 });

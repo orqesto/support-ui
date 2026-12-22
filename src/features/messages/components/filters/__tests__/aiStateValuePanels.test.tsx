@@ -1,8 +1,7 @@
 /**
- * The AI state's value list on both surfaces. On a newer backend it is a multi-select of about 29
- * options under four sections; the phone sheet draws those headings as the desktop menu does,
- * each once, so the review reasons sit under "Needs review". The list is long enough to be
- * searchable, and its empty search says what it holds — not "No address matches".
+ * The AI state's value list on both surfaces. On a backend that serves the thread signals it is a
+ * multi-select of the served values under two sections (Next step, Facts); the phone sheet draws
+ * those headings as the desktop menu does, each once. Its help draws as a list.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
@@ -10,14 +9,13 @@ import { FilterTokenBar } from '../FilterTokenBar';
 import { FilterSheet } from '../FilterSheet';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS } from '../filterSchema';
 import { ALL_FILTER_SIGNALS, type FilterSignals } from '../../aiStateOptions';
-import { NEEDS_REVIEW_REASON_LABELS } from '../../aiFlagCopy';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 
 afterEach(cleanup);
 
-const SECTIONS = ['Needs review', 'Reply waiting', 'Other', 'Marks'];
+const SECTIONS = ['Next step', 'Facts'];
 
-// One entry per option, the review reasons as one: the help must draw as a list, not run together.
+// One entry per option: the help must draw as a list, not run together.
 const expectedHelpItems = () => {
   const help = buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals: ALL_FILTER_SIGNALS }).find(
     (def) => def.key === 'aiState'
@@ -46,20 +44,19 @@ const openSheet = (signals: FilterSignals | null, filters = {} as FilterState) =
 };
 
 describe('phone sheet — AI state', () => {
-  it('draws each section heading once, the review reasons under "Needs review"', () => {
+  it('draws each section heading once, the next step before the facts', () => {
     openSheet(ALL_FILTER_SIGNALS);
-    // A heading is a DIV; "Needs review" is also an option's label (a span in its row).
     const headings = (text: string) =>
       screen.getAllByText(text).filter((element) => element.tagName === 'DIV');
     for (const section of SECTIONS) expect(headings(section)).toHaveLength(1);
-    const heading = headings('Needs review')[0];
-    const reason = screen.getByText(NEEDS_REVIEW_REASON_LABELS.flood);
-    const replyWaiting = screen.getByText('Reply waiting');
-    // Document order: the heading, then the reason, then the next section.
-    expect(heading.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      reason.compareDocumentPosition(replyWaiting) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    const nextStep = headings('Next step')[0];
+    const waits = screen.getByText('Customer waits');
+    const facts = headings('Facts')[0];
+    const spam = screen.getByText('Spam');
+    // Document order: Next step, its value, Facts, its value.
+    expect(nextStep.compareDocumentPosition(waits) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(waits.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(facts.compareDocumentPosition(spam) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('draws the help as a list, one item per entry', () => {
@@ -79,17 +76,9 @@ describe('phone sheet — AI state', () => {
 
   it('older backend: today’s six, no headings, one value replaces the other', () => {
     const { onFilterChange } = openSheet(null, { aiState: 'needs_review' } as FilterState);
-    for (const section of ['Reply waiting', 'Marks'])
-      expect(screen.queryByText(section)).toBeNull();
+    for (const section of SECTIONS) expect(screen.queryByText(section)).toBeNull();
     fireEvent.click(screen.getByText('Lead'));
     expect(onFilterChange).toHaveBeenCalledWith('aiState', 'lead');
-  });
-
-  it('an empty search names options, not addresses', () => {
-    openSheet(ALL_FILTER_SIGNALS);
-    fireEvent.change(screen.getByLabelText('Search AI state'), { target: { value: 'zzzz' } });
-    expect(screen.getByText('No option matches “zzzz”.')).toBeTruthy();
-    expect(screen.queryByText(/No address matches/)).toBeNull();
   });
 });
 
@@ -109,22 +98,5 @@ describe('desktop menu — AI state', () => {
     fireEvent.click(screen.getByText('AI state'));
     const items = within(screen.getByTestId('filter-help-list')).getAllByRole('listitem');
     expect(items).toHaveLength(expectedHelpItems());
-  });
-
-  it('an empty search names options, not addresses', () => {
-    render(
-      <FilterTokenBar
-        defs={buildFilterDefs({ ...EMPTY_DYNAMIC_OPTIONS, signals: ALL_FILTER_SIGNALS })}
-        filters={{} as FilterState}
-        isKanban={false}
-        onFilterChange={vi.fn()}
-        onFilterPatch={vi.fn()}
-        onCommitSearch={vi.fn()}
-      />
-    );
-    fireEvent.mouseDown(screen.getByLabelText(/filter or search/i));
-    fireEvent.click(screen.getByText('AI state'));
-    fireEvent.change(screen.getByLabelText('Search AI state'), { target: { value: 'zzzz' } });
-    expect(screen.getByText('No option matches “zzzz”.')).toBeTruthy();
   });
 });

@@ -21,10 +21,16 @@ import { FILTER_SIGNALS_WAIT_MS } from '@/features/messages/hooks/readFilterSign
 import { threadApiFilters } from '@/features/messages/hooks/threadApiFilters';
 import { buildSharedFilters } from '@/features/messages/components/kanbanSharedFilters';
 import { buildContactsApiFilters } from '@/features/messages/components/contactsApiFilters';
-import { REVIEW_FAMILY_VALUES } from '@/features/messages/components/aiStateOptions';
 import { defaultFilters, useMessagesStore } from '@/features/messages/stores/messagesStore';
 
-const SIGNALS = { keywordReply: true, kbOutcome: true, mergedThreads: true, alsoMatched: true };
+/** A backend that serves the thread signals (it sends `lead`). */
+const SIGNALS = {
+  keywordReply: true,
+  kbOutcome: true,
+  mergedThreads: true,
+  alsoMatched: true,
+  lead: true,
+};
 const RECEIVED_AT = '/api/messages/received-at-options';
 
 // The real service over the real api-client: only the wire is fake, so the 503 and the answer
@@ -70,16 +76,24 @@ beforeEach(() => {
 afterEach(() => wire.restore());
 
 describe('a link’s AI State, read for the backend that answers', () => {
-  it('new backend: an old needs_review link opens every review-family value', async () => {
+  it('a backend that serves the signals: an old needs_review link opens Needs review', async () => {
     handler = () => ({ status: 200, data: { success: true, data: [], signals: SIGNALS } });
     mount('/threads?lifecycle=all&aiState=needs_review');
-    await waitFor(() => expect(filters().aiState).toBe(REVIEW_FAMILY_VALUES.join(',')));
-    await waitFor(() => expect(urlAiState()).toBe(REVIEW_FAMILY_VALUES.join(',')));
+    await waitFor(() => expect(filters().aiState).toBe('review'));
+    await waitFor(() => expect(urlAiState()).toBe('review'));
   });
 
   it('older backend (a 2xx answer without signals): several values keep the first it knows', async () => {
     handler = () => ok([]);
-    mount('/threads?lifecycle=all&aiState=review,lead');
+    mount('/threads?lifecycle=all&aiState=suggestion,lead');
+    await waitFor(() => expect(filters().aiState).toBe('lead'));
+    await waitFor(() => expect(urlAiState()).toBe('lead'));
+  });
+
+  it('older backend (signals without lead): several values keep the first it knows', async () => {
+    const { lead: _lead, ...unserved } = SIGNALS;
+    handler = () => ({ status: 200, data: { success: true, data: [], signals: unserved } });
+    mount('/threads?lifecycle=all&aiState=suggestion,lead');
     await waitFor(() => expect(filters().aiState).toBe('lead'));
     await waitFor(() => expect(urlAiState()).toBe('lead'));
   });

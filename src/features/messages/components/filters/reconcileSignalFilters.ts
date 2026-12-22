@@ -1,4 +1,4 @@
-import type { FilterSignals } from '../aiStateOptions';
+import { servesThreadSignals, type FilterSignals } from '../aiStateOptions';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 
@@ -7,11 +7,12 @@ import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSyn
  * filters), made to fit them once they are: each filter then has its token, and nothing is sent
  * that no token shows.
  *
- * - Older backend (`null`): the AI State keeps the one value its list knows; the KB, merged and
- *   also-matched filters, which it does not know, go.
- * - Newer backend: the AI State keeps the values it knows (a stored `needs_review` opens the
- *   review family), "Keyword auto-reply" only where the workspace has the mark, and each signal
- *   filter only where its signal is on.
+ * - A backend that does not serve the thread signals (`servesThreadSignals`): the AI State keeps
+ *   the one value its list knows, Made by goes; the KB, merged and also-matched filters, which a
+ *   backend without `signals` does not know, go too.
+ * - A backend that serves them: the AI State keeps the served values (an old one rewritten),
+ *   Made by only where it is offered (the workspace has keyword replies), and each signal filter
+ *   only where its signal is on.
  *
  * Returns only what changes; `null` when everything already fits. A failed read is every signal
  * on (getFilterSignals), so it changes nothing that a newer backend knows.
@@ -21,17 +22,13 @@ export const reconcileSignalFilters = (
   signals: FilterSignals | null
 ): Partial<FilterState> | null => {
   const patch: Partial<FilterState> = {};
+  const served = servesThreadSignals(signals);
   const aiState = filters.aiState ?? 'all';
-  const read = normalizeAiStateCsv(aiState, signals !== null);
-  const kept =
-    read && signals && !signals.keywordReply
-      ? read
-          .split(',')
-          .filter((value) => value !== 'keyword_reply')
-          .join(',')
-      : read;
-  const nextAiState = kept === undefined || kept === '' ? 'all' : kept;
+  const nextAiState = normalizeAiStateCsv(aiState, served) ?? 'all';
   if (nextAiState !== aiState) patch.aiState = nextAiState;
+
+  const madeByOffered = served && signals?.keywordReply === true;
+  if (filters.madeBy && filters.madeBy !== 'all' && !madeByOffered) patch.madeBy = 'all';
 
   if (filters.kbOutcome && filters.kbOutcome !== 'all' && !signals?.kbOutcome) {
     patch.kbOutcome = 'all';

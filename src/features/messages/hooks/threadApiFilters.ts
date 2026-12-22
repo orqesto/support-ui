@@ -1,4 +1,5 @@
 import { COLUMNS } from '@/lib/kanbanColumns';
+import { madeByApiParam } from '@/features/messages/components/aiStateOptions';
 import { readAppliesTo } from '@/lib/triageRead';
 import { searchIsTheOnlyFilter } from '@/features/messages/hooks/searchIsTheOnlyFilter';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
@@ -197,6 +198,8 @@ export const threadApiFilters = (
   // booleans (`needsHumanReview`, `isLead`, …): `aiState` has been in production for
   // releases, a CSV has no boolean form, and the booleans cannot be negated.
   if (aiState !== 'all') apiFilters.aiState = aiState;
+  // MADE BY — only beside Suggestion or Auto-handled, the values it refines.
+  Object.assign(apiFilters, madeByApiParam(currentFilters));
 
   // LABEL
   if (currentFilters.labelId && currentFilters.labelId !== 'all') {

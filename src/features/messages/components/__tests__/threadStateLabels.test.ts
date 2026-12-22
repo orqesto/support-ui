@@ -201,7 +201,7 @@ describe('flags, SLA and the dashboard', () => {
       CHIP_LABELS.needs_info
     );
     expect(legacy.find((entry) => entry.value === 'no_reply_needed')?.label).toBe(
-      CHIP_LABELS.no_reply_needed
+      'No reply needed'
     );
   });
 });

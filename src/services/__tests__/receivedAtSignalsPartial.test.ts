@@ -37,4 +37,11 @@ describe('normaliseReceivedAtSignals with a partial object', () => {
     expect(normaliseReceivedAtSignals(undefined)).toBeNull();
     expect(normaliseReceivedAtSignals([])).toBeNull();
   });
+
+  it('the served lead flag is kept as sent; absent stays absent (an older backend)', () => {
+    expect(normaliseReceivedAtSignals({ lead: false })?.lead).toBe(false);
+    expect(normaliseReceivedAtSignals({ lead: true })?.lead).toBe(true);
+    expect(normaliseReceivedAtSignals({ lead: 'yes' })).not.toHaveProperty('lead');
+    expect(normaliseReceivedAtSignals({})).not.toHaveProperty('lead');
+  });
 });

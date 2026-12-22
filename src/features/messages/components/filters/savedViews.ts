@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger';
 import { savedViewService, type RemoteSavedView } from '@/features/messages/services/savedView.service';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { keyAppliesInMode } from './filterSchema';
+import { migrateSignalFilters } from './migrateSignalFilters';
 import { isRecord } from '@/lib/isRecord';
 
 export type SavedView = {
@@ -64,10 +65,15 @@ export const readLocalSavedViews = (): SavedView[] => {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
+    const views = parsed.filter(
       (row): row is SavedView =>
         isRecord(row) && typeof row.name === 'string' && isRecord(row.filters)
     );
+    // Old AI State values are rewritten by the backend's rules, and the copy is written back once:
+    // a second read finds nothing to change and writes nothing.
+    const migrated = views.map(migrateView);
+    if (migrated.some((view, index) => view !== views[index])) persistSavedViews(migrated);
+    return migrated;
   } catch (err) {
     logger.error('Saved views: could not read storage', err);
     return [];
@@ -90,11 +96,18 @@ const clearSavedViewStorage = (): void => {
   }
 };
 
-const fromRemote = (row: RemoteSavedView): SavedView => ({
-  id: row.id,
-  name: row.name,
-  filters: row.filters,
-});
+/**
+ * A view whose old AI State values read as the served ones (migrateSignalFilters, the rules the
+ * backend's deploy pass rewrites the server's views by); the SAME view when nothing changes.
+ */
+const migrateView = (view: SavedView): SavedView => {
+  const filters = migrateSignalFilters(view.filters);
+  return filters === view.filters ? view : { ...view, filters };
+};
+
+/** A server view the deploy pass has not reached yet reads as the served values too (in memory). */
+const fromRemote = (row: RemoteSavedView): SavedView =>
+  migrateView({ id: row.id, name: row.name, filters: row.filters });
 
 /**
  * Where a user's own views are coming from right now.
