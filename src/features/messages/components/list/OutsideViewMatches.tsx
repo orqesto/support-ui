@@ -40,7 +40,12 @@ const LENS_RESET: Partial<FilterState> = {
 
 const PAGE = 25;
 
-/** A failed or timed-out answer is asked again for the same question after this long at most once. */
+/**
+ * A failed answer is asked again for the same question after this long at most once. Not one that
+ * ran out of time (owner 2026-12-23): each try of a search that heavy cost seconds of database
+ * work, every minute, for an answer it could not give either. That one waits for the agent's
+ * "Check again" or a new question.
+ */
 export const FAILED_RETRY_MS = 60_000;
 /**
  * The same question is asked again at most this often. `refreshKey` moves on every server-event
@@ -67,6 +72,17 @@ const negateKeptByJump = (negate: string | undefined): string =>
     .filter((key) => key !== '' && key !== 'lifecycle' && key !== 'queue')
     .join(',');
 
+/**
+ * The answer ran out of time: its page timed out, or the search time limit (`search.deadline`;
+ * this read asks for it, owner 2026-12-23) cut it with no rows — an empty page it cut says
+ * nothing about other views. Cut WITH rows it is shown, said to be maybe incomplete.
+ */
+const ranOutOfTime = (answer: ThreadsResponse): boolean =>
+  answer.success &&
+  (answer.timedOut === true ||
+    answer.search?.timedOut === true ||
+    (answer.search?.deadline === true && (answer.data ?? []).length === 0));
+
 /** The rows of an `outsideView` answer, or null when it must not be shown. */
 const outsideRows = (answer: ThreadsResponse): MessageThread[] | null => {
   if (!answer.success) return null;
@@ -74,7 +90,7 @@ const outsideRows = (answer: ThreadsResponse): MessageThread[] | null => {
   // empty answer from it looked like "nothing elsewhere" and was asked again on every refresh.
   if (answer.outsideView !== true) return null;
   // Not finished in time: say nothing rather than a part presented as the whole.
-  if (answer.timedOut === true || answer.search?.timedOut === true) return null;
+  if (ranOutOfTime(answer)) return null;
   const listed = (answer.data ?? []) as MessageThread[];
   // ⛔ A backend without `outsideView` answers the VIEW's own rows (no `foundIn`): never list
   // them a second time as "elsewhere".
@@ -147,13 +163,19 @@ export const OutsideViewMatches = ({
   const [totalCapped, setTotalCapped] = useState(false);
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [moreFailed, setMoreFailed] = useState(false);
+  // Why the last "Show more" added nothing: an error, or the search ran out of time.
+  const [moreFailed, setMoreFailed] = useState<false | 'error' | 'timedOut'>(false);
+  // The search time limit cut an answer whose rows are shown: they may be incomplete.
+  const [incomplete, setIncomplete] = useState(false);
+  // The QUESTION whose answer ran out of time: not asked again on its own (FAILED_RETRY_MS) —
+  // only by "Check again" or a new question, which clears it.
+  const timedOutFor = useRef('');
   // The request the rows on screen belong to: an answer for an older one is dropped.
   const currentKey = useRef('');
   currentKey.current = requestKey;
 
   // What the agent is told while there are no rows: asking, could not check, or nothing.
-  const [status, setStatus] = useState<'idle' | 'loading' | 'failed' | 'done'>('idle');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'failed' | 'timedOut' | 'done'>('idle');
   // Bumped by a timer to ask again: after the failure window, or at the end of the refresh window.
   const [retryTick, setRetryTick] = useState(0);
   const lastAsked = useRef<{ key: string; at: number } | null>(null);
@@ -167,6 +189,12 @@ export const OutsideViewMatches = ({
   // Moves when a failure (or an older backend's answer) clears the rows: a "Show more" still out
   // then has nothing to append to and is dropped.
   const rowsEpoch = useRef(0);
+  // The rows on screen now, for an answer that lands later.
+  const shownRowCount = useRef(0);
+  shownRowCount.current = rows.length;
+  // A re-read of the rows on screen ran out of time (owner 2026-12-23): they stay, said not to be
+  // refreshed, until "Check again", a new answer or a new question.
+  const [refreshTimedOut, setRefreshTimedOut] = useState(false);
   // Moves each time a "Show more" ADDS rows. A refresh is dropped if this moved while it was out —
   // in either order: pressed before or after the refresh was asked, as long as it landed meanwhile.
   // A "Show more" that failed or was dropped adds nothing and costs no refresh (round-7 review).
@@ -233,9 +261,12 @@ export const OutsideViewMatches = ({
       setRows([]);
       setTotal(0);
       setTotalCapped(false);
+      setIncomplete(false);
+      setRefreshTimedOut(false);
       setPage(1);
       setLoadingMore(false);
       refreshPending.current = false;
+      timedOutFor.current = '';
       setNothingAfterRefresh(false);
       // Focus inside (a jump or a filter changed from the keyboard there): the section stays, as
       // "Checking…" for the new question, and focus goes to its root — not to <body> (round-23).
@@ -255,6 +286,11 @@ export const OutsideViewMatches = ({
       askedKey.current = '';
     }
     if (!request || !enabled || askedKey.current === requestKey) return undefined;
+    // This question ran out of time: no re-ask on a timer, a list re-read or a row move.
+    if (timedOutFor.current === queryKey) {
+      setStatus('timedOut');
+      return undefined;
+    }
     const later = (waitMs: number) => {
       const timer = setTimeout(() => {
         askedKey.current = '';
@@ -344,9 +380,30 @@ export const OutsideViewMatches = ({
       // Run the effect again so it sets the timer that asks at the end of the window.
       setRetryTick((tick) => tick + 1);
     };
+    // Ran out of time: said so, and NOT asked again on its own (FAILED_RETRY_MS).
+    const ranOut = () => {
+      if (shownQuery.current !== failedFor) return;
+      if (overtaken()) return;
+      // Answered in words: a Refresh's "no matches now" would be a claim this answer cannot make.
+      refreshPending.current = false;
+      setNothingAfterRefresh(false);
+      timedOutFor.current = failedFor;
+      if (failedAt.current?.key === failedFor) failedAt.current = null;
+      // Rows on screen (a re-read of them): they stay, said not to be refreshed (owner 2026-12-23).
+      if (shownRowCount.current > 0) {
+        setRefreshTimedOut(true);
+        return;
+      }
+      rowsEpoch.current += 1;
+      setRows([]);
+      setStatus('timedOut');
+    };
     void messageService
       .getThreads(request, 1, PAGE, undefined, 'time', {
         allowTimedOut: true,
+        // Under the search time limit (owner 2026-12-23): without it this read was sent
+        // `fullSearch` and ran ~6 s on a heavy search, then timed out anyway.
+        allowDeadline: true,
         signal: controller.signal,
       })
       .then((answer) => {
@@ -370,6 +427,10 @@ export const OutsideViewMatches = ({
           failedAt.current = { key: failedFor, at: Date.now(), failed: false };
           return;
         }
+        if (ranOutOfTime(answer)) {
+          ranOut();
+          return;
+        }
         const listed = outsideRows(answer);
         if (!listed) {
           // Not finished, failed, or a backend without outsideView: nothing it cannot vouch for,
@@ -385,6 +446,8 @@ export const OutsideViewMatches = ({
         // Only ever page 1 (a refresh is asked at page 1, and one a Show more overtook is dropped):
         // a Show more still out keeps a valid offset and is appended after it (round-11 review).
         setRows(listed);
+        setIncomplete(answer.search?.deadline === true);
+        setRefreshTimedOut(false);
         setTotal(answer.pagination?.total ?? listed.length);
         setTotalCapped(
           answer.pagination?.totalCapped === true || answer.pagination?.countTimedOut === true
@@ -420,6 +483,9 @@ export const OutsideViewMatches = ({
     // stays mounted through "Checking…" and whatever the fresh answer is (round-17/18 reviews).
     holdFocusIfInside(); // a mouse click in Safari leaves focus where it was (round-25 review)
     refreshPending.current = true;
+    // The agent asks again: also a question that ran out of time.
+    timedOutFor.current = '';
+    setRefreshTimedOut(false);
     inFlight.current?.abort();
     inFlight.current = null;
     moreAbort.current?.abort();
@@ -431,6 +497,17 @@ export const OutsideViewMatches = ({
     setRows([]);
     setStatus('loading');
     setPage(1);
+    lastAsked.current = null;
+    askedKey.current = '';
+    setRetryTick((tick) => tick + 1);
+  };
+
+  // "Check again" over rows a re-read could not refresh: page 1 asked again, the rows kept on
+  // screen until its answer (only page 1 is re-read on its own, so the rows are page 1's).
+  const checkAgainKeepingRows = () => {
+    holdFocusIfInside(); // the button goes: focus to the root
+    timedOutFor.current = '';
+    setRefreshTimedOut(false);
     lastAsked.current = null;
     askedKey.current = '';
     setRetryTick((tick) => tick + 1);
@@ -452,6 +529,7 @@ export const OutsideViewMatches = ({
     try {
       const answer = await messageService.getThreads(request, nextPage, PAGE, undefined, 'time', {
         allowTimedOut: true,
+        allowDeadline: true,
         signal: moreController.signal,
       });
       if (moreController.signal.aborted) return;
@@ -460,7 +538,7 @@ export const OutsideViewMatches = ({
       if (rowsEpoch.current !== epochAtAsk) return;
       const listed = outsideRows(answer);
       if (!listed) {
-        setMoreFailed(true);
+        setMoreFailed(ranOutOfTime(answer) ? 'timedOut' : 'error');
         return;
       }
       // The last page takes the Show more button away: focus on it goes to the root (round-24).
@@ -471,6 +549,7 @@ export const OutsideViewMatches = ({
         return [...shown, ...listed.filter((thread) => !seen.has(thread.threadId))];
       });
       setPage(nextPage);
+      if (answer.search?.deadline === true) setIncomplete(true);
       moreApplied.current += 1;
       // Its count is as fresh as any refresh's: a refresh this one overtook is dropped, so the total
       // would otherwise stay as old as the last refresh that applied (round-7 review).
@@ -483,7 +562,7 @@ export const OutsideViewMatches = ({
       }
     } catch {
       // Aborted (question change, unmount, Refresh): not a failure.
-      if (!moreController.signal.aborted && shownQuery.current === askedFor) setMoreFailed(true);
+      if (!moreController.signal.aborted && shownQuery.current === askedFor) setMoreFailed('error');
     } finally {
       // A refresh during "Show more" left the button on "Loading…" for good; an older one settling
       // must not clear a newer one's spinner.
@@ -509,6 +588,19 @@ export const OutsideViewMatches = ({
     // view the agent took for "not in Odly". Say that other views are being checked, or could not
     // be (release review, 2026-11-02). Done with no rows: nothing elsewhere to show — said only
     // when it answers the agent's own Refresh.
+    if (status === 'timedOut') {
+      // No "Trying again shortly": it is not (FAILED_RETRY_MS). The agent may, once.
+      return region(
+        <div className="flex flex-wrap items-center gap-2 px-1" role="status">
+          <Typography variant="caption" color="muted">
+            Other views were not checked: this search took too long.
+          </Typography>
+          <Button variant="ghost" size="sm" className="h-7" onClick={refreshNow}>
+            Check again
+          </Button>
+        </div>
+      );
+    }
     if (nothingAfterRefresh && status !== 'failed') {
       return region(
         <div className="px-1" role="status">
@@ -568,6 +660,23 @@ export const OutsideViewMatches = ({
           </Button>
         )}
       </div>
+      {refreshTimedOut && (
+        <div className="flex flex-wrap items-center gap-2 px-1 mb-2" role="status">
+          <Typography variant="caption" color="muted">
+            Could not refresh: this search took too long.
+          </Typography>
+          <Button variant="ghost" size="sm" className="h-7" onClick={checkAgainKeepingRows}>
+            Check again
+          </Button>
+        </div>
+      )}
+      {incomplete && (
+        <div className="px-1 mb-2" role="status">
+          <Typography variant="caption" color="muted">
+            This check stopped at the search time limit, so it may be incomplete.
+          </Typography>
+        </div>
+      )}
       <Card padding="none" className="overflow-hidden">
         {[...groups].map(([place, threads]) => {
           const jump = scopeReasonJump(place as Place);
@@ -629,7 +738,9 @@ export const OutsideViewMatches = ({
         <div className="flex gap-3 justify-center items-center mt-2">
           {moreFailed && (
             <Typography variant="caption" color="muted">
-              Could not load more — try again.
+              {moreFailed === 'timedOut'
+                ? 'Could not load more: this search took too long. Try again.'
+                : 'Could not load more — try again.'}
             </Typography>
           )}
           {/* While loading, Button keeps it focusable (aria-disabled, not `disabled`) and

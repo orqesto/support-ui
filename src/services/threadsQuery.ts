@@ -35,10 +35,11 @@ export type ThreadsRequest = {
   signal?: AbortSignal;
   /**
    * The backend's search time limit may cut this read (the answer then says `search.deadline`
-   * and its rows may carry unread details). ONLY the thread list sets it: it is the one view
-   * that says a result may be incomplete and offers "Load all results". Every other read of a
-   * typed search (board, counters, pickers, probes, any future caller) sends `fullSearch` and
-   * gets the whole answer, as before the time limit existed.
+   * and its rows may carry unread details). Set only by the reads that say a result may be
+   * incomplete: the thread list (which also offers "Load all results") and its "Also found in
+   * other views" check (OutsideViewMatches). Every other read of a typed search (board,
+   * counters, pickers, probes, any future caller) sends `fullSearch` and gets the whole answer,
+   * as before the time limit existed.
    */
   allowDeadline?: boolean;
   /**
