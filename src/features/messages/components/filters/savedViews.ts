@@ -15,6 +15,8 @@ import { logger } from '@/lib/logger';
 import { savedViewService, type RemoteSavedView } from '@/features/messages/services/savedView.service';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { keyAppliesInMode } from './filterSchema';
+import { migrateSignalFilters } from './migrateSignalFilters';
+import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import { isRecord } from '@/lib/isRecord';
 
 export type SavedView = {
@@ -64,10 +66,13 @@ export const readLocalSavedViews = (): SavedView[] => {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
+    const views = parsed.filter(
       (row): row is SavedView =>
         isRecord(row) && typeof row.name === 'string' && isRecord(row.filters)
     );
+    // Read as stored: an old AI State value is rewritten when the view is APPLIED (viewPatch), for
+    // the backend that answers — an older backend still knows some of the old values.
+    return views;
   } catch (err) {
     logger.error('Saved views: could not read storage', err);
     return [];
@@ -88,6 +93,23 @@ const clearSavedViewStorage = (): void => {
   } catch (err) {
     logger.error('Saved views: could not clear storage', err);
   }
+};
+
+/**
+ * What applying a view writes, for the backend that answers (`served`: it serves the thread
+ * signals). On such a backend an old AI State value reads as the served one
+ * (migrateSignalFilters, the rules the backend's deploy pass rewrites the server's views by — a
+ * view the pass has not reached, or this browser's copy, applies the same). On an older backend
+ * the AI State keeps its first value that backend knows, and Made by goes (normalizeAiStateCsv).
+ */
+export const viewPatch = (view: SavedView, served: boolean): Partial<FilterState> => {
+  const filters = served ? migrateSignalFilters(view.filters) : view.filters;
+  const raw = (filters as { aiState?: string }).aiState;
+  if (raw === undefined) return filters;
+  const aiState = normalizeAiStateCsv(raw, served) ?? 'all';
+  if (served) return { ...filters, aiState };
+  const { madeBy: _madeBy, ...rest } = filters;
+  return { ...rest, aiState };
 };
 
 const fromRemote = (row: RemoteSavedView): SavedView => ({

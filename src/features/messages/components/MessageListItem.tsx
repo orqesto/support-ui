@@ -45,7 +45,6 @@ import { RowAssignee } from './RowAssignee';
 import { isFromPortal } from './isFromPortal';
 import { RowPresence } from '../presence/RowPresence';
 import type { ListDensity } from './useListPresentation';
-import { useAiDraftsOff } from '@/features/settings/shell';
 import {
   SELECT_GROUP_CLASS,
   TOUCH_PRESS_GUARD_CLASS,
@@ -57,17 +56,16 @@ import {
 import { useLongPress } from './bulk/useLongPress';
 import {
   SPINE_BG,
-  getAiState,
   getPriorityBadge,
   getSpine,
   getRoutingBadge,
-  getSuspicionBadge,
-  getStatusBadge,
+  closedStatusMeta,
   hasAttachments,
-  deriveWorkflowStatus,
+  rowStatusOf,
+  threadStatusBadge,
 } from './inboxCardHelpers';
 import { PriorityIcon } from '@/features/tickets/shell';
-import { envelopeBadge, eventEnvelope } from '@/lib/messageEnvelope';
+import { nextStepChip } from './nextStepChip';
 import {
   fitClass,
   threadTableGrid,
@@ -142,7 +140,6 @@ const MessageListItemRow = ({
   pending = false,
 }: MessageListItemProps) => {
   // Before any early return — hooks must run in the same order on every render.
-  const { off: aiDraftsOff } = useAiDraftsOff();
   const msg = thread.latestMessage;
   // A spam-rule record (`spamlog_NN`, negative id) has no conversation behind it and
   // every bulk action refuses it: no box, no long-press, no `x`.
@@ -182,13 +179,12 @@ const MessageListItemRow = ({
 
   const signalMessage = thread.latestIncomingMessage ?? msg;
   const spine = getSpine(signalMessage, thread);
-  const aiState = getAiState(signalMessage, thread, aiDraftsOff);
-  const statusBadge = getStatusBadge(msg);
+  const nextStep = nextStepChip(signalMessage);
+  const statusBadge = threadStatusBadge(msg, thread);
   /** Synthetic spam_log row (`spamlog_NN`, negative id) — see the chip below. */
   const isBlockedSpamLog = thread.threadId.startsWith('spamlog_');
   // Separate axis from the work status: a thread can be awaiting routing AND open.
   const routingBadge = getRoutingBadge(msg);
-  const suspicionBadge = getSuspicionBadge(msg);
   const priorityBadge = getPriorityBadge(msg.priority);
 
   // Shared org-wide read/unread (triage queues only): unread = dot + bold; read =
@@ -374,16 +370,17 @@ const MessageListItemRow = ({
     lens chips above already say it) and the labels (decoration at that height). Precedence is
     the card's, so the two at most that fit are the same two the card leads with.
   */
-  // Copied / not a recipient / a colleague's mail (metadata.envelope, from 2026-10-20).
-  const envelope = envelopeBadge(eventEnvelope(signalMessage.metadata));
+  // The next step comes FIRST: the compact line shows two chips at most, and this is the one
+  // that says what to do (D-23). The envelope chips ("You're on Cc"…) left the card: such a
+  // thread has no next step, and the thread says why (owner 2026-12-22).
   const signals = (
     <>
-      {envelope && (
-        <Tooltip content={envelope.title} size="sm" className={FIT_BOX}>
-          <span className={`${chipClass} bg-muted text-muted-foreground`}>{envelope.label}</span>
+      {nextStep && (
+        <Tooltip content={nextStep.tooltip} size="sm" className={FIT_BOX}>
+          <span className={`${chipClass} bg-ai-muted text-ai`}>{nextStep.label}</span>
         </Tooltip>
       )}
-      <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
+      <MessageSignalBadges message={signalMessage} size="sm" />
       <SignalMarks message={signalMessage} />
 
       {/*
@@ -426,30 +423,14 @@ const MessageListItemRow = ({
         </span>
       )}
 
-      {/* ⛔ The thread is SHOWN now instead of hidden, so it must be MARKED. Unbadged
-          suspicion renders possible phishing as ordinary mail — worse than hiding it. */}
-      {suspicionBadge && (
-        <span className={FIT_BOX}>
-          <span
-            className={`${chipClass} ${suspicionBadge.className}`}
-            title="Flagged suspicious — open it to approve or mark as spam"
-          >
-            {suspicionBadge.label}
-          </span>
-        </span>
-      )}
+      {/* Suspicious is ONE pill now, the served warning's, inside MessageSignalBadges above
+          (D-16): it ranks first there, so a suspicious thread is never shown as ordinary mail. */}
 
       {/* The table has a priority column of its own. */}
       {!compact && priorityBadge && (
         <span className={FIT_BOX}>
           <span className={`${chipClass} ${priorityBadge.className}`}>{priorityBadge.label}</span>
         </span>
-      )}
-
-      {aiState && (
-        <Tooltip content={aiState.tooltip} size="sm" className={FIT_BOX}>
-          <span className={`${chipClass} bg-ai-muted text-ai`}>{aiState.label}</span>
-        </Tooltip>
       )}
 
       {!compact &&
@@ -643,11 +624,8 @@ const MessageListItemRow = ({
           ? cls
           : '';
     const wide = (cls: `${'md' | 'xl'}:${string}`) => fitClass(fit, cls);
-    const status = deriveWorkflowStatus({
-      status: msg.status,
-      parkedAt: msg.parkedAt,
-      lastReplyFromClient: msg.lastReplyFromClient ?? thread.lastReplyFromClient,
-    });
+    const status = rowStatusOf(msg, thread);
+    const statusWord = closedStatusMeta(msg)?.label;
     return (
       <div
         {...rowProps}
@@ -719,7 +697,7 @@ const MessageListItemRow = ({
         </div>
         <div className={cn(wide('xl:flex'), ONE_LINE_SIGNALS)}>{signals}</div>
         <div className={wide('md:block')}>
-          <ThreadStatusCell status={status} />
+          <ThreadStatusCell status={status} label={statusWord} />
         </div>
         <div className={cn(wide('md:flex'), 'justify-end items-center gap-1.5')}>
           <RowPresence conversationId={msg.id} />
@@ -745,7 +723,7 @@ const MessageListItemRow = ({
           )}
         >
           {msg.priority && <PriorityIcon priority={msg.priority} />}
-          <ThreadStatusCell status={status} />
+          <ThreadStatusCell status={status} label={statusWord} />
           <span className={cn('flex', ONE_LINE_SIGNALS)}>{signals}</span>
           <span className="flex-1" />
           {copyRef}

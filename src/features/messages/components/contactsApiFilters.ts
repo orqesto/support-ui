@@ -1,4 +1,5 @@
 import { assigneeApiParams } from '@/features/messages/hooks/assigneeApiParams';
+import { madeByApiParam } from '@/features/messages/components/aiStateOptions';
 import { negateApiParam } from '@/features/messages/hooks/negateApiParam';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 
@@ -57,6 +58,7 @@ export function buildContactsApiFilters(filters: FilterState): Record<string, st
     const negate = negateApiParam(filters.negate, ['aiState']);
     if (negate) filterObj.negate = negate;
   }
+  Object.assign(filterObj, madeByApiParam(filters));
   // The marks and links, as the list sends them (each param once).
   if (filters.kbOutcome && filters.kbOutcome !== 'all') filterObj.kbOutcome = filters.kbOutcome;
   if (filters.hasMergedThreads) filterObj.hasMergedThreads = 'true';

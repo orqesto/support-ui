@@ -1,25 +1,22 @@
-import { deriveWorkflowStatus, type WorkflowStatus } from '@/features/messages/components/inboxCardHelpers';
+import { rowStatusOf, type RowStatus } from '@/features/messages/components/inboxCardHelpers';
 import type { MessageThread } from '@/services/message.service';
 
-/** Status sections in the board's lane order; triage mail (no work status) last. */
-const ORDER: Array<WorkflowStatus | null> = [
+/**
+ * Status sections in the board's lane order; closed after resolved (its own heading, never under
+ * Resolved — D-11); triage mail (no work status) last.
+ */
+const ORDER: Array<RowStatus | null> = [
   'open',
   'in_progress',
   'pending',
   'on_hold',
   'resolved',
+  'closed',
   null,
 ];
 
-const statusOf = (thread: MessageThread): WorkflowStatus | null => {
-  const msg = thread.latestMessage;
-  if (!msg) return null;
-  return deriveWorkflowStatus({
-    status: msg.status,
-    parkedAt: msg.parkedAt,
-    lastReplyFromClient: msg.lastReplyFromClient ?? thread.lastReplyFromClient,
-  });
-};
+const statusOf = (thread: MessageThread): RowStatus | null =>
+  thread.latestMessage ? rowStatusOf(thread.latestMessage, thread) : null;
 
 /**
  * The page's threads, optionally split into status sections ("Group by status", as the tickets
@@ -31,11 +28,11 @@ export const threadSections = (
   group: boolean
 ): Array<{
   thread: MessageThread;
-  section: { status: WorkflowStatus | null; count: number } | null;
+  section: { status: RowStatus | null; count: number } | null;
 }> => {
   if (!group) return threads.map((thread) => ({ thread, section: null }));
   const withStatus = threads.map((thread, index) => ({ thread, index, status: statusOf(thread) }));
-  const counts = new Map<WorkflowStatus | null, number>();
+  const counts = new Map<RowStatus | null, number>();
   for (const row of withStatus) counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
   const sorted = [...withStatus].sort(
     (left, right) =>

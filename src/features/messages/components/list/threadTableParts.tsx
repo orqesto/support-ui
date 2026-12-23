@@ -1,7 +1,8 @@
 import {
   WORKFLOW_STATUS_META,
-  type WorkflowStatus,
+  type RowStatus,
 } from '@/features/messages/components/inboxCardHelpers';
+import { LIFECYCLE_LABELS } from '@/lib/threadStateLabels';
 import { cn } from '@/lib/utils';
 
 /**
@@ -61,23 +62,33 @@ export const fitClass = (
  * Status colours — the tickets table's dots, with on-hold hollow (the design's `.tst.hollow`).
  * Pending (waiting on the customer) is amber like its chip; violet is On hold's alone.
  */
-const STATUS_DOT: Record<WorkflowStatus, string> = {
+const STATUS_DOT: Record<RowStatus, string> = {
   open: 'bg-primary',
   in_progress: 'bg-caution-solid',
   pending: 'bg-warning',
   on_hold: 'border-2 border-pending',
   resolved: 'bg-success',
+  // Closed is muted, as its chip: never Resolved's green (D-11).
+  closed: 'bg-muted-foreground/50',
 };
 
 /**
  * A thread's work status as a dot and its word; a dash for not-analysed and archived mail, which
  * has none. Suspicious and spam threads keep theirs — the card shows it, and they sit in the queues.
  */
-export const ThreadStatusCell = ({ status }: { status: WorkflowStatus | null }) =>
+export const ThreadStatusCell = ({
+  status,
+  label,
+}: {
+  status: RowStatus | null;
+  /** A closed row's own word (closedStatusMeta: "Not customer work" for a binned thread). */
+  label?: string;
+}) =>
   status ? (
     <span className="inline-flex gap-1.5 items-center text-[12.5px] font-medium whitespace-nowrap">
       <span className={cn('w-2 h-2 rounded-full shrink-0', STATUS_DOT[status])} />
-      {WORKFLOW_STATUS_META[status].label}
+      {label ??
+        (status === 'closed' ? LIFECYCLE_LABELS.closed : WORKFLOW_STATUS_META[status].label)}
     </span>
   ) : (
     <span className="text-muted-foreground/70">—</span>

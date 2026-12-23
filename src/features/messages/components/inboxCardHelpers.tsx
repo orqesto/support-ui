@@ -6,17 +6,9 @@ import { getSpamCheck, hasMessageAttachments, isSuspiciousThread } from '@/lib/m
 import { isJunkSpamCategory, isSpamThread } from '@/lib/spamVerdict';
 import { formatDuration } from '@/lib/utils';
 import type { ContradictionCheckMetadata, MessageAttachmentsAnalyzed } from '@/types/ai';
-import { readNoReplyMarker } from './noReplyMarker';
-import type { AiStateValue } from './aiStateOptions';
 import { CHIP_LABELS } from './signalLabels';
 import { notCustomerWorkMark } from './notCustomerWork';
-import {
-  draftTooltipLead,
-  hasActiveContradiction,
-  namedReviewReason,
-  NEEDS_REVIEW_REASON_LABELS,
-  needsReviewTooltip,
-} from './aiFlagCopy';
+import { hasActiveContradiction } from './aiFlagCopy';
 import { sentenceCase, statusLabel } from './messageDetailConstants';
 import { resolutionClock } from './slaResolutionClock';
 
@@ -54,15 +46,10 @@ export const getSpine = (message: Message, thread: MessageThread): SpineColor =>
   if (slaTone === 'breach') return 'red';
   if (slaTone === 'risk') return 'amber';
 
-  const statusMessage = thread.latestMessage ?? message;
   // Closed (and not-customer-work) wears a grey chip, "never Resolved's green" (closedStatusMeta),
   // so its edge is calm too — not the green `deriveWorkflowStatus`'s `resolved` would give it.
-  if (statusMessage.status === 'closed') return 'calm';
-  const status = deriveWorkflowStatus({
-    status: statusMessage.status,
-    parkedAt: statusMessage.parkedAt,
-    lastReplyFromClient: statusMessage.lastReplyFromClient ?? thread.lastReplyFromClient,
-  });
+  const status = rowStatusOf(thread.latestMessage ?? message, thread);
+  if (status === 'closed') return 'calm';
   if (status === 'resolved') return 'green';
   if (status === 'open' || status === 'in_progress') return 'blue';
   if (status === 'pending' || status === 'on_hold') return 'calm';
@@ -151,17 +138,53 @@ export const getStatusBadge = (
 };
 
 /**
- * The status label for a row with ONLY the raw `conversations.status` (Related popover's other
- * threads: no parkedAt / lastReplyFromClient), as the board's chip words it in sentence case. Reply
- * sub-values stand in for the flag; a parked thread cannot be seen and reads as its reply state,
- * not On hold. A status with no work status (`filtered`) keeps its raw name.
+ * What one status rule reads off a thread row: its latest message's status and hold, and whose
+ * turn it is — the latest message's flag, else the thread's (D-12). The chip, the spine, the
+ * table cell and the status sections all read THIS, so they cannot disagree on a row whose latest
+ * message carries no flag.
  */
-export const bareStatusLabel = (status: string): string => {
+export const threadStatusInput = (
+  message: Pick<Message, 'status' | 'parkedAt' | 'lastReplyFromClient'> &
+    Partial<Pick<Message, 'metadata'>>,
+  thread: Pick<MessageThread, 'lastReplyFromClient'>
+) => ({
+  status: message.status,
+  parkedAt: message.parkedAt,
+  lastReplyFromClient: message.lastReplyFromClient ?? thread.lastReplyFromClient,
+  metadata: message.metadata,
+});
+
+/** The status chip of a thread row (list card): `getStatusBadge` on `threadStatusInput`. */
+export const threadStatusBadge = (
+  message: Parameters<typeof threadStatusInput>[0],
+  thread: Parameters<typeof threadStatusInput>[1]
+) => getStatusBadge(threadStatusInput(message, thread));
+
+/**
+ * A row's status as the table cell, the status sections and the spine show it: the work status,
+ * except that `closed` stays `closed` — it derives to the Resolved work status, but it is not a
+ * resolution and never reads "Resolved" (D-11; closedStatusMeta words it).
+ */
+export type RowStatus = WorkflowStatus | 'closed';
+export const rowStatusOf = (
+  message: Parameters<typeof threadStatusInput>[0],
+  thread: Parameters<typeof threadStatusInput>[1]
+): RowStatus | null =>
+  message.status === 'closed' ? 'closed' : deriveWorkflowStatus(threadStatusInput(message, thread));
+
+/**
+ * The status label for a row with only the raw `conversations.status` and its hold (Related
+ * popover's other threads: no lastReplyFromClient), as the board's chip words it in sentence case.
+ * Reply sub-values stand in for the flag. A parked thread reads On hold, as on its own card (D-13):
+ * a park keeps the raw reply state and stamps `parkedAt`. A status with no work status
+ * (`filtered`) keeps its raw name.
+ */
+export const bareStatusLabel = (status: string, parkedAt: string | null = null): string => {
   const ours = ['awaiting_response', 'pending'].includes(status) ? false : null;
   const fromClient = ['client_replied', 'in_progress'].includes(status) ? true : ours;
   const badge = getStatusBadge({
     status: status as Message['status'],
-    parkedAt: null,
+    parkedAt,
     lastReplyFromClient: fromClient,
   });
   return badge ? sentenceCase(badge.label) : statusLabel(status);
@@ -200,29 +223,6 @@ export const getRoutingBadge = (message: {
         label: QUEUE_LABELS.needs_routing,
         className: 'text-foreground border border-dashed border-border-strong',
       }
-    : null;
-
-/**
- * The suspicion MARK.
- *
- * ⛔ This exists because the thread is now SHOWN rather than hidden, and a suspicious thread
- * rendered as ordinary mail is worse than one nobody can find. It rides alongside the work
- * status badge, exactly as `getRoutingBadge` does — never instead of it.
- *
- * Reads the backend's `isSuspicious`, which is computed from the SAME predicate the
- * Suspicious chip claims rows by (`isSuspiciousQueue`). ⛔ Do NOT switch this to
- * `metadata.spamCheck.category`: that copy is FROZEN at thread creation, so a thread that
- * turns suspicious mid-thread would show up unmarked — the one case the shared predicate
- * exists for.
- *
- * An absent flag reads as "not marked": the FE can reach production before the backend that
- * sends it (see the skew note in CLAUDE.md).
- */
-export const getSuspicionBadge = (message: {
-  isSuspicious?: boolean;
-}): { label: string; className: string } | null =>
-  message.isSuspicious === true
-    ? { label: QUEUE_LABELS.suspicious, className: 'bg-warning/15 text-warning' }
     : null;
 
 /** Priority chip for the inbox cards — all four levels. */
@@ -428,6 +428,7 @@ export type SlaInfo = {
  * - Finished (resolved / closed) and never answered: nothing. It used to fall through to the live
  *   branch and keep counting up in red after close (34 such tickets on prod, 2026-09-24).
  * - Finished and answered: the RECORD ("5h/1h missed"), muted, no bar — ODL-HR-1.
+ * - Open, answered, and nobody waiting (the backend's wait clock is null): the same record (D-20).
  * - Otherwise: unchanged — the recorded first reply, or the live clock.
  */
 export const computeSlaInfo = (message: Message, nowMs: number = Date.now()): SlaInfo | null => {
@@ -467,7 +468,10 @@ export const computeSlaInfo = (message: Message, nowMs: number = Date.now()): Sl
       finished && recorded !== null
         ? recorded > target
         : message.slaResponseBreached === true || elapsed > target;
-    if (finished) {
+    // Finished, or nobody waiting on an open thread (the backend sends the wait clock and it is
+    // null): the number is history. The card shows no pill and the Breached filter leaves the
+    // thread out, so the header does not raise it in red either (D-20) — it reads as a record.
+    if (finished || wait === null) {
       return {
         elapsed,
         target,
@@ -538,184 +542,11 @@ const computeSlaTone = (message: Message): SlaTone => {
 };
 
 /**
- * AI workflow state — single chip showing where automation left the conv.
- * Distinct from risk signals (risk = something's wrong; AI state = where AI is).
- * Priority order matches the AI State filter in MessageFilters.tsx so the chip
- * label matches what filtering would surface.
- *
- * Sources (mirrors BE `aiSuggested` filter at messageFilters.ts:420 — needs
- * `metadata.suggestedAnswer != null` AND `needsHumanReview = true`):
- *   - "Needs review · draft ready" → needsHumanReview && metadata.suggestedAnswer != null
- *   - "Needs review"  → needsHumanReview (without suggested answer)
- *   - "Lead"          → thread.isLead (with optional stage)
- *   - "No reply needed" → noReplyNeededShown (the latest email; an auto-replied thread with a later
- *                         thank-you reads it, not "Auto-handled"). Its AI State filter value
- *                         `no_reply_needed` is this rule on the backend (filterPredicates.ts),
- *                         including the review and lead chips that rank above it.
- *   - "Auto-handled"  → message.botHandled (the bot_handled filter's column; metadata.autoReply.sent
- *                         for a backend that does not send it)
- */
-export type AiState = {
-  /** The AI filter value that lists exactly the threads showing this chip (aiStateOptions.ts). */
-  value: AiStateValue;
-  label: string;
-  tooltip: string;
-};
-
-/**
- * The "No reply needed" chip (noReplyMarker.ts): shown while the backend's marker stands, unless
- * the row plainly says otherwise — our reply is the last word (the thread view hides its note then
- * too), the thread is finished, or a draft is stored (a stored draft replaces the marker on the
- * backend; with AI drafts off too, as the filter reads it). Read like the card's status edge
- * (getSpine): the thread's latest message, the thread's own reply flag as the fallback. The
- * backend's `no_reply_needed` AI State filter is this rule (a draft = a JSON object there).
- */
-export const noReplyNeededShown = (message: Message, thread: MessageThread): boolean => {
-  const metadata = message.metadata as Record<string, unknown> | undefined;
-  if (!readNoReplyMarker(metadata)) return false;
-  const statusMessage = thread.latestMessage ?? message;
-  if (statusMessage.status === 'resolved' || statusMessage.status === 'closed') return false;
-  const draft = metadata?.suggestedAnswer;
-  if (typeof draft === 'object' && draft !== null) return false;
-  return (statusMessage.lastReplyFromClient ?? thread.lastReplyFromClient) !== false;
-};
-
-/** The chip for a stored suggested reply on a thread not flagged for review (getAiState). */
-export const suggestedReplyChip = (
-  message: Message,
-  thread: MessageThread,
-  aiDraftsOff: boolean
-): AiState | null => {
-  const draft = (message.metadata as Record<string, unknown> | undefined)?.suggestedAnswer as
-    | { source?: unknown; declined?: unknown; keywordRule?: { name?: unknown } }
-    | null
-    | undefined;
-  if (typeof draft !== 'object' || draft === null) return null;
-  const statusMessage = thread.latestMessage ?? message;
-  if (statusMessage.status === 'resolved' || statusMessage.status === 'closed') return null;
-  if ((statusMessage.lastReplyFromClient ?? thread.lastReplyFromClient) === false) return null;
-  if (draft.source === 'keyword_rule') {
-    const name = typeof draft.keywordRule?.name === 'string' ? draft.keywordRule.name : '';
-    const rule = name ? `Keyword rule "${name}"` : 'A keyword rule';
-    return draft.declined === true
-      ? {
-          value: 'rule_suggestion',
-          label: CHIP_LABELS.rule_suggestion,
-          tooltip: `${rule} may fit — the check did not confirm it. Review before sending.`,
-        }
-      : {
-          value: 'rule_reply_ready',
-          label: CHIP_LABELS.rule_reply_ready,
-          tooltip: `${rule} prepared a reply — review and send.`,
-        };
-  }
-  if (aiDraftsOff) return null;
-  return {
-    value: 'suggested_reply',
-    label: CHIP_LABELS.suggested_reply,
-    tooltip: 'AI prepared a draft reply — review and send.',
-  };
-};
-
-export const getAiState = (
-  message: Message,
-  thread: MessageThread,
-  /**
-   * The workspace switched AI drafts off: a draft stored before the switch is no longer offered
-   * (AiTabPanel / MessageDetail), so "AI prepared a draft — review and send" would point at
-   * nothing. ⚠️ The backend's `aiSuggested` FILTER still matches these rows — the chip and the
-   * filter part ways only while drafts are off.
-   */
-  aiDraftsOff = false
-): AiState | null => {
-  const meta = message.metadata as
-    | {
-        suggestedAnswer?: unknown;
-        autoReply?: { sent?: boolean };
-        leadState?: { stage?: string };
-      }
-    | undefined;
-
-  if (message.needsHumanReview) {
-    // WHY it needs review, in words (`needsReviewReason`); the plain "Needs review" when an
-    // older backend sends no reason. Tooltip only — the card stays one short chip.
-    const why = needsReviewTooltip(message.needsReviewReason);
-    const hasDraft =
-      !aiDraftsOff && meta?.suggestedAnswer !== null && meta?.suggestedAnswer !== undefined;
-    // A flood hold names itself on the chip (owner 2026-11-13); every other reason stays short. A
-    // draft stored meanwhile stays visible (review round 2): it is ready to send.
-    // Partial answers name themselves too (2026-11-16): a follow-up is owed.
-    const named = namedReviewReason(message);
-    if (named) {
-      const value: AiStateValue = `review_reason:${named}`;
-      return hasDraft
-        ? {
-            value,
-            label: `${NEEDS_REVIEW_REASON_LABELS[named]} · draft ready`,
-            // A send-gate hold never invites sending the draft it held.
-            tooltip: `${draftTooltipLead(named)} · ${why}`,
-          }
-        : { value, label: NEEDS_REVIEW_REASON_LABELS[named], tooltip: why };
-    }
-    if (hasDraft) {
-      return {
-        value: 'review_draft',
-        label: CHIP_LABELS.review_draft,
-        tooltip: `AI prepared a draft reply — review and send · ${why}`,
-      };
-    }
-    return {
-      value: 'review',
-      label: CHIP_LABELS.review,
-      tooltip: why,
-    };
-  }
-  // A reply is waiting to be sent (owner 2026-12-01: visible in the list and kanban, not only in the
-  // thread): a keyword rule's reply (Check only, or one the meaning check did not confirm) or an AI
-  // draft, on a thread that is not finished and where the customer has the last word.
-  const suggestion = suggestedReplyChip(message, thread, aiDraftsOff);
-  if (suggestion) return suggestion;
-  if (thread.isLead) {
-    // "Lead", not "Qualified lead": nothing qualifies a lead before it is marked (audit
-    // 2026-10-21) — the old word claimed a judgement no code makes.
-    const stage = meta?.leadState?.stage;
-    if (stage) {
-      const stageLabel = stage.replace(/_/g, ' ');
-      return {
-        value: 'lead',
-        label: `${CHIP_LABELS.lead} · ${stageLabel}`,
-        tooltip: `Lead · stage: ${stageLabel}`,
-      };
-    }
-    return { value: 'lead', label: CHIP_LABELS.lead, tooltip: 'Lead' };
-  }
-  // Before "Auto-handled": that flag stays from any EARLIER email on the thread, the marker is about
-  // the customer's latest ("thanks, that worked" after an auto-reply is the common case).
-  if (noReplyNeededShown(message, thread)) {
-    return {
-      value: 'no_reply_needed',
-      label: CHIP_LABELS.no_reply_needed,
-      tooltip: 'The customer only thanked or confirmed, so no AI draft was made.',
-    };
-  }
-  // The column the "Auto-handled" filter reads (backend bot_handled; the list sends it), so chip
-  // and filter are one rule (review of #980); the metadata for a backend that does not send it.
-  if (message.botHandled ?? meta?.autoReply?.sent) {
-    return {
-      value: 'bot_handled',
-      label: CHIP_LABELS.bot_handled,
-      tooltip: 'AI sent an automated reply',
-    };
-  }
-  return null;
-};
-
-/**
  * Risk signals ordered by severity. Highest is rendered as the visible chip,
  * the rest collapse into a `+N` overflow with a tooltip listing them.
  *
- * needsHumanReview is intentionally absent — it belongs in the AI state chip
- * cluster (see getAiState). Including it both places would double-count.
+ * needsHumanReview is intentionally absent — it is the next-step chip's ("Needs review",
+ * nextStepChip). Including it both places would double-count.
  */
 type RiskSignal = {
   key: string;
@@ -724,61 +555,80 @@ type RiskSignal = {
   tooltip: string;
 };
 
-export const getRiskSignals = (message: Message): RiskSignal[] => {
-  const signals: RiskSignal[] = [];
+/** The spam / suspicious pill: the served `warning`, else (an older backend) today's rule. */
+/**
+ * The thread's spam warning — the ONE rule the card, the filter and the thread header read
+ * (D-14): the backend's served `warning` when it sends the field; an older backend, the spam
+ * verdict (`isSpamThread`) and the suspicious one. Never "filtered" alone: that status also holds
+ * Not analysed, Archived and our own outbound echoes.
+ */
+export const threadWarning = (message: Message): 'spam' | 'suspicious' | null => {
+  const served = message.warning;
+  if (served !== undefined) return served === 'spam' || served === 'suspicious' ? served : null;
+  if (isSpamThread(message)) return 'spam';
+  const suspicious =
+    typeof message.isSuspicious === 'boolean'
+      ? isSuspiciousThread(message)
+      : getSpamCheck(message)?.category === 'suspicious';
+  return suspicious ? 'suspicious' : null;
+};
 
-  if (isSpamThread(message)) {
+const warningSignal = (message: Message): RiskSignal | null => {
+  const warning = threadWarning(message);
+  if (warning === 'spam') {
     /**
      * SP-D1: whether a PERSON has agreed is a different fact from the system's verdict, and it is
      * what the two halves of the Spam queue partition on. Saying it on the card is what stops two
      * agents opening the same thread to decide the same thing.
      */
     const confirmedAt = message.spamConfirmedAt;
-    signals.push({
+    return {
       key: 'spam',
       label: confirmedAt ? QUEUE_LABELS.spam_confirmed : QUEUE_LABELS.spam,
       tone: 'breach',
       tooltip: confirmedAt
         ? `Confirmed as spam by an agent on ${new Date(confirmedAt).toLocaleDateString()}`
         : 'Marked as spam by the filter — nobody has confirmed it yet',
-    });
-  } else if (
-    typeof message.isSuspicious === 'boolean'
-      ? isSuspiciousThread(message)
-      : getSpamCheck(message)?.category === 'suspicious'
-  ) {
-    // The backend's Suspicious flag (the newest inbound verdict or an agent's mark). An older
-    // backend sends none: the first mail's category, with no status gate, as the card always read it.
-    signals.push({
-      key: 'suspicious',
-      label: 'Suspicious',
-      tone: 'risk',
-      tooltip: 'Suspicious sender / content',
-    });
+    };
   }
+  return warning === 'suspicious'
+    ? {
+        key: 'suspicious',
+        label: QUEUE_LABELS.suspicious,
+        tone: 'risk',
+        tooltip: 'Suspicious sender / content',
+      }
+    : null;
+};
+
+/**
+ * The card's risk facts (thread signals design 2026-12-22 §3.2), most severe first: the spam
+ * warning, Contradiction, Unusual attachments. The SLA pill is apart (getSlaCardText). The next
+ * step (Needs review …) is the chip, not a fact; "Needs info" is no card signal any more (it is
+ * in the thread's AI tab).
+ *
+ * Spam / Suspicious and Contradiction are the backend's served values. Where an older backend
+ * sends none, today's rule stands for these two only: a risk must not vanish in the skew window.
+ */
+export const getRiskSignals = (message: Message): RiskSignal[] => {
+  const signals: RiskSignal[] = [];
+
+  const warning = warningSignal(message);
+  if (warning) signals.push(warning);
 
   // A dismissed contradiction is no contradiction (`dismissedAt`, 2026-10-21).
-  const contradiction = hasActiveContradiction(
-    message.metadata?.contradictionCheck as ContradictionCheckMetadata | undefined
-  );
+  const contradiction =
+    typeof message.contradiction === 'boolean'
+      ? message.contradiction
+      : hasActiveContradiction(
+          message.metadata?.contradictionCheck as ContradictionCheckMetadata | undefined
+        );
   if (contradiction) {
     signals.push({
       key: 'contradiction',
       label: CHIP_LABELS.contradiction,
       tone: 'risk',
       tooltip: 'Contradicts a previous statement',
-    });
-  }
-
-  const analysis = message.metadata?.analysis as { needsMoreInfo?: boolean } | undefined;
-  // A finished thread asks nobody for anything: an automatic reply that resolved it left the
-  // analysis flag behind, and the card went on saying "Needs info" in the risk tone.
-  if (analysis?.needsMoreInfo && !isFinishedStatus(message.status)) {
-    signals.push({
-      key: 'needs-info',
-      label: CHIP_LABELS.needs_info,
-      tone: 'risk',
-      tooltip: 'AI flagged as needing more information',
     });
   }
 

@@ -77,10 +77,7 @@ describe('the resolution clock', () => {
       label: 'Breached',
       detail: '1h over to resolve',
     });
-    render(<MessageSignalBadges message={message} />);
-    expect(screen.getByText('SLA')).toBeTruthy();
-    cleanup();
-    const { container } = render(<MessageSignalBadges message={message} mode="card" />);
+    const { container } = render(<MessageSignalBadges message={message} />);
     expect(container.textContent).toContain('1h over to resolve');
   });
 

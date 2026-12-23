@@ -1,26 +1,31 @@
 /**
- * A raw `aiState` from a URL or a saved view, read for the backend that answers.
+ * A raw `aiState` from a URL, a saved view or the stored filters, read for the backend that answers.
  *
- * New backend (`multi`): a CSV of the chip values. The legacy `needs_review` / `ai_suggested`
- * meant the whole review flag, so they open every review-family value and an old link or view
- * still lists every thread flagged for review (Review Focus 1).
+ * A backend that serves the thread signals (`served`): a CSV of the served values. An old value is
+ * rewritten by the backend's own rules (migrateSignalFilters): `needs_review` → `review`,
+ * `rule_reply_ready` → `suggestion`, a removed value is dropped, the others stay.
  *
- * Older backend (no `signals`, `multi: false`): it knows one value of today's list, so a CSV
- * keeps only its first value that list knows (Review Focus 4).
+ * An older backend (`served: false`): it knows one of six single values, so a CSV keeps only its
+ * first value that list knows; Needs review and Auto-handled keep their old names there.
  */
 import { describe, expect, it } from 'vitest';
 import { normalizeAiStateCsv } from '../useMessagesUrlSync';
-import { REVIEW_FAMILY_VALUES } from '@/features/messages/components/aiStateOptions';
 
-const REVIEW_FAMILY = REVIEW_FAMILY_VALUES.join(',');
-
-describe('normalizeAiStateCsv — new backend (multi)', () => {
-  it('an old needs_review link lists every review-flagged thread', () => {
-    expect(normalizeAiStateCsv('needs_review', true)).toBe(REVIEW_FAMILY);
+describe('normalizeAiStateCsv — a backend that serves the signals', () => {
+  it('an old needs_review link lists Needs review', () => {
+    expect(normalizeAiStateCsv('needs_review', true)).toBe('review');
   });
 
   it('an old ai_suggested link does the same', () => {
-    expect(normalizeAiStateCsv('ai_suggested', true)).toBe(REVIEW_FAMILY);
+    expect(normalizeAiStateCsv('ai_suggested', true)).toBe('review');
+  });
+
+  it('any review reason is Needs review', () => {
+    expect(normalizeAiStateCsv('review_reason:send_failed', true)).toBe('review');
+  });
+
+  it('an old keyword value is Suggestion (its Made by is the link reader’s, migrateAiStateLink)', () => {
+    expect(normalizeAiStateCsv('rule_reply_ready', true)).toBe('suggestion');
   });
 
   it('in_human_work never had a control: no filter', () => {
@@ -31,13 +36,13 @@ describe('normalizeAiStateCsv — new backend (multi)', () => {
     expect(normalizeAiStateCsv('review,lead,bogus', true)).toBe('review,lead');
   });
 
-  it('a review reason the backend names is kept; an unknown one is dropped', () => {
-    const [reason] = REVIEW_FAMILY_VALUES.filter((value) => value.startsWith('review_reason:'));
-    expect(normalizeAiStateCsv(`${reason},review_reason:not_a_reason`, true)).toBe(reason);
+  it('an old value inside a CSV is rewritten without repeating a value', () => {
+    expect(normalizeAiStateCsv('review,needs_review,lead', true)).toBe('review,lead');
   });
 
-  it('a legacy value inside a CSV expands without repeating a value', () => {
-    expect(normalizeAiStateCsv('review,needs_review,lead', true)).toBe(`${REVIEW_FAMILY},lead`);
+  it('a removed value is dropped, the others stay; only removed values ⇒ no filter', () => {
+    expect(normalizeAiStateCsv('review,needs_info', true)).toBe('review');
+    expect(normalizeAiStateCsv('needs_info,no_reply_needed', true)).toBeUndefined();
   });
 
   it('nothing, all, or only junk ⇒ no filter', () => {
@@ -48,8 +53,8 @@ describe('normalizeAiStateCsv — new backend (multi)', () => {
   });
 });
 
-describe('normalizeAiStateCsv — older backend (single)', () => {
-  it('legacy values stay as they are', () => {
+describe('normalizeAiStateCsv — an older backend (single)', () => {
+  it('its values stay as they are', () => {
     expect(normalizeAiStateCsv('needs_review', false)).toBe('needs_review');
     expect(normalizeAiStateCsv('bot_handled', false)).toBe('bot_handled');
   });
@@ -58,13 +63,19 @@ describe('normalizeAiStateCsv — older backend (single)', () => {
     expect(normalizeAiStateCsv('ai_suggested', false)).toBe('needs_review');
   });
 
+  it('Needs review and Auto-handled keep their old names there', () => {
+    expect(normalizeAiStateCsv('review', false)).toBe('needs_review');
+    expect(normalizeAiStateCsv('auto_handled', false)).toBe('bot_handled');
+  });
+
   it('a CSV keeps only its first value the old list knows', () => {
-    expect(normalizeAiStateCsv('review,lead', false)).toBe('lead');
+    expect(normalizeAiStateCsv('suggestion,lead', false)).toBe('lead');
     expect(normalizeAiStateCsv('contradiction,lead', false)).toBe('contradiction');
   });
 
-  it('a value only the new list has ⇒ no filter', () => {
-    expect(normalizeAiStateCsv('review', false)).toBeUndefined();
+  it('a value only the served list has ⇒ no filter', () => {
+    expect(normalizeAiStateCsv('suggestion', false)).toBeUndefined();
+    expect(normalizeAiStateCsv('customer_waits', false)).toBeUndefined();
     expect(normalizeAiStateCsv('in_human_work', false)).toBeUndefined();
   });
 });

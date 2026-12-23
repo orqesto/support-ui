@@ -5,16 +5,11 @@ import { ColumnMenu } from '@/components/shared/ColumnMenu';
 import { MenuGroup, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu';
 import {
   buildFilterDefs,
+  subApplies,
   type FilterDef,
   type FilterOption,
 } from '@/features/messages/components/filters/filterSchema';
 import { useFilterOptions } from '@/features/messages/components/filters/useFilterOptions';
-import {
-  LEGACY_REVIEW_FLAG,
-  REVIEW_FAMILY_VALUES,
-  type AiStateSection,
-  type AiStateValue,
-} from '@/features/messages/components/aiStateOptions';
 import { presetToSorting, sortingToPreset } from '@/features/messages/components/sortPresets';
 import { COLUMNS } from '@/features/messages/components/kanbanColumns';
 import { useLeadsHidden } from '@/features/messages/hooks/useLeadsHidden';
@@ -32,12 +27,6 @@ type Column = {
    * that opens the options in place.
    */
   sections: Array<[heading: string, key: string, as?: 'group']>;
-  /**
-   * Fold the options' own sub-headings (the AI state's): the review section becomes one row that
-   * opens in place, the other sub-headings go (owner 2026-12-18: the flat list was taller than
-   * the screen). An older backend's list has no sub-headings and stays flat.
-   */
-  foldSubsections?: boolean;
   /** On/off filters (flags). */
   flags?: string[];
   alignEnd?: boolean;
@@ -75,7 +64,6 @@ const COLUMN: Record<'pri' | 'from' | 'sig' | 'st' | 'as' | 'up', Column> = {
       [FILTER_NAME_LABELS.aiState, 'aiState'],
       [FILTER_NAME_LABELS.kbOutcome, 'kbOutcome', 'group'],
     ],
-    foldSubsections: true,
     flags: ['slaBreached', 'slaAtRisk', 'hasAttachments', 'hasMergedThreads', 'alsoMatchedTeam'],
   },
   st: { label: 'Status', sections: [['Status', 'lifecycle']] },
@@ -101,22 +89,10 @@ const valueOf = (filters: FilterState, key: string): string | undefined => {
   return typeof raw === 'string' && raw !== 'all' && raw !== '' ? raw : undefined;
 };
 
-/**
- * The values a multi filter holds. An old link's `needs_review` (the whole review flag) reads as
- * the values it stands for, so each of them shows its tick and a pick writes them out one by one:
- * the same threads, until the agent changes one.
- */
+/** The values a multi filter holds. */
 const pickedValues = (filters: FilterState, def: FilterDef): string[] => {
   const current = valueOf(filters, def.key);
-  const values = current ? current.split(',') : [];
-  if (def.key !== 'aiState') return values;
-  return [
-    ...new Set(
-      values.flatMap((value) =>
-        LEGACY_REVIEW_FLAG.includes(value) ? REVIEW_FAMILY_VALUES : [value]
-      )
-    ),
-  ];
+  return current ? current.split(',') : [];
 };
 
 /** What picking `value` in `key` writes — the same exclusivity the token bar applies. */
@@ -161,11 +137,6 @@ export const pickAllPatch = (
   return { [def.key]: set.size ? [...set].join(',') : 'all' } as Partial<FilterState>;
 };
 
-/** The AI state's sub-heading whose reasons fold into one row of that name. */
-const REVIEW_SECTION: AiStateSection = 'Needs review';
-/** The plain chip, flagged with no named reason: in the group, said apart from "Any reason". */
-const REVIEW_PLAIN: AiStateValue = 'review';
-
 /** The table's column titles; each opens its own filters and, where the list can, its sorts. */
 export const ThreadTableHeader = ({
   filters,
@@ -183,51 +154,12 @@ export const ThreadTableHeader = ({
 }) => {
   const dynamic = useFilterOptions();
   const leadsHidden = useLeadsHidden();
-  const defs = useMemo(() => buildFilterDefs({ ...dynamic, leadsHidden }), [dynamic, leadsHidden]);
+  const madeByActive = Boolean(filters.madeBy && filters.madeBy !== 'all');
+  const defs = useMemo(
+    () => buildFilterDefs({ ...dynamic, leadsHidden, madeByActive }),
+    [dynamic, leadsHidden, madeByActive]
+  );
   const preset = sortingToPreset(sorting);
-
-  /**
-   * The options without their sub-headings, the review section's chips in one row that opens in
-   * place: "Any reason", then each of the section's chips, "Needs review · draft ready" included
-   * (owner 2026-12-21: it is a review chip like the others). "Any reason" is exactly the rows
-   * inside: ticked when all are, adds the missing ones, takes all of them away. Membership is the
-   * options' own `section`, so a new reason lands in the row by itself.
-   */
-  const foldedOptions = (
-    def: FilterDef,
-    options: FilterOption[],
-    isOn: (value: string) => boolean,
-    pick: (option: FilterOption, hint?: string, inGroup?: boolean) => JSX.Element
-  ) => {
-    const folded = options.filter((option) => option.section === REVIEW_SECTION);
-    if (!folded.length) return options.map((option) => pick(option));
-    const inside = folded.map((option) => option.value);
-    const count = folded.filter((option) => isOn(option.value)).length;
-    const group = (
-      <MenuGroup
-        key={`${def.key}-review`}
-        label={REVIEW_SECTION}
-        defaultOpen={count > 0}
-        count={count}
-      >
-        <MenuItem
-          checked={inside.every(isOn) ? true : inside.some(isOn) ? 'mixed' : false}
-          // In a group, as the rows under it: a closed menu would reopen with the group shut.
-          keepOpen
-          onSelect={() => onFilterPatch(pickAllPatch(filters, def, inside))}
-        >
-          Any reason
-        </MenuItem>
-        {folded.map((option) =>
-          pick(option, option.value === REVIEW_PLAIN ? 'no named reason' : undefined, true)
-        )}
-      </MenuGroup>
-    );
-    const first = options.indexOf(folded[0]);
-    return options.flatMap((option, optionIndex) =>
-      optionIndex === first ? [group] : folded.includes(option) ? [] : [pick(option)]
-    );
-  };
 
   const menu = (id: keyof typeof COLUMN, className: string) => {
     const column = COLUMN[id];
@@ -252,7 +184,7 @@ export const ThreadTableHeader = ({
         clearPatch,
         def.key === 'received'
           ? { ageRange: 'all', receivedFrom: undefined, receivedTo: undefined }
-          : { [def.key]: 'all' }
+          : { [def.key]: 'all', ...(def.sub ? { [def.sub.key]: 'all' } : {}) }
       );
     for (const def of flagDefs) Object.assign(clearPatch, { [def.key]: false });
     if (triage) clearPatch.columnId = 'all';
@@ -312,19 +244,41 @@ export const ThreadTableHeader = ({
               <div key={def.key}>
                 {(index > 0 || column.sorts) && <MenuSeparator />}
                 <MenuLabel>{heading}</MenuLabel>
-                {column.foldSubsections
-                  ? foldedOptions(def, options, isOn, pick)
-                  : options.map((option, optionIndex) => {
-                      // The AI state's options sit under their sections, as in the filter menu.
-                      const showSection =
-                        option.section && option.section !== options[optionIndex - 1]?.section;
+                {options.map((option, optionIndex) => {
+                  // The AI state's options sit under their sections, as in the filter menu.
+                  const showSection =
+                    option.section && option.section !== options[optionIndex - 1]?.section;
+                  return (
+                    <Fragment key={option.value}>
+                      {showSection && <MenuLabel>{option.section}</MenuLabel>}
+                      {pick(option)}
+                    </Fragment>
+                  );
+                })}
+                {def.sub && subApplies(def, current) && (
+                  // Made by, once a value it refines is picked (the filter menu's rule).
+                  <>
+                    <MenuLabel>{def.sub.label}</MenuLabel>
+                    {def.sub.options.map((option) => {
+                      const subKey = def.sub?.key ?? '';
+                      const subCurrent = (filters as Record<string, unknown>)[subKey];
                       return (
-                        <Fragment key={option.value}>
-                          {showSection && <MenuLabel>{option.section}</MenuLabel>}
-                          {pick(option)}
-                        </Fragment>
+                        <MenuItem
+                          key={`${subKey}-${option.value}`}
+                          checked={subCurrent === option.value}
+                          keepOpen
+                          onSelect={() =>
+                            onFilterPatch({
+                              [subKey]: subCurrent === option.value ? 'all' : option.value,
+                            } as Partial<FilterState>)
+                          }
+                        >
+                          {option.label}
+                        </MenuItem>
                       );
                     })}
+                  </>
+                )}
               </div>
             );
           })}

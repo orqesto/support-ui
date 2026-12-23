@@ -4,15 +4,14 @@ import {
   autoRoutedTooltip,
   hasActiveContradiction,
   needsReviewReasonLabel,
-  needsReviewTooltip,
+  reviewReasonChip,
 } from '../aiFlagCopy';
-import { getAiState, getRiskSignals } from '../inboxCardHelpers';
+import { getRiskSignals } from '../inboxCardHelpers';
 import { analysisInfoValue } from '../AnalysisDegradedHint';
 import { buildFilterDefs, EMPTY_DYNAMIC_OPTIONS } from '../filters/filterSchema';
 import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import type { Message } from '@/types';
 import type { ContradictionCheckMetadata } from '@/types/ai';
-import type { MessageThread } from '@/services/message.service';
 
 /**
  * The AI flags explained (old-AI-features audit, 2026-10-21). Every new field is optional: an
@@ -34,20 +33,20 @@ describe('needs-review reason → words', () => {
     ['lead_escalated', 'Qualified lead'],
   ])('%s → "%s"', (code, words) => {
     expect(needsReviewReasonLabel(code)).toBe(words);
-    expect(needsReviewTooltip(code)).toBe(`Needs review: ${words}`);
+    expect(reviewReasonChip(code).tooltip).toBe(words);
   });
 
   it('partial answers (2026-11-16): their own words, the explanation in the tooltip', () => {
     expect(needsReviewReasonLabel('partial_answer')).toBe('Partly answered');
     expect(needsReviewReasonLabel('follow_up_needed')).toBe('Follow-up needed');
-    expect(needsReviewTooltip('partial_answer')).toMatch(/nothing was sent/);
-    expect(needsReviewTooltip('follow_up_needed')).toMatch(/colleague will follow up/);
+    expect(reviewReasonChip('partial_answer').tooltip).toMatch(/nothing was sent/);
+    expect(reviewReasonChip('follow_up_needed').tooltip).toMatch(/colleague will follow up/);
   });
 
   it('a reply the check could not run on (2026-11-20): its own words, nothing sent, in the tooltip', () => {
     expect(needsReviewReasonLabel('reply_unchecked')).toBe('Reply not checked');
-    expect(needsReviewTooltip('reply_unchecked')).toBe(
-      "Needs review: A check on the automatic reply or on the customer's message could not run (for example, no AI provider is set up), so nothing was sent"
+    expect(reviewReasonChip('reply_unchecked').tooltip).toBe(
+      "A check on the automatic reply or on the customer's message could not run (for example, no AI provider is set up), so nothing was sent"
     );
     // Control: a held refusal keeps the send-rule words.
     expect(needsReviewReasonLabel('blocked_gate')).toBe('Held by a send rule');
@@ -55,18 +54,18 @@ describe('needs-review reason → words', () => {
 
   it('flood (Telegram flood rule, 2026-11-13): short chip, the long explanation in the tooltip', () => {
     expect(needsReviewReasonLabel('flood')).toBe('Too many messages at once');
-    expect(needsReviewTooltip('flood')).toBe(
-      'Needs review: Too many messages at once – saved for you, bot did not answer'
+    expect(reviewReasonChip('flood').tooltip).toBe(
+      'Too many messages at once – saved for you, bot did not answer'
     );
     // Control: the per-thread AI limit keeps its own words.
-    expect(needsReviewTooltip('ai_reply_limit')).toBe('Needs review: Auto-reply limit reached');
+    expect(reviewReasonChip('ai_reply_limit').tooltip).toBe('Auto-reply limit reached');
   });
 
   it.each([['other'], [null], [undefined], ['']])(
     '%s → no reason, the plain "Needs review"',
     (code) => {
       expect(needsReviewReasonLabel(code)).toBeNull();
-      expect(needsReviewTooltip(code)).toBe('Needs review');
+      expect(reviewReasonChip(code).tooltip).toBe('Needs review');
     }
   );
 
@@ -74,7 +73,9 @@ describe('needs-review reason → words', () => {
     '%s → a code without words: "Needs review" pointing to the Activity',
     (code) => {
       expect(needsReviewReasonLabel(code)).toBeNull();
-      expect(needsReviewTooltip(code)).toBe("Needs review — see the thread's Activity for why");
+      expect(reviewReasonChip(code).tooltip).toBe(
+        "Needs review — see the thread's Activity for why"
+      );
     }
   );
 });
@@ -94,37 +95,8 @@ describe('auto-assign reason → words', () => {
   });
 });
 
-const thread = { isLead: false } as unknown as MessageThread;
 const msg = (over: Partial<Message> & { metadata?: Record<string, unknown> }) =>
   ({ id: 1, needsHumanReview: false, metadata: {}, ...over }) as unknown as Message;
-
-describe('card AI-state chip carries the reason in its tooltip', () => {
-  it('a reason: label stays short, tooltip names it', () => {
-    const state = getAiState(
-      msg({ needsHumanReview: true, needsReviewReason: 'plan_limit' }),
-      thread
-    );
-    expect(state).toEqual({
-      value: 'review',
-      label: 'Needs review',
-      tooltip: 'Needs review: Plan limit reached',
-    });
-  });
-
-  it('CONTROL — an older backend (no reason): the plain "Needs review"', () => {
-    expect(getAiState(msg({ needsHumanReview: true }), thread)?.tooltip).toBe('Needs review');
-  });
-
-  it('a lead reads "Lead", not "Qualified lead" — with its stage when there is one', () => {
-    const lead = { isLead: true } as unknown as MessageThread;
-    expect(getAiState(msg({}), lead)).toEqual({ value: 'lead', label: 'Lead', tooltip: 'Lead' });
-    expect(getAiState(msg({ metadata: { leadState: { stage: 'needs_budget' } } }), lead)).toEqual({
-      value: 'lead',
-      label: 'Lead · needs budget',
-      tooltip: 'Lead · stage: needs budget',
-    });
-  });
-});
 
 const flagged = (dismissedAt?: string): ContradictionCheckMetadata =>
   ({

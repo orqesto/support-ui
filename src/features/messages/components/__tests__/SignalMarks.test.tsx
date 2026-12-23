@@ -2,54 +2,44 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/types';
 import { SignalMarks } from '../SignalMarks';
-import { CHIP_LABELS, KB_OUTCOME_LABELS } from '../signalLabels';
+import { CHIP_LABELS } from '../signalLabels';
 
 const msg = (extra: Record<string, unknown>): Message =>
   ({ id: 1, ...extra }) as unknown as Message;
 
-describe('SignalMarks', () => {
-  it('shows the keyword mark with the filter option label and names the rule in the tooltip', async () => {
-    render(
-      <SignalMarks message={msg({ keywordReply: { ruleId: 4, ruleName: 'Opening hours' } })} />
-    );
-    expect(screen.getByText(CHIP_LABELS.keyword_reply)).toBeTruthy();
-    fireEvent.mouseEnter(screen.getByText(CHIP_LABELS.keyword_reply));
-    expect(await screen.findByText('Keyword rule "Opening hours"')).toBeTruthy();
-  });
-
-  it.each(Object.entries(KB_OUTCOME_LABELS))(
-    'KB outcome %s reads "KB: <option label>"',
-    (value, label) => {
-      render(<SignalMarks message={msg({ kbOutcome: value })} />);
-      expect(screen.getByText(`KB: ${label}`)).toBeTruthy();
-    }
-  );
-
-  it('shows the exact KB words', () => {
-    render(<SignalMarks message={msg({ kbOutcome: 'saved_cleaned' })} />);
-    expect(screen.getByText('KB: Saved · cleaned by Odly')).toBeTruthy();
-  });
-
-  it('shows both marks together', () => {
+describe('SignalMarks — the served quiet facts', () => {
+  it.each([
+    ['ai', 'AI sent an automatic reply on this thread'],
+    ['keyword_rule', 'A keyword rule sent an automatic reply on this thread'],
+    [null, 'An automatic reply was sent on this thread'],
+  ])('Auto-handled (made by %s), the tooltip says who sent it', async (madeBy, tooltip) => {
     render(
       <SignalMarks
-        message={msg({ keywordReply: { ruleId: 1, ruleName: 'R' }, kbOutcome: 'failed' })}
+        message={msg({ autoHandledAt: '2026-12-01T10:00:00Z', autoReplyMadeBy: madeBy })}
       />
     );
-    expect(screen.getByText(CHIP_LABELS.keyword_reply)).toBeTruthy();
-    expect(screen.getByText('KB: Failed')).toBeTruthy();
+    fireEvent.mouseEnter(screen.getByText(CHIP_LABELS.bot_handled));
+    expect(await screen.findByText(tooltip)).toBeTruthy();
   });
 
-  it('shows no KB mark for an unknown outcome', () => {
-    const { container } = render(<SignalMarks message={msg({ kbOutcome: 'weird' })} />);
-    expect(container.innerHTML).toBe('');
+  it('Lead, only when the backend serves lead: true', () => {
+    render(<SignalMarks message={msg({ lead: true })} />);
+    expect(screen.getByText(CHIP_LABELS.lead)).toBeTruthy();
   });
 
-  it('renders nothing for missing and null fields', () => {
-    expect(render(<SignalMarks message={msg({})} />).container.innerHTML).toBe('');
-    expect(
-      render(<SignalMarks message={msg({ keywordReply: null, kbOutcome: null })} />).container
-        .innerHTML
-    ).toBe('');
+  it('CONTROL: nothing served (an older backend) or false/null → no mark', () => {
+    const { container } = render(
+      <SignalMarks
+        message={msg({
+          autoHandledAt: null,
+          lead: false,
+          botHandled: true,
+          isLead: true,
+          keywordReply: { ruleId: 4, ruleName: 'Opening hours' },
+          kbOutcome: 'saved',
+        })}
+      />
+    );
+    expect(container.textContent).toBe('');
   });
 });

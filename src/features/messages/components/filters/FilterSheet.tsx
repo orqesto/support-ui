@@ -13,6 +13,7 @@ import {
   withNegation,
   GROUP_ORDER,
   noOptionMatchText,
+  subApplies,
   type FilterDef,
 } from './filterSchema';
 import { optionSelected } from './FilterMenu';
@@ -233,6 +234,31 @@ export const FilterSheet = ({
                     onFilterPatch({ ageRange: 'all', receivedFrom: next.from, receivedTo: next.to })
                   }
                 />
+              </>
+            )}
+            {panelDef.sub && subApplies(panelDef, current) && (
+              <>
+                <div className={SECTION}>{panelDef.sub.label}</div>
+                {panelDef.sub.options.map((option) => {
+                  const sub = panelDef.sub;
+                  const on = sub && (filters as Record<string, unknown>)[sub.key] === option.value;
+                  return (
+                    <Button
+                      key={option.value}
+                      variant="ghost"
+                      // A tap on the chosen one clears it ('all'), so a link's choice can be undone.
+                      onClick={() => sub && onFilterChange(sub.key, on ? 'all' : option.value)}
+                      className={`${ROW} ${on ? 'bg-accent/50' : ''}`}
+                    >
+                      <span
+                        className={`flex-1 text-[14.5px] truncate ${on ? 'font-semibold' : ''}`}
+                      >
+                        {option.label}
+                      </span>
+                      {on && <Check className="w-4 h-4 text-muted-foreground shrink-0" />}
+                    </Button>
+                  );
+                })}
               </>
             )}
           </div>

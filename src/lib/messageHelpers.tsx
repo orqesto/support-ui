@@ -165,10 +165,6 @@ export const newestSpamCategory = (message: {
   metadata?: Record<string, unknown> | null;
 }): string | undefined => message.latestSpamCategory ?? getSpamCheck(message)?.category;
 
-/** The backend names the newest mail's category, so the first mail's flags explain another mail. */
-export const hasNewestSpamCategory = (message: { latestSpamCategory?: string | null }): boolean =>
-  message.latestSpamCategory !== undefined;
-
 /**
  * The thread is suspicious — the triage state that offers "Not spam".
  *
@@ -222,29 +218,6 @@ export const isTriageMessage = (message: {
     return true;
   }
   return false;
-};
-
-export const getFilteredCategoryLabel = (category?: string): string => {
-  if (!category) return 'Filtered';
-
-  switch (category) {
-    case 'promotional':
-      return 'Promotional';
-    case 'transactional':
-      return 'Transactional';
-    case 'invalid':
-      return 'Invalid Response';
-    case 'unsubscribe':
-      return 'Unsubscribe';
-    case 'spam':
-    case 'scam':
-    case 'phishing':
-      return 'Spam';
-    case 'legitimate':
-      return 'Legitimate';
-    default:
-      return 'Filtered';
-  }
 };
 
 // Maps raw internal signal flag strings to human-readable labels shown in the UI.

@@ -93,12 +93,13 @@ describe('suggested-reply card — a long status line stays inside the panel', (
     expect(classesOf(pill.parentElement)).toContain('min-w-0');
   });
 
-  it('the same pill among several sources (a toggle button)', async () => {
+  it('a source pill under the reply wraps too, and takes at most half its row', async () => {
     await renderCard(PLAIN_RULE, [KB_MATCH]);
-    const pill = screen.getByRole('button', { name: /^RULE Keyword rule "Returns"/ });
+    const sources = screen.getByTestId('suggested-reply-sources');
+    const pill = within(sources).getByText('KB').parentElement;
     expect(classesOf(pill)).not.toContain('whitespace-nowrap');
-    expect(classesOf(pill)).toEqual(expect.arrayContaining(['max-w-full', 'whitespace-normal']));
-    expect(classesOf(pill.parentElement)).toEqual(expect.arrayContaining(['flex-wrap', 'min-w-0']));
+    expect(classesOf(pill)).toEqual(expect.arrayContaining(['max-w-[50%]', 'whitespace-normal']));
+    expect(classesOf(pill?.parentElement ?? null)).toEqual(expect.arrayContaining(['min-w-0']));
   });
 
   it('"Use in reply" keeps its size; the heading beside it is what gives way', async () => {
@@ -123,18 +124,18 @@ describe('suggested-reply card — a plain rule reply and a knowledge-base match
     expect(card).not.toHaveTextContent(/\d+\s?%/);
   });
 
-  it('with a knowledge-base match: "KB 90%" is a second source with its own text', async () => {
+  it('with a knowledge-base match: the rule reply is the one reply, "KB 90%" a source with its own text', async () => {
     const card = await renderCard(PLAIN_RULE, [KB_MATCH]);
-    const rule = screen.getByRole('button', { name: /^RULE Keyword rule "Returns"/ });
-    const kb = screen.getByRole('button', { name: 'KB 90%' });
-    expect(rule).toHaveAttribute('aria-pressed', 'true');
+    expect(within(card).queryByRole('group')).not.toBeInTheDocument();
+    const rule = within(card).getByText('RULE').parentElement;
     expect(rule).not.toHaveTextContent(/%/);
     expect(card).toHaveTextContent(RULE_TEXT);
-    fireEvent.click(kb);
-    expect(card).toHaveTextContent(KB_MATCH.directReply);
-    expect(card).not.toHaveTextContent(RULE_TEXT);
+    expect(card).not.toHaveTextContent(KB_MATCH.directReply);
+    const sources = screen.getByTestId('suggested-reply-sources');
+    expect(within(sources).getByRole('button', { name: 'Insert KB 90%' })).toBeInTheDocument();
+    expect(sources).toHaveTextContent(KB_MATCH.directReply);
     // The source line ends with the title: a match with `messageId: 0` printed a stray "0".
-    expect(card).toHaveTextContent(/Shipping times$/);
+    expect(sources).toHaveTextContent(/Shipping times$/);
   });
 });
 
@@ -215,9 +216,7 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
     await withDrafts(true, async () => {
       const card = await renderCard(PLAIN_RULE, [KB_MATCH]);
       expect(card).toHaveTextContent(RULE_TEXT);
-      expect(
-        screen.getByRole('button', { name: /^RULE Keyword rule "Returns"/ })
-      ).toBeInTheDocument();
+      expect(within(card).getByText(/Keyword rule "Returns"/)).toBeInTheDocument();
     });
     const message = { id: 9003, metadata: { suggestedAnswer: PLAIN_RULE } } as unknown as Message;
     const ghost = renderHook(() => useGhostOption(message, false));
@@ -232,7 +231,9 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
 
   it('the entry it was written from is not offered again; the reply keeps its title and link', async () => {
     const card = await renderCard(KB_RULE, [KB_MATCH]);
-    expect(screen.queryByRole('button', { name: 'KB 90%' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Insert KB 90%' })).not.toBeInTheDocument();
+    // The twin was the only match: no sources list at all.
+    expect(screen.queryByTestId('suggested-reply-sources')).not.toBeInTheDocument();
     expect(within(card).queryByRole('group')).not.toBeInTheDocument();
     expect(statusPill()).toHaveTextContent(pillWords);
     // The agent's way to open the entry went with the dropped match: it is on the reply now.
@@ -255,38 +256,39 @@ describe("suggested-reply card — a rule's reply with a knowledge answer", () =
       ],
     };
     const card = await renderCard(KB_RULE, [combined]);
-    fireEvent.click(screen.getByRole('button', { name: 'KB 90%' }));
-    expect(card).toHaveTextContent(combined.directReply);
+    expect(card).toHaveTextContent(RULE_TEXT);
+    expect(screen.getByRole('button', { name: 'Insert KB 90%' })).toBeInTheDocument();
+    expect(screen.getByTestId('suggested-reply-sources')).toHaveTextContent(combined.directReply);
   });
 
   it('only the twin is dropped: a second match of the same entry stays', async () => {
     await renderCard(KB_RULE, [KB_MATCH, { ...KB_MATCH, similarity: 0.7 }]);
-    expect(screen.queryByRole('button', { name: 'KB 90%' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'KB 70%' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Insert KB 90%' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Insert KB 70%' })).toBeInTheDocument();
   });
 
   it('a documentation answer only filled a gap from the entry: its KB pill stays', async () => {
     // An AI answer written mainly from a document, naming a gap-filling entry.
     const { keywordRule: _rule, ...docsDraft } = DOCS_RULE;
     await renderCard(docsDraft, [KB_MATCH]);
-    expect(screen.getByRole('button', { name: 'KB 90%' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Insert KB 90%' })).toBeInTheDocument();
   });
 
   it("the same for a rule's reply written from the documentation", async () => {
     await renderCard({ ...DOCS_RULE, referencedKBId: 31 }, [KB_MATCH]);
-    expect(screen.getByRole('button', { name: 'KB 90%' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Insert KB 90%' })).toBeInTheDocument();
   });
 
   it('CONTROL: another knowledge-base entry is still offered beside it', async () => {
     await renderCard(KB_RULE, [{ ...KB_MATCH, documentationId: 32 }]);
-    expect(screen.getByRole('button', { name: 'KB 90%' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Insert KB 90%' })).toBeInTheDocument();
   });
 
   it('CONTROL: a past reply whose message id equals the entry id is still offered', async () => {
     await renderCard(KB_RULE, [
       { messageId: 31, source: 'message', directReply: 'Hello, yes.', similarity: 0.8 },
     ]);
-    expect(screen.getByRole('button', { name: /^PAST REPLY 80%/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Insert PAST REPLY 80%/ })).toBeInTheDocument();
   });
 
   it("CONTROL: the same answer with no rule is the AI's: labelled AI, hidden with drafts off", async () => {
@@ -335,17 +337,16 @@ describe('suggested-reply card — a rule the meaning check did not confirm', ()
     ).toBeTruthy();
   });
 
-  it('several options (a selector instead of one pill): the reason shows for the declined rule, not after switching', async () => {
+  it('with sources under it: the reason shows once, for the declined rule, never on a source', async () => {
     const card = await renderCard({ ...DECLINED, declinedWhy: 'asks for a refund, not tracking' }, [
       KB_MATCH,
     ]);
     expect(within(card).getByTestId('declined-why')).toHaveTextContent(
       'Why the check did not confirm it: asks for a refund, not tracking'
     );
-    fireEvent.click(screen.getByRole('button', { name: /^KB/ }));
-    expect(within(card).queryByTestId('declined-why')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^RULE Keyword rule "Returns"/ }));
-    expect(within(card).getByTestId('declined-why')).toBeInTheDocument();
+    expect(screen.getAllByTestId('declined-why')).toHaveLength(1);
+    const sources = screen.getByTestId('suggested-reply-sources');
+    expect(within(sources).queryByTestId('declined-why')).not.toBeInTheDocument();
   });
 
   it('control: suggestedOnly + wouldSend without declined shows no warning and no reason line', async () => {

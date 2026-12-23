@@ -67,7 +67,6 @@ function DraggableMessageCard({
         thread={thread}
         onOpen={onOpen}
         weRepliedLast={weRepliedLast}
-        colId={colId}
         selected={selected}
         onToggleSelected={onToggleSelected}
         selectMode={selectMode}
@@ -313,7 +312,6 @@ export const KanbanColumn = ({
                     thread={thread}
                     onOpen={onOpen}
                     weRepliedLast={col.id === 'awaiting'}
-                    colId={col.id}
                     selected={thread.latestMessage ? isSelected?.(thread.latestMessage.id) : false}
                     onToggleSelected={toggleCard}
                     selectMode={selectMode}

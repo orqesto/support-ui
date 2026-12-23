@@ -6,6 +6,7 @@ import type {
   SearchReading,
   ThreadsResponse,
 } from './message.types';
+import { normalizeThreadSignals } from './threadSignals';
 
 /**
  * The thread list ran out of time (backend search plan step 3½): the page or the count was
@@ -106,6 +107,8 @@ export const readThreadsBody = (
             const unknownHere = missing.length > 0 && !String(row.threadId).startsWith('spamlog_');
             return {
               ...row,
+              latestMessage: normalizeThreadSignals(row.latestMessage),
+              latestIncomingMessage: normalizeThreadSignals(row.latestIncomingMessage),
               searchMatch: normalizeSearchMatch(row.searchMatch),
               ...(unknownHere ? { detailsMissing: [...missing] } : {}),
             };

@@ -222,13 +222,14 @@ describe('getSlaCardText — the card', () => {
   });
 });
 
-describe('MessageSignalBadges (full) — the row badge', () => {
+describe('MessageSignalBadges — the row badge', () => {
   // These read Date.now(); the fixtures are dated against NOW.
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });
   });
 
-  const slaBadge = () => screen.queryByText('SLA');
+  // The card's SLA pill names its state (getSlaCardText).
+  const slaBadge = () => screen.queryByText(/^(Breached|At risk)$/);
 
   it.each(['closed', 'resolved'] as const)('no SLA badge on a %s ticket', (status) => {
     render(<MessageSignalBadges message={thread({ status })} />);

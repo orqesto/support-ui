@@ -91,7 +91,13 @@ describe('filter signals ride on the received-at answer', () => {
 
   // Only a 2xx answer without the field is an older backend. A failed read is every signal on,
   // as the backend answers its own failed read: a slow new backend is not an old one.
-  const ALL_ON = { keywordReply: true, kbOutcome: true, mergedThreads: true, alsoMatched: true };
+  const ALL_ON = {
+    keywordReply: true,
+    kbOutcome: true,
+    mergedThreads: true,
+    alsoMatched: true,
+    lead: true,
+  };
 
   it('the backend’s 503 timedOut (it carries no signals) is every signal on', async () => {
     handler = () => ({ status: 503, data: { success: false, timedOut: true, error: 'slow' } });

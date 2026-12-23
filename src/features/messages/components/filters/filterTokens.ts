@@ -8,6 +8,7 @@ import {
   csvValues,
   filterValue,
   isNegated,
+  subApplies,
   visibleDefs,
   withNegation,
   type FilterDef,
@@ -53,12 +54,9 @@ export const tokenText = (def: FilterDef, value: string, filters: FilterState): 
     const { from, to } = rangeFromValue(value);
     return rangeText(from, to);
   }
-  if (def.multi) {
-    const values = csvValues(value);
-    if (values.length > 1) return multiText(def, values);
-  }
-  const base = labelOf(def, value);
-  if (!def.sub) return base;
+  const values = def.multi ? csvValues(value) : [value];
+  const base = values.length > 1 ? multiText(def, values) : labelOf(def, value);
+  if (!def.sub || !subApplies(def, value)) return base;
   const subValue = (filters as Record<string, unknown>)[def.sub.key];
   const subLabel = def.sub.options.find((opt) => opt.value === subValue)?.label;
   return subLabel ? `${base} · ${subLabel}` : base;

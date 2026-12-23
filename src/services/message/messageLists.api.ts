@@ -22,6 +22,7 @@ import type {
   ThreadBoardAnswer,
   ThreadsResponse,
 } from './message.types';
+import { normalizeThreadSignals } from './threadSignals';
 import { ListTimedOutError, readThreadsBody } from './threadsReading';
 
 // Strip undefined/null values so URLSearchParams never sends "?status=undefined"
@@ -170,7 +171,8 @@ export const messageListsApi = {
     const query = kind ? `?kind=${kind}` : '';
     const sentAt = markCount();
     const response = await apiClient.get<ApiResponse<MessageDetail>>(`/api/messages/${id}${query}`);
-    const detail = response.data.data;
+    // The thread signals, read once (threadSignals.ts): a malformed one reads as absent.
+    const detail = normalizeThreadSignals(response.data.data);
     // The thread answered as itself, so it is not merged away (any more): its re-reads run again.
     if (typeof detail?.id === 'number') markRestoredByRead(detail.id, sentAt);
     // Version skew: an older backend sends no `isSuspicious`, so anything but a boolean reads as
@@ -179,7 +181,7 @@ export const messageListsApi = {
     if (detail && typeof suspicious !== 'boolean') {
       return { ...response.data, data: { ...detail, isSuspicious: undefined } };
     }
-    return response.data;
+    return { ...response.data, data: detail };
   },
 
   /**

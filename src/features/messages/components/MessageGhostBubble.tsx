@@ -34,6 +34,8 @@ import { DraftSource, draftSourceHref } from './DraftSource';
 import type { NoReplyKind } from './noReplyMarker';
 import { GHOST_TONE, autoStatusText, ghostToneOf } from './ghostAutoStatus';
 import { useRuleDraftRefresh } from './messageDetail/useRuleDraftRefresh';
+import { withdrawnReplyNote } from './liveStoredDraft';
+import type { DraftWithdrawnReason } from '@/types';
 
 type Props = {
   aiLoading: boolean;
@@ -63,10 +65,15 @@ type Props = {
   onShowAlternatives: () => void;
   /** The thread's conversation id — enables "Refresh" on a rule draft badged `ruleChanged`. */
   conversationId?: number;
+  /** The stored reply was withdrawn (served `draftWithdrawn`): said instead of "No suggestion found". */
+  withdrawnReason?: DraftWithdrawnReason | null;
 };
 
-/** No draft: why — the customer only thanked (`marked`), or nothing was found. */
-const emptyNote = (marked: boolean, kind?: NoReplyKind) => (
+/**
+ * No draft: why — the customer only thanked (`marked`), the reply was withdrawn (`withdrawn`, its
+ * words from withdrawnReplyNote), or nothing was found.
+ */
+const emptyNote = (marked: boolean, kind?: NoReplyKind, withdrawn?: string | null) => (
   <div className={`flex flex-row-reverse items-start gap-[9px] w-full ${PHONE_THREAD_ROW}`}>
     <div
       className={`grid place-items-center mt-px w-[21px] h-[21px] rounded-full border border-dashed border-ai-line flex-none ${PHONE_THREAD_AVATAR}`}
@@ -74,17 +81,17 @@ const emptyNote = (marked: boolean, kind?: NoReplyKind) => (
       <Sparkles className="w-3 h-3 text-ai" />
     </div>
     <div className="rounded-xl px-[13px] py-[9px] border border-dashed border-ai-line text-[11.5px] leading-relaxed text-muted-foreground">
-      {marked && kind === 'not_asked_of_us' ? (
-        'No reply needed — our team was only copied and nothing was asked of us. To reply anyway, type what you want to say and press AI draft.'
-      ) : marked ? (
-        'No reply needed — the customer only thanked or confirmed. To reply anyway, type what you want to say and press AI draft.'
-      ) : (
-        <>
-          {'No suggestion found — use the '}
-          <BookOpen className="inline-block w-3 h-3 mx-0.5 align-[-1px]" />
-          <span className="font-mono text-[10px]">KB</span> button to search manually
-        </>
-      )}
+      {marked && kind === 'not_asked_of_us'
+        ? 'No reply needed — our team was only copied and nothing was asked of us. To reply anyway, type what you want to say and press AI draft.'
+        : marked
+          ? 'No reply needed — the customer only thanked or confirmed. To reply anyway, type what you want to say and press AI draft.'
+          : (withdrawn ?? (
+              <>
+                {'No suggestion found — use the '}
+                <BookOpen className="inline-block w-3 h-3 mx-0.5 align-[-1px]" />
+                <span className="font-mono text-[10px]">KB</span> button to search manually
+              </>
+            ))}
     </div>
   </div>
 );
@@ -104,6 +111,7 @@ export function MessageGhostBubble({
   onGhostClick,
   onShowAlternatives,
   conversationId,
+  withdrawnReason,
 }: Props) {
   // The draft as translated for the agent to read (the insert stays the original), and the
   // draft it belongs to: a new draft shows its own text again.
@@ -140,7 +148,8 @@ export function MessageGhostBubble({
     );
   }
 
-  if (!aiLoading && !ghostOption) return emptyNote(false);
+  if (!aiLoading && !ghostOption)
+    return emptyNote(false, undefined, withdrawnReplyNote(withdrawnReason));
 
   if (!ghostVisible || !ghostOption) return null;
 

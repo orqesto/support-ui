@@ -6,6 +6,7 @@ import {
   GROUP_ORDER,
   filterValue,
   isNegated,
+  subApplies,
   isPicked,
   noOptionMatchText,
   visibleDefs,
@@ -206,7 +207,7 @@ const ValuePanel = ({
           </>
         )}
 
-        {def.sub && current && (
+        {def.sub && subApplies(def, current) && (
           <>
             <div className={HEADING}>{def.sub.label}</div>
             {def.sub.options.map((option) => (

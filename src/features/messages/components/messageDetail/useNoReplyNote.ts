@@ -30,8 +30,8 @@ export function useNoReplyNoteState(
 ): { noReplyNeeded: boolean; noReplyKind?: NoReplyKind } {
   const servedMarker = readNoReplyMarker(message.metadata);
   const servedEventId = servedMarker?.eventId ?? null;
-  // The note shows only where the card would show the chip (getAiState): a review reason or a
-  // lead outranks it there, and the backend serves such a row's marker as stored, unchecked.
+  // The note shows only on a thread with nothing to do: a review reason or a lead outranks it
+  // (the backend serves such a row's marker as stored, unchecked).
   const canShow =
     servedEventId !== null &&
     message.status !== 'resolved' &&

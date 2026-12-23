@@ -17,9 +17,9 @@ import {
   deriveWorkflowStatus,
   computeResolutionInfo,
   computeSlaInfo,
+  threadWarning,
   type WorkflowStatus,
 } from './inboxCardHelpers';
-import { isSpamThread } from '@/lib/spamVerdict';
 import { deriveThreadFlags } from './messageDetail/threadFlags';
 import { useCurrentOrgCode } from '@/hooks/useCurrentOrgCode';
 import type { Category, ThreadStatus } from '@/types';
@@ -333,7 +333,7 @@ export function MessageDetailHeader({
 
   // One source of truth with the detail (threadFlags.ts): suspicious is the queue's answer (the
   // newest inbound verdict), and a spam verdict outside triage makes the thread inactive here too.
-  const { isFiltered, isSuspicious, isActive } = deriveThreadFlags(message);
+  const { isFiltered, isActive } = deriveThreadFlags(message);
 
   useMoreMenuDismissal({
     moreOpen,
@@ -386,11 +386,13 @@ export function MessageDetailHeader({
     ]
   );
 
+  // The card's one warning rule (threadWarning, D-14): the served `warning`, else the spam and
+  // suspicious verdicts — never "filtered" alone. The lane flags (deriveThreadFlags) still gate
+  // the actions and the composer; only the badge reads the warning.
+  const warning = threadWarning(message);
   const inboxBadge = getInboxBadge(message, {
-    // The newest inbound verdict, as the detail's flags and the action strip's Approve read it.
-    isSpam: isSpamThread(message),
-    isFiltered,
-    isSuspicious,
+    isSpam: warning === 'spam',
+    isSuspicious: warning === 'suspicious',
     aiReanalysisInFlight,
   });
 

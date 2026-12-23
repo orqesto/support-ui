@@ -32,6 +32,13 @@ export type Department = {
   presetKey?: string | null;
 };
 
+/** The backend's next step for a thread (thread signals, 2026-12-22). */
+export type NextStep = 'review' | 'suggestion' | 'customer_waits';
+/** Who made a prepared or sent reply. */
+export type SignalMadeBy = 'ai' | 'keyword_rule';
+/** Why a stored reply was withdrawn. */
+export type DraftWithdrawnReason = 'rule_off' | 'rule_deleted' | 'drafts_off' | 'answered' | 'newer_email';
+
 export type ChannelType = 'email' | 'telegram' | 'slack' | 'chat' | 'whatsapp' | 'other';
 // Drives which integrations count as message sources in the inbox filter, the spam-log
 // filter and the dashboard. 'whatsapp' was missed when the channel shipped, so WhatsApp
@@ -293,6 +300,27 @@ export type Message = {
    * What the thread's KB save came to. Absent on an older backend; an unknown value reads as none.
    */
   kbOutcome?: 'saved' | 'saved_cleaned' | 'nothing_saved' | 'failed' | null;
+  /*
+   * Thread signals (backend 2026-12-22): computed ONCE on the backend and stored on the thread;
+   * the cards render them and derive nothing from the other fields. Every one is OPTIONAL for
+   * skew: absent = an older backend, which shows no chip (never the old card rule).
+   */
+  /** The one next step: Needs review / Suggestion / Customer waits; null = nothing for us now. */
+  nextStep?: NextStep | null;
+  /** The spam warning: the newest email's verdict, or an agent's call until a newer email. */
+  warning?: 'spam' | 'suspicious' | null;
+  /** When an automatic reply was first sent on the thread (sticky); null = never. */
+  autoHandledAt?: string | null;
+  /** Who sent the newest automatic reply; null when none was sent. */
+  autoReplyMadeBy?: SignalMadeBy | null;
+  /** Who made the live prepared reply; null when there is none. */
+  draftMadeBy?: SignalMadeBy | null;
+  /** The stored reply was withdrawn, and why; null otherwise. */
+  draftWithdrawn?: { reason: DraftWithdrawnReason; at: string } | null;
+  /** An undismissed contradiction check on a thread not finished. */
+  contradiction?: boolean;
+  /** Lead: only where lead qualification is set up, on threads of a lead team. */
+  lead?: boolean;
   // sparse: only present on spam_log fake entries
   content?: string | null;
   /**

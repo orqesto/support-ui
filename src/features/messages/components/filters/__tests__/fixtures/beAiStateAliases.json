@@ -1,0 +1,197 @@
+{
+  "aiStates": [
+    "review",
+    "suggestion",
+    "customer_waits",
+    "auto_handled",
+    "lead",
+    "contradiction",
+    "spam",
+    "suspicious"
+  ],
+  "madeBy": [
+    "ai",
+    "keyword_rule"
+  ],
+  "aliases": {
+    "review_draft": "review",
+    "needs_review": "review",
+    "ai_suggested": "review",
+    "rule_reply_ready": "suggestion",
+    "rule_suggestion": "suggestion",
+    "suggested_reply": "suggestion",
+    "bot_handled": "auto_handled",
+    "keyword_reply": "auto_handled",
+    "no_reply_needed": null,
+    "needs_info": null
+  },
+  "keywordRuleAliases": [
+    "rule_reply_ready",
+    "rule_suggestion",
+    "keyword_reply"
+  ],
+  "reviewReasonPrefix": "review_reason:",
+  "rewrites": [
+    {
+      "input": {
+        "aiState": "rule_reply_ready"
+      },
+      "output": {
+        "aiState": "suggestion",
+        "madeBy": "keyword_rule"
+      }
+    },
+    {
+      "input": {
+        "aiState": "rule_reply_ready,lead"
+      },
+      "output": {
+        "aiState": "suggestion,lead",
+        "madeBy": "keyword_rule"
+      }
+    },
+    {
+      "input": {
+        "aiState": "rule_suggestion,keyword_reply"
+      },
+      "output": {
+        "aiState": "suggestion,auto_handled",
+        "madeBy": "keyword_rule"
+      }
+    },
+    {
+      "input": {
+        "aiState": "rule_reply_ready,suggested_reply"
+      },
+      "output": {
+        "aiState": "suggestion"
+      }
+    },
+    {
+      "input": {
+        "aiState": "rule_reply_ready,bot_handled"
+      },
+      "output": {
+        "aiState": "suggestion,auto_handled"
+      }
+    },
+    {
+      "input": {
+        "aiState": "keyword_reply",
+        "madeBy": "ai"
+      },
+      "output": {
+        "madeBy": "ai",
+        "aiState": "auto_handled"
+      }
+    },
+    {
+      "input": {
+        "aiState": "needs_review",
+        "assigneeId": "me"
+      },
+      "output": {
+        "assigneeId": "me",
+        "aiState": "review"
+      }
+    },
+    {
+      "input": {
+        "aiState": "ai_suggested"
+      },
+      "output": {
+        "aiState": "review"
+      }
+    },
+    {
+      "input": {
+        "aiState": "review_draft,review_reason:send_failed,review"
+      },
+      "output": {
+        "aiState": "review"
+      }
+    },
+    {
+      "input": {
+        "aiState": "review_reason:no_such_reason"
+      },
+      "output": {
+        "aiState": "review"
+      }
+    },
+    {
+      "input": {
+        "aiState": "needs_info"
+      },
+      "output": {}
+    },
+    {
+      "input": {
+        "aiState": "no_reply_needed,needs_info",
+        "slaBreached": true
+      },
+      "output": {
+        "slaBreached": true
+      }
+    },
+    {
+      "input": {
+        "aiState": "review,needs_info"
+      },
+      "output": {
+        "aiState": "review"
+      }
+    },
+    {
+      "input": {
+        "aiState": "bot_handled"
+      },
+      "output": {
+        "aiState": "auto_handled"
+      }
+    },
+    {
+      "input": {
+        "aiState": "review,bogus"
+      },
+      "output": {
+        "aiState": "review,bogus"
+      }
+    },
+    {
+      "input": {
+        "aiState": "suggestion",
+        "madeBy": "keyword_rule"
+      },
+      "output": {
+        "aiState": "suggestion",
+        "madeBy": "keyword_rule"
+      }
+    },
+    {
+      "input": {
+        "aiState": "review,lead"
+      },
+      "output": {
+        "aiState": "review,lead"
+      }
+    },
+    {
+      "input": {
+        "assigneeId": "unassigned"
+      },
+      "output": {
+        "assigneeId": "unassigned"
+      }
+    },
+    {
+      "input": {
+        "aiState": " rule_reply_ready , rule_reply_ready "
+      },
+      "output": {
+        "aiState": "suggestion",
+        "madeBy": "keyword_rule"
+      }
+    }
+  ]
+}

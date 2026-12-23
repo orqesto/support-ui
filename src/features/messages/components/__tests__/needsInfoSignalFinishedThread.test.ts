@@ -1,7 +1,6 @@
 /**
- * A thread an automatic reply resolved kept its "Needs info" risk signal in the list: the flag is
- * the AI analysis of the customer's message and nothing cleared it. A finished thread asks nobody
- * for anything, so the signal is for threads still in work.
+ * "Needs info" is no card signal any more (thread signals design 2026-12-22 §3.3: the owner did
+ * not keep it). The analysis flag stays in the thread's AI tab; the card shows it on no thread.
  */
 import { describe, expect, it } from 'vitest';
 import { getRiskSignals } from '../inboxCardHelpers';
@@ -16,14 +15,15 @@ const thread = (status: string): Message =>
 const keys = (status: string) => getRiskSignals(thread(status)).map((signal) => signal.key);
 
 describe('"Needs info" on the thread card', () => {
-  it.each(['resolved', 'closed'])('a %s thread does not show it', (status) => {
-    expect(keys(status)).not.toContain('needs-info');
-  });
-
-  it.each(['open', 'in_progress', 'pending', 'on_hold'])(
-    'CONTROL: a thread that is %s shows it',
+  it.each(['open', 'in_progress', 'pending', 'on_hold', 'resolved', 'closed'])(
+    'a %s thread flagged as needing more information shows no Needs info signal',
     (status) => {
-      expect(keys(status)).toContain('needs-info');
+      expect(keys(status)).not.toContain('needs-info');
     }
   );
+
+  it('CONTROL: the same row with a served contradiction does show that signal', () => {
+    const row = { ...thread('open'), contradiction: true } as Message;
+    expect(getRiskSignals(row).map((signal) => signal.key)).toEqual(['contradiction']);
+  });
 });

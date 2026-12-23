@@ -16,11 +16,16 @@ import {
 } from '@/features/messages/stores/messagesStore';
 import type { Message } from '@/types';
 import {
-  ALL_FILTER_SIGNALS,
-  aiStateOptions,
-  LEGACY_REVIEW_FLAG,
-  REVIEW_FAMILY_VALUES,
+  LEGACY_AI_STATES,
+  MADE_BY_VALUES,
+  madeByApplies,
+  servesThreadSignals,
+  SIGNAL_AI_STATES,
 } from '@/features/messages/components/aiStateOptions';
+import {
+  AI_STATE_ALIASES,
+  migrateSignalFilters,
+} from '@/features/messages/components/filters/migrateSignalFilters';
 import { KB_OUTCOME_LABELS } from '@/features/messages/components/signalLabels';
 import { readFilterSignals } from './readFilterSignals';
 
@@ -56,55 +61,78 @@ export const VALID_LIFECYCLES = [
 // had not been taught about — the filter applied, then the next URL sync wiped it.
 export const VALID_QUEUES = QUEUE_FILTERS;
 export const VALID_READ = ['all', 'read', 'unread'] as const;
-/** Every AI State value a backend with `signals` knows: the whole option table. */
-const MULTI_AI_STATES: readonly string[] = aiStateOptions(ALL_FILTER_SIGNALS, false).map(
-  (option) => option.value
-);
-/** An older backend's list (today's six single values). */
-const SINGLE_AI_STATES: readonly string[] = aiStateOptions(null, false).map(
-  (option) => option.value
-);
+/** A served value, an old one the backend still reads as one (an alias), or any review reason. */
+const isKnownAiState = (value: string): boolean =>
+  (SIGNAL_AI_STATES as readonly string[]).includes(value) ||
+  Object.hasOwn(AI_STATE_ALIASES, value) ||
+  value.startsWith('review_reason:');
 
-/**
- * A raw `aiState` (URL or saved view) → what the filter sends the backend that answers, or
- * undefined for no filter. Unknown values are dropped: the backend matches nothing for one.
- *
- * `multi` (a backend with `signals`): a CSV of the option table's values. The legacy
- * `needs_review` / `ai_suggested` meant the whole review flag, so they open every review-family
- * value, and an old link or view still lists every thread flagged for review.
- *
- * Not `multi` (an older backend): one of today's values. A CSV keeps only its first value that
- * list knows; `ai_suggested` (retired 2026-10-21) opens Needs Review, as it always has, and so
- * does a CSV holding every review-family value (what a `needs_review` link became while the
- * backend's answer was not in yet).
- * `in_human_work` never had a control and is dropped in both.
- */
-export const normalizeAiStateCsv = (
-  raw: string | null | undefined,
-  multi: boolean
-): string | undefined => {
-  const values = (raw ?? '')
+/** What a served value is called on an older backend, where it has a name there. */
+const LEGACY_NAME: Record<string, string> = {
+  review: 'needs_review',
+  ai_suggested: 'needs_review',
+  auto_handled: 'bot_handled',
+};
+
+const csvParts = (raw: string | null | undefined): string[] =>
+  (raw ?? '')
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean);
-  if (!multi) {
-    const wholeFlag = REVIEW_FAMILY_VALUES.every((value) => values.includes(value));
+
+/**
+ * A raw `aiState` (URL, saved view, stored filters) → what the filter sends the backend that
+ * answers, or undefined for no filter. Unknown values are dropped: the backend matches nothing
+ * for one.
+ *
+ * `served` (a backend that serves the thread signals, `servesThreadSignals`): a CSV of the served
+ * values. An old value is rewritten by the backend's own rules first (migrateSignalFilters:
+ * `needs_review` → `review`, `rule_reply_ready` → `suggestion`, …); its `madeBy` is the caller's
+ * (`migrateAiStateLink`).
+ *
+ * Not `served` (an older backend): one of the six values every older backend knows. A CSV keeps
+ * only its first value that list knows; Needs review and Auto-handled keep their old names there.
+ */
+export const normalizeAiStateCsv = (
+  raw: string | null | undefined,
+  served: boolean
+): string | undefined => {
+  const values = csvParts(raw);
+  if (!served) {
     return values
-      .map((value) =>
-        value === 'ai_suggested' || (wholeFlag && value === REVIEW_FAMILY_VALUES[0])
-          ? 'needs_review'
-          : value
-      )
-      .find((value) => SINGLE_AI_STATES.includes(value));
+      .map((value) => LEGACY_NAME[value] ?? value)
+      .find((value) => (LEGACY_AI_STATES as readonly string[]).includes(value));
   }
-  const kept = [
-    ...new Set(
-      values.flatMap((value) =>
-        LEGACY_REVIEW_FLAG.includes(value) ? REVIEW_FAMILY_VALUES : [value]
-      )
-    ),
-  ].filter((value) => MULTI_AI_STATES.includes(value));
+  const known = values.filter(isKnownAiState);
+  if (known.length === 0) return undefined;
+  const kept = csvParts(migrateSignalFilters({ aiState: known.join(',') }).aiState);
   return kept.length > 0 ? kept.join(',') : undefined;
+};
+
+/**
+ * A link's AI State and Made by, for a backend that serves the signals: the known values
+ * rewritten by the backend's rules (an old keyword value adds `madeBy=keyword_rule`), and a valid
+ * `madeBy` kept only beside a value it refines.
+ */
+export const migrateAiStateLink = (
+  rawAiState: string,
+  rawMadeBy: string | null
+): { aiState?: string; madeBy?: FilterState['madeBy'] } => {
+  const known = csvParts(rawAiState).filter(isKnownAiState);
+  if (known.length === 0) return {};
+  const madeBy =
+    rawMadeBy && (MADE_BY_VALUES as readonly string[]).includes(rawMadeBy) ? rawMadeBy : undefined;
+  const migrated = migrateSignalFilters({
+    aiState: known.join(','),
+    ...(madeBy ? { madeBy } : {}),
+  });
+  const aiState = typeof migrated.aiState === 'string' ? migrated.aiState : undefined;
+  return {
+    ...(aiState ? { aiState } : {}),
+    ...(aiState && typeof migrated.madeBy === 'string' && madeByApplies(aiState)
+      ? { madeBy: migrated.madeBy as FilterState['madeBy'] }
+      : {}),
+  };
 };
 /** The KB mark's outcomes (`kbOutcome`). */
 export const VALID_KB_OUTCOMES = Object.keys(KB_OUTCOME_LABELS);
@@ -272,8 +300,8 @@ export const useMessagesUrlSync = ({
         urlFilters.read = urlRead as FilterState['read'];
       }
 
-      // Read for the backend that answers: several values unless it is an older one (a 2xx
-      // answer without `signals`). Asked only when the link names an AI State, from the same
+      // Read for the backend that answers: the served values (an old one rewritten, with its
+      // Made by) unless it does not serve the signals (`signals` without `lead`, or none). Asked only when the link names an AI State, from the same
       // shared `received-at-options` answer the filter bar reads (no extra request), and waited
       // for at most FILTER_SIGNALS_WAIT_MS: unknown or failed is "every signal on", so the link is
       // never cut short. An older backend's answer that lands later narrows it then
@@ -282,8 +310,12 @@ export const useMessagesUrlSync = ({
       if (rawAiState) {
         const signals = await readFilterSignals();
         if (unmounted) return;
-        const urlAiState = normalizeAiStateCsv(rawAiState, signals !== null);
-        if (urlAiState) urlFilters.aiState = urlAiState;
+        if (servesThreadSignals(signals)) {
+          Object.assign(urlFilters, migrateAiStateLink(rawAiState, searchParams.get('madeBy')));
+        } else {
+          const urlAiState = normalizeAiStateCsv(rawAiState, false);
+          if (urlAiState) urlFilters.aiState = urlAiState;
+        }
       }
 
       const urlLinked = searchParams.get('linked');
@@ -437,6 +469,8 @@ export const useMessagesUrlSync = ({
     if (filters.columnId && filters.columnId !== 'all') params.set('column', filters.columnId);
     if (filters.read && filters.read !== 'all') params.set('read', filters.read);
     if (filters.aiState && filters.aiState !== 'all') params.set('aiState', filters.aiState);
+    if (filters.madeBy && filters.madeBy !== 'all' && madeByApplies(filters.aiState))
+      params.set('madeBy', filters.madeBy);
     if (filters.linked && filters.linked !== 'all') params.set('linked', filters.linked);
     if (
       filters.linked &&

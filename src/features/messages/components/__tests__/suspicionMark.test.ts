@@ -16,33 +16,35 @@
  */
 import { describe, expect, it } from 'vitest';
 import { COLUMNS } from '@/features/messages/components/kanbanColumns';
-import {
-  getStatusBadge,
-  getSuspicionBadge,
-} from '@/features/messages/components/inboxCardHelpers';
+import { getStatusBadge, threadWarning } from '@/features/messages/components/inboxCardHelpers';
+import type { Message } from '@/types';
+
+/** The card's mark (`threadWarning`), as the card and the thread header read it. */
+const mark = (fields: Record<string, unknown>) =>
+  threadWarning({ status: 'open', metadata: {}, ...fields } as unknown as Message);
 
 const BASE = { parkedAt: null, lastReplyFromClient: null, status: 'open' as const };
 
 describe('suspicion is a mark, not a lane', () => {
   it('marks a suspicious thread', () => {
-    expect(getSuspicionBadge({ isSuspicious: true })?.label).toBe('Suspicious');
+    expect(mark({ isSuspicious: true })).toBe('suspicious');
   });
 
   it('marks nothing else', () => {
-    expect(getSuspicionBadge({ isSuspicious: false })).toBeNull();
-    expect(getSuspicionBadge({})).toBeNull();
+    expect(mark({ isSuspicious: false })).toBeNull();
+    expect(mark({})).toBeNull();
   });
 
   it('carries the mark ALONGSIDE the work status, not instead of it', () => {
     // The whole point: the thread keeps its lane and gains a mark.
     expect(getStatusBadge(BASE)).not.toBeNull();
-    expect(getSuspicionBadge({ isSuspicious: true })).not.toBeNull();
+    expect(mark({ isSuspicious: true })).not.toBeNull();
   });
 
   it('tolerates a backend that does not send the field yet (FE/BE skew)', () => {
     // FE reaches prod before a coupled BE change does. An absent flag must read as
     // "not marked", never as a crash on a dense list row.
-    expect(getSuspicionBadge({ isSuspicious: undefined })).toBeNull();
+    expect(mark({ isSuspicious: undefined })).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { messageService } from '@/services/message.service';
 import { isOutgoingEvent } from '@/lib/messageHelpers';
-import { storedDraftFreshness } from './storedDraftFreshness';
+import { threadStoredDraft } from './storedDraftFreshness';
 import { useNoReplyNoteState } from './useNoReplyNote';
 import { logger } from '@/lib/logger';
 import { useSeededState } from '@/lib/seededState';
@@ -268,10 +268,12 @@ export function useThreadEvents(
   // Where the thread's events stand for THIS conversation — one rule for the draft and the marker.
   const eventsState =
     threadEventsFor !== message.id ? (threadError !== null ? 'failed' : 'pending') : 'loaded';
-  // Whether the stored AI draft answers the customer's latest email (storedDraftFreshness.ts).
+  // Whether the stored AI draft is offered: the served row on a backend that serves the signals,
+  // else whether it answers the customer's latest email (storedDraftFreshness.ts).
   const storedDraft = useMemo(
-    () => storedDraftFreshness(message.metadata, sortedThread, eventsState),
-    [message.metadata, sortedThread, eventsState]
+    () => threadStoredDraft(message, sortedThread, eventsState),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the two fields it reads, not the object
+    [message.metadata, message.draftWithdrawn, sortedThread, eventsState]
   );
   // The customer's latest email only thanked or confirmed: no draft, and the thread says why
   // (useNoReplyNote: the served marker, read again when a newer inbound event is loaded).

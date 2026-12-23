@@ -37,7 +37,8 @@ describe('H1 — header chips read in sentence case', () => {
 
 describe('H1 — the overlay chips read in sentence case beside the status chip', () => {
   it.each([
-    ['Spam', { status: 'filtered' }],
+    // A spam VERDICT, not "filtered" alone (D-14: filtered also holds Archived / Not analysed).
+    ['Spam', { status: 'filtered', isSpam: true }],
     ['Suspicious', { metadata: { analysis: {}, spamCheck: { category: 'suspicious' } } }],
     ['Reanalysing', { metadata: { analysis: {}, aiReanalysisInFlight: true } }],
     ['Not analysed', { lastReplyFromClient: undefined, metadata: {} }],

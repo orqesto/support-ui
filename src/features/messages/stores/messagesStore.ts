@@ -16,6 +16,7 @@ import type {
   SearchReading,
 } from '@/services/message.service';
 import { onOwnPhotoChanged } from '@/lib/ownPhotoSignal';
+import { migrateSignalFilters } from '@/features/messages/components/filters/migrateSignalFilters';
 
 export type MessageViewStatus =
   | 'all'
@@ -156,6 +157,11 @@ export type FilterState = {
    * `'all'` is "off".
    */
   aiState?: string;
+  /**
+   * Who made the reply a Suggestion or Auto-handled thread names (`ai` | `keyword_rule`), sent only
+   * beside one of those two values (`madeByApiParam`). `'all'` is "off".
+   */
+  madeBy?: 'all' | 'ai' | 'keyword_rule';
   /** One label id or several, comma-separated. Same CSV contract as `priority`. */
   labelId?: string;
   /**
@@ -301,6 +307,7 @@ export const defaultFilters: FilterState = {
   priority: 'all',
   assigneeId: 'all',
   aiState: 'all',
+  madeBy: 'all',
   labelId: 'all',
   linked: 'all',
   linkedTicketStatus: 'all',
@@ -456,12 +463,18 @@ export const useMessagesStore = create<MessagesState>()(
       storage: workspaceScopedStorage<Pick<MessagesState, 'filters' | 'sorting'>>(),
       partialize: (state) => ({ filters: state.filters, sorting: state.sorting }),
       // A workspace with nothing saved starts from the defaults — never from the previous one's.
-      merge: (persisted, current) => ({
-        ...current,
-        filters: defaultFilters,
-        sorting: defaultSorting,
-        ...(persisted as Partial<MessagesState> | undefined),
-      }),
+      // Old AI State values stored before the signal set changed are read as the served ones, by
+      // the backend's rules (migrateSignalFilters); the next write stores them so. Idempotent.
+      merge: (persisted, current) => {
+        const stored = persisted as Partial<MessagesState> | undefined;
+        return {
+          ...current,
+          filters: defaultFilters,
+          sorting: defaultSorting,
+          ...stored,
+          ...(stored?.filters ? { filters: migrateSignalFilters(stored.filters) } : {}),
+        };
+      },
     }
   )
 );

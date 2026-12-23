@@ -94,7 +94,7 @@ describe('header status pill on a spam thread', () => {
   });
 
   it('says plain "Spam" while nobody has confirmed it', () => {
-    renderHeader(message('filtered', { spamConfirmedAt: null }));
+    renderHeader(message('filtered', { spamConfirmedAt: null, isSpam: true }));
 
     expect(screen.queryByLabelText('Status')).toBeNull();
     expect(screen.getAllByText(/^Spam$/).length).toBeGreaterThan(0);
@@ -107,5 +107,52 @@ describe('header status pill on a spam thread', () => {
 
     expect(screen.getByLabelText('Status')).toBeTruthy();
     expect(screen.getAllByText(/^Open$/i).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * The header's Spam / Suspicious badge reads the card's one rule (D-14): the backend's served
+ * `warning` when it sends one, else the spam verdict (`isSpamThread`) — never "filtered" alone,
+ * which also holds Not analysed, Archived and our own outbound echoes.
+ */
+describe('header spam badge = the card\u2019s warning', () => {
+  it('an archived receipt (filtered, no spam verdict) carries no Spam badge (older backend)', () => {
+    renderHeader(message('filtered', { isSpam: false, spamConfirmedAt: null }));
+    expect(screen.queryAllByText(/^Spam/)).toHaveLength(0);
+  });
+
+  it('served warning null after a newer legitimate email: no Spam, though the lane flag is still on', () => {
+    renderHeader(
+      message('filtered', { isSpam: true, spamConfirmedAt: '2026-12-01T10:00:00Z', warning: null })
+    );
+    expect(screen.queryAllByText(/^Spam/)).toHaveLength(0);
+  });
+
+  it('served warning spam after an approval: Spam, though the lane flag is off', () => {
+    renderHeader(message('open', { isSpam: false, warning: 'spam' }));
+    expect(screen.getAllByText(/^Spam$/).length).toBeGreaterThan(0);
+  });
+
+  it('served warning suspicious: Suspicious', () => {
+    renderHeader(message('open', { isSuspicious: false, warning: 'suspicious' }));
+    expect(screen.getAllByText('Suspicious').length).toBeGreaterThan(0);
+  });
+});
+
+/** The header's Lead chip reads the served `lead` (lead teams only), as the card does. */
+describe('header Lead chip = the card\u2019s Lead', () => {
+  it('served lead false: no Lead chip, though the analysis said lead', () => {
+    renderHeader(message('open', { isLead: true, lead: false }));
+    expect(screen.queryAllByText('Lead')).toHaveLength(0);
+  });
+
+  it('served lead true: Lead', () => {
+    renderHeader(message('open', { isLead: false, lead: true }));
+    expect(screen.getAllByText('Lead').length).toBeGreaterThan(0);
+  });
+
+  it('control — an older backend (no lead field) keeps isLead', () => {
+    renderHeader(message('open', { isLead: true }));
+    expect(screen.getAllByText('Lead').length).toBeGreaterThan(0);
   });
 });

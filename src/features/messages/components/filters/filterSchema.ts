@@ -19,7 +19,14 @@ import {
   THREAD_MARK_LABELS,
 } from '@/lib/threadStateLabels';
 import { rangeValue } from './receivedRange';
-import { aiStateOptions, type AiStateOption, type FilterSignals } from '../aiStateOptions';
+import {
+  aiStateOptions,
+  MADE_BY_OPTIONS,
+  MADE_BY_REFINES,
+  servesThreadSignals,
+  type AiStateOption,
+  type FilterSignals,
+} from '../aiStateOptions';
 import {
   ALSO_MATCHED_TEAM_LABEL,
   KB_FILTER_LABEL,
@@ -103,8 +110,16 @@ export type FilterDef = {
   help?: string | string[];
   tone?: 'red' | 'amber';
   options?: FilterOption[];
-  /** A second choice that only applies once the parent has a value. */
-  sub?: { key: 'linkedTicketStatus'; label: string; options: FilterOption[] };
+  /**
+   * A second choice that only applies once the parent has a value — with `appliesTo`, only once
+   * it holds one of those values (Made by refines Suggestion and Auto-handled only).
+   */
+  sub?: {
+    key: 'linkedTicketStatus' | 'madeBy';
+    label: string;
+    options: FilterOption[];
+    appliesTo?: readonly string[];
+  };
   /**
    * The options could not be read. The filter is kept (not dropped as empty) and its panel
    * says so with a retry — an empty picker would read as "there is nothing to filter by".
@@ -200,38 +215,53 @@ const LINKED_TICKET_STATUS: FilterOption[] = [
   { value: 'closed', label: 'Closed' },
 ];
 
-/**
- * What each AI State option means, by value; the help above the list names every option offered,
- * with its own label. The named review reasons are one entry, all of them named: each label is
- * the reason already.
- */
+/** What each AI State option means, by value; the help above the list names every option offered. */
 const AI_STATE_HINTS: Record<string, string> = {
-  needs_review: 'AI flagged it for a human',
-  review: 'AI flagged it for a human (the reasons under it say why)',
-  review_draft: 'flagged for a human, with an AI draft ready',
-  rule_reply_ready: 'a keyword rule’s reply is ready and not sent yet',
-  rule_suggestion: 'a keyword rule may fit; the check did not confirm it',
-  suggested_reply: 'AI prepared a draft reply',
-  lead: 'identified as a business lead',
-  no_reply_needed: 'the customer only thanked or confirmed',
-  bot_handled: 'AI sent an automated reply',
-  needs_info: 'AI flagged it as needing more information',
+  // The next step (one per thread).
+  review: 'a person must decide: the AI flagged it (the thread says why)',
+  suggestion: 'the customer wrote last and a prepared reply is waiting (AI or keyword rule)',
+  customer_waits: 'the customer wrote last and nothing is prepared',
+  // Facts beside it.
+  auto_handled:
+    'an automatic reply was sent (AI or keyword rule; it stays after a reply or resolve)',
+  lead: 'a thread of a lead team, identified as a business lead',
   contradiction: 'the message conflicts with an earlier statement',
-  keyword_reply:
-    'a keyword rule sent or prepared a reply on this thread (the mark stays after a reply or resolve)',
+  spam: 'the newest email is spam, or an agent marked it so',
+  suspicious: 'the newest email looks suspicious, or an agent marked it so',
+  // An older backend's single values.
+  needs_review: 'AI flagged it for a human',
+  needs_info: 'AI flagged it as needing more information',
+  bot_handled: 'AI sent an automated reply',
+  no_reply_needed: 'the customer only thanked or confirmed',
 };
 
-const isReviewReason = (option: AiStateOption) => option.value.startsWith('review_reason:');
+export const aiStateHelp = (options: AiStateOption[]): string[] =>
+  options.map((option) => `${option.label} — ${AI_STATE_HINTS[option.value]}`);
 
-export const aiStateHelp = (options: AiStateOption[]): string[] => {
-  const reasons = options.filter(isReviewReason).map((option) => option.label);
-  const reasonsEntry = `${reasons.join(', ')} — flagged for a human for the reason named`;
-  return options.flatMap((option, index) => {
-    if (!isReviewReason(option)) return [`${option.label} — ${AI_STATE_HINTS[option.value]}`];
-    // The reasons as one entry, where the first of them stands.
-    return options.findIndex(isReviewReason) === index ? [reasonsEntry] : [];
-  });
+/** Whether a filter's second choice applies to its current value (`sub.appliesTo`). */
+export const subApplies = (def: FilterDef, value: string | undefined): boolean => {
+  if (!def.sub || !value) return false;
+  const appliesTo = def.sub.appliesTo;
+  if (!appliesTo) return true;
+  return value.split(',').some((part) => appliesTo.includes(part.trim()));
 };
+
+/**
+ * Made by, under the AI State: who made the reply a Suggestion or Auto-handled thread names.
+ * Offered only by a backend that serves the signals, and only where the workspace has keyword
+ * replies (`signals.keywordReply`): elsewhere every such reply is the AI's. Also offered while
+ * Made by is set (`madeByActive`: an old keyword link where there are none), so its token shows
+ * and it can be changed or cleared.
+ */
+const madeBySub = (signals: FilterSignals | null, madeByActive?: boolean): FilterDef['sub'] =>
+  servesThreadSignals(signals) && (signals?.keywordReply || madeByActive)
+    ? {
+        key: 'madeBy',
+        label: 'Made by',
+        options: MADE_BY_OPTIONS,
+        appliesTo: MADE_BY_REFINES,
+      }
+    : undefined;
 
 /** The KB mark's outcomes. "Saved" also lists "Saved · cleaned by Odly" (the backend's rule). */
 const KB_OUTCOME: FilterOption[] = Object.entries(KB_OUTCOME_LABELS).map(([value, label]) => ({
@@ -266,6 +296,8 @@ export type DynamicOptions = {
    * known.
    */
   signalsState?: 'loading' | 'waited' | 'known';
+  /** Made by is set in the current filters: its sub-choice is offered even without keyword replies. */
+  madeByActive?: boolean;
 };
 
 export const EMPTY_DYNAMIC_OPTIONS: DynamicOptions = {
@@ -402,11 +434,14 @@ export const buildFilterDefs = (dynamic: DynamicOptions): FilterDef[] => {
       label: FILTER_NAME_LABELS.aiState,
       group: 'AI & links',
       kind: 'select',
-      // Several chips at once (a CSV the backend ORs); an older backend knows one value.
-      multi: signals !== null,
+      // Several values at once (a CSV the backend ORs); an older backend knows one value.
+      multi: servesThreadSignals(signals),
       negatable: true,
       help: aiStateHelp(aiOptions),
       options: aiOptions,
+      ...(madeBySub(signals, dynamic.madeByActive)
+        ? { sub: madeBySub(signals, dynamic.madeByActive) }
+        : {}),
     },
     {
       key: 'linked',

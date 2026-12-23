@@ -12,7 +12,6 @@ import {
   Copy,
   MessagesSquare,
   Paperclip,
-  ShieldAlert,
   Ticket,
 } from 'lucide-react';
 import { ticketChip } from './ticketChip';
@@ -24,14 +23,12 @@ import { Button } from '@/components/ui/Button';
 import { useDepartments } from '@/hooks/useDepartments';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { useCurrentOrgCode } from '@/hooks/useCurrentOrgCode';
-import { getChannelIcon, formatConvId, getConvUrlId } from '@/lib/messageHelpers';
+import { getChannelIcon, formatConvId, getConvUrlId, isTriageMessage } from '@/lib/messageHelpers';
 import { cn, safeCssColor } from '@/lib/utils';
-import { ICON_PILL, PILL_TEXT } from './chipFit';
 import {
   HEADER_CHIP,
   HEADER_LEAD,
   HEADER_SENDER,
-  HEADER_SUSPICION,
   HEADER_TEAM,
   HeaderWhen,
 } from './headerFit';
@@ -41,9 +38,14 @@ import { SignalMarks } from './SignalMarks';
 import { RowPresence } from '../presence/RowPresence';
 import { isFromPortal } from './isFromPortal';
 import { RowAssignee } from './RowAssignee';
-import { SPINE_BG, getAiState, getPriorityBadge, getSpine, getSuspicionBadge, hasAttachments } from './inboxCardHelpers';
-import { TRIAGE_READ_COLUMN_IDS } from './kanbanColumns';
-import { useAiDraftsOff } from '@/features/settings/shell';
+import {
+  SPINE_BG,
+  closedStatusMeta,
+  getPriorityBadge,
+  getSpine,
+  hasAttachments,
+} from './inboxCardHelpers';
+import { nextStepChip } from './nextStepChip';
 import {
   SELECT_GROUP_CLASS,
   TOUCH_PRESS_GUARD_CLASS,
@@ -64,11 +66,6 @@ type KanbanCardProps = {
    */
   weRepliedLast?: boolean;
   /**
-   * The kanban column this card is rendered in. Used to scope the read/unread
-   * indicator to the triage columns (suspicious, not_analysed, archived, spam).
-   */
-  colId?: string;
-  /**
    * Bulk selection. Absent = the board is not in selection mode and no checkbox is drawn, so a
    * card outside the inbox (or before this feature reaches a surface) renders exactly as before.
    */
@@ -84,13 +81,11 @@ type KanbanCardProps = {
 export const KanbanCard = ({
   thread,
   onOpen,
-  colId,
   selected,
   onToggleSelected,
   selectMode = false,
 }: KanbanCardProps) => {
   // Before any early return — hooks must run in the same order on every render.
-  const { off: aiDraftsOff } = useAiDraftsOff();
   const msg = thread.latestMessage;
   // Thread presence (§5.5): an assign asks first while a colleague writes a reply on this thread.
   // Spam-rule records (spam-log rows) have no conversation behind them: no box, no long-press, no `x`.
@@ -129,7 +124,6 @@ export const KanbanCard = ({
       ? allDepts.find((dept) => dept.id === msg.departmentId)
       : undefined;
   const needsRouting = msg.status === 'needs_routing';
-  const suspicionBadge = getSuspicionBadge(msg);
 
   // The sender's name, as the list's rows and cards show it (Messages list v4); a bare address
   // when there is no name. The full `Name <addr>` stays for the accessible names below.
@@ -139,16 +133,20 @@ export const KanbanCard = ({
   const customer = parsedSender.name ?? parsedSender.address;
   const signalMessage = thread.latestIncomingMessage ?? msg;
   const spine = getSpine(signalMessage, thread);
-  const aiState = getAiState(signalMessage, thread, aiDraftsOff);
+  const nextStep = nextStepChip(signalMessage);
   const priorityBadge = getPriorityBadge(msg.priority);
-  // Per-user read/unread — only on the triage queues (suspicious, not_analysed,
-  // archived, spam), where "have I reviewed this?" is the signal. Unread shows a
-  // dot + bold sender; read is dimmed.
-  const isTriageCol = colId ? TRIAGE_READ_COLUMN_IDS.has(colId) : false;
-  const showUnreadDot = isTriageCol && thread.isRead === false;
+  // The Resolved lane holds closed threads too (the backend's terminal lane); a closed card says
+  // so in closedStatusMeta's words, as its list row does — never read as Resolved (D-11).
+  const closedChip = closedStatusMeta(msg);
+  // Per-user read/unread — the list row's one rule (isTriageMessage: suspicious, not_analysed,
+  // archived, spam), where "have I reviewed this?" is the signal (D-17). It is the THREAD's, not
+  // the lane's: a suspicious thread sits in a work lane and still shows it. Unread shows a dot +
+  // bold sender; read is dimmed.
+  const showsRead = isTriageMessage(msg);
+  const showUnreadDot = showsRead && thread.isRead === false;
   const senderClass = showUnreadDot
     ? 'font-bold'
-    : isTriageCol && thread.isRead === true
+    : showsRead && thread.isRead === true
       ? 'font-semibold text-muted-foreground'
       : 'font-semibold';
 
@@ -283,23 +281,6 @@ export const KanbanCard = ({
               )}
             </div>
           )}
-          {/* Same mark as the list row: the card sits in a work column now, not a lane of
-              its own, so the verdict has to travel with it. */}
-          {suspicionBadge && (
-            <span
-              className={cn(
-                HEADER_CHIP,
-                HEADER_SUSPICION,
-                ICON_PILL,
-                'min-w-[22px] h-5 px-1.5 text-[10px] font-semibold rounded',
-                suspicionBadge.className
-              )}
-              title="Flagged suspicious — open it to approve or mark as spam"
-            >
-              <ShieldAlert className="w-2.5 h-2.5 shrink-0" />
-              <span className={`leading-5 grow ${PILL_TEXT}`}>{suspicionBadge.label}</span>
-            </span>
-          )}
           <span className={cn(HEADER_SENDER, 'basis-[80px] gap-1.5')}>
             {showUnreadDot && (
               <span
@@ -331,8 +312,23 @@ export const KanbanCard = ({
           flood of labels can spill to a second visual line without breaking the
           right-pinned assign. */}
       <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-border/60 [&>*]:max-w-full">
-        <MessageSignalBadges message={signalMessage} size="sm" mode="card" />
+        {/* The next step first, as on the list row (D-22): the same chip and facts. */}
+        {nextStep && (
+          <Tooltip content={nextStep.tooltip} size="sm">
+            <span className="inline-block h-5 leading-5 px-1.5 rounded text-[11px] font-semibold max-w-full truncate bg-ai-muted text-ai">
+              {nextStep.label}
+            </span>
+          </Tooltip>
+        )}
+        <MessageSignalBadges message={signalMessage} size="sm" />
         <SignalMarks message={signalMessage} />
+        {closedChip && (
+          <span
+            className={`inline-block h-5 leading-5 px-1.5 rounded text-[11px] font-semibold max-w-full truncate ${closedChip.className}`}
+          >
+            {closedChip.label}
+          </span>
+        )}
 
         {priorityBadge && (
           <span
@@ -340,14 +336,6 @@ export const KanbanCard = ({
           >
             {priorityBadge.label}
           </span>
-        )}
-
-        {aiState && (
-          <Tooltip content={aiState.tooltip} size="sm">
-            <span className="inline-block h-5 leading-5 px-1.5 rounded text-[11px] font-semibold max-w-full truncate bg-ai-muted text-ai">
-              {aiState.label}
-            </span>
-          </Tooltip>
         )}
 
         {visibleLabels.map((label) => (

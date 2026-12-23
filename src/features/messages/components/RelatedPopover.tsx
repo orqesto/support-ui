@@ -588,7 +588,7 @@ export const TicketsSection = ({
                             {self
                               ? 'This thread'
                               : thread.status
-                                ? bareStatusLabel(thread.status)
+                                ? bareStatusLabel(thread.status, thread.parkedAt)
                                 : ''}
                           </span>
                         </span>
