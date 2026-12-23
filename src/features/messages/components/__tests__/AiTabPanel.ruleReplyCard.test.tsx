@@ -389,6 +389,13 @@ describe('suggested-reply card — a rule the meaning check did not confirm', ()
     );
   });
 
+  it('the thread ghost of a stored draft keeps fileAbsenceWarning (only when true)', () => {
+    const warned = { answer: 'Hi', source: 'documentation', fileAbsenceWarning: true };
+    expect(toGhostOption(warned as never)).toMatchObject({ fileAbsenceWarning: true });
+    const plain = { answer: 'Hi', source: 'documentation', fileAbsenceWarning: false };
+    expect(toGhostOption(plain as never)).not.toHaveProperty('fileAbsenceWarning');
+  });
+
   it('the stored draft shows the Cc-only warning only with ccCheck', async () => {
     const card = await renderCard({ answer: 'Hi', source: 'documentation', ccCheck: 'unchecked' });
     expect(within(card).getByTestId('cc-only-warning')).toHaveTextContent(
@@ -399,6 +406,16 @@ describe('suggested-reply card — a rule the meaning check did not confirm', ()
   it('control: a stored draft without ccCheck shows no Cc-only warning', async () => {
     const card = await renderCard({ answer: 'Hi', source: 'documentation' });
     expect(within(card).queryByTestId('cc-only-warning')).not.toBeInTheDocument();
+    expect(within(card).queryByTestId('file-absence-warning')).not.toBeInTheDocument();
+  });
+
+  it('the stored draft shows the attached-file warning with fileAbsenceWarning', async () => {
+    const card = await renderCard({
+      answer: 'Hi',
+      source: 'documentation',
+      fileAbsenceWarning: true,
+    });
+    expect(within(card).getByTestId('file-absence-warning')).toHaveTextContent('This draft says something is missing from the attached file; check the file before sending.');
   });
 
   it('shows no empty line when the reason is missing or blank', async () => {

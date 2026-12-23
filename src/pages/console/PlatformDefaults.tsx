@@ -18,6 +18,7 @@ import { RoutingProposalsCard } from '@/components/console/platformDefaults/Rout
 import { SkillPatternsCard } from '@/components/console/platformDefaults/SkillPatternsCard';
 import { AiTeamChoiceCard } from '@/components/console/platformDefaults/AiTeamChoiceCard';
 import { KeywordMeaningMatchCard } from '@/components/console/platformDefaults/KeywordMeaningMatchCard';
+import { DraftFileTextCard } from '@/components/console/platformDefaults/DraftFileTextCard';
 import { ConsoleLoading } from '@/components/console/ConsoleLoading';
 import { Alert } from '@/components/ui/Alert';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
@@ -56,6 +57,7 @@ export const PlatformDefaults = () => {
           <ReasoningCard reasoning={query.data.reasoning} />
           <KbCaptureCard kb={query.data.kb} />
           <AiDraftsCard drafts={query.data.drafts} />
+          <DraftFileTextCard setting={query.data.drafts?.draftFileText} />
           <CommentConditionGateCard />
           <CommentConditionGateCard
             kind="note_split"

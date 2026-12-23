@@ -88,5 +88,12 @@ describe('SimilarMessagesDialog — Cc-only draft warning', () => {
     renderDialog();
     expect((await screen.findAllByText(/Draft text/)).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('cc-only-warning')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('file-absence-warning')).not.toBeInTheDocument();
+  });
+
+  it('shows the attached-file warning when the press result carries fileAbsenceWarning', async () => {
+    aiDraft({ fileAbsenceWarning: true });
+    renderDialog();
+    expect(await screen.findByTestId('file-absence-warning')).toHaveTextContent('This draft says something is missing from the attached file; check the file before sending.');
   });
 });

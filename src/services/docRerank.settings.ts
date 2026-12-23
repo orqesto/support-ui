@@ -1,4 +1,9 @@
 import { isRecord } from '@/lib/isRecord';
+import {
+  readDraftFileText,
+  type DraftFileTextInput,
+  type DraftFileTextSetting,
+} from './draftFileText.settings';
 import type { FieldSource } from './resolvedField';
 import {
   readKeywordMeaningMatch,
@@ -47,6 +52,8 @@ export type DraftToggles = {
   keywordMeaningMatch?: KeywordMeaningMatchSetting;
   /** What counts as a signature image (`ai.signature_images`); absent ⇒ the card says so. */
   signatureImages?: SignatureImagesSettings;
+  /** The customer's file text in AI drafts (`ai.draft_file_text`); absent ⇒ its card says it arrives later. */
+  draftFileText?: DraftFileTextSetting;
 };
 /** The same switches in PUT /settings/drafts. */
 export type DraftTogglesIn = {
@@ -56,6 +63,8 @@ export type DraftTogglesIn = {
   keywordMeaningMatch?: KeywordMeaningMatchInput;
   /** Any non-empty subset of the four limits. */
   signatureImages?: SignatureImagesInput;
+  /** Any non-empty subset of the switch and the three numbers. */
+  draftFileText?: DraftFileTextInput;
 };
 
 /** The extra blocks of `drafts` (switches and bounded limits), each present only when the backend sends it. */
@@ -64,10 +73,12 @@ export const readDraftToggles = (raw: Record<string, unknown>): DraftToggles => 
   const shortTextLanguage = readDocRerank(raw.shortTextLanguage);
   const keywordMeaningMatch = readKeywordMeaningMatch(raw.keywordMeaningMatch);
   const signatureImages = readSignatureImages(raw.signatureImages);
+  const draftFileText = readDraftFileText(raw.draftFileText);
   return {
     ...(docRerank ? { docRerank } : {}),
     ...(shortTextLanguage ? { shortTextLanguage } : {}),
     ...(keywordMeaningMatch ? { keywordMeaningMatch } : {}),
     ...(signatureImages ? { signatureImages } : {}),
+    ...(draftFileText ? { draftFileText } : {}),
   };
 };

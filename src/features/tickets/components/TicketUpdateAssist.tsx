@@ -83,7 +83,8 @@ export const draftTicketUpdate = async (
   draft: string,
   blank: boolean
 ): Promise<
-  { html: string; fromKnowledgeBase: boolean; note: DraftNoteInfo | null } | { notice: string }
+  | { html: string; fromKnowledgeBase: boolean; note: DraftNoteInfo | null; fileWarning: boolean }
+  | { notice: string }
 > => {
   const notes = blank ? undefined : editorHtmlToText(draft).trim() || undefined;
   const result = await ticketRepliesService.composeUpdate(ticketId, notes);
@@ -107,6 +108,7 @@ export const draftTicketUpdate = async (
     // With nothing in the KB the update is written from the agent's notes alone.
     fromKnowledgeBase: result.sources.length > 0,
     note: readDraftNote(result, notes !== undefined),
+    fileWarning: result.fileAbsenceWarning === true,
   };
 };
 
@@ -120,7 +122,7 @@ export const useGenerateTicketUpdate = (input: {
   setComposing: (on: boolean) => void;
   setError: (text: string | null) => void;
   setNotice: (text: string | null) => void;
-  apply: (html: string, note: DraftNoteInfo | null) => void;
+  apply: (html: string, note: DraftNoteInfo | null, fileWarning: boolean) => void;
 }) => {
   const { ticketId, currentTicket, draft, blank, setComposing, setError, setNotice, apply } = input;
   const isAdmin = useIsWorkspaceAdmin();
@@ -136,7 +138,7 @@ export const useGenerateTicketUpdate = (input: {
         setNotice(result.notice);
         return;
       }
-      apply(result.html, result.note);
+      apply(result.html, result.note, result.fileWarning);
       setNotice(
         result.fromKnowledgeBase
           ? 'Draft written from the ticket and the knowledge base — check it before sending.'

@@ -487,12 +487,106 @@ export function aiRerouteLabel(
   return `Team/category re-decided${how}: ${placeOf(details['from'], names)} → ${placeOf(details['to'], names)}`;
 }
 
+/**
+ * Why a merge folded two threads into one (`matchedBy`, BE conversationMerge.ts `MergeMatch`).
+ * An agent's merge says who; an automatic one says why. The bridges and sweeps (same sender and
+ * subject) and any code not listed read "same conversation": never the raw code.
+ */
+const AGENT_MERGE_WORDS: Record<string, string> = {
+  'manual-merge': 'by an agent',
+  'manual-reprocess': 'when an agent reprocessed it',
+};
+/**
+ * One reason for both rows, or one per row when the direction changes the words. 'imported-adopt'
+ * (BE importedEventAdoption.ts): the LIVE thread is merged INTO the imported ticket of the same
+ * email, so the absorbed row is the live copy and the row that stays is the imported one.
+ */
+const AUTOMATIC_MERGE_REASON: Record<string, string | { into: string; in: string }> = {
+  'gmail-thread-override': 'Gmail filed our reply as a new thread',
+  'mailbox-copy': 'the same email reached two team mailboxes',
+  'imported-adopt': {
+    into: 'the imported copy of this conversation',
+    in: 'the live copy of this imported conversation',
+  },
+  'zendesk-same-client': 'imported emails of one ticket were on several threads',
+};
+const ownWords = <T>(table: Record<string, T>, key: unknown): T | null =>
+  typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+
+/** "Merged into another ticket …" (the absorbed thread) or "Merged in from another ticket …". */
+const mergeLabel = (details: Record<string, unknown> | null, direction: 'into' | 'in'): string => {
+  const reason = details?.['matchedBy'];
+  const agent = ownWords(AGENT_MERGE_WORDS, reason);
+  if (agent)
+    return direction === 'into'
+      ? `Merged into another ticket ${agent}`
+      : `Merged in from another ticket ${agent}`;
+  const words = ownWords(AUTOMATIC_MERGE_REASON, reason);
+  const why =
+    words === null ? 'same conversation' : typeof words === 'string' ? words : words[direction];
+  return direction === 'into'
+    ? `Merged automatically into another ticket — ${why}`
+    : `Merged in automatically from another ticket — ${why}`;
+};
+
+/**
+ * `message.thread_bridge_merged`, written on the ABSORBED thread (the survivor is in
+ * `mergedIntoConversationId`). It carries no user, so the row's actor is "System" even for an
+ * agent's merge: the label says who.
+ */
+const threadMergedLabel = (details: Record<string, unknown> | null): string =>
+  mergeLabel(details, 'into');
+
+/**
+ * `message.thread_merged_in`, written on the thread that STAYS (owner 2026-12-22; the absorbed
+ * thread is in `mergedFromConversationId`). An agent's merge carries the agent as the row's actor;
+ * an automatic one has none ("System"). Kept after an Unmerge, which then shows its own row.
+ */
+const threadMergedInLabel = (details: Record<string, unknown> | null): string =>
+  mergeLabel(details, 'in');
+
+/**
+ * The survivor's half of an Unmerge: `message.update` { action: 'unmerge_conversation',
+ * restoredId, movedEvents } (BE conversationMergeController.ts), with the agent as the actor.
+ */
+const survivorUnmergeLabel = (details: Record<string, unknown> | null): string => {
+  const moved = details?.['movedEvents'];
+  if (typeof moved !== 'number' || !Number.isFinite(moved) || moved < 1)
+    return 'Merge undone — the merged ticket is on its own again';
+  return moved === 1
+    ? 'Merge undone — 1 email went back to its own ticket'
+    : `Merge undone — ${moved} emails went back to their own ticket`;
+};
+
+/**
+ * `message.thread_unmerged`, written on the restored thread with the agent who undid it as the
+ * row's actor. `mergedBy` is an actor id (`user:7`), not a name, so it is not shown.
+ */
+const threadUnmergedLabel = (details: Record<string, unknown> | null): string => {
+  const moved = details?.['movedEvents'];
+  if (typeof moved !== 'number' || !Number.isFinite(moved) || moved < 1)
+    return 'Merge undone — this ticket is on its own again';
+  const when = shortDate(details?.['mergedAt']);
+  const emails = moved === 1 ? '1 email' : `${moved} emails`;
+  return `Merge undone — ${emails} moved back to this ticket${when ? ` (merged ${when})` : ''}`;
+};
+
+/** The survivor's `message.update` { action: 'merge_conversations', mergedIds } of an agent merge. */
+const agentMergeLabel = (details: Record<string, unknown> | null): string => {
+  const ids = details?.['mergedIds'];
+  const count = Array.isArray(ids) ? ids.length : 0;
+  return count > 1 ? `Merged with ${count} other tickets` : 'Merged with another ticket';
+};
+
 export function auditEntryLabel(
   action: string,
   details: Record<string, unknown> | null,
   names?: RerouteNames
 ): string {
   if (action === 'message.ai_reroute') return aiRerouteLabel(details, names);
+  if (action === 'message.thread_bridge_merged') return threadMergedLabel(details);
+  if (action === 'message.thread_unmerged') return threadUnmergedLabel(details);
+  if (action === 'message.thread_merged_in') return threadMergedInLabel(details);
   if (action === 'ticket.kb_capture') return kbCaptureLabel(details);
   if (action === 'kb.promote') return 'Promoted to the knowledge base';
   // The save to the KB runs after the resolve; its own entry says what it did.
@@ -556,6 +650,13 @@ export function auditEntryLabel(
     if (detail === 'move_to_spam') return 'Moved to spam';
     if (detail === 'mark_unprocessed') return 'Marked as unprocessed';
     if (detail === 'approve') return 'Approved';
+    if (detail === 'unmerge_conversation') return survivorUnmergeLabel(details);
+    // An agent's merge and its undo, written by the controller beside the specific rows. Shown
+    // only on threads from before those rows (buildTimeline hides them when the specific row of
+    // the same merge is there), so never the vague "Thread updated".
+    if (detail === 'merge_conversations') return agentMergeLabel(details);
+    if (detail === 'merged_into') return 'Merged into another ticket';
+    if (detail === 'unmerged_from') return threadUnmergedLabel(details);
     return 'Thread updated';
   }
   return ACTION_LABEL[action] ?? action;
@@ -650,6 +751,88 @@ const statusChangesShownByHoldNotes = (
   return shown;
 };
 
+const updateAction = (entry: MessageActivityEntry): string =>
+  entry.action === 'message.update' && typeof entry.details?.['action'] === 'string'
+    ? entry.details['action']
+    : '';
+
+const idOf = (value: unknown): number | null => {
+  const id = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof id === 'number' && Number.isInteger(id) && id > 0 ? id : null;
+};
+
+/**
+ * What pairs an agent merge's generic `message.update` row with the specific row of the SAME merge
+ * (BE conversationMergeController.ts + conversationMerge.ts / manualMergeService.ts): the specific
+ * action, and the thread ids the generic row names → the id key the specific row carries.
+ */
+const GENERIC_MERGE_ROWS: Record<
+  string,
+  { specific: string; ids: (details: Record<string, unknown>) => unknown[]; key: string }
+> = {
+  // On the survivor: one `thread_merged_in` per absorbed thread.
+  merge_conversations: {
+    specific: 'message.thread_merged_in',
+    ids: (details) => {
+      const ids: unknown = details['mergedIds'];
+      return Array.isArray(ids) ? (ids as unknown[]) : [];
+    },
+    key: 'mergedFromConversationId',
+  },
+  // On the absorbed thread (seen once it is unmerged).
+  merged_into: {
+    specific: 'message.thread_bridge_merged',
+    ids: (details) => [details['survivorId']],
+    key: 'mergedIntoConversationId',
+  },
+  // On the restored thread.
+  unmerged_from: {
+    specific: 'message.thread_unmerged',
+    ids: (details) => [details['survivorId']],
+    key: 'unmergedFromConversationId',
+  },
+};
+
+/**
+ * The generic merge rows whose merge already has its specific row: one merge showed twice
+ * ("Thread updated" + "Merged in from another ticket by an agent"). A generic row is hidden only
+ * when EVERY thread it names has a specific row of its own, within SAME_EVENT_MS, each specific row
+ * used once (nearest first). An older thread, from before the specific rows, keeps its generic row.
+ */
+const genericMergeRowsShownBySpecific = (
+  activity: MessageActivityEntry[]
+): Set<MessageActivityEntry> => {
+  const unused = new Set(activity.filter((entry) => entry.action.startsWith('message.thread_')));
+  const shown = new Set<MessageActivityEntry>();
+  for (const entry of activity) {
+    const rule = ownWords(GENERIC_MERGE_ROWS, updateAction(entry));
+    if (!rule || !entry.details) continue;
+    const ids = rule.ids(entry.details).map(idOf);
+    if (ids.length === 0 || ids.some((id) => id === null)) continue;
+    const at = new Date(entry.createdAt).getTime();
+    const picked: MessageActivityEntry[] = [];
+    for (const id of ids) {
+      let best: MessageActivityEntry | null = null;
+      let bestGap = Infinity;
+      for (const candidate of unused) {
+        if (candidate.action !== rule.specific || picked.includes(candidate)) continue;
+        if (idOf(candidate.details?.[rule.key]) !== id) continue;
+        const gap = Math.abs(new Date(candidate.createdAt).getTime() - at);
+        if (gap <= SAME_EVENT_MS && gap < bestGap) {
+          best = candidate;
+          bestGap = gap;
+        }
+      }
+      if (!best) break;
+      picked.push(best);
+    }
+    if (picked.length !== ids.length) continue;
+    for (const candidate of picked) unused.delete(candidate);
+    shown.add(entry);
+  }
+  return shown;
+};
+
 export function buildTimeline(
   activity: MessageActivityEntry[],
   notes: MessageNote[],
@@ -657,8 +840,9 @@ export function buildTimeline(
   names?: RerouteNames
 ): TimelineItem[] {
   const shownByNote = statusChangesShownByHoldNotes(activity, notes);
+  const shownBySpecific = genericMergeRowsShownBySpecific(activity);
   const fromAudit: TimelineItem[] = activity
-    .filter((entry) => !shownByNote.has(entry))
+    .filter((entry) => !shownByNote.has(entry) && !shownBySpecific.has(entry))
     .map((entry) => ({
       label: auditEntryLabel(entry.action, entry.details, names),
       time: entry.createdAt,

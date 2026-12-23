@@ -57,6 +57,12 @@ export type GateRun = {
   heldout?: GateHeldout;
 };
 
+/** Why the backend no longer uses a stored trust entry. */
+export type GateNotInUseReason =
+  | 'effort_changed'
+  | 'old_prompt'
+  | 'read_failed';
+
 export type GateTrusted = {
   provider: string;
   model: string;
@@ -64,6 +70,13 @@ export type GateTrusted = {
   at: string;
   /** Trust applies to this prompt version only; absent = stored before versions (not in use). */
   promptVersion?: string;
+  /**
+   * false = stored, but the gate does NOT trust it right now (it fails closed); absent from an
+   * older backend, which keeps the entry read as trusted.
+   */
+  inUse?: boolean;
+  /** Why an entry with `inUse: false` is not in use; a value this FE does not know shows no reason. */
+  notInUseReason?: GateNotInUseReason;
   /**
    * comment_condition only: live counts of this model's judge calls on its prompt version since it
    * was last switched on (judged = condition + noCondition + noAnswer; refused = calls not sent

@@ -1,3 +1,4 @@
+import { FILE_ABSENCE_WARNING } from '@/components/shared/FileAbsenceWarning';
 import { useState } from 'react';
 import { Sparkles, BookOpen } from 'lucide-react';
 import { TranslateButton } from '@/components/shared/TranslateButton';
@@ -214,6 +215,11 @@ export function MessageGhostBubble({
           {ghostOption.ccCheck && (
             <span className="text-warning" data-testid="cc-only-warning">
               {CC_ONLY_WARNING}
+            </span>
+          )}
+          {ghostOption.fileAbsenceWarning && (
+            <span className="text-warning" data-testid="file-absence-warning">
+              {FILE_ABSENCE_WARNING}
             </span>
           )}
           {ghostOption.ruleChanged === true && conversationId !== undefined && (

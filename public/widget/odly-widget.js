@@ -15,14 +15,14 @@
     return;
   }
 
-  // ─── State ───────────────────────────────────────────────────────────
+  // --- State -----------------------------------------------------------
   var sessionKey = localStorage.getItem('odly_session_' + WIDGET_KEY) || '';
   var widgetConfig = null;
   var messages = [];
   var isOpen = false;
   var isLoading = false;
-  // Contact details (name/email) are collected by the AI conversationally — in the
-  // visitor's own language — NOT via hardcoded widget prompts. The server persists
+  // Contact details (name/email) are collected by the AI conversationally - in the
+  // visitor's own language - NOT via hardcoded widget prompts. The server persists
   // them and reports `hasEmail` back so we know whether the Connect button can
   // escalate directly.
   var sessionStarted = false; // set once we've reset any stale session on open
@@ -68,7 +68,7 @@
   var contactNameRequired = false; // the server's `contactFields.name === 'required'`
   var contactEmail = '';
 
-  // ─── Styles ──────────────────────────────────────────────────────────
+  // --- Styles ----------------------------------------------------------
   var STYLES = document.createElement('style');
   STYLES.textContent = [
     '#odly-widget-root *{box-sizing:border-box;margin:0;padding:0;font-family:var(--odly-font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif)}',
@@ -98,7 +98,7 @@
 
     /* Message bubbles */
     // Scope under #odly-widget-root so this beats the `#odly-widget-root *{padding:0}`
-    // reset (an ID selector, higher specificity than a bare `.odly-msg` class) —
+    // reset (an ID selector, higher specificity than a bare `.odly-msg` class) -
     // otherwise the reset wins and bubble text renders flush to the edges.
     '#odly-widget-root .odly-msg{max-width:85%;padding:12px 18px;border-radius:var(--odly-radius,16px);font-size:14px;line-height:1.55;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 1px 2px rgba(0,0,0,.06)}',
     '.odly-msg-user{align-self:flex-end;background:var(--odly-primary,#0070F3);color:#fff;border-bottom-right-radius:4px}',
@@ -149,12 +149,12 @@
          the input stays above the keyboard (dvh alone doesn't react to keyboards).
        - Hide the floating toggle while the panel is open: fullscreen, it would
          otherwise float over the input/send at the bottom-right and swallow taps
-         (the header × already closes the chat). */
+         (the header x already closes the chat). */
     '@media(max-width:440px){#odly-chat{position:fixed;top:0;left:0;right:0;bottom:0;width:auto;max-width:none;height:100dvh;max-height:none;border-radius:0}#odly-widget-root.odly-left #odly-chat{left:0;right:0}#odly-chat.odly-open ~ #odly-toggle{display:none}}'
   ].join('\n');
   document.head.appendChild(STYLES);
 
-  // ─── DOM ─────────────────────────────────────────────────────────────
+  // --- DOM -------------------------------------------------------------
   var root = document.createElement('div');
   root.id = 'odly-widget-root';
 
@@ -172,7 +172,7 @@
   root.appendChild(toggle);
   document.body.appendChild(root);
 
-  // ─── Render helpers ──────────────────────────────────────────────────
+  // --- Render helpers --------------------------------------------------
   function setColor(color) {
     root.style.setProperty('--odly-primary', color);
     toggle.style.background = color;
@@ -297,7 +297,7 @@
       var input = document.getElementById('odly-input');
       var sendBtn = document.getElementById('odly-send');
       if (!input || !sendBtn) return;
-      // Set the accent via DOM (never string-interpolate config into HTML — avoids
+      // Set the accent via DOM (never string-interpolate config into HTML - avoids
       // attribute-injection if primaryColor is ever a hostile value).
       sendBtn.style.background = color;
 
@@ -322,7 +322,7 @@
     }, 0);
   }
 
-  // ─── API calls ───────────────────────────────────────────────────────
+  // --- API calls -------------------------------------------------------
   function fetchConfig() {
     fetch(API_URL + '/api/public/chat/' + WIDGET_KEY + '/config')
       .then(function (r) { return r.json(); })
@@ -346,7 +346,7 @@
 
   // On a fresh open, if this widget collects contact info, start a brand-new
   // session so the AI gathers name/email for THIS conversation (any persisted
-  // session belongs to a previous chat). No hardcoded prompts — the AI asks, in
+  // session belongs to a previous chat). No hardcoded prompts - the AI asks, in
   // the visitor's own language, on its first reply. The welcome bubble is shown
   // by renderMessages while the message list is empty.
   function resetSessionIfCollecting() {
@@ -363,7 +363,7 @@
       try {
         localStorage.removeItem('odly_session_' + WIDGET_KEY);
       } catch (e) {
-        /* localStorage unavailable — non-fatal */
+        /* localStorage unavailable - non-fatal */
       }
     }
   }
@@ -409,7 +409,7 @@
             try {
               localStorage.setItem('odly_session_' + WIDGET_KEY, sessionKey);
             } catch (e) {
-              /* localStorage unavailable — the handoff below must still happen */
+              /* localStorage unavailable - the handoff below must still happen */
             }
           }
           if (data.escalated) {
@@ -436,7 +436,7 @@
       });
   }
 
-  // ─── Contact line / form ─────────────────────────────────────────────
+  // --- Contact line / form ---------------------------------------------
   var CONTACT_DEFAULTS = {
     optionalPrompt: 'Want the reply by email too?',
     requiredPrompt: 'Please leave your email so we can reply.',
@@ -609,7 +609,7 @@
     area.appendChild(box);
   }
 
-  // ─── Email confirmation ──────────────────────────────────────────────
+  // --- Email confirmation ----------------------------------------------
   var VERIFY_DEFAULTS = {
     promptText: 'Confirm your email so our replies by email stay in this chat.',
     sendLabel: 'Send code',
@@ -786,7 +786,7 @@
     }
   }
 
-  // ─── Human handoff ───────────────────────────────────────────────────
+  // --- Human handoff ---------------------------------------------------
   // The only quick action is "Connect with our team" (org-agnostic label;
   // overridable via widgetConfig.humanHandoffLabel). It needs a live session
   // (created on the first message) and hides once handed off.
@@ -820,7 +820,7 @@
     else sendConnectRequest();
   }
 
-  // No email yet → ask the AI to handle the connect request (in-language). Sends
+  // No email yet -> ask the AI to handle the connect request (in-language). Sends
   // an intent flag with no user message; the reply typically asks for the email.
   function sendConnectRequest() {
     isLoading = true;
@@ -846,7 +846,7 @@
         } else {
           messages.push({
             role: 'assistant',
-            content: data.error || 'Sorry, I couldn’t connect you right now. Please try again.',
+            content: data.error || 'Sorry, I couldn\u2019t connect you right now. Please try again.',
           });
         }
         renderChat();
@@ -855,7 +855,7 @@
         isLoading = false;
         messages.push({
           role: 'assistant',
-          content: 'Sorry, I couldn’t reach the server to connect you. Please try again later.',
+          content: 'Sorry, I couldn\u2019t reach the server to connect you. Please try again later.',
         });
         renderChat();
         console.error('[Odly Widget] Connect error:', err);
@@ -897,7 +897,7 @@
         } else {
           messages.push({
             role: 'assistant',
-            content: data.error || 'Sorry, I couldn’t connect you right now. Please try again.',
+            content: data.error || 'Sorry, I couldn\u2019t connect you right now. Please try again.',
           });
         }
         renderChat();
@@ -906,15 +906,15 @@
         isLoading = false;
         messages.push({
           role: 'assistant',
-          content: 'Sorry, I couldn’t reach the server to connect you. Please try again later.',
+          content: 'Sorry, I couldn\u2019t reach the server to connect you. Please try again later.',
         });
         renderChat();
         console.error('[Odly Widget] Escalate error:', err);
       });
   }
 
-  // ─── Replies after handoff ──────────────────────────────────────────
-  var HANDOFF_NOTE = 'You’re connected — a member of our team will follow up by email.';
+  // --- Replies after handoff ------------------------------------------
+  var HANDOFF_NOTE = 'You\u2019re connected \u2014 a member of our team will follow up by email.';
 
   // Say the chat went to the team. Every path that hands over without a reply text of its own
   // uses this ("Connect with our team", the contact form, the email code), so none of them
@@ -939,7 +939,7 @@
     try {
       localStorage.setItem(HANDOFF_KEY, JSON.stringify({ sessionKey: sessionKey, cursor: replyCursor }));
     } catch (e) {
-      /* localStorage unavailable — non-fatal */
+      /* localStorage unavailable - non-fatal */
     }
   }
 
@@ -955,7 +955,7 @@
     try {
       localStorage.removeItem(HANDOFF_KEY);
     } catch (e) {
-      /* localStorage unavailable — non-fatal */
+      /* localStorage unavailable - non-fatal */
     }
   }
 
@@ -1107,11 +1107,11 @@
     else if (pollingWanted() && !pollTimer && !pollInFlight) fetchReplies();
   });
 
-  // ─── Toggle ──────────────────────────────────────────────────────────
+  // --- Toggle ----------------------------------------------------------
   // Keep the fullscreen mobile panel sized to the *visible* viewport. When the
   // on-screen keyboard opens, the layout viewport doesn't shrink, so a plain
   // position:fixed;bottom:0 input row slides behind the keyboard ("weird, but not
-  // always" — only when typing). visualViewport reports the real visible area, so
+  // always" - only when typing). visualViewport reports the real visible area, so
   // we pin the panel to it. Desktop / wide viewports keep the CSS-driven sizing.
   function syncViewport() {
     var vv = window.visualViewport;
@@ -1158,7 +1158,7 @@
 
   toggle.onclick = toggleChat;
 
-  // ─── Helpers ─────────────────────────────────────────────────────────
+  // --- Helpers ---------------------------------------------------------
   function escapeHtml(str) {
     var div = document.createElement('div');
     div.textContent = str == null ? '' : str;
@@ -1178,7 +1178,7 @@
       out += escapeHtml(text.slice(last, m.index));
       var url = m[0];
       var safe = escapeHtml(url);
-      // Customer tracking links (…/track/…) carry an opaque token — show a
+      // Customer tracking links (.../track/...) carry an opaque token - show a
       // friendly label instead of the raw URL. Any other link keeps its URL.
       var label = url.indexOf('/track/') !== -1 ? 'Track your request' : safe;
       out += '<a href="' + safe + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
@@ -1188,10 +1188,10 @@
     return out;
   }
 
-  // ─── Init ────────────────────────────────────────────────────────────
+  // --- Init ------------------------------------------------------------
   // A handed-off session survives a reload. The bot transcript is not stored, so the
   // handoff note stands in for it, and the first open fetches every reply again
-  // (after=0 — `replyCursor` deliberately starts at 0 in each page load).
+  // (after=0 - `replyCursor` deliberately starts at 0 in each page load).
   var storedHandoff = readHandoff();
   if (storedHandoff && sessionKey && storedHandoff.sessionKey === sessionKey) {
     escalated = true;

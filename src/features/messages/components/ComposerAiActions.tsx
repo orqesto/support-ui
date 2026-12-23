@@ -1,4 +1,5 @@
 import { AiDraftNoteNotices } from '@/components/shared/AiDraftNoteNotices';
+import { FileAbsenceWarning } from '@/components/shared/FileAbsenceWarning';
 import { readDraftNote, type DraftNoteInfo } from '@/lib/aiDraftNote';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RotateCcw, Sparkles, Undo2 } from 'lucide-react';
@@ -113,6 +114,8 @@ type Applied = {
   envelope?: EnvelopeSummary | null;
   /** What the draft says about the agent's note (guided presses); null when nothing to show. */
   noteInfo?: DraftNoteInfo | null;
+  /** The draft only says something is missing from an attached file (BE `fileAbsenceWarning`). */
+  fileAbsenceWarning?: boolean;
 };
 
 export function ComposerAiActions({
@@ -281,6 +284,7 @@ export function ComposerAiActions({
         searchCutShort: searchCutShort(response),
         envelope: readEnvelope(response.data?.envelope),
         noteInfo: readDraftNote(response.data, mode === 'guided' && input.trim() !== ''),
+        fileAbsenceWarning: response.data?.fileAbsenceWarning === true,
       });
       onApplied?.(composerAiSource(mode), {
         text: html,
@@ -471,6 +475,12 @@ export function ComposerAiActions({
         </p>
       )}
       {!busy && <AiDraftNoteNotices info={applied?.noteInfo ?? null} />}
+      {!busy && (
+        <FileAbsenceWarning
+          warn={applied?.fileAbsenceWarning}
+          className="basis-full order-last text-[11px]"
+        />
+      )}
       {error && (
         <p className="basis-full order-last text-[12px] text-destructive" role="alert">
           {error}

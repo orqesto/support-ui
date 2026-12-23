@@ -60,4 +60,12 @@ describe('ticket update note notices', () => {
   it('control: an older backend answer adds nothing', async () => {
     expect(await draftWith({}, '<p>Fixing it.</p>', false)).toBeNull();
   });
+
+  it('fileAbsenceWarning on the answer ⇒ the draft carries it; absent ⇒ not', async () => {
+    answer = { ...base, fileAbsenceWarning: true };
+    const warned = await draftTicketUpdate(7, '', true);
+    expect(warned).toMatchObject({ fileWarning: true });
+    answer = { ...base };
+    expect(await draftTicketUpdate(7, '', true)).toMatchObject({ fileWarning: false });
+  });
 });

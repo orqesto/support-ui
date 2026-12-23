@@ -74,6 +74,8 @@ export const messageAiApi = {
           notCovered?: string[];
           /** Set on a draft for mail the team is only copied on: the caption warns. */
           ccCheck?: 'asked' | 'unchecked';
+          /** Only sent when true: the draft only says something is missing from an attached file. */
+          fileAbsenceWarning?: boolean;
         };
         sources: Array<{
           // 'knowledge_base' = a mined KB entry (qa_pair / manual_entry / document). Until
@@ -180,6 +182,8 @@ export const messageAiApi = {
         leftOut?: string[];
         /** Only sent when true: the draft may still mention something from the note's background. */
         leakWarning?: boolean;
+        /** Only sent when true: the draft only says something is missing from an attached file. */
+        fileAbsenceWarning?: boolean;
         /** Whether the draft answers the question; absent = no answer check ran. */
         coverage?: 'covered' | 'partly';
         aiConfigured?: boolean;
