@@ -85,6 +85,13 @@ describe('Signals column menu — groups', () => {
     expect(group(menu, 'KB save').getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('🔴 options with their own sections: those are the headings, no empty "AI state" above them', () => {
+    const { menu } = open();
+    // Two headings in one style, one above the other, read as an empty group (owner, 2026-12-23).
+    expect(within(menu).queryByText('AI state')).toBeNull();
+    expect(within(menu).getByText('Next step')).toBeTruthy();
+  });
+
   it('🔴 a selected KB outcome: the KB group starts open with its check', () => {
     const { menu } = open({ kbOutcome: 'nothing_saved' } as Partial<FilterState>);
     expect(group(menu, 'KB save').getAttribute('aria-expanded')).toBe('true');
@@ -155,6 +162,8 @@ describe('Signals column menu — groups', () => {
         .filter((row) => row.hasAttribute('aria-expanded'))
     ).toHaveLength(0);
     expect(within(menu).getByRole('menuitemcheckbox', { name: 'Needs review' })).toBeTruthy();
+    // No sections in the old list: the filter's own heading stays.
+    expect(within(menu).getByText('AI state')).toBeTruthy();
   });
 
   it('🔴 the KB outcomes run to two lines too, not cut off', () => {
