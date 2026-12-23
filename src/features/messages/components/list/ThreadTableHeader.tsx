@@ -240,10 +240,13 @@ export const ThreadTableHeader = ({
                 </MenuGroup>
               );
             }
+            // Options with their own sections: those are the headings. The filter's name above
+            // them, in the same style, reads as an empty group.
+            const sectioned = options.some((option) => option.section);
             return (
               <div key={def.key}>
                 {(index > 0 || column.sorts) && <MenuSeparator />}
-                <MenuLabel>{heading}</MenuLabel>
+                {!sectioned && <MenuLabel>{heading}</MenuLabel>}
                 {options.map((option, optionIndex) => {
                   // The AI state's options sit under their sections, as in the filter menu.
                   const showSection =
