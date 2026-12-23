@@ -59,9 +59,9 @@ export const messageListsApi = {
       | 'last_our_reply' = 'time',
     /**
      * `allowTimedOut`: the thread list only — it shows the "took too long" notice itself.
-     * `allowDeadline`: the thread list only — it shows the "may be incomplete" notice, so only
-     * it may get an answer the search time limit cut; every other read gets the whole answer
-     * (see ThreadsRequest.allowDeadline).
+     * `allowDeadline`: the thread list and its "Also found in other views" check only — each
+     * says when an answer may be incomplete, so only they may get an answer the search time
+     * limit cut; every other read gets the whole answer (see ThreadsRequest.allowDeadline).
      * `fullSearch`: "Load all results" — no request time limit for this read.
      */
     options?: {

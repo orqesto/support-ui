@@ -1,6 +1,6 @@
 /**
- * The search time limit cuts only reads that opt in (`allowDeadline`); the thread list is the one
- * that does, because it is the one that says a result may be incomplete. The board does not opt
+ * The search time limit cuts only reads that opt in (`allowDeadline`): the thread list and its
+ * "Also found in other views" check, the reads that say a result may be incomplete. The board does not opt
  * in, so every board read that goes through `getThreads` (Load more, a column read on its own,
  * the badge and scope counts of a backend without `/threads/board`) asks the whole answer — read
  * here on the wire, through the real service.

@@ -198,10 +198,10 @@ describe('OutsideViewMatches', () => {
     await waitFor(() => expect(getThreads).toHaveBeenCalledTimes(2));
   });
 
-  it('an answer that ran out of time lists nothing and says other views could not be checked', async () => {
+  it('an answer that ran out of time lists nothing and says other views were not checked', async () => {
     getThreads.mockResolvedValue({ ...answer([thread(1, 'terminal')]), timedOut: true });
     renderSection(filters());
-    expect(await screen.findByText(/could not be checked/)).toBeTruthy();
+    expect(await screen.findByText(/were not checked: this search took too long/)).toBeTruthy();
     expect(screen.queryByRole('heading')).toBeNull();
   });
 
@@ -303,7 +303,7 @@ describe('OutsideViewMatches', () => {
     );
   });
 
-  it('a refresh that fails clears the rows, as one that timed out', async () => {
+  it('a refresh that fails clears the rows', async () => {
     getThreads
       .mockResolvedValueOnce(answer([thread(1, 'terminal', 'Was here')]))
       .mockRejectedValueOnce(new Error('503'));
