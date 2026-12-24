@@ -22,9 +22,20 @@ export const ruleLifecycle = (rule: { lifecycle?: string | null }): Lifecycle =>
 export const isApprovedRule = (rule: Pick<LifecycleRule, 'metadata'>): boolean =>
   rule.metadata?.provenance === 'admin_confirmed';
 
+/**
+ * Accepted overnight by Balanced/Aggressive auto-accept, no person involved: BE writes provenance
+ * `auto_accepted` (before, it wrote `admin_confirmed`). The engine may switch it off again; a person
+ * switching it back on makes it `admin_confirmed`.
+ */
+export const isAutoAcceptedRule = (rule: Pick<LifecycleRule, 'metadata'>): boolean =>
+  rule.metadata?.provenance === 'auto_accepted';
+
 export const isLearnedRule = (rule: LifecycleRule): boolean =>
   ruleLifecycle(rule) === 'active' &&
-  (rule.provisional || rule.metadata?.provenance === 'promoted' || isApprovedRule(rule));
+  (rule.provisional ||
+    rule.metadata?.provenance === 'promoted' ||
+    isApprovedRule(rule) ||
+    isAutoAcceptedRule(rule));
 
 export const RULE_FILTERS: RuleFilter[] = [
   'all',

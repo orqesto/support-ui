@@ -13,8 +13,21 @@ export const ROUTING_SETTING_FIELDS = [
   'autoacceptMinDays',
   'autoacceptMinReplayRatio',
   'replayMinMatches',
+  'autoacceptMinSenders',
 ] as const;
 export type RoutingSettingField = (typeof ROUTING_SETTING_FIELDS)[number];
+
+/**
+ * Fields a backend before the 2026-12 audit release does not report. The other seven keep working
+ * without them: the card lists such a field only when the backend sends it.
+ */
+export const ROUTING_OPTIONAL_FIELDS = ['autoacceptMinSenders'] as const;
+type RoutingOptionalField = (typeof ROUTING_OPTIONAL_FIELDS)[number];
+type RoutingRequiredField = Exclude<RoutingSettingField, RoutingOptionalField>;
+const ROUTING_REQUIRED_FIELDS = ROUTING_SETTING_FIELDS.filter(
+  (name): name is RoutingRequiredField =>
+    !(ROUTING_OPTIONAL_FIELDS as readonly string[]).includes(name)
+);
 
 export type RoutingSettingSpec = {
   label: string;
@@ -84,9 +97,18 @@ export const ROUTING_SETTING_SPECS: Record<RoutingSettingField, RoutingSettingSp
     max: 100,
     integer: true,
   },
+  autoacceptMinSenders: {
+    label: 'Auto-accept: different senders needed',
+    help: 'The replayed past-mail matches must come from at least this many different senders, and span the days of support above. Aggressive mode uses 0.8 of it, rounded up.',
+    defaultValue: 3,
+    min: 1,
+    max: 100,
+    integer: true,
+  },
 };
 
-export type RoutingSettings = Record<RoutingSettingField, ResolvedField<number>>;
+export type RoutingSettings = Record<RoutingRequiredField, ResolvedField<number>> &
+  Partial<Record<RoutingOptionalField, ResolvedField<number>>>;
 
 /**
  * Skill routing text-pattern caps (BE 2026-11-09). They live in the same `routing` block of
@@ -180,9 +202,20 @@ const readFields = <Field extends string>(
   return out as Record<Field, ResolvedField<number>>;
 };
 
-/** All seven numeric fields with a known source, or undefined (older backend) — never guessed. */
-export const normalizeRouting = (raw: unknown): RoutingSettings | undefined =>
-  readFields(raw, ROUTING_SETTING_FIELDS);
+/**
+ * All seven required numeric fields with a known source, or undefined (older backend) — never
+ * guessed; plus each optional field the backend reports.
+ */
+export const normalizeRouting = (raw: unknown): RoutingSettings | undefined => {
+  const required = readFields(raw, ROUTING_REQUIRED_FIELDS);
+  if (!required) return undefined;
+  const optional: Partial<Record<RoutingOptionalField, ResolvedField<number>>> = {};
+  for (const name of ROUTING_OPTIONAL_FIELDS) {
+    const field = readFields(raw, [name] as const);
+    if (field) optional[name] = field[name];
+  }
+  return { ...required, ...optional };
+};
 
 /** The three pattern caps from the same `routing` block, or undefined (backend before 2026-11-09). */
 export const normalizeSkillPatternCaps = (raw: unknown): SkillPatternCaps | undefined =>

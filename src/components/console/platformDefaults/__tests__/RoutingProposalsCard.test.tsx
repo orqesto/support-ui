@@ -28,7 +28,8 @@ vi.mock('@/lib/toast', () => ({
 }));
 
 const { RoutingProposalsCard, ROUTING_NOT_DEPLOYED } = await import('../RoutingProposalsCard');
-const { ROUTING_SETTING_SPECS, ROUTING_SETTING_FIELDS, normalizeRouting } = await import(
+const { ROUTING_SETTING_SPECS, ROUTING_SETTING_FIELDS, ROUTING_OPTIONAL_FIELDS, normalizeRouting } =
+  await import(
   '@/services/routingSettings'
 );
 
@@ -65,7 +66,10 @@ afterEach(cleanup);
 describe('RoutingProposalsCard', () => {
   it('shows all seven values and saves only the changed ones with PATCH /settings/routing', async () => {
     wrap(<RoutingProposalsCard routing={ROUTING} />);
-    expect(ROUTING_SETTING_FIELDS.map((key) => input(key).value)).toEqual([
+    const required = ROUTING_SETTING_FIELDS.filter(
+      (key) => !(ROUTING_OPTIONAL_FIELDS as readonly string[]).includes(key)
+    );
+    expect(required.map((key) => input(key).value)).toEqual([
       '3',
       '10',
       '90',
@@ -88,6 +92,25 @@ describe('RoutingProposalsCard', () => {
     });
   });
 
+  it('audit H3: the different-senders bar shows when the backend reports it, and is saved', async () => {
+    wrap(<RoutingProposalsCard routing={{ ...ROUTING, autoacceptMinSenders: field(3) }} />);
+    expect(input('autoacceptMinSenders').value).toBe('3');
+    fireEvent.change(input('autoacceptMinSenders'), { target: { value: '0' } });
+    expect(saveButton()).toBeInactive();
+    fireEvent.change(input('autoacceptMinSenders'), { target: { value: '4' } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0].body).toEqual({ autoacceptMinSenders: 4 });
+  });
+
+  it('an older backend without the senders bar: the seven still show, the eighth is left out', () => {
+    wrap(<RoutingProposalsCard routing={ROUTING} />);
+    expect(input('replayMinMatches').value).toBe('5');
+    expect(
+      screen.queryByLabelText(ROUTING_SETTING_SPECS.autoacceptMinSenders.label)
+    ).not.toBeInTheDocument();
+  });
+
   it('a value typed back to the saved one is not sent', () => {
     wrap(<RoutingProposalsCard routing={ROUTING} />);
     fireEvent.change(input('rerouteUndoMinutes'), { target: { value: '20' } });
@@ -97,7 +120,7 @@ describe('RoutingProposalsCard', () => {
 
   it('refuses a value outside the backend range or not whole, and sends nothing', () => {
     wrap(<RoutingProposalsCard routing={ROUTING} />);
-    const cases: [RoutingSettingField, string][] = [
+    const cases: [keyof typeof ROUTING, string][] = [
       ['proposalMinConversations', '0'],
       ['proposalMinConversations', '51'],
       ['proposalMinConversations', '2.5'],
@@ -159,6 +182,14 @@ describe('normalizeRouting', () => {
       normalizeRouting({ ...ROUTING, rerouteUndoMinutes: { value: '10', source: 'db' } })
     ).toBeUndefined();
     expect(normalizeRouting(undefined)).toBeUndefined();
+  });
+
+  it('reads the optional senders bar when it is there; a bad one is dropped, the seven stay', () => {
+    const withSenders = { ...ROUTING, autoacceptMinSenders: field(4, 'db') };
+    expect(normalizeRouting(withSenders)).toEqual(withSenders);
+    expect(
+      normalizeRouting({ ...ROUTING, autoacceptMinSenders: { value: 'x', source: 'db' } })
+    ).toEqual(ROUTING);
   });
 
   it('an unknown source reads as the default', () => {
