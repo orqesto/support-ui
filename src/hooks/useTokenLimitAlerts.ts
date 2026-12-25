@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
+import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 import {
   getSocket,
   releaseSocket,
@@ -222,10 +223,12 @@ export const useTokenLimitAlerts = () => {
     for (const event of events) subscribeToEvent(event, onChange);
     // A reconnect re-reads: whatever was emitted while the socket was down was missed (mirrors
     // useSLANotifications; FE audit pass 8, F8-3).
-    subscribeToEvent('connect', fetchAlerts);
+    // Not the raw `connect`: it also fires on the FIRST connect, which re-read what the mount had
+    // just read (a duplicate request on every page load, measured on a customer's deployment 2026-12-24).
+    subscribeToEvent(SOCKET_RECONNECTED_EVENT, fetchAlerts);
     return () => {
       for (const event of events) unsubscribeFromEvent(event, onChange);
-      unsubscribeFromEvent('connect', fetchAlerts);
+      unsubscribeFromEvent(SOCKET_RECONNECTED_EVENT, fetchAlerts);
       releaseSocket();
     };
   }, [fetchAlerts]);

@@ -3,6 +3,7 @@ import { loginPathFor } from '@/lib/postLoginRedirect';
 import { noteLoginEnded } from '@/lib/unsentDrafts';
 import { API_BASE_URL } from './config';
 import { endsSession, ensureFreshSession, refreshRetryInMs } from '@/lib/api-client';
+import { backendUnreachableSince } from '@/lib/backendReachability';
 import { logger } from '@/lib/logger';
 import { onUserIdleChange, isUserIdle, whenUserActive } from '@/lib/userIdle';
 import { writeTabWorkspace } from '@/lib/tabWorkspace';
@@ -56,16 +57,31 @@ const cancelSocketRecovery = () => {
  */
 export const RECONNECT_RESYNC_JITTER_MS = 5_000;
 export const RECONNECT_RESYNC_MIN_INTERVAL_MS = 30_000;
+/**
+ * A FIRST connect this long after the socket was made counts as a reconnect too: the views read
+ * at mount, and everything the server sent before the socket joined its rooms was lost — a
+ * backend that was down while the page loaded, a socket that took this long to get through. A
+ * prompt first connect re-reads nothing (the mount has just read; re-reading there sent the bell
+ * lists twice on every page load, measured on a customer's deployment 2026-12-24).
+ */
+export const LATE_FIRST_CONNECT_MS = 30_000;
 let lastReconnectResyncAt = Number.NEGATIVE_INFINITY;
 let reconnectResyncTimer: ReturnType<typeof setTimeout> | null = null;
 const scheduleReconnectResync = () => {
+  // One already waiting covers this reconnect too.
   if (reconnectResyncTimer !== null) return;
-  if (Date.now() - lastReconnectResyncAt < RECONNECT_RESYNC_MIN_INTERVAL_MS) return;
-  lastReconnectResyncAt = Date.now();
-  reconnectResyncTimer = setTimeout(() => {
-    reconnectResyncTimer = null;
-    eventListeners.get(SOCKET_RECONNECTED_EVENT)?.forEach((listener) => listener(undefined));
-  }, Math.random() * RECONNECT_RESYNC_JITTER_MS);
+  // Sooner than the interval allows: WAIT for it, never drop it — a reconnect inside the interval
+  // (a flapping link) lost what was sent while it was down, and dropping its re-read left the views
+  // missing those events until the next one.
+  const wait = Math.max(0, lastReconnectResyncAt + RECONNECT_RESYNC_MIN_INTERVAL_MS - Date.now());
+  lastReconnectResyncAt = Date.now() + wait;
+  reconnectResyncTimer = setTimeout(
+    () => {
+      reconnectResyncTimer = null;
+      eventListeners.get(SOCKET_RECONNECTED_EVENT)?.forEach((listener) => listener(undefined));
+    },
+    wait + Math.random() * RECONNECT_RESYNC_JITTER_MS
+  );
 };
 const cancelReconnectResync = () => {
   if (reconnectResyncTimer !== null) clearTimeout(reconnectResyncTimer);
@@ -160,9 +176,15 @@ export const getSocket = (): Socket => {
 
     // Per socket: its first connect is the start, every later one a reconnect (see below).
     let connectedBefore = false;
+    const createdAt = Date.now();
     socket.on('connect', () => {
       logger.info('✅ WebSocket connected', socket?.id);
-      const reconnected = connectedBefore;
+      // A first connect re-reads too when it is late, or when a request failed to reach the backend
+      // since this socket was made: the views' mount reads then found nothing to show.
+      const reconnected =
+        connectedBefore ||
+        Date.now() - createdAt >= LATE_FIRST_CONNECT_MS ||
+        backendUnreachableSince(createdAt);
       connectedBefore = true;
       // A handshake got through, so whatever was wrong with our credentials is fixed. Arm the
       // one-shot recovery again for the NEXT expiry — a socket that lives for hours will cross

@@ -4,6 +4,7 @@
  * bell re-reads on every notification event of ITS kind, and after a save in this tab.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 
 let gets = 0;
@@ -92,7 +93,7 @@ describe('useTokenLimitAlerts re-reads when a notice changes', () => {
   it('unmount unsubscribes every event it subscribed to', async () => {
     const { unmount } = renderHook(() => useTokenLimitAlerts());
     await waitFor(() => expect(gets).toBe(1));
-    expect(handlers.get('connect')?.size).toBe(1);
+    expect(handlers.get(SOCKET_RECONNECTED_EVENT)?.size).toBe(1);
     unmount();
     for (const set of handlers.values()) expect(set.size).toBe(0);
     // The socket reference is given back, and a later save in this tab reads nothing.
@@ -107,8 +108,16 @@ describe('useTokenLimitAlerts re-reads when a notice changes', () => {
   it('a socket reconnect re-reads the notices (F8-3)', async () => {
     renderHook(() => useTokenLimitAlerts());
     await waitFor(() => expect(gets).toBe(1));
-    act(() => emit('connect', undefined));
+    act(() => emit(SOCKET_RECONNECTED_EVENT, undefined));
     await waitFor(() => expect(gets).toBe(2));
+  });
+
+  it("the socket's first connect reads nothing: the mount has just read", async () => {
+    renderHook(() => useTokenLimitAlerts());
+    await waitFor(() => expect(gets).toBe(1));
+    act(() => emit('connect', undefined));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(gets).toBe(1);
   });
 
   it('a successful limit save in the console re-reads the notices', async () => {

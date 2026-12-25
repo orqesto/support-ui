@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDepartmentContextKey } from '@/hooks/useDepartmentContextKey';
 import { apiClient } from '@/lib/api-client';
+import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 import {
   getSocket,
   releaseSocket,
@@ -212,7 +213,9 @@ export const useWorkAlerts = () => {
     };
     // `new` arrives in this user's room only (BE R13); resolved/updated/removed are content-free org pings, plus the
     // previous assignee's room on a reassignment (BE R17); read/read-all echo this user's other tabs; a route or
-    // transfer moves "new unassigned" between departments (BE R8 superseded); `connect` re-syncs after a drop.
+    // transfer moves "new unassigned" between departments (BE R8 superseded); a reconnect re-syncs after a drop.
+    // Not the raw `connect`: it also fires on the FIRST connect, which re-read what the mount had
+    // just read (a duplicate request on every page load, measured on a customer's deployment 2026-12-24).
     const events = [
       'notification:new',
       'notification:resolved',
@@ -221,7 +224,7 @@ export const useWorkAlerts = () => {
       'notification:read',
       'notification:read-all',
       'conversation:routed',
-      'connect',
+      SOCKET_RECONNECTED_EVENT,
     ];
     for (const event of events) subscribeToEvent(event, onChange);
     return () => {
