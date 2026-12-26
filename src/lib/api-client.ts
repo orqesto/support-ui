@@ -1,3 +1,4 @@
+import { noteIfUnreachable } from '@/lib/backendReachability';
 import axios, {
   type AxiosAdapter,
   type AxiosResponse,
@@ -506,6 +507,7 @@ const forgetDraftsOfLostWorkspace = (data: unknown, config: RetriableConfig | un
  * `.response`, and a hand-written fixture cannot fail when that changes.
  */
 export const handleResponseError = async (error: unknown): Promise<unknown> => {
+  noteIfUnreachable(error);
   // Type guard for axios error
   const isAxiosError = (
     err: unknown

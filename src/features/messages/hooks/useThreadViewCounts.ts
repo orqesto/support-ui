@@ -12,6 +12,13 @@ export type ThreadCountRequest = { key: string; filters: FilterState };
 /** Several pills change together (a filter edit); their counts are asked for once, a beat later. */
 const COUNT_DEBOUNCE_MS = 250;
 
+/**
+ * How long the counts batch gathers after its first ask. Not "the same tick": two hooks mounted in
+ * one page load can run their debounce timers a few ms apart, and each would then send its own
+ * board request again.
+ */
+export const COUNT_GATHER_MS = 25;
+
 /** The board answers at most this many counts per request (backend MAX_COUNTS). */
 const BOARD_COUNTS_PER_REQUEST = 12;
 
@@ -58,7 +65,7 @@ const countChunk = async (chunk: AskedCount[]): Promise<CountEntry[]> => {
   }
   if (board === null) return countOneByOne(chunk);
   return chunk.map(
-    ({ key }, idx) => [key, counterTotal(board.counts[`v${idx}`]?.pagination)] as const
+    ({ key }, idx) => [key, counterTotal(board.counts?.[`v${idx}`]?.pagination)] as const
   );
 };
 
@@ -69,6 +76,58 @@ const countViews = async (asked: AskedCount[]): Promise<CountEntry[]> => {
     chunks.push(asked.slice(start, start + BOARD_COUNTS_PER_REQUEST));
   }
   return (await Promise.all(chunks.map(countChunk))).flat();
+};
+
+type CountWaiter = { asked: AskedCount[]; resolve: (entries: CountEntry[]) => void };
+let pendingCounts: CountWaiter[] | null = null;
+
+const flushCounts = () => {
+  const waiters = pendingCounts ?? [];
+  pendingCounts = null;
+  // One entry per distinct filter set: two pills (or a pill and a lane) asking the same count
+  // share one answer.
+  const slotOf = new Map<string, string>();
+  const distinct: AskedCount[] = [];
+  for (const waiter of waiters) {
+    for (const { params } of waiter.asked) {
+      const shape = JSON.stringify(params);
+      if (slotOf.has(shape)) continue;
+      const slot = String(distinct.length);
+      slotOf.set(shape, slot);
+      distinct.push({ key: slot, params });
+    }
+  }
+  const answer = (entries: CountEntry[]) => {
+    const bySlot = new Map(entries);
+    for (const waiter of waiters) {
+      waiter.resolve(
+        waiter.asked.map(
+          ({ key, params }) => [key, bySlot.get(slotOf.get(JSON.stringify(params)) ?? '')] as const
+        )
+      );
+    }
+  };
+  countViews(distinct).then(answer, () => answer([]));
+};
+
+/**
+ * The counts every hook asks for within COUNT_GATHER_MS, in ONE board request (12 a request). The lane
+ * counts and the view pills are two hooks; each sent its own board request 250 ms after the page
+ * opened — two requests at the same moment on every load (measured on a customer's deployment,
+ * 2026-12-24). Same idea as notificationsByKind.service.
+ */
+const countViewsTogether = (asked: AskedCount[]): Promise<CountEntry[]> =>
+  new Promise((resolve) => {
+    if (!pendingCounts) {
+      pendingCounts = [];
+      setTimeout(flushCounts, COUNT_GATHER_MS);
+    }
+    pendingCounts.push({ asked, resolve });
+  });
+
+/** Tests only: drop a batch not yet sent. */
+export const resetViewCountBatchForTests = (): void => {
+  pendingCounts = null;
 };
 
 /**
@@ -107,7 +166,7 @@ export const useThreadViewCounts = (
     if (!enabled || asked.length === 0) return undefined;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void countViews(asked).then((entries) => {
+      void countViewsTogether(asked).then((entries) => {
         if (!cancelled) setCounts(Object.fromEntries(entries));
       });
     }, COUNT_DEBOUNCE_MS);

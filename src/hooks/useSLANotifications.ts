@@ -8,6 +8,7 @@ import {
   releaseSocket,
 } from '@/lib/socketManager';
 import { apiClient } from '@/lib/api-client';
+import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 import { invalidateSharedFetch, sharedFetch } from '@/lib/sharedFetch';
 import { useAuthStore } from '@/stores/authStore';
 import {
@@ -492,7 +493,9 @@ export const useSLANotifications = () => {
       });
     };
 
-    // Re-fetch on reconnect to recover notifications missed during the disconnection gap
+    // Re-fetch on a RECONNECT to recover notifications missed while the socket was down.
+    // Not the raw `connect`: it also fires on the FIRST connect, which re-read what the mount had
+    // just read (a duplicate request on every page load, measured on a customer's deployment 2026-12-24).
     const handleReconnect = () => {
       fetchNotifications();
     };
@@ -501,13 +504,13 @@ export const useSLANotifications = () => {
     subscribeToEvent('notification:read', handleNotificationRead);
     subscribeToEvent('notification:read-all', handleNotificationReadAll);
     subscribeToEvent('notification:removed', handleNotificationRemoved);
-    subscribeToEvent('connect', handleReconnect);
+    subscribeToEvent(SOCKET_RECONNECTED_EVENT, handleReconnect);
     return () => {
       unsubscribeFromEvent('sla_breach', handleBreach);
       unsubscribeFromEvent('notification:read', handleNotificationRead);
       unsubscribeFromEvent('notification:read-all', handleNotificationReadAll);
       unsubscribeFromEvent('notification:removed', handleNotificationRemoved);
-      unsubscribeFromEvent('connect', handleReconnect);
+      unsubscribeFromEvent(SOCKET_RECONNECTED_EVENT, handleReconnect);
       releaseSocket();
     };
   }, [fetchNotifications, scheduleRecount]);

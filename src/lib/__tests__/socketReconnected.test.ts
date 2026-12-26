@@ -27,6 +27,10 @@ vi.mock('socket.io-client', () => ({
     return socket;
   },
 }));
+const backend = vi.hoisted(() => ({ unreachable: false }));
+vi.mock('@/lib/backendReachability', () => ({
+  backendUnreachableSince: () => backend.unreachable,
+}));
 vi.mock('@/lib/api-client', () => ({
   ensureFreshSession: () => Promise.resolve(),
   isRateLimited: () => false,
@@ -36,6 +40,7 @@ vi.mock('@/lib/api-client', () => ({
 let manager: typeof SocketManagerModule;
 beforeEach(async () => {
   created.length = 0;
+  backend.unreachable = false;
   vi.resetModules();
   manager = await import('@/lib/socketManager');
 });
@@ -70,23 +75,57 @@ describe('the socket coming back after a drop', () => {
     expect(resync).toHaveBeenCalledTimes(1);
   });
 
-  it('a flapping link re-reads at most once per 30 s', () => {
+  it('a flapping link re-reads at most once per 30 s — the last re-read waits, it is never dropped', () => {
     const resync = vi.fn();
     manager.getSocket();
     manager.subscribeToEvent(SOCKET_RECONNECTED_EVENT, resync);
     const [socket] = created;
     socket.fire('connect');
+    socket.fire('connect');
+    vi.advanceTimersByTime(JITTER);
+    expect(resync).toHaveBeenCalledTimes(1);
+    // More drops inside the interval: what they missed still needs one re-read.
     for (let flap = 0; flap < 10; flap += 1) {
       socket.fire('connect');
       vi.advanceTimersByTime(1_000);
     }
+    expect(resync).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(manager.RECONNECT_RESYNC_MIN_INTERVAL_MS + JITTER);
+    expect(resync).toHaveBeenCalledTimes(2);
+    // Control: nothing more without a new reconnect.
+    vi.advanceTimersByTime(5 * manager.RECONNECT_RESYNC_MIN_INTERVAL_MS);
+    expect(resync).toHaveBeenCalledTimes(2);
+  });
+
+  it('a prompt first connect after a request found the backend unreachable is announced', () => {
+    backend.unreachable = true;
+    const resync = vi.fn();
+    manager.getSocket();
+    manager.subscribeToEvent(SOCKET_RECONNECTED_EVENT, resync);
+    created[0].fire('connect');
     vi.advanceTimersByTime(JITTER);
     expect(resync).toHaveBeenCalledTimes(1);
-    // CONTROL: past the interval, a reconnect re-reads again.
-    vi.advanceTimersByTime(manager.RECONNECT_RESYNC_MIN_INTERVAL_MS);
-    socket.fire('connect');
+    backend.unreachable = false;
+  });
+
+  it('a first connect that comes late (backend down at load) is announced like a reconnect', () => {
+    const resync = vi.fn();
+    manager.getSocket();
+    manager.subscribeToEvent(SOCKET_RECONNECTED_EVENT, resync);
+    vi.advanceTimersByTime(manager.LATE_FIRST_CONNECT_MS);
+    created[0].fire('connect');
     vi.advanceTimersByTime(JITTER);
-    expect(resync).toHaveBeenCalledTimes(2);
+    expect(resync).toHaveBeenCalledTimes(1);
+  });
+
+  it('a first connect just under the limit is not (control)', () => {
+    const resync = vi.fn();
+    manager.getSocket();
+    manager.subscribeToEvent(SOCKET_RECONNECTED_EVENT, resync);
+    vi.advanceTimersByTime(manager.LATE_FIRST_CONNECT_MS - 1);
+    created[0].fire('connect');
+    vi.advanceTimersByTime(10_000);
+    expect(resync).not.toHaveBeenCalled();
   });
 
   it("a NEW socket (after a sign-out or a workspace switch) starts over: its first connect isn't one", () => {
