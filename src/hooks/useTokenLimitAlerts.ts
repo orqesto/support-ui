@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
-import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { SOCKET_FIRST_CONNECTED_EVENT, SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { createFailedReadRecovery } from '@/hooks/failedReadRecovery';
 import {
   getSocket,
   releaseSocket,
@@ -172,9 +173,12 @@ export const useTokenLimitAlerts = () => {
   // Notices whose dismiss is still on its way: a read answered meanwhile (another dismiss's
   // re-read) still carries them, and must not put them back for a moment (FE audit pass 9, NIT).
   const dismissing = useRef(new Set<number>());
+  // A failed read re-reads once when the socket first connects (failedReadRecovery).
+  const [recovery] = useState(createFailedReadRecovery);
 
   const fetchAlerts = useCallback(() => {
     const request = ++latest.current;
+    recovery.started();
     fetchNotificationsOfKind(TOKEN_LIMIT_REACHED_KIND)
       .then((res) => {
         if (request !== latest.current) return;
@@ -188,10 +192,13 @@ export const useTokenLimitAlerts = () => {
             .sort((left, right) => Number(right.enforced) - Number(left.enforced))
         );
         setNow(Date.now());
+        recovery.succeeded();
       })
       // A failed poll keeps what is shown: an empty list would read as "the limit is fine".
-      .catch(() => {});
-  }, []);
+      .catch((error: unknown) => {
+        if (request === latest.current && recovery.failed(error)) fetchAlerts();
+      });
+  }, [recovery]);
 
   useEffect(() => {
     // Another workspace: the previous one's notices are not this one's, even if the fetch fails.
@@ -226,12 +233,18 @@ export const useTokenLimitAlerts = () => {
     // Not the raw `connect`: it also fires on the FIRST connect, which re-read what the mount had
     // just read (a duplicate request on every page load, measured on a customer's deployment 2026-12-24).
     subscribeToEvent(SOCKET_RECONNECTED_EVENT, fetchAlerts);
+    // A prompt FIRST connect re-reads only when this bell's own read failed.
+    const onFirstConnect = () => {
+      if (recovery.firstConnected()) fetchAlerts();
+    };
+    subscribeToEvent(SOCKET_FIRST_CONNECTED_EVENT, onFirstConnect);
     return () => {
       for (const event of events) unsubscribeFromEvent(event, onChange);
       unsubscribeFromEvent(SOCKET_RECONNECTED_EVENT, fetchAlerts);
+      unsubscribeFromEvent(SOCKET_FIRST_CONNECTED_EVENT, onFirstConnect);
       releaseSocket();
     };
-  }, [fetchAlerts]);
+  }, [fetchAlerts, recovery]);
 
   useEffect(() => {
     window.addEventListener(TOKEN_LIMITS_SAVED_EVENT, fetchAlerts);

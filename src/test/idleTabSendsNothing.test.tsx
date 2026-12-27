@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type * as IdleModule from '@/lib/userIdle';
-import { recordRequests, type FakeAnswer } from '@/test/recordedRequests';
+import { emptyBellAnswer, recordRequests, type FakeAnswer } from '@/test/recordedRequests';
 
 const MINUTE = 60_000;
 
@@ -80,7 +80,9 @@ const ANSWERS: Record<string, FakeAnswer> = {
   '/api/admin/platform/api-copies': absent,
   '/api/admin/license-status': absent,
 };
-const recorder = recordRequests((path) => ANSWERS[path] ?? {});
+const recorder = recordRequests(
+  (path, _method, search) => ANSWERS[path] ?? emptyBellAnswer(path, search) ?? {}
+);
 
 let idle: typeof IdleModule;
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));

@@ -80,10 +80,19 @@ const countViews = async (asked: AskedCount[]): Promise<CountEntry[]> => {
 
 type CountWaiter = { asked: AskedCount[]; resolve: (entries: CountEntry[]) => void };
 let pendingCounts: CountWaiter[] | null = null;
+let gatherTimer: ReturnType<typeof setTimeout> | null = null;
+
+const dropBatch = () => {
+  if (gatherTimer !== null) clearTimeout(gatherTimer);
+  gatherTimer = null;
+  pendingCounts = null;
+};
 
 const flushCounts = () => {
   const waiters = pendingCounts ?? [];
+  gatherTimer = null;
   pendingCounts = null;
+  if (waiters.length === 0) return;
   // One entry per distinct filter set: two pills (or a pill and a lane) asking the same count
   // share one answer.
   const slotOf = new Map<string, string>();
@@ -116,18 +125,34 @@ const flushCounts = () => {
  * opened — two requests at the same moment on every load (measured on a customer's deployment,
  * 2026-12-24). Same idea as notificationsByKind.service.
  */
-const countViewsTogether = (asked: AskedCount[]): Promise<CountEntry[]> =>
-  new Promise((resolve) => {
+const countViewsTogether = (
+  asked: AskedCount[]
+): { answer: Promise<CountEntry[]>; withdraw: () => void } => {
+  let withdraw = () => {};
+  const answer = new Promise<CountEntry[]>((resolve) => {
     if (!pendingCounts) {
       pendingCounts = [];
-      setTimeout(flushCounts, COUNT_GATHER_MS);
+      gatherTimer = setTimeout(flushCounts, COUNT_GATHER_MS);
     }
-    pendingCounts.push({ asked, resolve });
+    const batch = pendingCounts;
+    const waiter: CountWaiter = { asked, resolve };
+    batch.push(waiter);
+    // A hook that unmounted or re-asked before the batch went out leaves it: its views are not
+    // counted, and a batch nobody waits for any more is not sent. Once the batch has gone out (or
+    // was reset) there is nothing to take back; the hook drops the answer itself.
+    withdraw = () => {
+      const at = batch.indexOf(waiter);
+      if (pendingCounts !== batch || at < 0) return;
+      batch.splice(at, 1);
+      if (batch.length === 0) dropBatch();
+    };
   });
+  return { answer, withdraw };
+};
 
-/** Tests only: drop a batch not yet sent. */
+/** Tests only: drop a batch not yet sent, and its timer. */
 export const resetViewCountBatchForTests = (): void => {
-  pendingCounts = null;
+  dropBatch();
 };
 
 /**
@@ -165,14 +190,18 @@ export const useThreadViewCounts = (
   useEffect(() => {
     if (!enabled || asked.length === 0) return undefined;
     let cancelled = false;
+    let withdraw = () => {};
     const timer = setTimeout(() => {
-      void countViewsTogether(asked).then((entries) => {
+      const batch = countViewsTogether(asked);
+      withdraw = batch.withdraw;
+      void batch.answer.then((entries) => {
         if (!cancelled) setCounts(Object.fromEntries(entries));
       });
     }, COUNT_DEBOUNCE_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      withdraw();
     };
     // `asked` is read through its key: a new array with the same requests must not re-ask.
     // eslint-disable-next-line react-hooks/exhaustive-deps

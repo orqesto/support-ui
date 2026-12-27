@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as SocketManagerModule from '@/lib/socketManager';
-import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { SOCKET_FIRST_CONNECTED_EVENT, SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 
 type Handler = (arg?: unknown) => void;
 const created: { fire: (event: string) => void }[] = [];
@@ -138,5 +138,39 @@ describe('the socket coming back after a drop', () => {
     created[1].fire('connect');
     vi.advanceTimersByTime(10_000);
     expect(resync).not.toHaveBeenCalled();
+  });
+});
+
+describe('the first connect, for a view whose own read failed', () => {
+  // Each connect raises exactly ONE of the two: a view listening to both re-reads at most once.
+  const listen = () => {
+    const first = vi.fn();
+    const again = vi.fn();
+    manager.getSocket();
+    manager.subscribeToEvent(SOCKET_FIRST_CONNECTED_EVENT, first);
+    manager.subscribeToEvent(SOCKET_RECONNECTED_EVENT, again);
+    return { first, again };
+  };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('a prompt first connect is announced at once, and a reconnect is not', () => {
+    const { first, again } = listen();
+    created[0].fire('connect');
+    expect(first).toHaveBeenCalledTimes(1);
+    created[0].fire('disconnect');
+    created[0].fire('connect');
+    vi.advanceTimersByTime(manager.RECONNECT_RESYNC_JITTER_MS);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(again).toHaveBeenCalledTimes(1);
+  });
+
+  it('a first connect counted as a reconnect (late, or the backend was unreachable) raises only that', () => {
+    backend.unreachable = true;
+    const { first, again } = listen();
+    created[0].fire('connect');
+    vi.advanceTimersByTime(manager.RECONNECT_RESYNC_JITTER_MS);
+    expect(first).not.toHaveBeenCalled();
+    expect(again).toHaveBeenCalledTimes(1);
   });
 });

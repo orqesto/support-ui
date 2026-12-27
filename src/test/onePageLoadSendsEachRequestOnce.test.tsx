@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import type * as IdleModule from '@/lib/userIdle';
-import { recordRequests, type FakeAnswer } from '@/test/recordedRequests';
+import { emptyBellAnswer, recordRequests, type FakeAnswer } from '@/test/recordedRequests';
 
 type Handler = (data?: unknown) => void;
 const sockets = vi.hoisted(() => ({
@@ -85,7 +85,13 @@ const ANSWERS: Record<string, FakeAnswer> = {
   '/api/admin/platform/api-copies': absent,
   '/api/admin/license-status': absent,
 };
-const recorder = recordRequests((path) => ANSWERS[path] ?? {});
+/** Paths whose NEXT answer is a 500 (each one used once). */
+const failOnce = new Set<string>();
+const serverError: FakeAnswer = { status: 500, body: { success: false, error: 'Server error' } };
+const recorder = recordRequests((path, method, search) => {
+  if (method === 'GET' && failOnce.delete(path)) return serverError;
+  return ANSWERS[path] ?? emptyBellAnswer(path, search) ?? {};
+});
 
 let idle: typeof IdleModule;
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -204,6 +210,28 @@ it('a /threads load sends each request once, the first socket connect included',
   expect(sent()).toEqual(
     expect.arrayContaining(['GET /api/notifications', 'GET /api/notifications/by-kind'])
   );
+  cleanup();
+  await advance(10_000);
+}, 120_000);
+
+it('a bell whose mount read failed reads once more on the first connect — and only that bell', async () => {
+  // A new page: the previous test's socket and its handlers are gone.
+  sockets.handlers.clear();
+  touch();
+  recorder.clear();
+  failOnce.add('/api/notifications');
+  await mountAt('/threads');
+  const slaReads = () => sent().filter((path) => path === 'GET /api/notifications').length;
+  // Control: the mount read happened, and it was the one refused.
+  expect(slaReads()).toBe(1);
+  expect(failOnce.size).toBe(0);
+  const before = sent().filter((path) => !POLLS.has(path)).length;
+
+  act(() => push('connect'));
+  await advance(6_000);
+  // Exactly one more request, the refused bell's; nothing else is read again.
+  expect(slaReads()).toBe(2);
+  expect(sent().filter((path) => !POLLS.has(path))).toHaveLength(before + 1);
   cleanup();
   await advance(10_000);
 }, 120_000);

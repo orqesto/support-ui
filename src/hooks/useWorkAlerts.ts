@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDepartmentContextKey } from '@/hooks/useDepartmentContextKey';
 import { apiClient } from '@/lib/api-client';
-import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { SOCKET_FIRST_CONNECTED_EVENT, SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { createFailedReadRecovery } from '@/hooks/failedReadRecovery';
 import {
   getSocket,
   releaseSocket,
@@ -137,15 +138,19 @@ export const useWorkAlerts = () => {
   );
   // The backend narrows "new unassigned" by X-Department-Context (A6): re-fetch on a switch, as useSLANotifications does.
   const deptKey = useDepartmentContextKey();
+  // A failed read re-reads once when the socket first connects (failedReadRecovery).
+  const [recovery] = useState(createFailedReadRecovery);
 
   const refresh = useCallback(() => {
     // By name, one request per kind — the unfiltered list never carries these (BE R18).
     // Promise.all: a partial answer must not read as "nothing for you" — a failed poll keeps what is shown.
     requestSeq.current += 1;
     const seq = requestSeq.current;
+    recovery.started();
     Promise.all(KINDS.map((kind) => fetchNotificationsOfKind(kind)))
       .then((responses) => {
         if (seq !== requestSeq.current) return;
+        recovery.succeeded();
         setServerTotal(
           responses.reduce(
             (sum, res) => sum + ((res.data as { data?: { total?: number } }).data?.total ?? 0),
@@ -183,8 +188,10 @@ export const useWorkAlerts = () => {
             )
         );
       })
-      .catch(() => {});
-  }, []);
+      .catch((error: unknown) => {
+        if (seq === requestSeq.current && recovery.failed(error)) refresh();
+      });
+  }, [recovery]);
 
   useEffect(() => {
     refresh();
@@ -227,13 +234,19 @@ export const useWorkAlerts = () => {
       SOCKET_RECONNECTED_EVENT,
     ];
     for (const event of events) subscribeToEvent(event, onChange);
+    // A prompt FIRST connect re-reads only when this bell's own read failed.
+    const onFirstConnect = () => {
+      if (recovery.firstConnected()) refresh();
+    };
+    subscribeToEvent(SOCKET_FIRST_CONNECTED_EVENT, onFirstConnect);
     return () => {
       for (const event of events) unsubscribeFromEvent(event, onChange);
+      unsubscribeFromEvent(SOCKET_FIRST_CONNECTED_EVENT, onFirstConnect);
       if (pending.current !== null) clearTimeout(pending.current);
       pending.current = null;
       releaseSocket();
     };
-  }, [refresh]);
+  }, [refresh, recovery]);
 
   const dismiss = useCallback(
     (id: number) => {

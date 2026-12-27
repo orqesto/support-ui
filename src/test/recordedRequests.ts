@@ -8,8 +8,23 @@ import { vi } from 'vitest';
 export type RecordedRequest = { method: string; path: string; asked: string; at: number };
 export type FakeAnswer = { status?: number; body?: unknown; delayMs?: number };
 
+const noRows = { notifications: [], total: 0, unreadTotal: 0, hasMore: false };
+/**
+ * An empty bell list, for the bell reads (`/api/notifications`, `/by-kind?kinds=…`); `undefined`
+ * for any other path. The default `data: []` is no list: a bell reads it as a FAILED read, and a
+ * failed bell re-reads once on the socket's first connect.
+ */
+export const emptyBellAnswer = (path: string, search: string): FakeAnswer | undefined => {
+  const ok = (data: unknown): FakeAnswer => ({ body: { success: true, data } });
+  if (path === '/api/notifications') return ok(noRows);
+  if (path !== '/api/notifications/by-kind') return undefined;
+  const kinds = new URLSearchParams(search).get('kinds')?.split(',') ?? [];
+  return ok({ byKind: Object.fromEntries(kinds.map((kind) => [kind, noRows])) });
+};
+
 export const recordRequests = (
-  answer: (path: string, method: string) => FakeAnswer = () => ({})
+  /** `search`: the query string (`?kinds=a,b`), for an answer that depends on it. */
+  answer: (path: string, method: string, search: string) => FakeAnswer = () => ({})
 ): { requests: RecordedRequest[]; clear: () => void } => {
   const requests: RecordedRequest[] = [];
   const note = (method: string, url: string, body: unknown = ''): string => {
@@ -53,11 +68,12 @@ export const recordRequests = (
     }
     send(sent?: unknown) {
       const path = note(this.method, this.url, sent);
+      const { search } = new URL(this.url, 'http://localhost');
       const {
         status = 200,
         body = { success: true, data: [] },
         delayMs = 1,
-      } = answer(path, this.method.toUpperCase());
+      } = answer(path, this.method.toUpperCase(), search);
       setTimeout(() => {
         if (this.aborted) return;
         this.readyState = 4;
