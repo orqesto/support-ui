@@ -138,7 +138,7 @@ export const useWorkAlerts = () => {
   );
   // The backend narrows "new unassigned" by X-Department-Context (A6): re-fetch on a switch, as useSLANotifications does.
   const deptKey = useDepartmentContextKey();
-  // A failed read re-reads once when the socket first connects (failedReadRecovery).
+  // A failed read is re-read once: on the first connect, or after a delay (failedReadRecovery).
   const [recovery] = useState(createFailedReadRecovery);
 
   const refresh = useCallback(() => {
@@ -146,11 +146,11 @@ export const useWorkAlerts = () => {
     // Promise.all: a partial answer must not read as "nothing for you" — a failed poll keeps what is shown.
     requestSeq.current += 1;
     const seq = requestSeq.current;
-    recovery.started();
+    const read = recovery.started();
     Promise.all(KINDS.map((kind) => fetchNotificationsOfKind(kind)))
       .then((responses) => {
+        recovery.succeeded(read);
         if (seq !== requestSeq.current) return;
-        recovery.succeeded();
         setServerTotal(
           responses.reduce(
             (sum, res) => sum + ((res.data as { data?: { total?: number } }).data?.total ?? 0),
@@ -188,14 +188,13 @@ export const useWorkAlerts = () => {
             )
         );
       })
-      .catch((error: unknown) => {
-        if (seq === requestSeq.current && recovery.failed(error)) refresh();
-      });
+      .catch((error: unknown) => recovery.failed(read, error, refresh));
   }, [recovery]);
 
   useEffect(() => {
     refresh();
-  }, [refresh, orgKey, deptKey]);
+    return recovery.cancel;
+  }, [refresh, orgKey, deptKey, recovery]);
 
   // Saved settings (minimum priority, a kind off) change which rows count: re-read.
   useEffect(() => {
@@ -212,6 +211,8 @@ export const useWorkAlerts = () => {
       // The payloads of new / resolved / read-all carry the kind: another kind's ping is not ours.
       const kind = (data as { kind?: unknown } | undefined)?.kind;
       if (typeof kind === 'string' && !KINDS.includes(kind as WorkAlertKind)) return;
+      // A re-read is coming: a delayed recovery re-read would be a second one.
+      recovery.cancel();
       if (pending.current !== null) return;
       pending.current = setTimeout(() => {
         pending.current = null;
