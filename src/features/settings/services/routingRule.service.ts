@@ -20,7 +20,9 @@ export type RoutingRuleProvenance =
   | 'admin_confirmed'
   | 'promoted'
   | 'consolidated_from'
-  | 'fast_path';
+  | 'fast_path'
+  | 'preset'
+  | 'auto_accepted';
 
 export type { RoutingRule };
 

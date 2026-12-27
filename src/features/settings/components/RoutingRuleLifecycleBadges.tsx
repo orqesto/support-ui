@@ -5,6 +5,7 @@ import type { RoutingRule } from '@/features/settings/services/routingRule.servi
 import {
   acceptEffectsOf,
   isApprovedRule,
+  isAutoAcceptedRule,
   ruleLifecycle,
 } from './routingRuleLifecycle';
 
@@ -31,6 +32,13 @@ export const RoutingRuleLifecycleBadges = ({ rule }: { rule: BadgeRule }) => {
       {lifecycle === 'archived' && <Badge variant="secondary">Archived</Badge>}
       {lifecycle === 'active' && isApprovedRule(rule) && (
         <Badge variant="success">Learned · Approved</Badge>
+      )}
+      {lifecycle === 'active' && isAutoAcceptedRule(rule) && (
+        <Tooltip content="Accepted automatically overnight. The engine switches it off if mail keeps contradicting it; switching it on yourself makes it an approved rule.">
+          <Badge variant="secondary" className="text-success border-success-line bg-success-muted">
+            Learned · Auto-accepted
+          </Badge>
+        </Tooltip>
       )}
       {lifecycle === 'active' && rule.provisional && !isApprovedRule(rule) && (
         <Badge

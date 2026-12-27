@@ -25,7 +25,7 @@ const TITLE = (
 );
 
 /**
- * Platform Defaults → Routing proposals (spec 2026-10-14 §5): the seven thresholds behind routing
+ * Platform Defaults → Routing proposals (spec 2026-10-14 §5): the thresholds behind routing
  * proposals, the re-route window, archiving and Balanced/Aggressive auto-accept. Save sends only
  * the fields that changed (the backend takes any non-empty subset); each value is checked against
  * the backend's range first. There is no reset: the backend has no way to clear a saved value,
@@ -44,14 +44,19 @@ export const RoutingProposalsCard = ({ routing }: { routing: PlatformSettings['r
       </Card>
     );
   }
+  // An older backend does not report every field (ROUTING_OPTIONAL_FIELDS): list only those it has.
+  const fields = ROUTING_SETTING_FIELDS.flatMap((name) => {
+    const current = routing[name];
+    return current ? [{ name, current }] : [];
+  });
   const errors: Partial<Record<RoutingSettingField, string>> = {};
   const changed: PlatformRoutingInput = {};
-  for (const name of ROUTING_SETTING_FIELDS) {
+  for (const { name, current } of fields) {
     const text = draft[name];
     if (text === undefined) continue;
     const error = routingFieldError(name, text);
     if (error) errors[name] = error;
-    else if (Number(text) !== routing[name].value) changed[name] = Number(text);
+    else if (Number(text) !== current.value) changed[name] = Number(text);
   }
   const hasErrors = Object.keys(errors).length > 0;
   return (
@@ -62,7 +67,7 @@ export const RoutingProposalsCard = ({ routing }: { routing: PlatformSettings['r
           Platform-wide, not per workspace. Changes apply from the next routing or nightly pass
           (within a minute).
         </p>
-        {ROUTING_SETTING_FIELDS.map((name) => {
+        {fields.map(({ name, current }) => {
           const spec = ROUTING_SETTING_SPECS[name];
           return (
             <div key={name} className="space-y-1">
@@ -74,12 +79,12 @@ export const RoutingProposalsCard = ({ routing }: { routing: PlatformSettings['r
                     min={spec.min}
                     max={spec.max}
                     step={spec.integer ? 1 : 0.01}
-                    value={draft[name] ?? String(routing[name].value)}
+                    value={draft[name] ?? String(current.value)}
                     error={errors[name]}
                     onChange={(event) => setDraft({ ...draft, [name]: event.target.value })}
                   />
                 </div>
-                <SourceBadge source={routing[name].source} />
+                <SourceBadge source={current.source} />
               </div>
               <p className="text-xs text-muted-foreground">
                 {spec.help} Default {spec.defaultValue}; allowed {spec.min} to {spec.max}.
