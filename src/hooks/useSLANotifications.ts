@@ -8,7 +8,8 @@ import {
   releaseSocket,
 } from '@/lib/socketManager';
 import { apiClient } from '@/lib/api-client';
-import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { SOCKET_FIRST_CONNECTED_EVENT, SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { createFailedReadRecovery } from '@/hooks/failedReadRecovery';
 import { invalidateSharedFetch, sharedFetch } from '@/lib/sharedFetch';
 import { useAuthStore } from '@/stores/authStore';
 import {
@@ -212,7 +213,11 @@ export const useSLANotifications = () => {
     (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
   );
 
+  // A failed read re-reads once when the socket first connects (failedReadRecovery).
+  const [recovery] = useState(createFailedReadRecovery);
+
   const fetchNotifications = useCallback(() => {
+    recovery.started();
     apiClient
       .get('/api/notifications', { params: { excludeKinds: SLA_BELL_EXCLUDE_KINDS } })
       .then((res) => {
@@ -255,9 +260,11 @@ export const useSLANotifications = () => {
         unreadBeyondRef.current = unreadBeyondPage(payload, rows.length, unreadOnPage);
         setUnreadCount(unreadOnPage + unreadBeyondRef.current);
         setFetchError(false);
+        recovery.succeeded();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         setFetchError(true);
+        if (recovery.failed(error)) fetchNotifications();
       });
     // selectedDeptKey + orgKey are refresh triggers (both read via the axios
     // interceptor headers, not as args) — changing either re-fetches in the new scope.
@@ -499,21 +506,27 @@ export const useSLANotifications = () => {
     const handleReconnect = () => {
       fetchNotifications();
     };
+    // A prompt FIRST connect re-reads only when this bell's own read failed.
+    const handleFirstConnect = () => {
+      if (recovery.firstConnected()) fetchNotifications();
+    };
 
     subscribeToEvent('sla_breach', handleBreach);
     subscribeToEvent('notification:read', handleNotificationRead);
     subscribeToEvent('notification:read-all', handleNotificationReadAll);
     subscribeToEvent('notification:removed', handleNotificationRemoved);
     subscribeToEvent(SOCKET_RECONNECTED_EVENT, handleReconnect);
+    subscribeToEvent(SOCKET_FIRST_CONNECTED_EVENT, handleFirstConnect);
     return () => {
       unsubscribeFromEvent('sla_breach', handleBreach);
       unsubscribeFromEvent('notification:read', handleNotificationRead);
       unsubscribeFromEvent('notification:read-all', handleNotificationReadAll);
       unsubscribeFromEvent('notification:removed', handleNotificationRemoved);
       unsubscribeFromEvent(SOCKET_RECONNECTED_EVENT, handleReconnect);
+      unsubscribeFromEvent(SOCKET_FIRST_CONNECTED_EVENT, handleFirstConnect);
       releaseSocket();
     };
-  }, [fetchNotifications, scheduleRecount]);
+  }, [fetchNotifications, scheduleRecount, recovery]);
 
   const dismiss = useCallback((id: number) => {
     apiClient.patch(`/api/notifications/${id}/dismiss`).catch(() => {});

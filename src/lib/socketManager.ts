@@ -10,7 +10,7 @@ import { writeTabWorkspace } from '@/lib/tabWorkspace';
 import { forgetRememberedSearches } from '@/lib/searchMemory';
 import { forgetAllOpenTabs } from '@/lib/openTabsStorage';
 import { logoutClearsProcessingPanels } from '@/stores/processingPanelStore';
-import { SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
+import { SOCKET_FIRST_CONNECTED_EVENT, SOCKET_RECONNECTED_EVENT } from '@/lib/socketEvents';
 
 type EventCallback = (data: unknown) => void;
 
@@ -197,7 +197,14 @@ export const getSocket = (): Socket => {
       }
       // Events sent while the socket was down never arrive: tell the views to re-read once —
       // spread and rationed (scheduleReconnectResync). Local only — the server never sends it.
-      if (reconnected) scheduleReconnectResync();
+      if (reconnected) {
+        scheduleReconnectResync();
+        return;
+      }
+      // A prompt first connect: only a view whose own read FAILED re-reads (failedReadRecovery),
+      // at once, as the raw first connect did — not the views whose mount read succeeded.
+      const firstConnected = eventListeners.get(SOCKET_FIRST_CONNECTED_EVENT);
+      firstConnected?.forEach((listener) => listener(undefined));
     });
 
     socket.on('disconnect', (reason) => {
