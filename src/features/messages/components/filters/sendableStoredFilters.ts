@@ -14,17 +14,19 @@
  * Only the keys this app sends as stored are checked (threadApiFilters.ts,
  * kanbanSharedFilters.ts); `'all'` is not sent there, so it is kept, and it still resets the
  * filter when the view is applied. Flags are sent as `'true'`, and `negate` and `madeBy` are
- * reduced to valid values before sending, so those are never refused.
+ * reduced to valid values before sending, so those are never refused. The assignee's `'me'` /
+ * `'unassigned'` and the team's `'needs_routing'` are symbols this app rewrites before sending
+ * (assigneeApiParams.ts, threadApiFilters.ts), so they are kept; `'chat'` is the Website chat
+ * source, which the backend takes as a source.
  *
  * ⛔ The enum lists are checked against the backend's contract (`ThreadFilterValues` in
  * src/types/generated/api.ts, from support-service `src/contracts/entities/threadFilterValues.ts`,
- * which its parser reads; `processed` for threadStatus,
- * `parseIdParam` for a label id). They are the values the backend ACCEPTS, not the ones the menus
- * offer: an older view may hold a value no menu offers any more, which the backend still takes.
+ * which its parser reads; `processed` for threadStatus; `aiState` with its review-reason prefix
+ * and entry count; `idMax` for a label id and every id key). They are the values the backend
+ * ACCEPTS, not the ones the menus offer: an older view may hold a value no menu offers any more,
+ * which the backend still takes.
  */
 import type { components } from '@/types/generated/api';
-
-const MAX_INT4 = 2147483647;
 
 const oneOf =
   (values: readonly string[]) =>
@@ -42,18 +44,28 @@ const csvOf =
     return entries.length > 0 && entries.every(accept);
   };
 
-const labelId = (entry: string): boolean => /^\d+$/.test(entry) && Number(entry) <= MAX_INT4;
-const date = (text: string): boolean => !Number.isNaN(new Date(text).getTime());
-
 /** Each key this app sends as stored, and the values the backend accepts for it. */
 type Published = components['schemas']['ThreadFilterValues'];
+
+// The backend's limits, typed against its contract: a changed value fails to compile.
+const ID_MAX: Published['idMax'] = 2147483647;
+const REVIEW_REASON_PREFIX: Published['aiStateReviewReasonPrefix'] = 'review_reason:';
+const AI_STATE_MAX_VALUES: Published['aiStateMaxValues'] = 40;
+
+/** An id the backend takes: decimal digits (trimmed), at most `idMax`. */
+const idText = (text: string): boolean => /^\d+$/.test(text.trim()) && Number(text) <= ID_MAX;
+const labelId = (entry: string): boolean => /^\d+$/.test(entry) && Number(entry) <= ID_MAX;
+const date = (text: string): boolean => !Number.isNaN(new Date(text).getTime());
 
 /**
  * A published list, written out once: a value the backend does not publish fails to compile, and
  * so does one it publishes that is missing here (after `npm run gen:types`).
  */
+/** The published lists (the number-valued keys are limits, not lists). */
+type ListKey = { [K in keyof Published]: Published[K] extends string ? K : never }[keyof Published];
+
 const listOf =
-  <K extends keyof Published>() =>
+  <K extends ListKey>() =>
   <const L extends readonly Published[K][]>(
     list: L & ([Exclude<Published[K], L[number]>] extends [never] ? unknown : 'missing a value')
   ): readonly string[] =>
@@ -104,7 +116,44 @@ const PUBLISHED = {
   ]),
   ageRange: listOf<'ageRange'>()(['lt24h', '1to7d', '1to4w', 'gt1mo']),
   priority: listOf<'priority'>()(['low', 'medium', 'high', 'critical']),
+  aiState: listOf<'aiState'>()([
+    'all',
+    'review',
+    'suggestion',
+    'customer_waits',
+    'auto_handled',
+    'lead',
+    'contradiction',
+    'spam',
+    'suspicious',
+    'review_draft',
+    'needs_review',
+    'ai_suggested',
+    'rule_reply_ready',
+    'rule_suggestion',
+    'suggested_reply',
+    'bot_handled',
+    'keyword_reply',
+    'no_reply_needed',
+    'needs_info',
+  ]),
+  kbOutcome: listOf<'kbOutcome'>()(['all', 'saved', 'saved_cleaned', 'nothing_saved', 'failed']),
 };
+
+/**
+ * `aiState`: a CSV of published entries or review reasons, at most `aiStateMaxValues` (counted
+ * as the backend counts them, empty entries too). `all` is no filter alone, not an entry.
+ */
+const aiStateEntry = (entry: string): boolean =>
+  (entry !== 'all' && PUBLISHED.aiState.includes(entry)) || entry.startsWith(REVIEW_REASON_PREFIX);
+const aiStateCsv = (text: string): boolean =>
+  text.split(',').length <= AI_STATE_MAX_VALUES && csvOf(aiStateEntry)(text);
+
+/** An id key: an id, or a symbol this app sends otherwise / the backend reads as a source. */
+const idOr =
+  (...symbols: string[]) =>
+  (text: string): boolean =>
+    symbols.includes(text) || idText(text);
 
 const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
   lifecycle: oneOf(PUBLISHED.lifecycle),
@@ -116,6 +165,13 @@ const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
   ageRange: oneOf(PUBLISHED.ageRange),
   priority: csvOf(oneOf(PUBLISHED.priority)),
   labelId: csvOf(labelId),
+  aiState: aiStateCsv,
+  // One mark, trimmed.
+  kbOutcome: (text) => PUBLISHED.kbOutcome.includes(text.trim()),
+  assigneeId: idOr('me', 'unassigned'),
+  departmentId: idOr('needs_routing'),
+  // The Website chat source (the backend reads it trimmed, any case).
+  messageSourceId: (text) => text.trim().toLowerCase() === 'chat' || idText(text),
   receivedFrom: date,
   receivedTo: date,
 };

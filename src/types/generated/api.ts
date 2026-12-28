@@ -185,6 +185,32 @@ export interface components {
             active: boolean;
             isMentor: boolean;
         };
+        ThreadFilterValues: {
+            /** @enum {string} */
+            lifecycle: "all" | "open" | "unreviewed" | "in_progress" | "awaiting" | "replied" | "pending" | "resolved" | "closed" | "needs_us";
+            /** @enum {string} */
+            queue: "all" | "not_analysed" | "archived" | "suspicious" | "spam" | "spam_unconfirmed" | "spam_confirmed" | "needs_routing" | "outbound_echo" | "no_lane";
+            /** @enum {string} */
+            read: "all" | "read" | "unread";
+            /** @enum {string} */
+            processed: "open" | "in_progress" | "pending" | "closed" | "all" | "processed" | "unprocessed";
+            /** @enum {string} */
+            linkedTicketStatus: "pending" | "open" | "in_progress" | "resolved" | "closed";
+            /** @enum {string} */
+            ageRange: "lt24h" | "1to7d" | "1to4w" | "gt1mo";
+            /** @enum {string} */
+            priority: "low" | "medium" | "high" | "critical";
+            /** @enum {string} */
+            aiState: "all" | "review" | "suggestion" | "customer_waits" | "auto_handled" | "lead" | "contradiction" | "spam" | "suspicious" | "review_draft" | "needs_review" | "ai_suggested" | "rule_reply_ready" | "rule_suggestion" | "suggested_reply" | "bot_handled" | "keyword_reply" | "no_reply_needed" | "needs_info";
+            /** @enum {string} */
+            aiStateReviewReasonPrefix: "review_reason:";
+            /** @enum {number} */
+            aiStateMaxValues: 40;
+            /** @enum {string} */
+            kbOutcome: "all" | "saved" | "saved_cleaned" | "nothing_saved" | "failed";
+            /** @enum {number} */
+            idMax: 2147483647;
+        };
         MessageListItem: {
             id: number;
             publicId: string | null;
@@ -842,22 +868,6 @@ export interface components {
             /** Format: date-time */
             expectedUpdatedAt?: string;
             restrictedTopics?: string[];
-        };
-        ThreadFilterValues: {
-            /** @enum {string} */
-            lifecycle: "all" | "open" | "unreviewed" | "in_progress" | "awaiting" | "replied" | "pending" | "resolved" | "closed" | "needs_us";
-            /** @enum {string} */
-            queue: "all" | "not_analysed" | "archived" | "suspicious" | "spam" | "spam_unconfirmed" | "spam_confirmed" | "needs_routing" | "outbound_echo" | "no_lane";
-            /** @enum {string} */
-            read: "all" | "read" | "unread";
-            /** @enum {string} */
-            processed: "open" | "in_progress" | "pending" | "closed" | "all" | "processed" | "unprocessed";
-            /** @enum {string} */
-            linkedTicketStatus: "pending" | "open" | "in_progress" | "resolved" | "closed";
-            /** @enum {string} */
-            ageRange: "lt24h" | "1to7d" | "1to4w" | "gt1mo";
-            /** @enum {string} */
-            priority: "low" | "medium" | "high" | "critical";
         };
     };
     responses: never;

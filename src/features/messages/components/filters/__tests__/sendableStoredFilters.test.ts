@@ -81,3 +81,44 @@ describe('a stored false (review of #1908, NIT-1)', () => {
     });
   });
 });
+
+describe('AI state, KB outcome and ids are checked too (backend contract: aiState, kbOutcome, idMax)', () => {
+  it.each([
+    ['aiState', 'bogus'],
+    ['aiState', 'review,bogus'],
+    ['aiState', 'all,review'],
+    ['aiState', Array.from({ length: 41 }, () => 'review').join(',')],
+    ['aiState', false],
+    ['kbOutcome', 'saved,failed'],
+    ['kbOutcome', 'pending'],
+    ['assigneeId', 'abc'],
+    ['assigneeId', '99999999999'],
+    ['departmentId', '12x'],
+    ['departmentId', 'me'],
+    ['messageSourceId', '-1'],
+  ])('turns a refused %s (%s) off', (key, value) => {
+    expect(sendableStoredFilters({ [key]: value, search: 'invoice' })).toEqual({
+      [key]: 'all',
+      search: 'invoice',
+    });
+  });
+
+  it.each([
+    ['aiState', 'review, lead'],
+    ['aiState', 'review_reason:low_confidence'],
+    ['aiState', 'needs_info'],
+    ['aiState', Array.from({ length: 40 }, () => 'review').join(',')],
+    ['kbOutcome', ' saved '],
+    ['kbOutcome', 'nothing_saved'],
+    ['assigneeId', 'me'],
+    ['assigneeId', 'unassigned'],
+    ['assigneeId', '0'],
+    ['assigneeId', 7],
+    ['departmentId', 'needs_routing'],
+    ['departmentId', '2147483647'],
+    ['messageSourceId', 'chat'],
+    ['messageSourceId', '12'],
+  ])('CONTROL: keeps a value the backend accepts or this app rewrites (%s %s)', (key, value) => {
+    expect(keeps({ [key]: value })).toBe(true);
+  });
+});
