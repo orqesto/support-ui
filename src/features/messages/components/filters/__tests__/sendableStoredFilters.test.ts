@@ -66,3 +66,18 @@ describe('sendableStoredFilters', () => {
     ).toBe(true);
   });
 });
+
+describe('a stored false (review of #1908, NIT-1)', () => {
+  it('is turned off: this app sends it (false !== "all") and the backend refuses it', () => {
+    expect(
+      sendableStoredFilters({ lifecycle: false, queue: false, read: false, threadStatus: false })
+    ).toEqual({ lifecycle: 'all', queue: 'all', read: 'all', threadStatus: 'all' });
+  });
+
+  it('CONTROL: a valid stored value stays as it is', () => {
+    expect(sendableStoredFilters({ lifecycle: 'needs_us', read: 'unread' })).toEqual({
+      lifecycle: 'needs_us',
+      read: 'unread',
+    });
+  });
+});

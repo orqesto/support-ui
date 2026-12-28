@@ -16,11 +16,14 @@
  * filter when the view is applied. Flags are sent as `'true'`, and `negate` and `madeBy` are
  * reduced to valid values before sending, so those are never refused.
  *
- * ⛔ The value lists mirror the backend's (support-service
- * `src/modules/inbox/controllers/helpers/filterQueryValues.ts`; `processed` for threadStatus,
+ * ⛔ The enum lists are checked against the backend's contract (`ThreadFilterValues` in
+ * src/types/generated/api.ts, from support-service `src/contracts/entities/threadFilterValues.ts`,
+ * which its parser reads; `processed` for threadStatus,
  * `parseIdParam` for a label id). They are the values the backend ACCEPTS, not the ones the menus
  * offer: an older view may hold a value no menu offers any more, which the backend still takes.
  */
+import type { components } from '@/types/generated/api';
+
 const MAX_INT4 = 2147483647;
 
 const oneOf =
@@ -43,8 +46,22 @@ const labelId = (entry: string): boolean => /^\d+$/.test(entry) && Number(entry)
 const date = (text: string): boolean => !Number.isNaN(new Date(text).getTime());
 
 /** Each key this app sends as stored, and the values the backend accepts for it. */
-const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
-  lifecycle: oneOf([
+type Published = components['schemas']['ThreadFilterValues'];
+
+/**
+ * A published list, written out once: a value the backend does not publish fails to compile, and
+ * so does one it publishes that is missing here (after `npm run gen:types`).
+ */
+const listOf =
+  <K extends keyof Published>() =>
+  <const L extends readonly Published[K][]>(
+    list: L & ([Exclude<Published[K], L[number]>] extends [never] ? unknown : 'missing a value')
+  ): readonly string[] =>
+    list;
+
+/** The values the backend accepts, checked against its contract (`ThreadFilterValues`). */
+const PUBLISHED = {
+  lifecycle: listOf<'lifecycle'>()([
     'all',
     'open',
     'unreviewed',
@@ -56,7 +73,7 @@ const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
     'closed',
     'needs_us',
   ]),
-  queue: oneOf([
+  queue: listOf<'queue'>()([
     'all',
     'not_analysed',
     'archived',
@@ -68,9 +85,8 @@ const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
     'outbound_echo',
     'no_lane',
   ]),
-  read: oneOf(['all', 'read', 'unread']),
-  // Sent as `processed`.
-  threadStatus: oneOf([
+  read: listOf<'read'>()(['all', 'read', 'unread']),
+  processed: listOf<'processed'>()([
     'all',
     'open',
     'in_progress',
@@ -79,9 +95,26 @@ const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
     'processed',
     'unprocessed',
   ]),
-  linkedTicketStatus: oneOf(['pending', 'open', 'in_progress', 'resolved', 'closed']),
-  ageRange: oneOf(['lt24h', '1to7d', '1to4w', 'gt1mo']),
-  priority: csvOf(oneOf(['low', 'medium', 'high', 'critical'])),
+  linkedTicketStatus: listOf<'linkedTicketStatus'>()([
+    'pending',
+    'open',
+    'in_progress',
+    'resolved',
+    'closed',
+  ]),
+  ageRange: listOf<'ageRange'>()(['lt24h', '1to7d', '1to4w', 'gt1mo']),
+  priority: listOf<'priority'>()(['low', 'medium', 'high', 'critical']),
+};
+
+const ACCEPTS: Readonly<Record<string, (text: string) => boolean>> = {
+  lifecycle: oneOf(PUBLISHED.lifecycle),
+  queue: oneOf(PUBLISHED.queue),
+  read: oneOf(PUBLISHED.read),
+  // Sent as `processed`.
+  threadStatus: oneOf(PUBLISHED.processed),
+  linkedTicketStatus: oneOf(PUBLISHED.linkedTicketStatus),
+  ageRange: oneOf(PUBLISHED.ageRange),
+  priority: csvOf(oneOf(PUBLISHED.priority)),
   labelId: csvOf(labelId),
   receivedFrom: date,
   receivedTo: date,
@@ -93,7 +126,8 @@ const SENT_EVEN_AS_ALL: readonly string[] = ['receivedFrom', 'receivedTo'];
 const refused = (key: string, value: unknown): boolean => {
   const accept = ACCEPTS[key];
   // Not sent as stored, or not sent at all (absent, empty: the request leaves it out).
-  if (!accept || value === undefined || value === null || value === '' || value === false) {
+  // A stored `false` IS sent (`false !== 'all'`, threadApiFilters) and refused: checked below.
+  if (!accept || value === undefined || value === null || value === '') {
     return false;
   }
   if (value === 'all' && !SENT_EVEN_AS_ALL.includes(key)) return false;

@@ -19,8 +19,8 @@ export interface components {
             categoryName?: string | null;
             assigneeId: number | null;
             sender: string;
-            assigneeName?: string | null;
-            assigneePhotoKey?: string | null;
+            assigneeName: string | null;
+            assigneePhotoKey: string | null;
             departmentId: number | null;
             publicId: string | null;
             reference: string | null;
@@ -49,8 +49,8 @@ export interface components {
             categoryName?: string | null;
             assigneeId: number | null;
             sender: string;
-            assigneeName?: string | null;
-            assigneePhotoKey?: string | null;
+            assigneeName: string | null;
+            assigneePhotoKey: string | null;
             departmentId: number | null;
             publicId: string | null;
             reference: string | null;
@@ -205,6 +205,12 @@ export interface components {
             } | null;
             isLead: boolean;
             botHandled: boolean;
+            keywordReply: {
+                ruleId: number;
+                ruleName: string;
+            } | null;
+            /** @enum {string|null} */
+            kbOutcome: "saved" | "saved_cleaned" | "nothing_saved" | "failed" | null;
             respondedBy: string | null;
             lastReplyAt: string | null;
             resolvedAt: string | null;
@@ -229,6 +235,22 @@ export interface components {
             nearMissDepts: number[];
             isSuspicious: boolean;
             latestSpamCategory: string | null;
+            /** @enum {string|null} */
+            nextStep: "review" | "suggestion" | "customer_waits" | null;
+            /** @enum {string|null} */
+            warning: "spam" | "suspicious" | null;
+            autoHandledAt: string | null;
+            /** @enum {string|null} */
+            autoReplyMadeBy: "ai" | "keyword_rule" | null;
+            /** @enum {string|null} */
+            draftMadeBy: "ai" | "keyword_rule" | null;
+            draftWithdrawn: {
+                /** @enum {string} */
+                reason: "rule_off" | "rule_deleted" | "drafts_off" | "answered" | "newer_email";
+                at: string;
+            } | null;
+            contradiction: boolean;
+            lead: boolean;
         };
         MessageDetail: {
             id: number;
@@ -250,6 +272,12 @@ export interface components {
             } | null;
             isLead: boolean;
             botHandled: boolean;
+            keywordReply: {
+                ruleId: number;
+                ruleName: string;
+            } | null;
+            /** @enum {string|null} */
+            kbOutcome: "saved" | "saved_cleaned" | "nothing_saved" | "failed" | null;
             respondedBy: string | null;
             lastReplyAt: string | null;
             resolvedAt: string | null;
@@ -274,6 +302,22 @@ export interface components {
             nearMissDepts: number[];
             isSuspicious: boolean;
             latestSpamCategory: string | null;
+            /** @enum {string|null} */
+            nextStep: "review" | "suggestion" | "customer_waits" | null;
+            /** @enum {string|null} */
+            warning: "spam" | "suspicious" | null;
+            autoHandledAt: string | null;
+            /** @enum {string|null} */
+            autoReplyMadeBy: "ai" | "keyword_rule" | null;
+            /** @enum {string|null} */
+            draftMadeBy: "ai" | "keyword_rule" | null;
+            draftWithdrawn: {
+                /** @enum {string} */
+                reason: "rule_off" | "rule_deleted" | "drafts_off" | "answered" | "newer_email";
+                at: string;
+            } | null;
+            contradiction: boolean;
+            lead: boolean;
             organizationId: number;
             resolvedByName: string | null;
             detectedLanguage: string | null;
@@ -295,6 +339,19 @@ export interface components {
             kbCapture?: "queued" | "background" | "failed";
             warnings?: ("files_not_stored" | "resolve_not_applied" | "delivery_not_recorded")[];
         };
+        FilterSignals: {
+            keywordReply: boolean;
+            kbOutcome: boolean;
+            mergedThreads: boolean;
+            alsoMatched: boolean;
+            lead: boolean;
+        };
+        /**
+         * Format: uuid
+         * @description Client-made UUID of one bulk run sent in several requests; resolve_kb requests of one run add up in one KB bell.
+         * @example 3f0c8a52-6b1e-4c7a-9d3e-2a5b7c9e1f04
+         */
+        BulkRunId: string;
         CurrentUser: {
             id: number;
             firstName: string;
@@ -385,6 +442,7 @@ export interface components {
             metadata: {
                 [key: string]: unknown;
             } | null;
+            signature?: boolean;
         };
         CustomApiEndpoint: {
             id: number;
@@ -784,6 +842,22 @@ export interface components {
             /** Format: date-time */
             expectedUpdatedAt?: string;
             restrictedTopics?: string[];
+        };
+        ThreadFilterValues: {
+            /** @enum {string} */
+            lifecycle: "all" | "open" | "unreviewed" | "in_progress" | "awaiting" | "replied" | "pending" | "resolved" | "closed" | "needs_us";
+            /** @enum {string} */
+            queue: "all" | "not_analysed" | "archived" | "suspicious" | "spam" | "spam_unconfirmed" | "spam_confirmed" | "needs_routing" | "outbound_echo" | "no_lane";
+            /** @enum {string} */
+            read: "all" | "read" | "unread";
+            /** @enum {string} */
+            processed: "open" | "in_progress" | "pending" | "closed" | "all" | "processed" | "unprocessed";
+            /** @enum {string} */
+            linkedTicketStatus: "pending" | "open" | "in_progress" | "resolved" | "closed";
+            /** @enum {string} */
+            ageRange: "lt24h" | "1to7d" | "1to4w" | "gt1mo";
+            /** @enum {string} */
+            priority: "low" | "medium" | "high" | "critical";
         };
     };
     responses: never;
