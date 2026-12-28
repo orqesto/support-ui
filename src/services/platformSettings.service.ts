@@ -151,6 +151,8 @@ export type PlatformSettings = {
   customApi?: {
     health: { noMatchStreak: ResolvedField<number>; okWindowDays: ResolvedField<number> };
   };
+  /** Share (percent) of a source's pages at which a Confluence sync holds a removal. */
+  confluenceRemovalHold?: { sharePercent: ResolvedField<number>; minPages: number };
   /**
    * The seven routing-proposal settings (`routing.*`, 2026-10-14). Absent on a backend that
    * predates them — the card then says it arrives with the next backend release.
@@ -367,6 +369,7 @@ type RawPlatformSettings = {
   reasoning?: unknown;
   kb?: unknown;
   customApi?: unknown;
+  confluenceRemovalHold?: unknown;
   routing?: unknown;
   ingestion?: unknown;
   analysisHourly?: unknown;
@@ -495,6 +498,14 @@ export const normalizeCustomApi = (raw: unknown): PlatformSettings['customApi'] 
   const noMatchStreak = readCount(raw.health.noMatchStreak);
   const okWindowDays = readCount(raw.health.okWindowDays);
   return noMatchStreak && okWindowDays ? { health: { noMatchStreak, okWindowDays } } : undefined;
+};
+
+export const normalizeConfluenceRemovalHold = (
+  raw: unknown
+): PlatformSettings['confluenceRemovalHold'] => {
+  if (!isRecord(raw) || typeof raw.minPages !== 'number') return undefined;
+  const sharePercent = readCount(raw.sharePercent);
+  return sharePercent ? { sharePercent, minPages: raw.minPages } : undefined;
 };
 
 export const INGESTION_FIELDS = [
@@ -727,6 +738,7 @@ const normalize = (raw: RawPlatformSettings): PlatformSettings => {
   const reasoning = normalizeReasoning(raw.reasoning);
   const kb = normalizeKb(raw.kb);
   const customApi = normalizeCustomApi(raw.customApi);
+  const confluenceRemovalHold = normalizeConfluenceRemovalHold(raw.confluenceRemovalHold);
   const ingestion = normalizeIngestion(raw.ingestion);
   const ing = isRecord(raw.ingestion) ? raw.ingestion : undefined;
   const embeddingThreads = normalizeEmbeddingThreads(ing?.embeddingThreads);
@@ -796,6 +808,7 @@ const normalize = (raw: RawPlatformSettings): PlatformSettings => {
     ...(reasoning ? { reasoning } : {}),
     ...(kb ? { kb } : {}),
     ...(customApi ? { customApi } : {}),
+    ...(confluenceRemovalHold ? { confluenceRemovalHold } : {}),
     ...normalizeRoutingBlock(raw.routing),
     ...(ingestion ? { ingestion } : {}),
     ...(embeddingThreads ? { embeddingThreads } : {}),
@@ -883,6 +896,11 @@ export const platformSettingsService = {
   /** PUT the custom API health thresholds (`custom_api.health`, 2026-10-14). */
   updateCustomApiHealth: async (input: PlatformCustomApiInput): Promise<void> => {
     await apiClient.put(`${BASE}/custom-api`, input);
+  },
+
+  /** PUT the share at which a Confluence sync holds a removal (`kb.confluence_removal_hold`). */
+  updateConfluenceRemovalHold: async (sharePercent: number): Promise<void> => {
+    await apiClient.put(`${BASE}/confluence-removal-hold`, { sharePercent });
   },
 
   /** PUT the hourly AI call limit / live reserve: a non-empty subset (`analysis-hourly`). */

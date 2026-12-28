@@ -104,6 +104,7 @@ vi.mock('@/hooks/usePlatformSettings', () => ({
   useIsSavingPlatformReasoning: () => false,
   useUpdatePlatformKb: () => noopMutation,
   useUpdatePlatformCustomApi: () => noopMutation,
+  useUpdateConfluenceRemovalHold: () => noopMutation,
   useUpdatePlatformIngestion: () => noopMutation,
   useUpdatePlatformAnalysisHourly: () => noopMutation,
   useUpdatePlatformSearchDeadline: () => noopMutation,
@@ -123,8 +124,8 @@ describe('PlatformDefaults', () => {
   it('shows the knowledge-base capture setting (absent from this backend: says so)', () => {
     render(<PlatformDefaults />);
     expect(screen.getByText('Rewrite captured questions with AI')).toBeInTheDocument();
-    // Cards that say so on this backend: knowledge base, AI drafts, custom API health, mail import, embedding threads, hourly AI calls, Free KB allowance, thread presence, routing proposals, AI team choice, matching rules by meaning, skill pattern caps, search time limit, AI drafts reading attached files.
-    expect(screen.getAllByText(/arrive?s? with the next backend release/)).toHaveLength(14);
+    // Cards that say so on this backend: knowledge base, AI drafts, custom API health, mail import, embedding threads, hourly AI calls, Free KB allowance, thread presence, routing proposals, AI team choice, matching rules by meaning, skill pattern caps, search time limit, AI drafts reading attached files, Confluence removals.
+    expect(screen.getAllByText(/arrive?s? with the next backend release/)).toHaveLength(15);
     // The AI drafts card, absent from this backend: no inputs (FE ahead of BE must not white-screen).
     expect(screen.getByText('AI drafts')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Similarity to draft from one KB entry/)).toBeNull();
