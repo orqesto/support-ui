@@ -58,9 +58,6 @@ vi.mock('@/components/shared/RichTextEditor', () => ({
 // The other rule tabs are not under test here.
 vi.mock('../SpamRulesSettings', () => ({ SpamRulesSettings: () => <p>spam rules</p> }));
 vi.mock('../DetectionRulesSettings', () => ({ DetectionRulesSettings: () => null }));
-vi.mock('../KnowledgeDetectionRulesSettings', () => ({
-  KnowledgeDetectionRulesSettings: () => null,
-}));
 vi.mock('../RoutingRulesSettings', () => ({ RoutingRulesSettings: () => null }));
 vi.mock('../PriorityRulesSettings', () => ({ PriorityRulesSettings: () => null }));
 

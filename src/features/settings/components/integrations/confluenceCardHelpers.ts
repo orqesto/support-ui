@@ -36,14 +36,18 @@ export const syncMeta = (
   }
   if (integ.lastSyncStatus === 'success') {
     const count = integ.lastSyncedPageCount ?? 0;
-    if (count === 0 && selectedCount === 0) {
+    if (count === 0 && selectedCount === 0 && !integ.lastSyncError) {
       return {
         text: 'Connected — nothing selected yet. Choose folders or pages to sync.',
         cls: 'text-warning',
       };
     }
     const when = integ.lastSyncedAt ? ` · ${timeAgo(integ.lastSyncedAt)}` : '';
-    return { text: `Synced ${count} page${count === 1 ? '' : 's'}${when}`, cls: 'text-success' };
+    const text = `Synced ${count} page${count === 1 ? '' : 's'}${when}`;
+    // A finished sync can still carry a message: a selected folder it could not find.
+    return integ.lastSyncError
+      ? { text: `${text}. ${integ.lastSyncError}`, cls: 'text-warning' }
+      : { text, cls: 'text-success' };
   }
   return { text: 'Not synced yet', cls: 'text-muted-foreground' };
 };
@@ -51,14 +55,16 @@ export const syncMeta = (
 /**
  * The status dot. It used to be green whenever the source was ENABLED, so a source whose token
  * Confluence rejected still showed green next to a small "Sync failed" line (2026-09-17). It now
- * reports health: green only after a successful sync.
+ * reports health: green only after a successful sync that found everything selected.
  */
 export const syncDot = (
-  integ: Pick<BaseIntegration, 'enabled' | 'lastSyncStatus'>
+  integ: Pick<BaseIntegration, 'enabled' | 'lastSyncStatus' | 'lastSyncError'>
 ): { cls: string; label: string } => {
   if (!integ.enabled) return { cls: 'bg-faint-foreground', label: 'Paused' };
   if (integ.lastSyncStatus === 'failed') return { cls: 'bg-destructive', label: 'Sync failed' };
   if (integ.lastSyncStatus === 'syncing') return { cls: 'bg-muted-foreground', label: 'Syncing' };
+  if (integ.lastSyncStatus === 'success' && integ.lastSyncError)
+    return { cls: 'bg-warning', label: 'Synced, with a warning' };
   if (integ.lastSyncStatus === 'success') return { cls: 'bg-success', label: 'Synced' };
   return { cls: 'bg-warning', label: 'Not synced yet' };
 };

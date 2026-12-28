@@ -1,5 +1,5 @@
 /**
- * Settings simplification (2026-11-23): Spam, Detection, KB Detection and Routing rules sit behind
+ * Settings simplification (2026-11-23): Spam, Detection and Routing rules sit behind
  * "Show advanced settings". Priority rules and Reply templates stay visible (customers change them).
  * A link into a hidden section still opens it; switching Advanced off moves off a hidden section.
  */
@@ -28,7 +28,6 @@ vi.mock('@/components/ui/Tabs', () => ({
 }));
 vi.mock('@/features/settings/components/SpamRulesSettings', () => ({ SpamRulesSettings: () => <div data-testid="spam-content" /> }));
 vi.mock('@/features/settings/components/DetectionRulesSettings', () => ({ DetectionRulesSettings: () => <div data-testid="detection-content" /> }));
-vi.mock('@/features/settings/components/KnowledgeDetectionRulesSettings', () => ({ KnowledgeDetectionRulesSettings: () => <div /> }));
 vi.mock('@/features/settings/components/RoutingRulesSettings', () => ({ RoutingRulesSettings: () => <div data-testid="routing-content" /> }));
 vi.mock('@/features/settings/components/PriorityRulesSettings', () => ({ PriorityRulesSettings: () => <div data-testid="priority-content" /> }));
 vi.mock('@/features/settings/components/ReplyTemplatesSettings', () => ({ ReplyTemplatesSettings: () => <div data-testid="templates-content" /> }));
@@ -74,7 +73,7 @@ describe('Settings › Rules with "Show advanced settings"', () => {
   it('Advanced on: every section is back', () => {
     renderAs('org_admin');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(tabIds()).toEqual(['spam', 'detection', 'knowledge', 'routing', 'priority', 'templates']);
+    expect(tabIds()).toEqual(['spam', 'detection', 'routing', 'priority', 'templates']);
   });
 
   it('switching Advanced off on Spam moves to Priority and rewrites the link', () => {
@@ -90,6 +89,12 @@ describe('Settings › Rules with "Show advanced settings"', () => {
     renderAs('org_admin', id);
     expect(screen.getByTestId(`${id}-content`)).toBeVisible();
     expect(screen.getByTestId(`rule-tab-${id}`)).toHaveAttribute('data-active', 'true');
+  });
+
+  it('an old link to the removed KB Detection section opens the default one', () => {
+    renderAs('org_admin', 'knowledge');
+    expect(tabIds()).toEqual(['priority', 'templates']);
+    expect(screen.getByTestId('priority-content')).toBeVisible();
   });
 
   it('a reload of #rules/priority opens Priority again', () => {
