@@ -505,7 +505,12 @@ export const integrationsService = {
     const response = await apiClient.post<{ success: boolean; message: string }>(
       `/api/integrations/${id}/test?type=${encodeURIComponent(type)}`
     );
-    return { success: response.data.success, data: response.data };
+    // `message` says why a test failed; every card shows it.
+    return {
+      success: response.data.success,
+      data: response.data,
+      message: response.data.message,
+    };
   },
 
   /**
