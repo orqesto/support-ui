@@ -35,7 +35,6 @@ vi.mock('@/services/settings.service', async (importOriginal) => {
     settingsService: {
       ...actual.settingsService,
       getSpamRules: () => listed<SettingsServiceModule.SpamRule>(),
-      getKnowledgeDetectionRules: () => listed<SettingsServiceModule.KnowledgeDetectionRule>(),
     },
   };
 });
@@ -86,7 +85,6 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { SpamRulesSettings } from '@/features/settings/components/SpamRulesSettings';
 import { DetectionRulesSettings } from '@/features/settings/components/DetectionRulesSettings';
-import { KnowledgeDetectionRulesSettings } from '@/features/settings/components/KnowledgeDetectionRulesSettings';
 import { PriorityRulesSettings } from '@/features/settings/components/PriorityRulesSettings';
 import { apiClient } from '@/lib/api-client';
 
@@ -125,23 +123,6 @@ const PAGES: { label: string; page: () => React.ReactElement; row: (id: number, 
         exampleText: null,
         category: 'issue',
         confidence: 20,
-        active: true,
-        createdAt: '',
-        updatedAt: '',
-      }),
-    },
-    {
-      label: 'knowledge detection rules',
-      page: () => <KnowledgeDetectionRulesSettings />,
-      row: (id, name) => ({
-        id,
-        organizationId: 1,
-        name,
-        description: `${name} description`,
-        category: 'pricing',
-        pattern: null,
-        exampleText: 'How much?',
-        confidence: 30,
         active: true,
         createdAt: '',
         updatedAt: '',

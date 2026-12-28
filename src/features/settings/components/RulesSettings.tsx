@@ -7,18 +7,16 @@ import { Tabs } from '@/components/ui/Tabs';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/types/roles';
 import { DetectionRulesSettings } from './DetectionRulesSettings';
-import { KnowledgeDetectionRulesSettings } from './KnowledgeDetectionRulesSettings';
 import { PriorityRulesSettings } from './PriorityRulesSettings';
 import { ReplyTemplatesSettings } from './ReplyTemplatesSettings';
 import { RoutingRulesSettings } from './RoutingRulesSettings';
 import { SpamRulesSettings } from './SpamRulesSettings';
 
-type RuleType = 'spam' | 'detection' | 'knowledge' | 'routing' | 'priority' | 'templates';
+type RuleType = 'spam' | 'detection' | 'routing' | 'priority' | 'templates';
 
 const KNOWN_RULE_TYPES: RuleType[] = [
   'spam',
   'detection',
-  'knowledge',
   'routing',
   'priority',
   'templates',
@@ -52,11 +50,10 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
     (isManageOnly(type) && !canManageRouting) || (type === 'templates' && !canSeeTemplates);
 
   // Declared before the section logic that reads them (settings simplification, 2026-11-23).
-  // Spam, Detection, KB Detection and Routing are engine rules: behind "Show advanced settings".
+  // Spam, Detection and Routing are engine rules: behind "Show advanced settings".
   const ruleTypes: Array<{ id: RuleType; label: string; description: string; advanced?: boolean }> = [
     { id: 'spam', label: 'Spam Rules', description: 'Filter spam and unwanted messages', advanced: true },
     { id: 'detection', label: 'Detection Rules', description: 'Identify legitimate messages', advanced: true },
-    { id: 'knowledge', label: 'KB Detection', description: 'Extract valuable knowledge for KB', advanced: true },
     {
       id: 'routing',
       label: 'Routing Rules',
@@ -119,8 +116,7 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
             Rules Management
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Configure spam filtering, message detection, knowledge extraction, team
-            routing, and thread priority
+            Configure spam filtering, message detection, team routing, and thread priority
           </p>
         </div>
         <AdvancedToggle onTurnOff={onTurnOff} />
@@ -140,7 +136,6 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
       >
         {active === 'spam' && <SpamRulesSettings />}
         {active === 'detection' && <DetectionRulesSettings />}
-        {active === 'knowledge' && <KnowledgeDetectionRulesSettings />}
         {active === 'routing' && canManageRouting && <RoutingRulesSettings />}
         {active === 'priority' && canManageRouting && <PriorityRulesSettings />}
         {active === 'templates' && canSeeTemplates && <ReplyTemplatesSettings />}

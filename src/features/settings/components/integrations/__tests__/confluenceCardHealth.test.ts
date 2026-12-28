@@ -37,3 +37,35 @@ describe('syncMeta — nothing selected', () => {
     expect(syncMeta({ ...synced, lastSyncedPageCount: 3 }, 0).text).toBe('Synced 3 pages');
   });
 });
+
+describe('a successful sync that could not find a selected folder', () => {
+  const partial = {
+    enabled: true,
+    lastSyncStatus: 'success' as const,
+    lastSyncedAt: null,
+    lastSyncedPageCount: 3,
+    lastSyncError: '1 selected folder was not found in Confluence',
+  };
+
+  it('says what is missing, as a warning, next to what was synced', () => {
+    expect(syncMeta(partial, 1)).toEqual({
+      text: 'Synced 3 pages. 1 selected folder was not found in Confluence',
+      cls: 'text-warning',
+    });
+  });
+
+  it('no page left and none selected by folder: still says why, not "nothing selected yet"', () => {
+    expect(syncMeta({ ...partial, lastSyncedPageCount: 0 }, 0).text).toBe(
+      'Synced 0 pages. 1 selected folder was not found in Confluence'
+    );
+  });
+
+  it('the dot is not green', () => {
+    expect(syncDot(partial)).toEqual({ cls: 'bg-warning', label: 'Synced, with a warning' });
+  });
+
+  it('CONTROL: without a message the same sync is green', () => {
+    expect(syncMeta({ ...partial, lastSyncError: null }, 1).cls).toBe('text-success');
+    expect(syncDot({ ...partial, lastSyncError: null }).cls).toBe('bg-success');
+  });
+});

@@ -26,7 +26,6 @@ const next = vi.hoisted(() => ({
    */
   viaApi: false,
   body: undefined as unknown,
-  kb: [] as unknown[],
   detection: [] as unknown[],
   priority: [] as unknown[],
   toasts: [] as string[],
@@ -54,18 +53,6 @@ vi.mock('@/services/settings.service', async (importOriginal) => {
         next.viaApi
           ? actual.settingsService.createSpamRule(...args)
           : attempt(args[0] as unknown as Awaited<ReturnType<typeof actual.settingsService.createSpamRule>>),
-      getKnowledgeDetectionRules: () =>
-        Promise.resolve(next.kb as SettingsServiceModule.KnowledgeDetectionRule[]),
-      createKnowledgeDetectionRule: (
-        ...args: Parameters<typeof actual.settingsService.createKnowledgeDetectionRule>
-      ) =>
-        next.viaApi
-          ? actual.settingsService.createKnowledgeDetectionRule(...args)
-          : attempt(
-              args[0] as unknown as Awaited<
-                ReturnType<typeof actual.settingsService.createKnowledgeDetectionRule>
-              >
-            ),
       getCategories: () => Promise.resolve(next.categories as SettingsServiceModule.Category[]),
       updateCategory: (...args: Parameters<typeof actual.settingsService.updateCategory>) =>
         next.viaApi
@@ -137,7 +124,6 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { SpamRulesSettings } from '@/features/settings/components/SpamRulesSettings';
 import { DetectionRulesSettings } from '@/features/settings/components/DetectionRulesSettings';
-import { KnowledgeDetectionRulesSettings } from '@/features/settings/components/KnowledgeDetectionRulesSettings';
 import { PriorityRulesSettings } from '@/features/settings/components/PriorityRulesSettings';
 import { CategoriesSettings } from '@/features/settings/components/CategoriesSettings';
 import { apiClient } from '@/lib/api-client';
@@ -188,21 +174,6 @@ const PAGES: Page[] = [
     editorOpen: () => screen.queryByPlaceholderText('e.g., urgent_customer_issue'),
   },
   {
-    label: 'knowledge detection rules',
-    page: () => <KnowledgeDetectionRulesSettings />,
-    addButton: /add rule/i,
-    fill: () => {
-      type('e.g., pricing_information', 'pricing_info');
-      type('What this rule detects', 'Asks about price');
-      type(
-        'Provide an example of text this rule should detect (used for semantic matching)…',
-        'How much does it cost?'
-      );
-      return 'pricing_info';
-    },
-    editorOpen: () => screen.queryByPlaceholderText('e.g., pricing_information'),
-  },
-  {
     label: 'priority rules',
     page: () => <PriorityRulesSettings />,
     addButton: /add rule/i,
@@ -237,7 +208,6 @@ beforeEach(() => {
   next.categories = [];
   next.viaApi = false;
   next.body = undefined;
-  next.kb = [];
   next.detection = [];
   next.priority = [];
   next.toasts = [];
@@ -603,27 +573,6 @@ describe.each([
     page: () => <SpamRulesSettings />,
     seed: () => {
       next.spam = [SPAM_RULE(1, 'rule_a')];
-    },
-  },
-  {
-    label: 'knowledge detection rules',
-    page: () => <KnowledgeDetectionRulesSettings />,
-    seed: () => {
-      next.kb = [
-        {
-          id: 1,
-          organizationId: 1,
-          name: 'pricing_info',
-          description: 'Asks about price',
-          category: 'pricing',
-          pattern: null,
-          exampleText: 'How much?',
-          confidence: 30,
-          active: true,
-          createdAt: '',
-          updatedAt: '',
-        },
-      ];
     },
   },
   {

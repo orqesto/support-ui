@@ -46,20 +46,6 @@ export type SpamRule = {
   updatedAt: string;
 };
 
-export type KnowledgeDetectionRule = {
-  id: number;
-  organizationId: number;
-  name: string;
-  description: string;
-  category: string;
-  pattern: string | null;
-  exampleText: string;
-  confidence: number;
-  active: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
-
 // ==================== Categories ====================
 
 const getCategories = async (): Promise<Category[]> => {
@@ -233,63 +219,6 @@ const deleteSpamRule = async (id: number): Promise<void> => {
   await apiClient.delete(`/api/settings/spam-rules/${id}`);
 };
 
-// ==================== Knowledge Detection Rules ====================
-
-const getKnowledgeDetectionRules = async (): Promise<KnowledgeDetectionRule[]> => {
-  const response: AxiosResponse<ApiResponse<KnowledgeDetectionRule[]>> = await apiClient.get(
-    '/api/settings/knowledge-detection-rules'
-  );
-  return response.data.data as KnowledgeDetectionRule[];
-};
-
-const getKnowledgeDetectionRuleById = async (id: number): Promise<KnowledgeDetectionRule> => {
-  const response: AxiosResponse<ApiResponse<KnowledgeDetectionRule>> = await apiClient.get(
-    `/api/settings/knowledge-detection-rules/${id}`
-  );
-  return response.data.data as KnowledgeDetectionRule;
-};
-
-const createKnowledgeDetectionRule = async (data: {
-  name: string;
-  description: string;
-  category: string;
-  pattern?: string;
-  exampleText: string;
-  confidence?: number;
-  active?: boolean;
-}): Promise<KnowledgeDetectionRule> => {
-  const response: AxiosResponse<ApiResponse<KnowledgeDetectionRule>> = await apiClient.post(
-    '/api/settings/knowledge-detection-rules',
-    data
-  );
-  // A 2xx without the row (null/empty body, `{}`) is a failed save, not a silent success.
-  return requireSavedRow(response.data?.data);
-};
-
-const updateKnowledgeDetectionRule = async (
-  id: number,
-  data: {
-    name?: string;
-    description?: string;
-    category?: string;
-    pattern?: string;
-    exampleText?: string;
-    confidence?: number;
-    active?: boolean;
-  }
-): Promise<KnowledgeDetectionRule> => {
-  const response: AxiosResponse<ApiResponse<KnowledgeDetectionRule>> = await apiClient.put(
-    `/api/settings/knowledge-detection-rules/${id}`,
-    data
-  );
-  // A 2xx without the row (null/empty body, `{}`) is a failed save, not a silent success.
-  return requireSavedRow(response.data?.data);
-};
-
-const deleteKnowledgeDetectionRule = async (id: number): Promise<void> => {
-  await apiClient.delete(`/api/settings/knowledge-detection-rules/${id}`);
-};
-
 // Export all services
 export const settingsService = {
   // Categories
@@ -312,11 +241,6 @@ export const settingsService = {
   updateSpamRule,
   deleteSpamRule,
   // Knowledge Detection Rules
-  getKnowledgeDetectionRules,
-  getKnowledgeDetectionRuleById,
-  createKnowledgeDetectionRule,
-  updateKnowledgeDetectionRule,
-  deleteKnowledgeDetectionRule,
 };
 
 // ==================== Labels ====================

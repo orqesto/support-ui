@@ -30,7 +30,6 @@ vi.mock('@/components/ui/Tabs', () => ({
 }));
 vi.mock('@/features/settings/components/SpamRulesSettings', () => ({ SpamRulesSettings: () => <div /> }));
 vi.mock('@/features/settings/components/DetectionRulesSettings', () => ({ DetectionRulesSettings: () => <div /> }));
-vi.mock('@/features/settings/components/KnowledgeDetectionRulesSettings', () => ({ KnowledgeDetectionRulesSettings: () => <div /> }));
 vi.mock('@/features/settings/components/RoutingRulesSettings', () => ({ RoutingRulesSettings: () => <div data-testid="routing-content" /> }));
 vi.mock('@/features/settings/components/PriorityRulesSettings', () => ({ PriorityRulesSettings: () => <div data-testid="priority-content" /> }));
 
