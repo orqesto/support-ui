@@ -7,6 +7,7 @@ import {
   syncDot,
   syncMeta,
 } from '@/features/settings/components/integrations/confluenceCardHelpers';
+import { ConfluenceRemovalNotice } from '@/features/settings/components/integrations/ConfluenceRemovalNotice';
 import type { IntegrationCardProps } from '@/features/settings/components/integrations/types';
 import { Alert } from '@/components/ui/Alert';
 import { PasswordInput } from '@/components/ui/PasswordInput';
@@ -271,6 +272,11 @@ export const ConfluenceIntegrationCard = ({
                           );
                           return <p className={`text-xs mt-0.5 ${meta.cls}`}>{meta.text}</p>;
                         })()}
+                        <ConfluenceRemovalNotice
+                          integrationId={integration.id}
+                          notice={integration.removalNotice}
+                          onDismissed={onRefresh}
+                        />
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2 shrink-0">

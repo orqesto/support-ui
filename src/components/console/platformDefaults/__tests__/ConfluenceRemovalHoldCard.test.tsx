@@ -1,5 +1,5 @@
 /**
- * Platform Defaults → Confluence removals: one whole number 1–100, saved with PUT
+ * Platform Defaults → Confluence removals: a share 1–100 and hours 1–168, saved with PUT
  * /api/admin/platform/settings/confluence-removal-hold. An older backend: no input, only why.
  */
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -40,7 +40,12 @@ const wrap = (node: ReactNode) =>
     </QueryClientProvider>
   );
 
-const SETTING = { sharePercent: { value: 50, source: 'default' as const }, minPages: 5 };
+const SETTING = {
+  sharePercent: { value: 50, source: 'default' as const },
+  windowHours: { value: 24, source: 'default' as const },
+  minPages: 5,
+};
+const hours = () => screen.getByLabelText(/Count the pages gone in the last/);
 const field = () => screen.getByLabelText(/Keep the pages from this share/);
 
 beforeEach(() => {
@@ -55,12 +60,14 @@ describe('ConfluenceRemovalHoldCard', () => {
     wrap(<ConfluenceRemovalHoldCard setting={SETTING} />);
     expect(field()).toHaveValue(50);
     expect(screen.getByText(/fewer than 5 pages/)).toBeInTheDocument();
+    expect(hours()).toHaveValue(24);
     fireEvent.change(field(), { target: { value: '30' } });
+    fireEvent.change(hours(), { target: { value: '48' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toEqual({
       url: '/api/admin/platform/settings/confluence-removal-hold',
-      body: { sharePercent: 30 },
+      body: { sharePercent: 30, windowHours: 48 },
     });
   });
 
@@ -68,6 +75,11 @@ describe('ConfluenceRemovalHoldCard', () => {
     wrap(<ConfluenceRemovalHoldCard setting={SETTING} />);
     for (const bad of ['0', '101', '1.5', '']) {
       fireEvent.change(field(), { target: { value: bad } });
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInactive();
+    }
+    fireEvent.change(field(), { target: { value: '50' } });
+    for (const bad of ['0', '169', '']) {
+      fireEvent.change(hours(), { target: { value: bad } });
       expect(screen.getByRole('button', { name: 'Save' })).toBeInactive();
     }
     expect(puts).toHaveLength(0);

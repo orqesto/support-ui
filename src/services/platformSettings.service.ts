@@ -151,8 +151,12 @@ export type PlatformSettings = {
   customApi?: {
     health: { noMatchStreak: ResolvedField<number>; okWindowDays: ResolvedField<number> };
   };
-  /** Share (percent) of a source's pages at which a Confluence sync holds a removal. */
-  confluenceRemovalHold?: { sharePercent: ResolvedField<number>; minPages: number };
+  /** When a Confluence sync holds a removal: share (percent) of a source's pages, within hours. */
+  confluenceRemovalHold?: {
+    sharePercent: ResolvedField<number>;
+    windowHours: ResolvedField<number>;
+    minPages: number;
+  };
   /**
    * The seven routing-proposal settings (`routing.*`, 2026-10-14). Absent on a backend that
    * predates them — the card then says it arrives with the next backend release.
@@ -505,7 +509,10 @@ export const normalizeConfluenceRemovalHold = (
 ): PlatformSettings['confluenceRemovalHold'] => {
   if (!isRecord(raw) || typeof raw.minPages !== 'number') return undefined;
   const sharePercent = readCount(raw.sharePercent);
-  return sharePercent ? { sharePercent, minPages: raw.minPages } : undefined;
+  const windowHours = readCount(raw.windowHours);
+  return sharePercent && windowHours
+    ? { sharePercent, windowHours, minPages: raw.minPages }
+    : undefined;
 };
 
 export const INGESTION_FIELDS = [
@@ -898,9 +905,12 @@ export const platformSettingsService = {
     await apiClient.put(`${BASE}/custom-api`, input);
   },
 
-  /** PUT the share at which a Confluence sync holds a removal (`kb.confluence_removal_hold`). */
-  updateConfluenceRemovalHold: async (sharePercent: number): Promise<void> => {
-    await apiClient.put(`${BASE}/confluence-removal-hold`, { sharePercent });
+  /** PUT when a Confluence sync holds a removal (`kb.confluence_removal_hold`). */
+  updateConfluenceRemovalHold: async (body: {
+    sharePercent: number;
+    windowHours: number;
+  }): Promise<void> => {
+    await apiClient.put(`${BASE}/confluence-removal-hold`, body);
   },
 
   /** PUT the hourly AI call limit / live reserve: a non-empty subset (`analysis-hourly`). */

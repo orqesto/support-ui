@@ -133,8 +133,7 @@ export const useUpdatePlatformCustomApi = () => {
 export const useUpdateConfluenceRemovalHold = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (sharePercent: number) =>
-      platformSettingsService.updateConfluenceRemovalHold(sharePercent),
+    mutationFn: platformSettingsService.updateConfluenceRemovalHold,
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
     onError: (error: unknown) => toast.failure('save the Confluence removal setting', error),
   });
