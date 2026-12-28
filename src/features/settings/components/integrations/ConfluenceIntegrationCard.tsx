@@ -268,7 +268,8 @@ export const ConfluenceIntegrationCard = ({
                         {(() => {
                           const meta = syncMeta(
                             integration,
-                            (cfg.selectedFolderIds?.length ?? 0) + (cfg.selectedPageIds?.length ?? 0)
+                            (cfg.selectedFolderIds?.length ?? 0) +
+                              (cfg.selectedPageIds?.length ?? 0)
                           );
                           return <p className={`text-xs mt-0.5 ${meta.cls}`}>{meta.text}</p>;
                         })()}

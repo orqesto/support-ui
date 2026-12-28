@@ -36,7 +36,7 @@ const show = (removalNotice?: ConfluenceRemovalNotice | null) => {
     name: 'Docs',
     type: 'confluence',
     enabled: true,
-    config: { baseUrl: 'https://example.atlassian.net', spaceKeys: ['DOCS'] },
+    config: { baseUrl: 'https://acme.atlassian.net', spaceKeys: ['DOCS'] },
     lastSyncStatus: 'success',
     lastSyncedAt: until,
     lastSyncedPageCount: 3,
