@@ -51,6 +51,23 @@ describe('loading', () => {
     expect(loaded.source).toBe('local');
     expect(loaded.views.map((view) => view.name)).toEqual(['Local']);
   });
+
+  it('turns off a value the backend would refuse in this browser’s copy, keeps the rest', async () => {
+    // The backend lists nothing for a filter value it cannot honour; the views it hands over are
+    // cleaned there. This copy never passes through it.
+    service.list.mockRejectedValue(new Error('500'));
+    const filters = { lifecycle: 'bogus', ageRange: 'all', priority: 'high', hasAttachments: true };
+    localStorage.setItem(KEY, JSON.stringify([{ name: 'Local', filters }]));
+    const loaded = await loadSavedViews();
+    expect(loaded.views[0]?.filters).toEqual({
+      lifecycle: 'all',
+      ageRange: 'all',
+      priority: 'high',
+      hasAttachments: true,
+    });
+    // The stored copy itself is not changed.
+    expect(readLocalSavedViews()[0]?.filters).toEqual(filters);
+  });
 });
 
 describe('carrying this browser’s views across', () => {
@@ -92,6 +109,17 @@ describe('carrying this browser’s views across', () => {
     expect(readLocalSavedViews().map((view) => view.name)).toEqual(['Local']);
     // Still offered, so the pill does not vanish while the row is being retried.
     expect(loaded.views.map((view) => view.name)).toEqual(['Local']);
+  });
+
+  it('a view offered after a failed upload is cleaned like the fallback', async () => {
+    service.list.mockResolvedValue([]);
+    service.save.mockRejectedValue(new Error('500'));
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([{ name: 'Local', filters: { priority: 'high,urgent', queue: 'spam' } }])
+    );
+    const loaded = await loadSavedViews();
+    expect(loaded.views[0]?.filters).toEqual({ priority: 'all', queue: 'spam' });
   });
 
   it('touches nothing when this browser has none', async () => {
