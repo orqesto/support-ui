@@ -173,14 +173,15 @@ export const useTokenLimitAlerts = () => {
   // Notices whose dismiss is still on its way: a read answered meanwhile (another dismiss's
   // re-read) still carries them, and must not put them back for a moment (FE audit pass 9, NIT).
   const dismissing = useRef(new Set<number>());
-  // A failed read re-reads once when the socket first connects (failedReadRecovery).
+  // A failed read is re-read once: on the first connect, or after a delay (failedReadRecovery).
   const [recovery] = useState(createFailedReadRecovery);
 
   const fetchAlerts = useCallback(() => {
     const request = ++latest.current;
-    recovery.started();
+    const read = recovery.started();
     fetchNotificationsOfKind(TOKEN_LIMIT_REACHED_KIND)
       .then((res) => {
+        recovery.succeeded(read);
         if (request !== latest.current) return;
         const payload = (res.data as { data: { notifications: Notification[] } }).data;
         setAlerts(
@@ -192,19 +193,17 @@ export const useTokenLimitAlerts = () => {
             .sort((left, right) => Number(right.enforced) - Number(left.enforced))
         );
         setNow(Date.now());
-        recovery.succeeded();
       })
       // A failed poll keeps what is shown: an empty list would read as "the limit is fine".
-      .catch((error: unknown) => {
-        if (request === latest.current && recovery.failed(error)) fetchAlerts();
-      });
+      .catch((error: unknown) => recovery.failed(read, error, fetchAlerts));
   }, [recovery]);
 
   useEffect(() => {
     // Another workspace: the previous one's notices are not this one's, even if the fetch fails.
     setAlerts([]);
     fetchAlerts();
-  }, [fetchAlerts, orgKey]);
+    return recovery.cancel;
+  }, [fetchAlerts, orgKey, recovery]);
 
   // One timer, at the earliest reset still ahead; cleared when the list changes or on unmount.
   useEffect(() => {

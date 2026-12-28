@@ -213,11 +213,11 @@ export const useSLANotifications = () => {
     (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
   );
 
-  // A failed read re-reads once when the socket first connects (failedReadRecovery).
+  // A failed read is re-read once: on the first connect, or after a delay (failedReadRecovery).
   const [recovery] = useState(createFailedReadRecovery);
 
   const fetchNotifications = useCallback(() => {
-    recovery.started();
+    const read = recovery.started();
     apiClient
       .get('/api/notifications', { params: { excludeKinds: SLA_BELL_EXCLUDE_KINDS } })
       .then((res) => {
@@ -260,11 +260,11 @@ export const useSLANotifications = () => {
         unreadBeyondRef.current = unreadBeyondPage(payload, rows.length, unreadOnPage);
         setUnreadCount(unreadOnPage + unreadBeyondRef.current);
         setFetchError(false);
-        recovery.succeeded();
+        recovery.succeeded(read);
       })
       .catch((error: unknown) => {
         setFetchError(true);
-        if (recovery.failed(error)) fetchNotifications();
+        recovery.failed(read, error, fetchNotifications);
       });
     // selectedDeptKey + orgKey are refresh triggers (both read via the axios
     // interceptor headers, not as args) — changing either re-fetches in the new scope.
@@ -334,7 +334,8 @@ export const useSLANotifications = () => {
   // Load persisted notifications on mount
   useEffect(() => {
     fetchNotifications();
-  }, [fetchNotifications]);
+    return recovery.cancel;
+  }, [fetchNotifications, recovery]);
 
   // Real-time WebSocket delivery.
   // Depends on Layout.tsx having already called joinOrganizationRoom() so the socket
