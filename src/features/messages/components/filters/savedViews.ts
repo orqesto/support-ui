@@ -12,12 +12,16 @@
  */
 import { SLA_LABELS } from '@/lib/threadStateLabels';
 import { logger } from '@/lib/logger';
-import { savedViewService, type RemoteSavedView } from '@/features/messages/services/savedView.service';
+import {
+  savedViewService,
+  type RemoteSavedView,
+} from '@/features/messages/services/savedView.service';
 import type { FilterState } from '@/features/messages/stores/messagesStore';
 import { keyAppliesInMode } from './filterSchema';
 import { migrateSignalFilters } from './migrateSignalFilters';
 import { normalizeAiStateCsv } from '@/features/messages/hooks/useMessagesUrlSync';
 import { isRecord } from '@/lib/isRecord';
+import { sendableStoredFilters } from './sendableStoredFilters';
 
 export type SavedView = {
   name: string;
@@ -112,6 +116,15 @@ export const viewPatch = (view: SavedView, served: boolean): Partial<FilterState
   return { ...rest, aiState };
 };
 
+/**
+ * A view applied without passing through the server (this browser's copy): the server cleans the
+ * views it hands over, so this one is cleaned here, by the same rules (sendableStoredFilters).
+ */
+const withSendableFilters = (view: SavedView): SavedView => ({
+  ...view,
+  filters: sendableStoredFilters(view.filters as Record<string, unknown>) as Partial<FilterState>,
+});
+
 const fromRemote = (row: RemoteSavedView): SavedView => ({
   id: row.id,
   name: row.name,
@@ -147,7 +160,7 @@ export const loadSavedViews = async (): Promise<LoadedSavedViews> => {
     // Not an error worth showing: an older API has no such route, and the local views
     // still work. Anything else (offline, 500) has the same right answer here.
     logger.error('Saved views: falling back to this browser’s copy', err);
-    return { views: readLocalSavedViews(), source: 'local' };
+    return { views: readLocalSavedViews().map(withSendableFilters), source: 'local' };
   }
 
   const local = readLocalSavedViews();
@@ -164,7 +177,7 @@ export const loadSavedViews = async (): Promise<LoadedSavedViews> => {
   } catch (err) {
     // Keep the local copy — it is the only one of these views that exists.
     logger.error('Saved views: could not carry this browser’s views across', err);
-    return { views: [...remote, ...toUpload], source: 'remote' };
+    return { views: [...remote, ...toUpload.map(withSendableFilters)], source: 'remote' };
   }
 };
 
