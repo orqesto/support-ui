@@ -230,6 +230,15 @@ export const normalizeSyncHold = (raw: unknown): SyncHold | null => {
   };
 };
 
+/** Pages that Confluence syncs removed from the knowledge base (`since`–`until`, ISO times). */
+export interface ConfluenceRemovalNotice {
+  missing: number;
+  moved: number;
+  notBack: number;
+  since: string;
+  until: string;
+}
+
 export type BaseIntegration = {
   id: number;
   organizationId: number;
@@ -276,6 +285,8 @@ export type BaseIntegration = {
   lastSyncedAt?: string | null;
   lastSyncError?: string | null;
   lastSyncedPageCount?: number | null;
+  /** Confluence: pages syncs removed since the last dismissal. Absent on an older backend. */
+  removalNotice?: ConfluenceRemovalNotice | null;
   // Message sources: when the source's last COMPLETED poll ran; null = never polled. Sent by
   // every backend that lists message sources (a plain column of the row). See lib/pausedSourceState.
   lastCheckAt?: string | null;
@@ -588,6 +599,14 @@ export const integrationsService = {
       data: { integrationId },
     });
     return { success: response.data.success, data: response.data.data };
+  },
+
+  /** Stop showing the removals up to `until`, the time the notice carried; later ones stay. */
+  dismissConfluenceRemovalNotice: async (integrationId: number, until: string): Promise<void> => {
+    await apiClient.post('/api/integrations/confluence/removal-notice/dismiss', {
+      integrationId,
+      until,
+    });
   },
 
   /** Manually trigger a content-source (Confluence) re-sync — the "Sync now" button. */

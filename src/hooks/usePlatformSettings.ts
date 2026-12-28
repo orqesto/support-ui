@@ -130,6 +130,15 @@ export const useUpdatePlatformCustomApi = () => {
   });
 };
 
+export const useUpdateConfluenceRemovalHold = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: platformSettingsService.updateConfluenceRemovalHold,
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onError: (error: unknown) => toast.failure('save the Confluence removal setting', error),
+  });
+};
+
 export const useUpdatePlatformAnalysisHourly = () => {
   const qc = useQueryClient();
   return useMutation({

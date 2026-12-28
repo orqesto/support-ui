@@ -6,6 +6,7 @@ import { ReasoningCard } from '@/components/console/platformDefaults/ReasoningCa
 import { KbCaptureCard } from '@/components/console/platformDefaults/KbCaptureCard';
 import { AiDraftsCard } from '@/components/console/platformDefaults/AiDraftsCard';
 import { CommentConditionGateCard } from '@/components/console/platformDefaults/CommentConditionGateCard';
+import { ConfluenceRemovalHoldCard } from '@/components/console/platformDefaults/ConfluenceRemovalHoldCard';
 import { CustomApiHealthCard } from '@/components/console/platformDefaults/CustomApiHealthCard';
 import { SearchDeadlineCard } from '@/components/console/platformDefaults/SearchDeadlineCard';
 import { AnalysisHourlyCard } from '@/components/console/platformDefaults/AnalysisHourlyCard';
@@ -74,6 +75,7 @@ export const PlatformDefaults = () => {
             title="Team and category pick check"
             description="With this check passed and the workspace switch on, one small AI call picks the team and the category of a new email that no written rule decided, and Reanalyse can re-decide both. A model passes a fixed test of emails first (team and category right at least 95 %, wrong pick at most 3 %, on the test emails and on a second set). Trust applies to the current test only: a changed test needs a new passing run. Models that are not trusted keep the current behaviour."
           />
+          <ConfluenceRemovalHoldCard setting={query.data.confluenceRemovalHold} />
           <CustomApiHealthCard customApi={query.data.customApi} />
           <AnalysisHourlyCard analysisHourly={query.data.analysisHourly} />
           <SearchDeadlineCard setting={query.data.searchRequestDeadline} />
