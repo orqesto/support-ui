@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Paperclip, Download, File as FileIcon, Trash2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -28,6 +30,7 @@ type TicketAttachmentsProps = {
 };
 
 export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachmentsProps) => {
+  const hipaaMode = useHipaaMode();
   // From the last read of this ticket (seededState): a tab switch draws the files at once.
   const [attachments, setAttachments, attachmentsSeeded] = useSeededState<Attachment[]>(
     ['ticket', ticketId, 'attachments'],
@@ -154,6 +157,10 @@ export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachments
   const handleDownload = async (attachment: Attachment) => {
     try {
       const isJira = attachment.externalId && attachment.url.startsWith('http');
+      if (isJira && hipaaMode) {
+        toast.error(HIPAA_OFF_TEXT);
+        return;
+      }
       const path = isJira
         ? `/api/attachments/jira/${attachment.id}/download`
         : `/api/attachments/${attachment.id}/download`;
@@ -317,6 +324,7 @@ export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachments
         title={`Delete “${attachmentToDelete?.name ?? 'this file'}”?`}
         description={
           attachmentToDelete &&
+          !hipaaMode &&
           attachments.find((att) => att.id === attachmentToDelete.id)?.externalId
             ? 'It is also deleted from Jira. This can’t be undone.'
             : 'This can’t be undone.'

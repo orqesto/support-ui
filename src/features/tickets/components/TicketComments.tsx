@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Download,
@@ -60,6 +62,7 @@ export const TicketComments = ({
   onCountChange,
   onHoldReasonCleared,
 }: TicketCommentsProps) => {
+  const hipaaMode = useHipaaMode();
   // From the last read of this ticket (seededState): a tab switch draws the comments at once.
   const [comments, setComments, commentsSeeded] = useSeededState<Comment[]>(
     ['ticket', ticketId, 'comments'],
@@ -176,7 +179,8 @@ export const TicketComments = ({
       .then(() => fetchComments())
       .catch((error: unknown) => logger.error('Background sync failed:', error));
   }, [ticketId, fetchComments]);
-  useVisiblePolling(syncComments, hasJiraLink, 60_000, { immediate: false });
+  // HIPAA mode: Jira is off, so there is nothing to poll.
+  useVisiblePolling(syncComments, hasJiraLink && !hipaaMode, 60_000, { immediate: false });
 
   const handleAddComment = async () => {
     if (!newComment.trim()) {
@@ -361,7 +365,10 @@ export const TicketComments = ({
 
   return (
     <div className="space-y-3">
-      {hasJiraLink && (
+      {hasJiraLink && hipaaMode && (
+        <p className="text-xs text-muted-foreground">Jira: {HIPAA_OFF_TEXT}</p>
+      )}
+      {hasJiraLink && !hipaaMode && (
         <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
           <Button
             size="sm"
@@ -627,7 +634,11 @@ export const TicketComments = ({
           />
           <span className="flex-1" />
           {!isInternal && hasJiraLink && (
-            <span className="text-xs text-muted-foreground">Also posted to Jira</span>
+            <span className="text-xs text-muted-foreground">
+              {hipaaMode
+                ? `Saved here, not posted to Jira. ${HIPAA_OFF_TEXT}`
+                : 'Also posted to Jira'}
+            </span>
           )}
           <Button
             onClick={() => void handleAddComment()}

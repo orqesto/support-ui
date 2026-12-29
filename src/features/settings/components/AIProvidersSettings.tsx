@@ -1,3 +1,6 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
+import { HipaaOffConnections } from '@/features/settings/components/HipaaOffConnections';
 import { Bot } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -67,6 +70,7 @@ export const AIProvidersSettings = ({
   const [allowanceRefused, setAllowanceRefused] = useState(false);
   const [isFree, setIsFree] = useState(false);
   const [modeSaving, setModeSaving] = useState(false);
+  const hipaaMode = useHipaaMode();
 
   const [openaiModels, setOpenaiModels] = useState<AIModel[]>([]);
   const [anthropicModels, setAnthropicModels] = useState<AIModel[]>([]);
@@ -154,6 +158,8 @@ export const AIProvidersSettings = ({
   };
 
   const loadModels = async () => {
+    // HIPAA mode: no card of these providers is shown, and their model lists are refused.
+    if (useHipaaModeStore.getState().hipaaMode) return;
     try {
       const [openaiRes, anthropicRes, deepseekRes, perplexityRes, qwenRes, ollamaRes] =
         await Promise.all([
@@ -453,7 +459,8 @@ export const AIProvidersSettings = ({
     onCancel: () => setEditingId(null),
   };
 
-  const isManaged = showModeSwitch && aiMode === 'managed';
+  // HIPAA mode: our AI is off, so the own provider (Bedrock) must be reachable whatever is stored.
+  const isManaged = showModeSwitch && aiMode === 'managed' && !hipaaMode;
 
   // Orientation banner: two things answer a new email on their own, but only the receipt
   // confirmation is configured here (keyword rules and AI replies live under Settings → AI →
@@ -479,6 +486,7 @@ export const AIProvidersSettings = ({
         <AiProviderModeSwitch
           mode={aiMode}
           managedAvailable={managedAvailable}
+          managedOff={hipaaMode}
           saving={modeSaving}
           onSelect={handleSelectMode}
           starter={starter}
@@ -537,6 +545,8 @@ export const AIProvidersSettings = ({
         />
       )}
 
+      {!hipaaMode && (
+        <>
       <OpenAIProviderCard
         {...commonProviderProps}
         integrations={openaiIntegrations}
@@ -608,6 +618,8 @@ export const AIProvidersSettings = ({
           saveIntegration('Ollama', 'ollama', config as Record<string, string | number | boolean>)
         }
       />
+        </>
+      )}
 
       <BedrockProviderCard
         integrations={bedrockIntegrations}
@@ -630,6 +642,16 @@ export const AIProvidersSettings = ({
         }
       />
 
+      {hipaaMode ? (
+        <HipaaOffConnections
+          title="Other AI providers"
+          integrations={integrations.filter(
+            (integ) => isAIProviderType(integ.type) && integ.type !== 'bedrock'
+          )}
+          onRefresh={fetchIntegrations}
+          onShowAlert={setAlertDialog}
+        />
+      ) : (
       <CustomProviderCard
         integrations={customIntegrations}
         showModels={showModels}
@@ -652,6 +674,7 @@ export const AIProvidersSettings = ({
           )
         }
       />
+      )}
 
         </>
       )}

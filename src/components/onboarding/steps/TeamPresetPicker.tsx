@@ -1,3 +1,4 @@
+import { withoutUpgrade } from '@/lib/withoutUpgrade';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { CheckCircle } from 'lucide-react';
@@ -38,7 +39,9 @@ type SaveError = 'slow' | 'busy' | 'other' | null;
 const failureText = (result: TeamPickResult): string => {
   switch (result.reason) {
     case 'PLAN_TEAM_LIMIT':
-      return "Your plan doesn't allow more teams. General is included; upgrade to add more.";
+      return withoutUpgrade(
+        "Your plan doesn't allow more teams. General is included; upgrade to add more."
+      );
     case 'ITEMS_FAILED':
       return result.failedItems === undefined
         ? "Some rules couldn't be added. Save again to retry."

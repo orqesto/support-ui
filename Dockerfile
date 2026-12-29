@@ -38,6 +38,10 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 # Copy nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
+# HIPAA_MODE is read when the container starts, not when the image is built
+COPY docker-entrypoint.sh /odly-entrypoint.sh
+ENTRYPOINT ["/odly-entrypoint.sh"]
+
 # Expose port
 EXPOSE 80
 

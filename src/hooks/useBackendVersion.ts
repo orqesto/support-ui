@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 
 type BackendVersion = {
   version: string;
   gitSha: string;
   buildTime: string;
-  selfHosted: boolean;
+  selfHosted?: boolean;
   // Authoritative billing signal from the BE: true only when a billing provider
   // is configured (managed SaaS). When false the FE hides ALL billing/upgrade/
   // paywall UI — decoupled from selfHosted, so a not-yet-activated managed box
@@ -13,7 +14,7 @@ type BackendVersion = {
   billingEnabled: boolean;
   // Self-hosted opt-in (BEDROCK_ALLOW_INSTANCE_PROFILE): gates the Bedrock
   // "EC2 instance profile" credential option in the provider UI.
-  bedrockInstanceProfile: boolean;
+  bedrockInstanceProfile?: boolean;
   // A LICENSED single-tenant box (BE DEPLOYMENT_MODE=self_hosted). Hides the plan
   // CATALOG (Plans & Pricing): the instance was bought outright, so there is nothing
   // to sell, and the BE puts new workspaces straight on the unlimited `admin` plan.
@@ -24,7 +25,7 @@ type BackendVersion = {
   //
   // Defaults to FALSE, which matters during a deploy: this field does not exist on a BE
   // that has not shipped yet, and the safe reading of "unknown" is "show the catalog".
-  selfHostedDeployment: boolean;
+  selfHostedDeployment?: boolean;
 };
 
 /**
@@ -40,7 +41,7 @@ export const useBackendVersion = () =>
   useQuery<BackendVersion>({
     queryKey: ['backend-version'],
     queryFn: async () => {
-      const res = await apiClient.get<{
+      const { data } = await apiClient.get<{
         success: boolean;
         version: string;
         gitSha?: string;
@@ -50,16 +51,22 @@ export const useBackendVersion = () =>
           billingEnabled?: boolean;
           bedrockInstanceProfile?: boolean;
           selfHostedDeployment?: boolean;
+          hipaaMode?: unknown;
         };
       }>('/api/health/version');
+      const deployment = data.deployment ?? {};
+      const hipaaMode = deployment.hipaaMode === true;
+      // Only a plain `true` counts: missing (an older BE) or anything else is off. Billing is off with
+      // it (no payment provider may be contacted), so `billingEnabled` is too. Stored here: the answer counts even when its query was dropped meanwhile (useHipaaMode.ts).
+      // Once on it stays on until the page is loaded again: an answer without it proves nothing.
+      if (hipaaMode) useHipaaModeStore.setState({ hipaaMode });
       return {
-        version: res.data.version ?? 'unknown',
-        gitSha: res.data.gitSha ?? 'dev',
-        buildTime: res.data.buildTime ?? 'unknown',
-        selfHosted: res.data.deployment?.selfHosted ?? false,
-        billingEnabled: res.data.deployment?.billingEnabled ?? false,
-        bedrockInstanceProfile: res.data.deployment?.bedrockInstanceProfile ?? false,
-        selfHostedDeployment: res.data.deployment?.selfHostedDeployment ?? false,
+        // A field an older backend does not send is missing here, which reads as false.
+        ...deployment,
+        version: data.version ?? 'unknown',
+        gitSha: data.gitSha ?? 'dev',
+        buildTime: data.buildTime ?? 'unknown',
+        billingEnabled: !hipaaMode && Boolean(deployment.billingEnabled),
       };
     },
     staleTime: 5 * 60 * 1000,

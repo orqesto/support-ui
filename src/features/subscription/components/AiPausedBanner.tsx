@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Pause } from 'lucide-react';
@@ -33,6 +34,8 @@ export const AiPausedBanner = ({
   canOpenSubscription?: boolean;
   isAdmin?: boolean;
 }) => {
+  // HIPAA mode: billing is off, so there is nothing to pay for and no pause to lift by paying.
+  if (useHipaaMode()) return null;
   if (isStarterPaused(ai)) {
     return (
       <div

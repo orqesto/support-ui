@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -24,13 +26,14 @@ type Loaded =
 export const CustomApiTemplatePage = () => {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
+  const hipaaMode = useHipaaMode();
   const canManage = hasPermission(Permission.MANAGE_INTEGRATIONS);
   const connectionId = Number(useParams<{ connectionId: string }>().connectionId);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [chosen, setChosen] = useState<CustomApiTemplate | null>(null);
 
   useEffect(() => {
-    if (!canManage) return;
+    if (!canManage || hipaaMode) return;
     let cancelled = false;
     const load = async () => {
       if (!Number.isInteger(connectionId) || connectionId <= 0) {
@@ -68,7 +71,7 @@ export const CustomApiTemplatePage = () => {
     return () => {
       cancelled = true;
     };
-  }, [canManage, connectionId]);
+  }, [canManage, hipaaMode, connectionId]);
 
   /**
    * F4: a template applied in part hands its notice (what was kept, what was not) to the lookups
@@ -88,7 +91,9 @@ export const CustomApiTemplatePage = () => {
           Custom APIs
         </Button>
 
-        {!canManage ? (
+        {hipaaMode ? (
+          <HipaaOffNote what="Custom APIs" />
+        ) : !canManage ? (
           <Alert variant="warning">
             <AlertDescription>
               You need permission to manage integrations to edit lookups. Ask a workspace admin.

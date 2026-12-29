@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@/lib/stripeLoader';
 import { Check } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';

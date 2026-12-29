@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
@@ -70,13 +71,16 @@ export function useCustomApiLookupAvailabilityState(surface: LookupSurface): Loo
     (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
   );
   const userId = useAuthStore((state) => state.user?.id ?? null);
+  const hipaaMode = useHipaaMode();
   const { data, error, isError } = useQuery({
     queryKey: [AVAILABILITY_KEY, orgId, userId, surface],
     queryFn: () => customApiLookupService.availability(surface),
-    enabled: orgId !== null,
+    enabled: orgId !== null && !hipaaMode,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
+  // HIPAA mode: custom APIs are off, whatever was read before.
+  if (hipaaMode) return 'none';
   if (isError) return getErrorStatus(error) === 404 ? 'not_on_server' : 'none';
   if (data === undefined) return 'loading';
   return data ? 'available' : 'none';
@@ -108,6 +112,8 @@ export function useCustomApiLookupCount(surface: LookupSurface): number | null {
  */
 export function useCustomApiLookupOptions(surface: LookupSurface): RunnableLookup[] | null {
   const { data } = useLookupOptionsQuery(surface);
+  const hipaaMode = useHipaaMode();
+  if (hipaaMode) return null;
   return Array.isArray(data) ? data : null;
 }
 
@@ -127,10 +133,11 @@ function useLookupOptionsQuery(surface: LookupSurface) {
     (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
   );
   const userId = useAuthStore((state) => state.user?.id ?? null);
+  const hipaaMode = useHipaaMode();
   return useQuery({
     queryKey: [AVAILABILITY_KEY, 'options', orgId, userId, surface],
     queryFn: () => customApiLookupService.lookupOptions(surface),
-    enabled: orgId !== null,
+    enabled: orgId !== null && !hipaaMode,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });

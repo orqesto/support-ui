@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { Database, RefreshCw, TestTube2, Trash2, Unplug } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useResultFor } from '@/features/settings/hooks/useResultFor';
@@ -111,6 +113,7 @@ export const DatabaseConfigCard = ({
 }: Props) => {
   const { hasPermission } = usePermissions();
   const canManage = hasPermission(Permission.MANAGE_INTEGRATIONS);
+  const hipaaMode = useHipaaMode();
 
   const [display, setDisplay] = useState<DatabaseDisplay | null>(null);
   const [loading, setLoading] = useState(true);
@@ -273,6 +276,7 @@ export const DatabaseConfigCard = ({
           the connection string is never shown again.
         </p>
 
+        {hipaaMode && <HipaaOffNote what="Bring your own Postgres" />}
         {loading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : unavailable === 'older_backend' ? (
@@ -343,16 +347,18 @@ export const DatabaseConfigCard = ({
             )}
 
             <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleReverify()}
-                isLoading={reverifying}
-                disabled={!canManage}
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Re-verify
-              </Button>
+              {!hipaaMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleReverify()}
+                  isLoading={reverifying}
+                  disabled={!canManage}
+                >
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Re-verify
+                </Button>
+              )}
               {canRemove && canManage && (
                 <Button
                   variant="destructive"
@@ -371,7 +377,7 @@ export const DatabaseConfigCard = ({
           </div>
         ) : (
           <>
-            {!hideModeToggle && (
+            {!hideModeToggle && !hipaaMode && (
               <div
                 className="inline-flex rounded-lg border p-0.5 bg-muted/40"
                 role="group"
@@ -394,11 +400,12 @@ export const DatabaseConfigCard = ({
               </div>
             )}
 
-            {mode === 'managed' ? (
+            {hipaaMode && mode !== 'managed' ? null : mode === 'managed' ? (
               <div className="space-y-3 rounded-lg border bg-muted/50 p-4 text-sm text-muted-foreground">
                 <p>
-                  This workspace's data is on Odly's managed database. Switch to “Bring your own
-                  Postgres” to move it to a database you run.
+                  This workspace's data is on Odly's managed database.
+                  {!hipaaMode &&
+                    ' Switch to “Bring your own Postgres” to move it to a database you run.'}
                 </p>
                 {retention && (
                   <p

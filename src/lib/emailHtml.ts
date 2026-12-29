@@ -169,6 +169,8 @@ export type EmailRenderContext = {
    * the `X-Organization-Context` header never reaches the backend. See `proxyRemoteImages`.
    */
   organizationId?: number | null;
+  /** HIPAA mode: only pictures the mail carried itself (`cid:`) are shown. */
+  blockRemote?: boolean;
 };
 
 /** The image-proxy endpoint for one message. Kept identical in shape to `proxyRemoteImages`. */
@@ -196,7 +198,7 @@ const OL_TYPE_STYLE: Record<string, string> = {
   I: 'upper-roman',
 };
 
-let activeContext: { proxyBase: string; eventId: number } | null = null;
+let activeContext: { proxyBase: string; eventId: number; blockRemote?: boolean } | null = null;
 
 let purifier: ReturnType<typeof createDOMPurify> | null = null;
 
@@ -232,7 +234,7 @@ function emailPurifier(): ReturnType<typeof createDOMPurify> {
 
     if (node.hasAttribute('style')) {
       const filtered = context
-        ? filterDeclarations(node.getAttribute('style') ?? '', context.proxyBase)
+        ? filterDeclarations(node.getAttribute('style') ?? '', context.proxyBase, context.blockRemote)
         : '';
       // An empty `style=""` is noise in the DOM and reads as "the sender set nothing" when in
       // fact everything they set was refused. Remove the attribute instead.
@@ -276,7 +278,8 @@ function emailPurifier(): ReturnType<typeof createDOMPurify> {
      */
     if (node.tagName === 'IMG') {
       const src = node.getAttribute('src') ?? '';
-      if (!context || !src.startsWith(context.proxyBase)) node.remove();
+      if (!context || !src.startsWith(context.proxyBase + (context.blockRemote ? '?cid=' : '')))
+        node.remove();
     }
   });
 
@@ -294,7 +297,11 @@ function emailPurifier(): ReturnType<typeof createDOMPurify> {
  */
 export function sanitizeEmailHtml(html: string, context: EmailRenderContext): string {
   const instance = emailPurifier();
-  activeContext = { proxyBase: imageProxyBase(context), eventId: context.eventId };
+  activeContext = {
+    proxyBase: imageProxyBase(context),
+    eventId: context.eventId,
+    blockRemote: context.blockRemote,
+  };
   try {
     return instance.sanitize(html, {
       ALLOWED_TAGS: EMAIL_ALLOWED_TAGS,

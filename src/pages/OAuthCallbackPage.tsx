@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { logger } from '@/lib/logger';
@@ -47,6 +49,7 @@ export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProv
   // Microsoft only: a full-page sign-in, whose tab does not close itself.
   const [backTo, setBackTo] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
+  const hipaaMode = useHipaaMode();
   const [status, setStatus] = useState<'processing' | 'success' | 'unconfirmed' | 'error'>(
     'processing'
   );
@@ -59,6 +62,14 @@ export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProv
   const dispatchedRef = useRef(false);
 
   useEffect(() => {
+    // HIPAA mode: Gmail is off. A Microsoft 365 sign-in is not (the server checks its hosts).
+    if (hipaaMode && !microsoft) {
+      sessionStorage.removeItem(handoff.pendingConfigKey);
+      sessionStorage.removeItem(handoff.payloadKey);
+      setStatus('error');
+      setMessage(HIPAA_OFF_TEXT);
+      return;
+    }
     if (dispatchedRef.current) return;
     dispatchedRef.current = true;
 
@@ -185,7 +196,7 @@ export const OAuthCallbackPage = ({ provider = 'gmail' }: { provider?: OAuthProv
       setStatus('error');
       setMessage('Failed to save authorization code. Please try again.');
     }
-  }, [searchParams, provider, microsoft, handoff]);
+  }, [searchParams, provider, microsoft, handoff, hipaaMode]);
 
   return (
     <div className="flex justify-center items-center min-h-screen bg-muted">

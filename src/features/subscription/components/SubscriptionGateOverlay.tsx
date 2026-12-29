@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionGateStore } from '@/stores/subscriptionGateStore';
 
@@ -20,12 +21,14 @@ export function SubscriptionGateOverlay() {
   const message = useSubscriptionGateStore((state) => state.message);
   const code = useSubscriptionGateStore((state) => state.code);
   const canChoosePlan = useSubscriptionGateStore((state) => state.canChoosePlan);
+  const hipaaMode = useHipaaMode();
   const logout = useAuthStore((state) => state.logout);
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   // Let users reach the billing pages (exempt from the gate): status, and choosing a plan.
-  if (!gated || pathname.startsWith('/subscription') || pathname.startsWith('/pricing')) {
+  // HIPAA mode: billing is off, so nothing here locks the app or asks for a plan.
+  if (!gated || hipaaMode || pathname.startsWith('/subscription') || pathname.startsWith('/pricing')) {
     return null;
   }
 

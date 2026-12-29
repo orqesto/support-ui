@@ -1,3 +1,4 @@
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 
@@ -337,5 +338,17 @@ describe('Next on the People step saves unsaved team ticks first', () => {
     expect(await indicator('Step 2 of 3 — People')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect(await indicator('Step 3 of 3 — Payment')).toBeInTheDocument();
+  });
+});
+
+describe('HIPAA mode: an earlier pick of our AI', () => {
+  afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
+  it.each([true, false])('mode %s', async (on) => {
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    version.current = { data: { billingEnabled: false }, isError: false };
+    render(<OnboardingWizard />);
+    await screen.findByText('ai-step');
+    // Off: the pick counts (Next). On: it does not, so the step is still open.
+    expect(screen.queryByRole('button', { name: /Skip this step/ }) !== null).toBe(on);
   });
 });

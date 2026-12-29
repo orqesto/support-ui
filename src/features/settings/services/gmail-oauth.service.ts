@@ -1,3 +1,5 @@
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { apiClient } from '@/lib/api-client';
 import {
   GMAIL_OAUTH_PAYLOAD_KEY,
@@ -150,6 +152,10 @@ export const gmailOAuthService = {
     config: ConnectWithPopupConfig
   ): Promise<ApiResponse<{ email: string; id: number }>> =>
     new Promise((resolve) => {
+      if (useHipaaModeStore.getState().hipaaMode) {
+        resolve({ success: false, error: HIPAA_OFF_TEXT });
+        return;
+      }
       const {
         searchQuery,
         maxResults,
@@ -351,6 +357,7 @@ export const gmailOAuthService = {
   redirectToOAuth: async (
     config: ConnectWithPopupConfig
   ): Promise<ApiResponse<{ authUrl: string }>> => {
+    if (useHipaaModeStore.getState().hipaaMode) return { success: false, error: HIPAA_OFF_TEXT };
     const configResponse = await gmailOAuthService.getConfig();
     if (!configResponse.success || !configResponse.data) {
       return { success: false, error: 'Failed to get OAuth configuration' };
@@ -407,6 +414,7 @@ export const gmailOAuthService = {
     sessionStorage.removeItem(GMAIL_OAUTH_PAYLOAD_KEY);
     sessionStorage.removeItem(GMAIL_OAUTH_PENDING_CONFIG_KEY);
     if (!payloadRaw) return null;
+    if (useHipaaModeStore.getState().hipaaMode) return { success: false, error: HIPAA_OFF_TEXT };
 
     let payloadParsed: unknown;
     let pendingParsed: unknown;

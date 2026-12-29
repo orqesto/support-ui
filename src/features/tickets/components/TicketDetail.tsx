@@ -21,6 +21,7 @@ import { TicketPanelTabs } from './TicketPanelTabs';
 import { TicketReachStrip } from './TicketReachStrip';
 import { STATUS_DOT, StatusDot, plainText } from './list/ticketRowBits';
 import {
+  JiraKey,
   JiraSection,
   PRIORITY_OPTIONS,
   STATUS_LABELS,
@@ -34,7 +35,6 @@ import { Button } from '@/components/ui/Button';
 import { TicketLabelsField } from './TicketLabelsField';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { Card } from '@/components/ui/Card';
-import { ExternalLink } from '@/components/ui/ExternalLink';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { formatAge } from '@/lib/utils';
@@ -480,11 +480,7 @@ export const TicketDetail = ({
                 {ticket.externalId && (
                   <span className="inline-flex gap-1 items-center font-mono text-[11px]">
                     <Lock className="w-3 h-3" />
-                    {ticket.externalUrl ? (
-                      <ExternalLink href={ticket.externalUrl}>{ticket.externalId}</ExternalLink>
-                    ) : (
-                      ticket.externalId
-                    )}
+                    <JiraKey ticket={ticket} />
                   </span>
                 )}
               </div>

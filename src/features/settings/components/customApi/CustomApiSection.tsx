@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CustomApiSettings } from './CustomApiSettings';
@@ -27,6 +29,7 @@ interface Props {
 
 export const CustomApiSection = ({ canManageVendors }: Props) => {
   const navigate = useNavigate();
+  const hipaaMode = useHipaaMode();
   /** F4: what a template applied in part kept and did not (handed over by the template page). */
   const state: unknown = useLocation().state;
   const templateNotice =
@@ -53,24 +56,34 @@ export const CustomApiSection = ({ canManageVendors }: Props) => {
           <AlertDescription>{templateNotice}</AlertDescription>
         </Alert>
       )}
+      {hipaaMode && <HipaaOffNote what="Custom APIs" />}
       <CustomApiSettings
         key={reloadKey}
         canManageVendors={canManageVendors}
-        onAddVendor={canManageVendors ? () => setAdding(true) : undefined}
+        hipaaOff={hipaaMode}
+        onAddVendor={canManageVendors && !hipaaMode ? () => setAdding(true) : undefined}
         // ⛔ Only an org_admin gets an edit dialog — the vendor routes are `requireOrgAdmin`, so
         // handing a moderator this form would show them a screen whose save is a 403.
-        onOpenVendor={canManageVendors ? (connection) => setEditing(connection) : undefined}
+        onOpenVendor={
+          canManageVendors && !hipaaMode ? (connection) => setEditing(connection) : undefined
+        }
         // ⛔ Lookups are NOT admin-gated (D40): a moderator owns them, and the backend keeps the
         // endpoint routes on MANAGE_INTEGRATIONS for exactly that reason.
-        onAddLookup={(connection) => navigate(customApiLookupPath(connection.id, 'new'))}
+        onAddLookup={
+          hipaaMode
+            ? undefined
+            : (connection) => navigate(customApiLookupPath(connection.id, 'new'))
+        }
         // Same gate as onAddLookup: a template only pre-fills that same lookup form.
-        onStartFromTemplate={(connection) => navigate(customApiTemplatePath(connection.id))}
+        onStartFromTemplate={
+          hipaaMode ? undefined : (connection) => navigate(customApiTemplatePath(connection.id))
+        }
         onEditLookup={(connection, endpoint) =>
           navigate(customApiLookupPath(connection.id, endpoint.id))
         }
       />
 
-      {(adding || editing) && (
+      {!hipaaMode && (adding || editing) && (
         <CustomApiVendorForm
           open
           // A fresh form per vendor: `useState` initialisers run once per mount, so reusing one
