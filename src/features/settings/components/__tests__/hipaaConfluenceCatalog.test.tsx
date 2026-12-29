@@ -7,6 +7,7 @@ import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 vi.mock('@/features/kb', () => ({
   ConfluenceCatalogSection: () => <p>confluence catalog</p>,
   KbAutoActionsPanel: () => null,
+  KnowledgeMarketsSection: () => null,
   useAutoActionsAvailable: () => true,
 }));
 vi.mock('@/lib/api-client', () => ({
