@@ -9,7 +9,7 @@ describe('split-campaign-threads repair entry', () => {
   const entry = REPAIRS.find((repair) => repair.id === 'split-campaign-threads');
 
   it('posts to the backend route, per workspace, with Check before Apply', () => {
-    expect(entry).toMatchObject({ path: 'split-campaign-threads', scope: 'workspace' });
+    expect(entry).toMatchObject({ path: 'split-campaign-threads' });
     // POST (the default), and not report-only: Check, then Apply.
     expect(entry?.method).toBeUndefined();
     expect(entry?.checkOnly).toBeFalsy();

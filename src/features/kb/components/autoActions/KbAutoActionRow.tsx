@@ -20,7 +20,13 @@ import {
   type KbAutoGateRefusal,
   type KbAutoRemoveMode,
 } from '@/features/kb/services/kbAutoActions.service';
-import { ACTION_LABELS, backlogBlockedLine, blockedByLine, gateLine } from './kbAutoActionCopy';
+import {
+  ACTION_LABELS,
+  backlogBlockedLine,
+  blockedByLine,
+  gateLine,
+  switchedBackLine,
+} from './kbAutoActionCopy';
 import { KbAutoSampleReview } from './KbAutoSampleReview';
 
 const MODE_HELP: Record<KbAutoRemoveMode, string> = {
@@ -101,6 +107,7 @@ export const KbAutoActionRow = ({
   const locked = !state.gate.allowed && !canOverrideGate && state.mode !== 'auto';
   const showGate = refusal !== null || (state.mode !== 'auto' && !state.gate.allowed);
   const blocked = blockedByLine(state.blockedBy);
+  const switchedBack = switchedBackLine(state.switchedBack);
   const backlogBlocked = backlogBlockedLine(state.backlogBlockedBy);
 
   const segments: Segment<KbAutoRemoveMode>[] = [
@@ -156,6 +163,11 @@ export const KbAutoActionRow = ({
       <Card>
         <CardContent className="pt-4 space-y-3 text-sm">
           <p className="font-medium">{label}</p>
+          {switchedBack && (
+            <Alert variant="warning">
+              <AlertDescription>{switchedBack}</AlertDescription>
+            </Alert>
+          )}
           {blocked && (
             <Alert variant="warning">
               <AlertDescription>{blocked}</AlertDescription>

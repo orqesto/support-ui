@@ -74,3 +74,19 @@ describe('Slack connection broken in the bell', () => {
     expect(screen.queryByText(/reconnect Slack/)).toBeNull();
   });
 });
+
+describe('a KB action switched back from Automatic in the bell', () => {
+  it('reads as Knowledge base, says why, and links to Automatic actions', () => {
+    renderRow(
+      row('kb_automatic_action' as SLABreachNotification['type'], {
+        title: 'No longer automatic: Set aside answers about one customer',
+        subject: 'People undid or disagreed with 6 of the 40 knowledge base entries it changed.',
+      })
+    );
+    expect(screen.getByText('Knowledge base')).toBeInTheDocument();
+    expect(screen.getByText(/6 of the 40/)).toBeInTheDocument();
+    expect(document.querySelector('a[href="/settings#ai/automatic-actions"]')).not.toBeNull();
+    expect(document.querySelector('a[href^="/tickets/"]')).toBeNull();
+    expect(screen.queryByText(/over$/)).toBeNull();
+  });
+});

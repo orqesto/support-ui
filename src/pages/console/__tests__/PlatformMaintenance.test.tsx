@@ -5,7 +5,6 @@
  * - a repair's Check sends NO apply and names the picked workspace on the request itself (the
  *   platform console sends no workspace by default);
  * - Apply needs a Check first and a confirm, and only then sends `apply: true`;
- * - an all-workspaces repair applies to exactly the workspaces its check found;
  * - "Repairs allowed" off disables every Check and Apply.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
@@ -34,7 +33,13 @@ vi.mock('@/hooks/usePlatformAdmin', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { PlatformMaintenance, describeSchedule } from '../PlatformMaintenance';
+import {
+  PlatformMaintenance,
+  describeProgress,
+  describeSchedule,
+  formatValue,
+} from '../PlatformMaintenance';
+import { LISTED_REPAIRS } from '@/components/console/maintenance/ListedRepairRow';
 import { REPAIRS } from '@/components/console/maintenance/repairCatalog';
 
 const REPAIR_APPLY_BUTTONS = REPAIRS.filter((repair) => !repair.checkOnly).length;
@@ -255,35 +260,6 @@ describe('PlatformMaintenance — repairs', () => {
     );
   });
 
-  it('an all-workspaces repair applies to exactly the workspaces its check found', async () => {
-    api.post.mockResolvedValueOnce({
-      data: {
-        data: {
-          workspaces: [{ organizationId: 4 }, { organizationId: 9 }],
-          organizationIds: [4, 9],
-        },
-      },
-    });
-    api.post.mockResolvedValue({ data: { data: { updated: [] } } });
-    renderPage();
-    const row = await screen.findByTestId('repair-deleted-at-backfill');
-    fireEvent.click(within(row).getByRole('button', { name: 'Check' }));
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith('/api/system/deleted-at-backfill', {}, {})
-    );
-    const apply = within(row).getByRole('button', { name: 'Apply' });
-    await waitFor(() => expect(apply).not.toBeInactive());
-    fireEvent.click(apply);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Apply' }).at(-1) as HTMLElement);
-    await waitFor(() =>
-      expect(api.post).toHaveBeenLastCalledWith(
-        '/api/system/deleted-at-backfill',
-        { apply: true, organizationIds: [4, 9] },
-        {}
-      )
-    );
-  });
-
   it('repairs switched off: every Check and Apply is disabled, and the switch PATCHes', async () => {
     api.get.mockImplementation((url: string) =>
       url === '/api/system/maintenance'
@@ -364,24 +340,6 @@ describe('PlatformMaintenance — repairs', () => {
     const fresh = screen.getByTestId('repair-repair-swept-reopens');
     expect(within(fresh).queryByText('Check (nothing changed)')).toBeNull();
     expect(within(fresh).getByRole('button', { name: 'Apply' })).toBeInactive();
-  });
-
-  it('an all-workspaces Check adds up the counts of the workspaces it found', async () => {
-    api.post.mockResolvedValue({
-      data: {
-        data: {
-          workspaces: [
-            { organizationId: 4, candidates: 5, samples: [] },
-            { organizationId: 9, candidates: 7, samples: [] },
-          ],
-          organizationIds: [4, 9],
-        },
-      },
-    });
-    renderPage();
-    const row = await screen.findByTestId('repair-deleted-at-backfill');
-    fireEvent.click(within(row).getByRole('button', { name: 'Check' }));
-    expect(await within(row).findByText('2 item(s) · candidates 12')).toBeTruthy();
   });
 
   it('the read-only report stays available while repairs are switched off', async () => {
@@ -695,5 +653,39 @@ describe('PlatformMaintenance — tools moved from Console → System', () => {
     expect(await screen.findByText('Sync checkpoints')).toBeTruthy();
     expect(screen.getByText(/2 checkpoints stored/)).toBeTruthy();
     expect(screen.getByText('Global-admin memberships')).toBeTruthy();
+  });
+});
+
+describe('PlatformMaintenance: the repair list', () => {
+  it('lists exactly the repairs a person decides on; the automatic ones have no button', () => {
+    const ids = [...REPAIRS, ...LISTED_REPAIRS].map((repair) => repair.id);
+    expect(ids).toHaveLength(20);
+    for (const gone of [
+      'repair-routed-outreach',
+      'repair-old-imports',
+      'repair-outbound-only-new-threads',
+      'kb-delete-reason-backfill',
+      'deleted-at-backfill',
+      'retire-degenerate-feedback-rules',
+      'audit-mail-sources',
+      'repair-stale-drafts',
+      'repair-bounce-damage',
+      'mark-automatic-replies-status',
+    ]) {
+      expect(ids).not.toContain(gone);
+    }
+  });
+
+  it('a list of records in a result shows its counts added up', () => {
+    expect(formatValue([{ candidates: 5 }, { candidates: 7 }])).toBe('2 item(s) · candidates 12');
+  });
+
+  it('a job made of steps says how far it is and what it did', () => {
+    expect(describeProgress({ done: false, stepsDone: 9, stepsTotal: 16, changed: 1200 })).toBe(
+      `9 of 16 steps done · ${(1200).toLocaleString()} changed`
+    );
+    expect(
+      describeProgress({ done: true, stepsDone: 16, stepsTotal: 16, changed: 3, leftForPerson: 2 })
+    ).toBe('Done · 3 changed · 2 left for a person');
   });
 });

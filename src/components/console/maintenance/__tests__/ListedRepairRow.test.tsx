@@ -1,5 +1,5 @@
 /**
- * Console → Maintenance listed repairs (wrong-label replies, outbound-only new threads). Renders
+ * Console → Maintenance listed repairs (wrong-label replies). Renders
  * the real row and service over a mocked transport, so the request each button sends is what is
  * asserted: Check is a dry run naming the workspace in body and context; Apply needs a Check and
  * a confirm, writes the first 20 of the checked page, then checks again; a cut list says so.
@@ -13,10 +13,8 @@ vi.mock('@/lib/api-client', () => ({ apiClient: api }));
 import { LISTED_REPAIRS, ListedRepairRow } from '../ListedRepairRow';
 
 const wrongLabel = LISTED_REPAIRS.find((def) => def.id === 'repair-wrong-label-replies')!;
-const outboundOnly = LISTED_REPAIRS.find((def) => def.id === 'repair-outbound-only-new-threads')!;
 
 const WRONG_LABEL_PATH = '/api/system/repair-wrong-label-replies';
-const OUTBOUND_PATH = '/api/system/repair-outbound-only-new-threads';
 
 const messageRow = (id: number, extra: Record<string, unknown> = {}) => ({
   id,
@@ -226,86 +224,5 @@ describe('ListedRepairRow — wrong-label replies', () => {
     cleanup();
     renderRow(wrongLabel, null, true);
     expect(screen.getByRole('button', { name: 'Check' })).toBeInactive();
-  });
-});
-
-describe('ListedRepairRow — outbound-only new threads', () => {
-  it('lists threads by public id, and Apply sends dryRun false for the checked batch', async () => {
-    api.post
-      .mockResolvedValueOnce({
-        data: {
-          data: {
-            dryRun: true,
-            totalInScope: 3,
-            selected: 3,
-            limit: 200,
-            counts: { selected: 3 },
-            rows: [
-              {
-                id: 7,
-                publicId: 'EX-SUP-7',
-                createdAt: '2026-11-02T08:00:00Z',
-                outcome: 'selected',
-              },
-              {
-                id: 8,
-                publicId: 'EX-SUP-8',
-                createdAt: '2026-11-02T09:00:00Z',
-                outcome: 'selected',
-              },
-              { id: 9, publicId: null, createdAt: '2026-11-02T09:30:00Z', outcome: 'selected' },
-            ],
-            nextAfterId: null,
-          },
-        },
-      })
-      .mockResolvedValueOnce({
-        data: {
-          data: {
-            dryRun: false,
-            totalInScope: 3,
-            selected: 3,
-            counts: { updated: 2, error: 1 },
-            rows: [
-              { id: 7, publicId: 'EX-SUP-7', outcome: 'updated' },
-              { id: 8, publicId: 'EX-SUP-8', outcome: 'updated' },
-              { id: 9, publicId: null, outcome: 'error', detail: 'lock timeout' },
-            ],
-            nextAfterId: null,
-          },
-        },
-      })
-      .mockResolvedValueOnce({
-        data: {
-          data: {
-            dryRun: true,
-            totalInScope: 1,
-            selected: 1,
-            rows: [{ id: 9, outcome: 'selected' }],
-          },
-        },
-      });
-    renderRow(outboundOnly);
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-    const result = await screen.findByTestId('repair-outbound-only-new-threads-check');
-    expect(within(result).getByText('3 threads to change in this workspace.')).toBeTruthy();
-    expect(within(result).getAllByText('EX-SUP-7').length).toBeGreaterThan(0);
-    expect(within(result).getAllByText('#9').length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Apply first 3' }));
-    expect(await screen.findByText('Apply to 3 threads?')).toBeTruthy();
-    await confirmApply();
-    await waitFor(() =>
-      expect(api.post).toHaveBeenNthCalledWith(
-        2,
-        OUTBOUND_PATH,
-        { organizationId: 12, dryRun: false, limit: 3 },
-        { organizationContext: 12 }
-      )
-    );
-    const applied = await screen.findByTestId('repair-outbound-only-new-threads-applied');
-    expect(within(applied).getAllByText('Moved to Pending').length).toBeGreaterThan(0);
-    expect(within(applied).getAllByText('lock timeout').length).toBeGreaterThan(0);
-    expect(await screen.findByText('1 thread to change in this workspace.')).toBeTruthy();
   });
 });

@@ -9,7 +9,7 @@ describe('spoofed-sender-report entry', () => {
   const entry = REPAIRS.find((repair) => repair.id === 'spoofed-sender-report');
 
   it('posts to the backend route, per workspace, as a report with no Apply', () => {
-    expect(entry).toMatchObject({ path: 'spoofed-sender-report', scope: 'workspace' });
+    expect(entry).toMatchObject({ path: 'spoofed-sender-report' });
     // POST (the default): a GET would drop the `afterEventId` the paged Check sends.
     expect(entry?.method).toBeUndefined();
     expect(entry?.checkOnly).toBe(true);

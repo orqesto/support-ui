@@ -40,6 +40,7 @@ export const NOTIFICATION_KIND_LABELS: Record<string, string> = {
   ai_token_limit_reached: 'AI token limit reached',
   mailbox_address_undeclared: 'Mailbox address not declared',
   slack_connection_broken: 'Slack connection broken',
+  kb_action_switched_back: 'Knowledge base action no longer automatic',
 };
 
 /**

@@ -70,10 +70,21 @@ const countOf = (count: number, noun: string): string =>
 
 /**
  * A backlog job's standing in words — generic over any job whose last run carries `progress`
- * (`done`, `rowsLeft`, `workspacesLeft`). Null only when there is no progress.
+ * (`done`, `rowsLeft`, `workspacesLeft`, or steps with what they changed). Null only when there is
+ * no progress.
  */
 export const describeProgress = (progress: MaintenanceJobProgress | undefined): string | null => {
   if (!progress) return null;
+  const { stepsDone, stepsTotal, changed, leftForPerson } = progress;
+  if (typeof stepsDone === 'number' && typeof stepsTotal === 'number') {
+    const parts = [
+      progress.done === true ? 'Done' : `${stepsDone} of ${countOf(stepsTotal, 'step')} done`,
+    ];
+    if (typeof changed === 'number') parts.push(`${changed.toLocaleString()} changed`);
+    if (typeof leftForPerson === 'number' && leftForPerson > 0)
+      parts.push(`${leftForPerson.toLocaleString()} left for a person`);
+    return parts.join(' · ');
+  }
   if (progress.done === true) return 'Done';
   const { rowsLeft, workspacesLeft } = progress;
   // rowsLeft null/missing = unknown (a tick that ran out of its time budget stops counting).
@@ -164,7 +175,7 @@ const RepairRow = ({
   organizationId: number | null;
   allowed: boolean;
 }) => {
-  const [busy, setBusy] = useState<'check' | 'apply' | null>(null);
+  const [busy, setBusy] = useState<'check' | 'apply' | 'progress' | null>(null);
   const [checked, setChecked] = useState<RepairResult | null>(null);
   const [applied, setApplied] = useState<RepairResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -174,19 +185,16 @@ const RepairRow = ({
   // Where the last Check started: Apply must write that same batch, not the one after it.
   const [checkedFrom, setCheckedFrom] = useState<number | null>(null);
 
-  const needsWorkspace = repair.scope === 'workspace' && !organizationId;
-  const target = repair.scope === 'workspace' ? organizationId : null;
-  const platformIds =
-    repair.scope === 'platform' && Array.isArray(checked?.organizationIds)
-      ? (checked.organizationIds as number[])
-      : [];
+  // The newest background run, for a repair that has one.
+  const [progress, setProgress] = useState<RepairResult | null>(null);
+
+  const needsWorkspace = !organizationId;
 
   const run = async (apply: boolean) => {
     setBusy(apply ? 'apply' : 'check');
     setError(null);
     try {
       const body: Record<string, unknown> = apply ? { apply: true } : {};
-      if (apply && repair.scope === 'platform') body.organizationIds = platformIds;
       const from = apply ? checkedFrom : cursor;
       if (repair.pagedByEventId && from !== null) body.afterEventId = from;
       if (!apply) setCheckedFrom(from);
@@ -194,7 +202,7 @@ const RepairRow = ({
         repair.path,
         repair.method ?? 'post',
         body,
-        target
+        organizationId
       );
       if (repair.pagedByEventId) {
         const next = result.nextAfterEventId;
@@ -217,12 +225,20 @@ const RepairRow = ({
     }
   };
 
-  const applyDisabled =
-    !allowed ||
-    needsWorkspace ||
-    busy !== null ||
-    checked === null ||
-    (repair.scope === 'platform' && platformIds.length === 0);
+  const readProgress = async () => {
+    setBusy('progress');
+    setError(null);
+    try {
+      setProgress(await maintenanceService.runRepair(repair.path, 'get', {}, organizationId));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'The progress could not be read.'));
+      setProgress(null);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const applyDisabled = !allowed || needsWorkspace || busy !== null || checked === null;
 
   return (
     <li
@@ -232,14 +248,7 @@ const RepairRow = ({
     >
       <div className="flex flex-wrap gap-3 justify-between items-start">
         <div className="min-w-0 flex-1 basis-64">
-          <p className="font-medium text-foreground">
-            {repair.label}{' '}
-            {repair.scope === 'platform' && (
-              <Badge variant="secondary" size="sm">
-                All workspaces
-              </Badge>
-            )}
-          </p>
+          <p className="font-medium text-foreground">{repair.label}</p>
           <p className="text-sm text-muted-foreground">{repair.does}</p>
         </div>
         <div className="flex gap-2">
@@ -253,6 +262,17 @@ const RepairRow = ({
           >
             {cursor !== null ? 'Check next batch' : 'Check'}
           </Button>
+          {repair.hasProgress && (
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={busy === 'progress'}
+              disabled={needsWorkspace || busy !== null}
+              onClick={() => void readProgress()}
+            >
+              Progress
+            </Button>
+          )}
           {!repair.checkOnly && (
             <Button
               size="sm"
@@ -285,6 +305,7 @@ const RepairRow = ({
         ) : (
           <RepairResultView title="Applied" result={applied} />
         ))}
+      {progress && <RepairResultView title="Newest run" result={progress} />}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -293,9 +314,7 @@ const RepairRow = ({
         description={
           <span className="space-y-2 block">
             <span className="block">
-              {repair.scope === 'platform'
-                ? `This writes in the ${platformIds.length} workspace(s) the check found.`
-                : 'This writes in the selected workspace. The change is audit-logged.'}
+              This writes in the selected workspace. The change is audit-logged.
             </span>
             {repair.caution && <span className="block font-medium">{repair.caution}</span>}
           </span>
@@ -310,7 +329,7 @@ const RepairRow = ({
   );
 };
 
-/** Counts on a list of records, added up — e.g. a platform check's `workspaces[]`. */
+/** Counts on a list of records, added up — e.g. a check's `threads[]`. */
 const sumCounts = (items: unknown[]): string =>
   Object.entries(
     items.reduce<Record<string, number>>((totals, item) => {

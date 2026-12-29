@@ -260,15 +260,15 @@ describe('KbEngineActivity', () => {
     expect(within(menu).getByText('Sales')).toBeInTheDocument();
   });
 
-  it('rate the engine uses the sample and ratings endpoints and shows progress to 20 at 90%', async () => {
+  it('rate the engine uses the sample and ratings endpoints and shows progress to the gate', async () => {
     renderActivity({ defaultExpanded: true });
     const rate = await screen.findByTestId('kb-rate-engine');
     expect(
-      await within(rate).findByText('14 of 20 rated · 93% agree (needs 90%)')
+      await within(rate).findByText('14 rated · 93% agree · 6 more needed if all agree')
     ).toBeInTheDocument();
     expect(
       within(rate).getByText(
-        /After 20 ratings at 90 % or better, you can switch this action to Automatic\./
+        /You can switch an action to Automatic when people agree with at least 90% of its ratings\./
       )
     ).toBeInTheDocument();
     expect(within(rate).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '14');
