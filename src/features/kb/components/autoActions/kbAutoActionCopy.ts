@@ -4,7 +4,11 @@ import type {
   KbCapturedVia,
   KbAutoGate,
   KbAutoGateRefusal,
+  KbAutoSwitchedBack,
 } from '@/features/kb/services/kbAutoActions.service';
+
+const formatDay = (iso: string): string =>
+  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const ACTION_LABELS: Record<KbAutoActionKey, string> = {
   remove: 'Remove entries the review is sure are wrong',
@@ -44,13 +48,19 @@ const GATE_AGREEMENT_PERCENT = 90;
 export const gateLine = (
   gate: Pick<KbAutoGate, 'needRated' | 'rate' | 'reason'> | KbAutoGateRefusal
 ): string => {
-  if (gate.needRated > 0) return `Rate ${gate.needRated} more to switch this on.`;
+  if (gate.needRated > 0) return `Rate ${gate.needRated} more to switch this on, if all agree.`;
   if (gate.reason === 'low_agreement') {
     const seen = gate.rate === null ? '' : ` (${Math.round(gate.rate * 100)}% so far)`;
     return `People agreed with this too rarely${seen}; it needs ${GATE_AGREEMENT_PERCENT}% to switch on.`;
   }
   return 'Rate more to switch this on.';
 };
+
+/** Why an action is in Shadow when the nightly check, not a person, put it there. */
+export const switchedBackLine = (back: KbAutoSwitchedBack | null): string | null =>
+  back
+    ? `Switched back from Automatic on ${formatDay(back.at)}: people undid or disagreed with ${back.disagreed} of the ${back.acted} entries it changed. Entries it already changed stay as they are.`
+    : null;
 
 const SWITCH_ON: Record<string, string> = {
   'kb.consolidation_enabled': 'knowledge base consolidation',

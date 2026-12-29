@@ -13,29 +13,35 @@ import {
 } from '@/features/kb/services/kbAutoActions.service';
 import { ACTION_LABELS } from '../autoActions/kbAutoActionCopy';
 import { KbAutoSampleReview } from '../autoActions/KbAutoSampleReview';
-import { GATE_PERCENT, GATE_RATED, GATE_TEXT } from './kbActivityCopy';
+import { GATE_PERCENT, GATE_TEXT } from './kbActivityCopy';
 
 /**
  * How many ratings count toward the gate so far. The server measures a scored action at or above
- * its bar, an unscored one over everything rated; `needRated` is what is still missing of 20.
+ * its bar, an unscored one over everything rated.
  */
 export const ratedTowardGate = (overview: KbAutoActionOverview): number => {
-  if (overview.gate.needRated > 0) return Math.max(0, GATE_RATED - overview.gate.needRated);
   const measured =
     overview.threshold !== null
       ? (overview.agreement.atThreshold?.total ?? null)
       : overview.agreement.decided;
-  return measured ?? GATE_RATED;
+  return measured ?? 0;
 };
 
-/** "14 of 20 rated · 93% agree (needs 90%)". */
+/** "14 rated · 100% agree · 8 more needed if all agree"; with too little agreement "(needs 90%)". */
 export const gateProgressText = (overview: KbAutoActionOverview): string => {
   const rated = ratedTowardGate(overview);
   const agree =
     overview.gate.rate === null
       ? 'no ratings yet'
       : `${Math.round(overview.gate.rate * 100)}% agree`;
-  return `${Math.min(rated, GATE_RATED)} of ${GATE_RATED} rated · ${agree} (needs ${GATE_PERCENT}%)`;
+  const { needRated, reason } = overview.gate;
+  const missing =
+    needRated > 0
+      ? ` · ${needRated} more needed if all agree`
+      : reason === 'low_agreement'
+        ? ` (needs ${GATE_PERCENT}%)`
+        : '';
+  return `${rated} rated · ${agree}${missing}`;
 };
 
 const ActionRating = ({
@@ -48,7 +54,8 @@ const ActionRating = ({
   onRated: () => void;
 }) => {
   const [rating, setRating] = useState(false);
-  const rated = Math.min(ratedTowardGate(overview), GATE_RATED);
+  const rated = ratedTowardGate(overview);
+  const target = Math.max(1, rated + overview.gate.needRated);
   return (
     <li className="space-y-2" data-testid="kb-rate-action" data-action={action}>
       <div className="flex flex-wrap gap-2 justify-between items-center">
@@ -68,7 +75,7 @@ const ActionRating = ({
       </div>
       <Progress
         value={rated}
-        max={GATE_RATED}
+        max={target}
         size="sm"
         aria-label={`Ratings toward the gate: ${ACTION_LABELS[action]}`}
       />
