@@ -7,7 +7,7 @@ import './index.css';
 import './styles/tiptap.css';
 import App from './App.tsx';
 import { HipaaModeReader } from './hooks/useHipaaMode';
-import { IdleSignOutWarning } from './components/shared/IdleSignOutWarning';
+import { IdleSignOutWarningGate } from './components/shared/IdleSignOutWarningGate';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { startIdleSignOut } from './lib/idleSignOut';
 import { startUserIdleWatch } from './lib/userIdle';
@@ -56,7 +56,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <HipaaModeReader />
-      <IdleSignOutWarning />
+      <IdleSignOutWarningGate />
       <ThemeProvider>
         <App />
       </ThemeProvider>

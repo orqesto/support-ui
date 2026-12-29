@@ -68,6 +68,8 @@ const setSignOutAt = (next: number | null): void => {
   watchers.forEach((watcher) => watcher());
 };
 export const signOutAtSnapshot = (): number | null => signOutAt;
+/** This server asks for the automatic sign-out. Told through `onSignOutAtChange` as well. */
+export const hasIdleLimitSnapshot = (): boolean => limitMinutes !== null;
 export const onSignOutAtChange = (watcher: () => void): (() => void) => {
   watchers.add(watcher);
   return () => watchers.delete(watcher);
@@ -174,6 +176,7 @@ export const setIdleSignOutMinutes = (value: unknown): void => {
   // An old time from before the limit was on must not count.
   if (wasOff) tellTabs();
   if (next === null) write(INPUT_KEY, null);
+  watchers.forEach((watcher) => watcher());
   check();
 };
 
