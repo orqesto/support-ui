@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Toggle } from '@/components/ui/Toggle';
-import type { AfterReply } from '@/services/autoReplyRules.service';
+import { afterReplyOf, type AfterReply } from '@/services/autoReplyRules.service';
 import {
   addKeywords,
   AFTER_REPLY_OPTIONS,
@@ -247,9 +247,7 @@ export const AutoReplyRuleEditor = ({
               : AFTER_REPLY_OPTIONS.find((option) => option.value === draft.afterReply)?.help
           }
           disabled={saving}
-          onChange={(next) =>
-            onChange({ ...draft, afterReply: next === 'pending' ? 'pending' : 'resolve' })
-          }
+          onChange={(next) => onChange({ ...draft, afterReply: afterReplyOf(next) })}
         />
       </div>
       <HoldingReplyField

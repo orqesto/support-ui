@@ -1,6 +1,6 @@
 /**
- * A keyword rule's "After the reply" as the list reads it (owner 2026-11-27): 'resolve' or
- * 'pending'; a row without the field (an older backend) or with a value this bundle does not know
+ * A keyword rule's "After the reply" as the list reads it (owner 2026-11-27): 'resolve',
+ * 'pending' or 'keep_open'; a row without the field (an older backend) or with a value this bundle does not know
  * reads as 'resolve'. Invented data.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ describe('autoReplyRulesService.list — afterReply', () => {
   it.each([
     ['pending', 'pending'],
     ['resolve', 'resolve'],
+    ['keep_open', 'keep_open'],
     [undefined, 'resolve'],
     ['leave_open', 'resolve'],
     [42, 'resolve'],

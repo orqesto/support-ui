@@ -271,10 +271,10 @@ export const AutoReplyRulesSection = ({
             </CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">
               Sends a prepared reply when a new email contains one of a rule&apos;s keywords, then
-              resolves it (or, if the rule says so, sets it to wait for the customer) and labels it{' '}
-              <strong>autoReplied</strong>. A message that matches more than one rule gets no
-              automatic reply at all, not even from the AI, so a keyword can belong to only one
-              rule.
+              resolves it (or, if the rule says so, sets it to wait for the customer or keeps it
+              with the team) and labels it <strong>autoReplied</strong>. A message that matches more
+              than one rule gets no automatic reply at all, not even from the AI, so a keyword can
+              belong to only one rule.
               {showDelivery &&
                 ' A rule set to “Only suggest the reply” never sends: its reply waits on the thread as a draft.'}{' '}
               Automatic replies switched off for a mailbox
@@ -368,6 +368,9 @@ export const AutoReplyRulesSection = ({
                       {rule.suggestOnly && <Badge variant="warning">Suggests only</Badge>}
                       {rule.afterReply === 'pending' && (
                         <Badge variant="secondary">Waits for customer</Badge>
+                      )}
+                      {rule.afterReply === 'keep_open' && (
+                        <Badge variant="secondary">Stays with team</Badge>
                       )}
                       {rule.holdingReply && <Badge variant="secondary">Holding reply</Badge>}
                       {rule.lookupOrder && <Badge variant="secondary">Order details</Badge>}
