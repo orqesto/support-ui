@@ -8,7 +8,8 @@
  * for a browser that never comes back (support-service, config/sessionLimits.ts).
  */
 import { apiClient } from '@/lib/api-client';
-import { loginPathFor } from '@/lib/postLoginRedirect';
+import { getErrorStatus } from '@/lib/errorMessages';
+import { loginPathFor, routePath } from '@/lib/postLoginRedirect';
 import {
   forgetSignOutOnItsWay,
   noteSignOutOnItsWay,
@@ -20,6 +21,8 @@ import { useAuthStore } from '@/stores/authStore';
 
 const LIMIT_KEY = 'session.idleMinutes';
 const INPUT_KEY = 'session.lastInputAt';
+/** Since when the server has said nothing about the limit (`noteServerSilentOnIdleLimit`). */
+const SILENT_KEY = 'session.idleLimitSilentSince';
 /** Ends the session of the refresh token the browser holds. */
 const END_URL = '/api/auth/refresh/end';
 /**
@@ -47,7 +50,7 @@ const STAYS_ON = new Set([
   '/verify-email',
 ]);
 const staysOnPage = (pathname: string): boolean =>
-  STAYS_ON.has(pathname) || pathname.startsWith('/track/');
+  STAYS_ON.has(routePath(pathname)) || routePath(pathname).startsWith('/track/');
 /**
  * A session that began this much later than the last input is a new sign-in. The margin: a
  * sign-in is told to the tabs as input a few seconds after its session begins.
@@ -144,8 +147,13 @@ const endSession = (): Promise<void> => {
     try {
       await apiClient.post(END_URL, undefined, { signal: abort.signal });
       write(PENDING_KEY, null);
-    } catch {
-      // Still pending: `startIdleSignOut` tries again.
+    } catch (error) {
+      // A server that does not know this address is one from before the feature (a rollback, the
+      // older instance while a deploy rolls): it will never hear of this sign-out, and a mark kept
+      // for it ended every later single sign-on in this browser. Anything else: still pending,
+      // `startIdleSignOut` tries again.
+      const status = getErrorStatus(error);
+      if (status === 404 || status === 405) write(PENDING_KEY, null);
     }
   })();
   // A sign-in made meanwhile waits for it (lib/signOutInFlight.ts).
@@ -241,7 +249,7 @@ const onInput = (event: Event | undefined, kind: InputKind): void => {
 export const setIdleSignOutMinutes = (value: unknown): void => {
   const next = asLimit(value);
   if (value !== null && next === null) return;
-  silentSince = null;
+  if (read(SILENT_KEY) !== null) write(SILENT_KEY, null);
   if (next === limitMinutes) return;
   const wasOff = limitMinutes === null;
   limitMinutes = next;
@@ -261,30 +269,54 @@ export const setIdleSignOutMinutes = (value: unknown): void => {
  * rollback, or the older instance while a deploy rolls). One says nothing — the next answer may
  * come from the newer instance. Only when the server stays silent for this long is the limit
  * taken as gone; a browser would otherwise keep it for ever.
+ *
+ * Counted by all tabs together and across reloads (localStorage): a tab hardly ever asks twice,
+ * and every idle sign-out reloads the page — counted per load, a rolled-back server's limit never
+ * went. And any answer that names the limit, in any tab, starts the count again: two answers from
+ * the older instance in one tab must not take the limit from tabs that have just heard it.
  */
 const SILENT_FOR_MS = 10 * MINUTE_MS;
-let silentSince: number | null = null;
 export const noteServerSilentOnIdleLimit = (): void => {
   if (limitMinutes === null) return;
-  silentSince ??= Date.now();
-  if (Math.abs(Date.now() - silentSince) >= SILENT_FOR_MS) setIdleSignOutMinutes(null);
+  const since = read(SILENT_KEY);
+  // No count yet, or one from a clock since set back: it starts now.
+  if (since === null || since > Date.now()) {
+    write(SILENT_KEY, Date.now());
+    return;
+  }
+  if (Date.now() - since >= SILENT_FOR_MS) setIdleSignOutMinutes(null);
 };
 
 /**
  * Back from single sign-on with cookies that may be an old session's (the last input is past the
  * limit, or a sign-out the server never heard of): a new sign-in, or the old session and somebody
  * who typed the address? Only the server knows when the session began. No answer, or a session
- * that did not begin at least `marginMs` after `at` (this browser's clock): signed out.
+ * that did not begin at least `marginMs` after `at` (this browser's clock): signed out. So is a
+ * session that began longer ago than `olderThanMs` (the limit): nothing was typed since it began
+ * (the last input is older still), so it has itself been unused for longer than the limit.
+ *
+ * A server that names the session and does not say when it began is one from before the feature
+ * (a rollback): it has no limit to keep, and refusing its sessions locked single sign-on out of
+ * this browser. Its session may go on.
  */
-const sessionBeganAfter = async (at: number, marginMs: number): Promise<boolean> => {
+const sessionBeganAfter = async (
+  at: number,
+  marginMs: number,
+  olderThanMs: number | null
+): Promise<boolean> => {
   try {
     const answer = await apiClient.get<{
       data?: { isCurrent?: unknown; signedInAgoMs?: unknown }[];
     }>('/api/auth/sessions');
     const list = Array.isArray(answer.data?.data) ? answer.data.data : [];
-    const ago = list.find((session) => session.isCurrent === true)?.signedInAgoMs;
+    const current = list.find((session) => session.isCurrent === true);
+    if (current === undefined) return false;
+    if (!('signedInAgoMs' in current)) return true;
+    const ago = current.signedInAgoMs;
+    if (typeof ago !== 'number' || !Number.isFinite(ago)) return false;
+    if (olderThanMs !== null && ago >= olderThanMs) return false;
     // `ago` is a length of time by the server's clock, so the two clocks need not agree.
-    return typeof ago === 'number' && Number.isFinite(ago) && ago + marginMs < Date.now() - at;
+    return ago + marginMs < Date.now() - at;
   } catch {
     return false;
   }
@@ -297,7 +329,8 @@ const sessionBeganAfter = async (at: number, marginMs: number): Promise<boolean>
  */
 const decideAtSsoReturn = (at: number, marginMs: number, stillAsked: () => boolean): void => {
   deciding = true;
-  decided = sessionBeganAfter(at, marginMs).then((isNew) => {
+  const olderThanMs = limitMinutes === null ? null : limitMinutes * MINUTE_MS;
+  decided = sessionBeganAfter(at, marginMs, olderThanMs).then((isNew) => {
     deciding = false;
     if (!isNew && stillAsked()) {
       void signOut();
@@ -320,7 +353,7 @@ export const startIdleSignOut = (): void => {
   if (started) return;
   started = true;
   limitMinutes = asLimit(read(LIMIT_KEY));
-  const onSsoReturn = window.location.pathname === '/sso/callback';
+  const onSsoReturn = routePath(window.location.pathname) === '/sso/callback';
   if (limitMinutes !== null && useAuthStore.getState().isAuthenticated) {
     // The page was closed (or asleep) past the limit: opening it is not "still here", and neither
     // is a reload — the time goes on from the last input any tab told.
@@ -352,8 +385,12 @@ export const startIdleSignOut = (): void => {
     }
   };
   // A page kept by the browser after the sign-out left it (Back): it starts again from nothing.
+  // And a page the browser kept from before the limit ran out (Back, Forward): its timers did not
+  // run meanwhile, so the clocks are read now, not at the next look.
   const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted && leaving) window.location.reload();
+    if (!event.persisted) return;
+    if (leaving) window.location.reload();
+    else check();
   };
   window.addEventListener('storage', onStorage);
   window.addEventListener('online', retryPending);
@@ -391,7 +428,6 @@ export const stopIdleSignOut = (): void => {
   decided = Promise.resolve();
   deciding = false;
   limitMinutes = null;
-  silentSince = null;
   toldTabsAt = 0;
   setSignOutAt(null);
 };

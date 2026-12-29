@@ -26,6 +26,13 @@ const NOT_WORTH_RETURNING = [
   '/sso/callback',
 ];
 
+/**
+ * A path as the router matches it: it ignores letter case and a trailing slash, so `/SSO/callback/`
+ * shows the same page as `/sso/callback` and must be the same page here.
+ */
+export const routePath = (pathname: string): string =>
+  pathname.replace(/\/+$/, '').toLowerCase() || '/';
+
 type PathLike = { pathname: string; search?: string; hash?: string };
 
 /** A same-site path to return to, or null when the value is missing or unsafe. */
@@ -33,7 +40,7 @@ export const safeNextPath = (raw: string | null | undefined): string | null => {
   if (!raw) return null;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return null;
   const pathname = raw.split(/[?#]/)[0] ?? '';
-  if (NOT_WORTH_RETURNING.includes(pathname)) return null;
+  if (NOT_WORTH_RETURNING.includes(routePath(pathname))) return null;
   return raw;
 };
 

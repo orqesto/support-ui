@@ -26,6 +26,12 @@ describe('postLoginRedirect', () => {
   it('the single sign-on return page is not an address to come back to (it would wait on itself)', () => {
     expect(loginPathFor({ pathname: '/sso/callback', search: '?sso=ok' })).toBe('/login');
     expect(safeNextPath('/sso/callback')).toBeNull();
+    // As the router matches: letter case and a trailing slash make no other page.
+    for (const same of ['/sso/callback/', '/SSO/Callback', '/Login/', '/sso/callback/?sso=ok']) {
+      expect(safeNextPath(same)).toBeNull();
+    }
+    // CONTROL: any other page keeps its address as it was written.
+    expect(safeNextPath('/Tickets/7/')).toBe('/Tickets/7/');
   });
 
   it('after login: next wins, otherwise the dashboard', () => {

@@ -11,18 +11,13 @@ const SESSION_END_URL = '/api/auth/refresh/end';
 /** How long anything waits for the server's answer to a sign-out. */
 export const SIGN_OUT_WAIT_MS = 3_000;
 
-let ending: Promise<void> | null = null;
-let endingAbort: AbortController | null = null;
+/** Every sign-out request still on its way (a retry can start while the first is unanswered). */
+const onItsWay = new Map<Promise<void>, AbortController>();
 
 /** `call` settles when the server has answered (or the request failed); `abort` drops the request. */
 export const noteSignOutOnItsWay = (call: Promise<void>, abort: AbortController): void => {
-  ending = call;
-  endingAbort = abort;
-  void call.then(() => {
-    if (ending !== call) return;
-    ending = null;
-    endingAbort = null;
-  });
+  onItsWay.set(call, abort);
+  void call.then(() => onItsWay.delete(call));
 };
 
 /**
@@ -35,15 +30,18 @@ export const signInAfterSignOut = async <Config extends { url?: string }>(
   config: Config
 ): Promise<Config> => {
   const url = config.url ?? '';
-  if (ending !== null && url.includes('/api/auth/') && !url.includes(SESSION_END_URL)) {
-    await Promise.race([ending, new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS))]);
-    if (ending !== null) endingAbort?.abort();
+  if (onItsWay.size > 0 && url.includes('/api/auth/') && !url.includes(SESSION_END_URL)) {
+    await Promise.race([
+      Promise.all(onItsWay.keys()),
+      new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS)),
+    ]);
+    // Each one still unanswered, the first as much as a retry of it.
+    onItsWay.forEach((abort) => abort.abort());
   }
   return config;
 };
 
 /** Test seam: nothing is on its way. */
 export const forgetSignOutOnItsWay = (): void => {
-  ending = null;
-  endingAbort = null;
+  onItsWay.clear();
 };
