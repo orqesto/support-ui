@@ -3,28 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const post = vi.fn((_url: string) => Promise.resolve({}));
 const get = vi.fn((_url: string): Promise<unknown> => Promise.resolve({ data: { data: [] } }));
-type BeforeRequest = (config: { url?: string }) => Promise<{ url?: string }>;
-const beforeRequest: BeforeRequest[] = [];
+/** The way each sign-out request can be dropped, in the order they were sent. */
+const dropped: AbortSignal[] = [];
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
-    post: (url: string) => post(url),
-    get: (url: string) => get(url),
-    interceptors: {
-      request: {
-        use: (handler: BeforeRequest) => beforeRequest.push(handler) - 1,
-        eject: (id: number) => beforeRequest.splice(id, 1),
-      },
+    post: (url: string, _body?: unknown, options?: { signal?: AbortSignal }) => {
+      if (options?.signal) dropped.push(options.signal);
+      return post(url);
     },
+    get: (url: string) => get(url),
   },
 }));
 
 const {
+  noteServerSilentOnIdleLimit,
   setIdleSignOutMinutes,
   signOutAtSnapshot,
   startIdleSignOut,
   stopIdleSignOut,
   whenIdleSignOutDecided,
 } = await import('../idleSignOut');
+const { signInAfterSignOut } = await import('../signOutInFlight');
 const { startUserIdleWatch, stopUserIdleWatch } = await import('../userIdle');
 const { forgetDraftsOfRevokedLogin } = await import('@/lib/unsentDrafts');
 const { useAuthStore } = await import('@/stores/authStore');
@@ -49,6 +48,7 @@ beforeEach(() => {
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
   });
   localStorage.clear();
+  dropped.length = 0;
   post.mockReset().mockResolvedValue({});
   get.mockReset().mockResolvedValue({ data: { data: [] } });
   wentTo = null;
@@ -102,6 +102,92 @@ describe('a server without a limit', () => {
     setIdleSignOutMinutes(null);
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
     expect(signedIn()).toBe(true);
+  });
+});
+
+describe('an answer that says nothing about the limit', () => {
+  it.each([undefined, '15', 4, NaN])(
+    '%p after a limit of 15: the limit stays, and its time is not started again',
+    async (sent) => {
+      startIdleSignOut();
+      setIdleSignOutMinutes(15);
+      await vi.advanceTimersByTimeAsync(10 * MINUTE);
+      setIdleSignOutMinutes(sent);
+      // Taken for "no limit", this switched every tab off, and the next good answer began at 0.
+      setIdleSignOutMinutes(15);
+      expect(localStorage.getItem(LIMIT_KEY)).toBe('15');
+      await vi.advanceTimersByTimeAsync(5 * MINUTE + 1000);
+      expect(signedIn()).toBe(false);
+    }
+  );
+
+  it('one answer of a server that does not know the limit (a deploy still rolling) changes nothing', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    noteServerSilentOnIdleLimit();
+    await vi.advanceTimersByTimeAsync(9 * MINUTE);
+    noteServerSilentOnIdleLimit();
+    expect(localStorage.getItem(LIMIT_KEY)).toBe('15');
+    // The newer instance answers: the silence is forgotten.
+    setIdleSignOutMinutes(15);
+    press();
+    await vi.advanceTimersByTimeAsync(9 * MINUTE);
+    noteServerSilentOnIdleLimit();
+    expect(localStorage.getItem(LIMIT_KEY)).toBe('15');
+    await vi.advanceTimersByTimeAsync(6 * MINUTE + 1000);
+    expect(signedIn()).toBe(false);
+  });
+
+  it('CONTROL: a server silent for ten minutes has no limit (rolled back): the browser lets go of it', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    noteServerSilentOnIdleLimit();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    press();
+    noteServerSilentOnIdleLimit();
+    expect(localStorage.getItem(LIMIT_KEY)).toBeNull();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(signedIn()).toBe(true);
+  });
+});
+
+describe('what counts as somebody being there', () => {
+  beforeEach(() => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+  });
+  const windowFocus = () => window.dispatchEvent(new Event('focus'));
+  const tabToFront = () => document.dispatchEvent(new Event('visibilitychange'));
+
+  it.each([
+    ['the window getting the focus', windowFocus],
+    ['the tab coming to the front', tabToFront],
+  ])('%s is not: no hand did it, the time goes on', async (_name, happen) => {
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    happen();
+    await vi.advanceTimersByTimeAsync(4.5 * MINUTE);
+    expect(signOutAtSnapshot()).not.toBeNull();
+    // Not an answer to the warning either.
+    happen();
+    expect(signOutAtSnapshot()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(signedIn()).toBe(false);
+  });
+
+  it('… and after a sleep past the limit it does not sign out by itself either: the clocks do', async () => {
+    vi.setSystemTime(Date.now() + 40 * MINUTE);
+    windowFocus();
+    expect(signedIn()).toBe(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(signedIn()).toBe(false);
+  });
+
+  it('CONTROL: a key is', async () => {
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    press();
+    await vi.advanceTimersByTimeAsync(13 * MINUTE);
+    expect(signedIn()).toBe(true);
+    expect(signOutAtSnapshot()).toBeNull();
   });
 });
 
@@ -233,12 +319,27 @@ describe('the edges a review found', () => {
     expect(localStorage.getItem(INPUT_KEY)).toBe(String(Date.now()));
   });
 
+  it('a clock set back in a tab nobody touched since it loaded: counted from then, nobody is signed out', async () => {
+    localStorage.setItem(LIMIT_KEY, '15');
+    localStorage.setItem(INPUT_KEY, String(Date.now() - 5 * MINUTE));
+    startIdleSignOut();
+    // A time sync after sleep: the last input now lies in the "future".
+    vi.setSystemTime(Date.now() - 60 * MINUTE);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(signedIn()).toBe(true);
+    expect(Number(localStorage.getItem(INPUT_KEY))).toBeLessThanOrEqual(Date.now());
+    // The limit still holds from there.
+    await vi.advanceTimersByTimeAsync(15 * MINUTE);
+    expect(signedIn()).toBe(false);
+  });
+
   it('a sign-out the server did not hear is sent again when the connection is back', async () => {
     startIdleSignOut();
     setIdleSignOutMinutes(15);
     post.mockRejectedValueOnce(new Error('offline'));
     await vi.advanceTimersByTimeAsync(16 * MINUTE);
-    expect(localStorage.getItem(PENDING_KEY)).toBe('1');
+    // When it was: a session found later is told from a sign-in made since.
+    expect(localStorage.getItem(PENDING_KEY)).toBe(String(Date.now() - MINUTE));
     window.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(0);
     expect(post).toHaveBeenCalledTimes(2);
@@ -313,8 +414,77 @@ describe('opening the app again', () => {
       expect(await backFromSso(quiet)).toBe(false);
       expect(signedIn()).toBe(false);
       expect(post.mock.calls).toEqual([['/api/auth/refresh/end']]);
+      // To the plain sign-in page: sent back to this address after the next sign-in, the page
+      // (already on screen then) waited for ever.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(wentTo).toBe('/login?reason=idle');
     }
   );
+
+  describe('a sign-out the server never heard of (no network), then the single sign-on address', () => {
+    /** Signed out here `signedOutAgo` minutes ago; the old cookies are still in the browser. */
+    const openSsoAddress = async (signedOutAgo: number, limit: string | null = '15') => {
+      useAuthStore.setState({ user: null, isAuthenticated: false });
+      if (limit) localStorage.setItem(LIMIT_KEY, limit);
+      localStorage.setItem(PENDING_KEY, String(Date.now() - signedOutAgo * MINUTE));
+      window.location.pathname = '/sso/callback';
+      startIdleSignOut();
+      let shown = false;
+      void whenIdleSignOutDecided().then(() => {
+        shown = true;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      return shown;
+    };
+
+    it.each([
+      ['with the limit still known', '15'],
+      ['with the limit gone from this browser', null],
+    ])(
+      'the old session does not come back (%s): it is ended, nothing is shown',
+      async (_name, limit) => {
+        sessionBegan(50);
+        expect(await openSsoAddress(5, limit)).toBe(false);
+        expect(get.mock.calls).toEqual([['/api/auth/sessions']]);
+        expect(post.mock.calls).toEqual([['/api/auth/refresh/end']]);
+        expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+        expect(wentTo).toBe('/login?reason=idle');
+      }
+    );
+
+    it('no answer about the session: not shown either', async () => {
+      get.mockRejectedValue(new Error('offline'));
+      expect(await openSsoAddress(5)).toBe(false);
+    });
+
+    it('a sign-in made since, at the identity provider: goes on, and nothing is ended', async () => {
+      sessionBegan(1);
+      expect(await openSsoAddress(5)).toBe(true);
+      expect(post).not.toHaveBeenCalled();
+      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    });
+
+    it('the connection coming back while that is asked does not end the session found', async () => {
+      get.mockReturnValue(new Promise(() => undefined));
+      expect(await openSsoAddress(5)).toBe(false);
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('CONTROL: with no sign-out pending the single sign-on return asks nothing', async () => {
+      useAuthStore.setState({ user: null, isAuthenticated: false });
+      window.location.pathname = '/sso/callback';
+      startIdleSignOut();
+      let shown = false;
+      void whenIdleSignOutDecided().then(() => {
+        shown = true;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown).toBe(true);
+      expect(get).not.toHaveBeenCalled();
+    });
+  });
 
   it.each([
     ['no answer', () => get.mockRejectedValue(new Error('offline'))],
@@ -421,7 +591,7 @@ describe('a page that outlives its sign-out', () => {
 describe('a sign-in while the sign-out is still on its way to the server', () => {
   const before = (url: string) => {
     let passed = false;
-    void beforeRequest[0]({ url }).then(() => {
+    void signInAfterSignOut({ url }).then(() => {
       passed = true;
     });
     return () => passed;
@@ -441,6 +611,7 @@ describe('a sign-in while the sign-out is still on its way to the server', () =>
     answer();
     await vi.advanceTimersByTimeAsync(0);
     expect(signIn()).toBe(true);
+    expect(dropped.map((signal) => signal.aborted)).toEqual([false]);
   });
 
   it('… but not for ever: three seconds', async () => {
@@ -451,8 +622,11 @@ describe('a sign-in while the sign-out is still on its way to the server', () =>
     const signIn = before('/api/auth/login');
     await vi.advanceTimersByTimeAsync(2900);
     expect(signIn()).toBe(false);
+    expect(dropped.map((signal) => signal.aborted)).toEqual([false]);
     await vi.advanceTimersByTimeAsync(200);
     expect(signIn()).toBe(true);
+    // The sign-out is no longer listened to: answered now, it would delete the sign-in's cookies.
+    expect(dropped.map((signal) => signal.aborted)).toEqual([true]);
   });
 
   it('CONTROL: with no sign-out on its way nothing waits', async () => {

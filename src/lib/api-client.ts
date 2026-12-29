@@ -14,6 +14,7 @@ import {
   signedInSince,
 } from './unsentDrafts';
 import { holdWhileIdle, identifyHeldReads, shareAfterWake } from './idleGate';
+import { signInAfterSignOut } from './signOutInFlight';
 import { isPlanLimitBody, withFailedFields } from '@/lib/errorMessages';
 import { rateLimitRetryAfterMs } from '@/lib/rateLimit';
 import { HIPAA_OFF_TEXT, isHipaaBlocked } from '@/lib/hipaa';
@@ -479,6 +480,8 @@ export const renewIfExpired = async (
 apiClient.interceptors.request.use(renewIfExpired);
 identifyHeldReads(() => useAuthStore.getState().user?.id ?? null);
 apiClient.interceptors.request.use(checkFirstWrite);
+// A sign-in waits for an automatic sign-out still on its way (before the renewal above runs).
+apiClient.interceptors.request.use(signInAfterSignOut);
 // Added last, so it runs first: a read held while the tab is idle gets its headers and a fresh
 // session when it goes out, not when it was asked for.
 apiClient.interceptors.request.use(holdWhileIdle);

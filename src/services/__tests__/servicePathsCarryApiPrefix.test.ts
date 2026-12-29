@@ -77,6 +77,8 @@ const CLIENT_INTERNALS = new Map<string, number>([
   ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(renewIfExpired)', 1],
   ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(checkFirstWrite)', 1],
   ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(holdWhileIdle)', 1],
+  // Delays a sign-in while an automatic sign-out is on its way; returns the SAME config.
+  ['lib/api-client.ts: <module>: apiClient.interceptors.request.use(signInAfterSignOut)', 1],
   // The transport: sends each request as built, except the thread header's side reads, which
   // threadContextBatch may fold into `/api/messages/:id/context` — a fixed /api/ path it builds
   // itself, falling back to the original requests. Builds no other URL.

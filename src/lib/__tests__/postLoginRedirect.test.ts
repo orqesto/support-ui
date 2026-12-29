@@ -23,6 +23,11 @@ describe('postLoginRedirect', () => {
     }
   });
 
+  it('the single sign-on return page is not an address to come back to (it would wait on itself)', () => {
+    expect(loginPathFor({ pathname: '/sso/callback', search: '?sso=ok' })).toBe('/login');
+    expect(safeNextPath('/sso/callback')).toBeNull();
+  });
+
   it('after login: next wins, otherwise the dashboard', () => {
     expect(afterLoginPath('?next=%2Ftickets%2F101')).toBe('/tickets/101');
     expect(afterLoginPath('?next=%2Ftickets%3Fid%3D101%26sort%3DcreatedAt')).toBe(

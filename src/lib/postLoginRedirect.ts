@@ -14,8 +14,17 @@
 
 const DEFAULT_AFTER_LOGIN = '/dashboard';
 const SSO_NEXT_KEY = 'odly:post-login-next';
-// Pages that are not worth returning to: the auth pages themselves and the default landing.
-const NOT_WORTH_RETURNING = ['/', '/login', '/signup', '/forgot-password', '/reset-password'];
+// Pages that are not worth returning to: the auth pages themselves and the default landing. The
+// single sign-on return page too: it only finishes a sign-in. Kept as the address to return to, the
+// next single sign-on ended on that page asked to go to itself, and it waited for ever.
+const NOT_WORTH_RETURNING = [
+  '/',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+  '/sso/callback',
+];
 
 type PathLike = { pathname: string; search?: string; hash?: string };
 

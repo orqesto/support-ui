@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isUserIdle,
+  msSinceHandsInput,
+  msSinceInput,
   onUserIdleChange,
+  onUserInput,
   startUserIdleWatch,
   stopUserIdleWatch,
   USER_IDLE_AFTER_MS,
@@ -90,6 +93,21 @@ describe('becoming idle', () => {
     vi.advanceTimersByTime(USER_IDLE_AFTER_MS + 1_000);
     fire('focus');
     expect(userIdleSnapshot()).toBe(false);
+  });
+
+  it('coming back wakes the tab, but only a hand counts as somebody at the computer', () => {
+    const kinds: string[] = [];
+    const stop = onUserInput((_event, kind) => kinds.push(kind));
+    vi.advanceTimersByTime(60_000);
+    fire('focus');
+    setVisibility('visible');
+    // A notification or a waking screen does both: the idle gate opens, the sign-out time goes on.
+    expect(msSinceInput()).toBeLessThan(1_000);
+    expect(msSinceHandsInput()).toBeGreaterThanOrEqual(60_000);
+    fire('keydown');
+    expect(msSinceHandsInput()).toBeLessThan(1_000);
+    expect(kinds).toEqual(['presence', 'presence', 'hands']);
+    stop();
   });
 
   it('a hidden tab goes idle too', () => {

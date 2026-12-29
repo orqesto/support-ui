@@ -105,8 +105,9 @@ const RULES: Rule[] = [
       'features/messages/presence/usePresenceReporter.ts': 1, // socket only
       'hooks/useUnsentDraft.ts': 1, // saves to this browser
       'hooks/useStaleBundle.ts': 1, // one /index.html read, at most every 5 minutes
-      // One write, signed out only: ends a session the server could not be told about earlier.
-      'lib/idleSignOut.ts': 1,
+      // `online`: one write, signed out only — ends a session the server could not be told about
+      // earlier. `pageshow`: no request — a page the browser kept after its sign-out loads again.
+      'lib/idleSignOut.ts': 2,
     },
   },
 ];
@@ -199,6 +200,7 @@ describe('nothing polls an idle tab', () => {
       'applyRequestContext',
       'renewIfExpired',
       'checkFirstWrite',
+      'signInAfterSignOut',
       'holdWhileIdle',
     ]);
   });
