@@ -42,6 +42,7 @@ import { useFeatures } from '@/hooks/useFeatures';
 import { useUiFlags } from '@/hooks/useUiFlags';
 import { useBackendVersion } from '@/hooks/useBackendVersion';
 import { joinOrganizationRoom, leaveOrganizationRoom } from '@/lib/socketManager';
+import { ReplyTemplateDialogHost } from '@/components/shared/replyTemplates/ReplyTemplateDialogHost';
 import { cn } from '@/lib/utils';
 import { sidebarWidthPx, useSidebarStore } from '@/stores/sidebarStore';
 import {
@@ -775,6 +776,9 @@ const LayoutShell = ({ children }: LayoutProps) => {
           summary={processingSummary}
         />
       ) : null}
+
+      {/* The template dialogs a reply box's Templates menu opens (kept out of the box itself) */}
+      <ReplyTemplateDialogHost />
     </div>
   );
 };

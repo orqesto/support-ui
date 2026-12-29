@@ -505,6 +505,7 @@ export function MessageComposer({
           {composerMode === 'reply' && !atRest && (
             <TemplatePicker
               use="thread"
+              manage
               onPick={(template) => void insertTemplate(template)}
               disabled={submitting}
               triggerClassName={`${IBTN} h-auto`}

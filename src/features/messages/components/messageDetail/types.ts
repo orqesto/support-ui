@@ -32,6 +32,11 @@ export type MessageDetailProps = {
    *  the header X + "open full page" button even though onClose is provided. */
   isFullPage?: boolean;
   /**
+   * Shown in the wide slide-over over the list: two columns where there is room, as the full page.
+   * The split pane beside the list is narrower and keeps the tabs above the thread.
+   */
+  isSideOver?: boolean;
+  /**
    * J/K: open the next / previous conversation in the list the user is looking at. Passed only
    * where that list has an unambiguous order (the threads view) — omitted, J/K do nothing.
    */

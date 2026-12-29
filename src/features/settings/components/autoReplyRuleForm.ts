@@ -34,6 +34,8 @@ export type RuleDraft = {
   description: string;
   /** Add the customer's order details at {{order_status}} (shown only when the backend has it). */
   lookupOrder: boolean;
+  /** The checked reply is only kept as the thread's draft (shown only when the backend has it). */
+  suggestOnly: boolean;
 };
 
 export type RuleDraftErrors = {
@@ -45,6 +47,7 @@ export type RuleDraftErrors = {
   holdingReply?: string;
   description?: string;
   lookupOrder?: string;
+  suggestOnly?: string;
 };
 
 export const KB_MATCH_PERCENT_MIN = 80;
@@ -71,6 +74,7 @@ export const emptyDraft = (): RuleDraft => ({
   holdingReply: false,
   description: '',
   lookupOrder: false,
+  suggestOnly: false,
 });
 
 export const RULE_DESCRIPTION_LABEL = 'What this rule covers (one sentence)';
@@ -318,6 +322,7 @@ const FORM_FIELDS = [
   'holdingReply',
   'description',
   'lookupOrder',
+  'suggestOnly',
 ] as const;
 
 /**
@@ -350,6 +355,8 @@ export const errorsFromFields = (
     errors.holdingReply = 'The holding reply setting was not accepted. Try again later.';
   if (fields.includes('lookupOrder'))
     errors.lookupOrder = 'The order details setting was not accepted. Try again later.';
+  if (fields.includes('suggestOnly'))
+    errors.suggestOnly = 'What the rule does was not accepted. Try again later.';
   // Among several refused fields the one message is the description's only when it says so.
   if (fields.includes('description'))
     errors.description =

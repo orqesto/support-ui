@@ -369,6 +369,8 @@ function withheldLabel(details: Record<string, unknown> | null): string {
       // is the team's own text.
       const reply =
         typeof details?.['knowledgeSource'] === 'string' ? 'knowledge base answer' : 'reply';
+      if (details?.['ruleSuggestsOnly'] === true)
+        return `${rule}${byMeaning}: its ${reply} passed every check and was kept as the draft — this rule only suggests, so it was not sent`;
       return `${rule}${byMeaning}: its ${reply} passed every check and would have been sent — check-only mode, so it was not sent`;
     }
     return 'The AI reply passed every check and would have been sent — check-only mode, so it was kept as the draft';

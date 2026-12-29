@@ -201,7 +201,8 @@ export type GhostOption = {
  * hold reads in that email's words (`checkReason`: what the check of its questions found).
  */
 export type GhostAutoStatus =
-  | { kind: 'would_send'; question?: true }
+  /** `byRule`: the keyword rule itself only suggests (BE `ruleSuggestsOnly`), whatever the mode. */
+  | { kind: 'would_send'; question?: true; byRule?: true }
   | {
       kind: 'held';
       reason: string;
@@ -223,6 +224,7 @@ export const MISSING_INFO_QUESTION_KIND = 'missing_info_question';
 /** The stored draft's automatic-reply outcome, or undefined (tolerant of any shape). */
 export const autoStatusOf = (sa: {
   wouldSend?: unknown;
+  ruleSuggestsOnly?: unknown;
   heldReason?: unknown;
   heldThreshold?: unknown;
   kind?: unknown;
@@ -231,7 +233,10 @@ export const autoStatusOf = (sa: {
   heldRestrictedTopic?: unknown;
 }): GhostAutoStatus | undefined => {
   const question = sa.kind === MISSING_INFO_QUESTION_KIND ? { question: true as const } : {};
-  if (sa.wouldSend === true) return { kind: 'would_send', ...question };
+  if (sa.wouldSend === true) {
+    const byRule = sa.ruleSuggestsOnly === true ? { byRule: true as const } : {};
+    return { kind: 'would_send', ...question, ...byRule };
+  }
   if (typeof sa.heldReason !== 'string' || sa.heldReason === '') return undefined;
   const threshold =
     typeof sa.heldThreshold === 'number' && Number.isFinite(sa.heldThreshold)
@@ -275,6 +280,8 @@ export type SuggestedAnswerMeta = {
   keywordRule?: { id?: number; name?: string } | null;
   /** Check-only: the reply passed every check and was kept instead of sent. */
   wouldSend?: boolean;
+  /** … because the keyword rule only suggests, not because of the mode (BE 2026-12-29). */
+  ruleSuggestsOnly?: boolean;
   /** A keyword rule's reply the meaning check did not confirm: kept as a suggestion, never sent. */
   suggestedOnly?: boolean;
   /** The meaning check declined this rule's reply (or a keyword hit was held): the warning shows. */

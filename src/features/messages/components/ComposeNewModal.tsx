@@ -474,6 +474,7 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
               {/* The thread box's templates: Compose new starts a thread. */}
               <TemplatePicker
                 use="thread"
+                manage
                 onPick={(template) => void insertTemplate(template)}
                 disabled={submitting || aiBusy}
                 triggerClassName={`${COMPOSER_TOOL} h-auto`}

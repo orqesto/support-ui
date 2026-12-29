@@ -464,13 +464,14 @@ export const MessagesPage = () => {
   /**
    * The open thread's detail. One element, two homes: the slide-over over the list (list
    * layout, the board, contacts) or the pane beside it (split). The props are the same either
-   * way — only where it is mounted differs.
+   * way — only where it is mounted, and so its room for a sidebar, differs.
    */
   const detail = selectedMessage ? (
     <Suspense fallback={<ViewLoading className="flex-1" />}>
       <MessageDetail
         key={selectedMessage.id}
         message={selectedMessage}
+        isSideOver={!isPhone && !split}
         {...detailPanelProps(selectedMessage, {
           closeDetail,
           closeWhenDone,

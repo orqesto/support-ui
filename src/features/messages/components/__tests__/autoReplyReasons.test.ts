@@ -181,7 +181,7 @@ describe('every reason code of the contract has words', () => {
   it('the filter offers "would have been sent" first, and only codes that have words', () => {
     expect(AUTO_REPLY_REASON_FILTERS[0]).toEqual({
       value: 'would_send',
-      label: 'Would have been sent (check-only mode)',
+      label: 'Would have been sent (kept as a draft)',
     });
     for (const option of AUTO_REPLY_REASON_FILTERS) {
       expect(autoReplyReasonWords(option.value)).not.toBeNull();

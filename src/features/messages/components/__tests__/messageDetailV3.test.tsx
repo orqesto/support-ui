@@ -320,6 +320,24 @@ describe('full page (v3) = two columns on a wide screen', () => {
     expect(screen.getAllByText('Team')).toHaveLength(1);
   });
 
+  it('the wide slide-over has the same two columns, and still its own Close', () => {
+    media.wide = true;
+    renderDetail(
+      { status: 'in_progress' as Message['status'] },
+      { onClose: vi.fn(), isSideOver: true }
+    );
+    expect(screen.getByTestId('detail-sidebar')).toBeTruthy();
+    expect(screen.getByTestId('panel-tabs').getAttribute('data-variant')).toBe('sidebar');
+    expect(screen.getAllByTestId('panel-tabs')).toHaveLength(1);
+  });
+
+  it('CONTROL: the split pane, on the same wide screen, keeps the tabs above the thread', () => {
+    media.wide = true;
+    renderDetail({ status: 'in_progress' as Message['status'] }, { onClose: vi.fn() });
+    expect(screen.queryByTestId('detail-sidebar')).toBeNull();
+    expect(screen.getByTestId('panel-tabs').getAttribute('data-variant')).toBe('rail');
+  });
+
   it('CONTROL: narrow full page keeps the slide-over layout — nothing hidden', () => {
     media.wide = false;
     renderDetail({ status: 'in_progress' as Message['status'] }, { isFullPage: true });

@@ -49,6 +49,11 @@ export type AutoReplyRule = {
    * older backend without the setting: the form then shows no checkbox.
    */
   lookupOrder?: boolean;
+  /**
+   * The rule only suggests (owner 2026-12-29): its checked reply is kept as the thread's draft and
+   * never emailed. ⛔ ABSENT (undefined) = an older backend without the setting.
+   */
+  suggestOnly?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -71,10 +76,20 @@ export type AutoReplyRuleInput = {
   description?: string | null;
   /** Omitted on create → false; omitted on update → unchanged. */
   lookupOrder?: boolean;
+  /** Omitted on create → false (the reply is sent); omitted on update → unchanged. */
+  suggestOnly?: boolean;
 };
 
 /** The rules plus the list's optional `orderLookupAvailable` (absent on an older backend). */
-export type AutoReplyRuleList = { rules: AutoReplyRule[]; orderLookupAvailable?: boolean };
+export type AutoReplyRuleList = {
+  rules: AutoReplyRule[];
+  orderLookupAvailable?: boolean;
+  /**
+   * The backend stores `suggestOnly`. ⛔ Only then may the form offer it: an older backend drops
+   * the field, and a rule saved as "suggest only" would email customers.
+   */
+  suggestOnlySupported: boolean;
+};
 
 /** The backend's default knowledge base match (autoReplyRulesService KB_MATCH_DEFAULT). */
 export const KB_MATCH_DEFAULT = 0.87;
@@ -109,6 +124,7 @@ const normalizeRule = (raw: Partial<AutoReplyRule> | null | undefined): AutoRepl
         }
       : {}),
     ...('lookupOrder' in raw ? { lookupOrder: raw.lookupOrder === true } : {}),
+    ...('suggestOnly' in raw ? { suggestOnly: raw.suggestOnly === true } : {}),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   };
@@ -123,13 +139,17 @@ export const autoReplyRulesService = {
   /** The list and whether a lookup may answer customers (top-level `orderLookupAvailable`). */
   listWithMeta: async (): Promise<AutoReplyRuleList> => {
     const response = await apiClient.get<
-      ApiResponse<Partial<AutoReplyRule>[]> & { orderLookupAvailable?: unknown }
+      ApiResponse<Partial<AutoReplyRule>[]> & {
+        orderLookupAvailable?: unknown;
+        suggestOnlySupported?: unknown;
+      }
     >(BASE);
     const rows = Array.isArray(response.data.data) ? response.data.data : [];
     const available = response.data.orderLookupAvailable;
     return {
       rules: rows.map(normalizeRule).filter((rule): rule is AutoReplyRule => rule !== null),
       ...(typeof available === 'boolean' ? { orderLookupAvailable: available } : {}),
+      suggestOnlySupported: response.data.suggestOnlySupported === true,
     };
   },
 
