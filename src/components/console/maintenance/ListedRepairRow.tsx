@@ -28,9 +28,9 @@ export interface ListedRepairDef {
   does: string;
   /** The route under `/api/system/`. */
   path: string;
-  /** "message" / "thread" — what one row is. */
+  /** What one row is ("message"). */
   noun: string;
-  /** What Apply does to a row, for the confirm ("removed", "moved to Pending"). */
+  /** What Apply does to a row, for the confirm ("removed from their threads"). */
   applyVerb: string;
   caution?: string;
   outcomes: Record<string, { label: string; variant: BadgeVariant }>;
@@ -101,13 +101,6 @@ const WRONG_LABEL_OUTCOMES: ListedRepairDef['outcomes'] = {
   error: { label: 'Failed', variant: 'danger' },
 };
 
-const OUTBOUND_ONLY_OUTCOMES: ListedRepairDef['outcomes'] = {
-  selected: { label: 'Would move to Pending', variant: 'warning' },
-  updated: { label: 'Moved to Pending', variant: 'success' },
-  skipped_changed: { label: 'Skipped — changed since the check', variant: 'secondary' },
-  error: { label: 'Failed', variant: 'danger' },
-};
-
 export const LISTED_REPAIRS: ListedRepairDef[] = [
   {
     id: 'repair-wrong-label-replies',
@@ -140,25 +133,6 @@ export const LISTED_REPAIRS: ListedRepairDef[] = [
           ]
         : []),
       outcomeColumn({ outcomes: WRONG_LABEL_OUTCOMES }),
-    ],
-  },
-  {
-    id: 'repair-outbound-only-new-threads',
-    label: 'Move threads we started to Pending',
-    does: 'Email threads still marked New that hold only mail we sent — the customer has not written yet — move to Pending, waiting on the customer, and their response time is recalculated. Assignee and hold stay as they are.',
-    path: 'repair-outbound-only-new-threads',
-    noun: 'thread',
-    applyVerb: 'moved from New to Pending',
-    outcomes: OUTBOUND_ONLY_OUTCOMES,
-    columns: () => [
-      {
-        id: 'thread',
-        header: 'Thread',
-        cell: (row) => row.publicId ?? `#${row.id}`,
-      },
-      dateColumn,
-      { id: 'status', header: 'Status now', cell: () => 'New' },
-      outcomeColumn({ outcomes: OUTBOUND_ONLY_OUTCOMES }),
     ],
   },
 ];
@@ -245,7 +219,6 @@ const ResultView = ({
             <DataTable
               rows={result.skippedSent.rows.map((row) => ({
                 ...row,
-                publicId: null,
                 outcome: 'skipped_sent',
                 kbEntries: null,
                 kbEntriesFlagged: null,

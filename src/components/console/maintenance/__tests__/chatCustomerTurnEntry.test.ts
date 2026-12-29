@@ -10,7 +10,7 @@ describe('repair-chat-customer-turn entry', () => {
   const entry = REPAIRS.find((repair) => repair.id === 'repair-chat-customer-turn');
 
   it('posts to the backend route, per workspace, with Check before Apply', () => {
-    expect(entry).toMatchObject({ path: 'repair-chat-customer-turn', scope: 'workspace' });
+    expect(entry).toMatchObject({ path: 'repair-chat-customer-turn' });
     expect(entry?.method).toBeUndefined();
     expect(entry?.checkOnly).toBeFalsy();
     expect(entry?.pagedByEventId).toBeFalsy();

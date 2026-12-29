@@ -160,16 +160,14 @@ export type RepairResult = Record<string, unknown>;
 
 /**
  * A repair that lists every row it would change, paged by id (BE `repair-wrong-label-replies`,
- * `repair-outbound-only-new-threads`, 2026-11-10). Request: `organizationId` in the body, a dry
+ * 2026-11-10). Request: `organizationId` in the body, a dry
  * run unless `dryRun` is exactly `false`, `limit` (max 1000) and `afterId` (where a page starts).
  */
 export interface ListedRepairRow {
-  /** The message (wrong-label) or thread (outbound-only) id. */
+  /** The message id. */
   id: number;
-  /** The thread the message sits in (wrong-label); null for a thread row. */
+  /** The thread the message sits in. */
   threadId: number | null;
-  /** The thread's public id (outbound-only); null when the backend sent none. */
-  publicId: string | null;
   labels: string[];
   createdAt: string | null;
   outcome: string;
@@ -217,7 +215,6 @@ const labelsOf = (value: unknown): string[] =>
 const normaliseListedRow = (raw: Record<string, unknown>): ListedRepairRow => ({
   id: numberOr(raw.id, 0),
   threadId: numberOr(raw.conversationId, null),
-  publicId: stringOr(raw.publicId, null),
   labels: labelsOf(raw.labels),
   createdAt: stringOr(raw.createdAt, null),
   outcome: stringOr(raw.outcome, 'selected'),

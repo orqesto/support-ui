@@ -1,6 +1,6 @@
 /**
  * Console → Maintenance → "Mark automatic replies": a repair that runs in the background, so its
- * Check only queues a dry run and a second, read-only row reads the run's progress and result.
+ * Check only queues a dry run and Progress, in the same row, reads the newest run's result.
  * Same mocked transport as PlatformMaintenance.test.tsx (copied setup).
  *
  * Original notes of that file: Console → Maintenance (owner decisions 2026-10-20). Renders the real page and service over a
@@ -93,7 +93,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('PlatformMaintenance — mark automatic replies (background repair)', () => {
-  it('Check queues a dry run in the chosen workspace; the progress row reads its result', async () => {
+  it('Check queues a dry run in the chosen workspace; Progress reads its result', async () => {
     api.post.mockResolvedValue({
       data: { data: { queued: true, mode: 'dry run', jobId: 'mark-automatic-replies-12-1' } },
     });
@@ -128,16 +128,13 @@ describe('PlatformMaintenance — mark automatic replies (background repair)', (
       )
     );
 
-    const progress = screen.getByTestId('repair-mark-automatic-replies-status');
-    // A read-only report: no Apply on the progress row.
-    expect(within(progress).queryByRole('button', { name: 'Apply' })).toBeNull();
-    fireEvent.click(within(progress).getByRole('button', { name: 'Check' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Progress' }));
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith('/api/system/mark-automatic-replies', {
         organizationContext: 12,
       })
     );
-    expect(await within(progress).findByText('EX-SUP-1, EX-SUP-2')).toBeTruthy();
-    expect(within(progress).getByText('pendingToOpen')).toBeTruthy();
+    expect(await within(row).findByText('EX-SUP-1, EX-SUP-2')).toBeTruthy();
+    expect(within(row).getByText('pendingToOpen')).toBeTruthy();
   });
 });
