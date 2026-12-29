@@ -33,11 +33,10 @@ export const ENGINE_ACTION_LABEL: Record<KbEngineWeekAction, string> = {
   releaseHold: 'Use set-aside answers again',
 };
 
-/** The gate before an action may run alone (mirrors the server's MIN_RATED / MIN_AGREEMENT). */
-export const GATE_RATED = 20;
+/** The agreement an action needs before it may run alone (mirrors the server's MIN_AGREEMENT). */
 export const GATE_PERCENT = 90;
 export const GATE_TEXT =
-  'After 20 ratings at 90 % or better, you can switch this action to Automatic.';
+  'You can switch an action to Automatic when people agree with at least 90% of its ratings. It takes 22 ratings if all agree, and more if some disagree.';
 
 /** `auto:remove` → its action label; anything else as it came. */
 const actionOfReason = (action: string | undefined): string => {

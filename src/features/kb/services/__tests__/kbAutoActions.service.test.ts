@@ -161,6 +161,7 @@ describe('per-action overview (optional: an older backend sends none)', () => {
       threshold: null,
       agreement: { decided: 4, agreed: 3, rate: 0.75, atThreshold: null },
       gate: { allowed: false, needRated: 16, rate: 0.75, reason: 'not_enough_rated' },
+      switchedBack: null,
       wouldAct: 2,
       actedLast90d: 1,
       blockedBy: ['kb.consolidation_enabled'],

@@ -513,7 +513,7 @@ describe('Automatic actions page — every action on one page', () => {
     wireActions(withActions());
     renderPage();
     await screen.findByTestId('kb-auto-row-hold');
-    expect(within(row('hold')).getByText('Rate 3 more to switch this on.')).toBeInTheDocument();
+    expect(within(row('hold')).getByText(/^Rate 3 more/)).toBeInTheDocument();
     expect(within(row('hold')).getByRole('button', { name: 'Automatic' })).toBeInactive();
     expect(within(row('remove')).getByRole('button', { name: 'Automatic' })).not.toBeInactive();
   });
@@ -548,7 +548,9 @@ describe('Automatic actions page — every action on one page', () => {
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Automatic' }));
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Save' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Turn on' }));
-    expect(await within(row('hold')).findByText('Rate 2 more to switch this on.')).toBeVisible();
+    expect(
+      await within(row('hold')).findByText('Rate 2 more to switch this on, if all agree.')
+    ).toBeVisible();
     expect(api.patch).toHaveBeenCalledWith('/api/knowledge-base/auto-actions/settings', {
       hold: { mode: 'auto' },
     });
@@ -562,7 +564,7 @@ describe('Automatic actions page — every action on one page', () => {
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Automatic' }));
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Save' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Turn on' }));
-    await within(row('hold')).findByText('Rate 2 more to switch this on.');
+    await within(row('hold')).findByText('Rate 2 more to switch this on, if all agree.');
     expect(within(row('hold')).getByRole('button', { name: 'Shadow' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -591,7 +593,9 @@ describe('Automatic actions page — every action on one page', () => {
     fireEvent.change(within(row('remove')).getByRole('slider'), { target: { value: '80' } });
     fireEvent.click(within(row('remove')).getByRole('button', { name: 'Save' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Lower the bar' }));
-    expect(await within(row('remove')).findByText('Rate 4 more to switch this on.')).toBeVisible();
+    expect(
+      await within(row('remove')).findByText('Rate 4 more to switch this on, if all agree.')
+    ).toBeVisible();
     expect(within(row('remove')).getByRole('slider')).toHaveValue('90');
   });
 
@@ -603,7 +607,7 @@ describe('Automatic actions page — every action on one page', () => {
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Automatic' }));
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Save' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Turn on' }));
-    await within(row('hold')).findByText('Rate 2 more to switch this on.');
+    await within(row('hold')).findByText('Rate 2 more to switch this on, if all agree.');
     // A rating elsewhere on the row re-reads the overview (gate allowed).
     fireEvent.click(within(row('hold')).getByRole('button', { name: 'Check a sample' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
