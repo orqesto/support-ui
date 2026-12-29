@@ -16,6 +16,7 @@ import { GlobalAdminMembershipsCard } from '@/components/console/maintenance/Glo
 import { SearchDiagnosticsCard } from '@/components/console/maintenance/SearchDiagnosticsCard';
 import { SyncCheckpointsCard } from '@/components/console/maintenance/SyncCheckpointsCard';
 import { SpoofedSenderReportView } from '@/components/console/maintenance/SpoofedSenderReportView';
+import { SplitThreadsView } from '@/components/console/maintenance/SplitThreadsView';
 import { TrustedAddressesCard } from '@/components/console/maintenance/TrustedAddressesCard';
 import { AnalyticsExclusionsCard } from '@/components/console/maintenance/AnalyticsExclusionsCard';
 import { LISTED_REPAIRS, ListedRepairRow } from '@/components/console/maintenance/ListedRepairRow';
@@ -294,13 +295,17 @@ const RepairRow = ({
       {checked &&
         (repair.id === 'spoofed-sender-report' ? (
           <SpoofedSenderReportView title="Check (nothing changed)" result={checked} />
+        ) : repair.id === 'split-campaign-threads' ? (
+          <SplitThreadsView title="Check (nothing changed)" result={checked} />
         ) : repair.pagedByEventId ? (
           <LostAttachmentsView title="Check (nothing changed)" result={checked} />
         ) : (
           <RepairResultView title="Check (nothing changed)" result={checked} />
         ))}
       {applied &&
-        (repair.pagedByEventId ? (
+        (repair.id === 'split-campaign-threads' ? (
+          <SplitThreadsView title="Applied" result={applied} />
+        ) : repair.pagedByEventId ? (
           <LostAttachmentsView title="Applied" result={applied} />
         ) : (
           <RepairResultView title="Applied" result={applied} />
