@@ -119,6 +119,7 @@ export function HeaderTopRow({
         <button
           type="button"
           aria-label="Close"
+          data-dialog-layer=""
           className="fixed inset-0 z-30 cursor-default"
           onClick={() => setShowLabelPicker(false)}
         />

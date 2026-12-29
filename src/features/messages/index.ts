@@ -75,7 +75,7 @@ export {
 
 // MessagesPage's hooks and parts (F5 split: the page stays thin). The page is a lazy route, so
 // these load with it, never with the app shell.
-export { DetailSlideOver, SplitDetailPane } from './components/messagesPage/DetailPanels';
+export { DetailPlaces } from './components/messagesPage/DetailPanels';
 export { countActiveFilters, countClearableFilters } from './components/messagesPage/filterCounts';
 export { MessagesPageHeader } from './components/messagesPage/MessagesPageHeader';
 export { SpamPreviewDialog } from './components/messagesPage/SpamPreviewDialog';

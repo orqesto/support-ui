@@ -120,12 +120,16 @@ export const descriptionNotStored = (
 /**
  * What a save says: "saved", or what an older backend dropped. "Only suggest" first: without it the
  * rule SENDS its reply to customers (a backend rolled back while the form was open).
+ * `formSuggestsOnly` is what the FORM shows, not what was sent: an edit that leaves the choice as
+ * it was sends no `suggestOnly` (suggestOnlyPayload), and the rule that comes back without it
+ * sends all the same.
  */
 export const ruleSavedAlert = (
-  payload: { description?: string | null; suggestOnly?: boolean },
-  saved: { description?: string | null; suggestOnly?: boolean }
+  payload: { description?: string | null },
+  saved: { description?: string | null; suggestOnly?: boolean },
+  formSuggestsOnly: boolean
 ): { description: string; variant: 'success' | 'warning' } => {
-  if (payload.suggestOnly === true && saved.suggestOnly !== true) {
+  if (formSuggestsOnly && saved.suggestOnly !== true) {
     return { description: RULE_SUGGEST_ONLY_NOT_STORED, variant: 'warning' };
   }
   return descriptionNotStored(payload, saved)

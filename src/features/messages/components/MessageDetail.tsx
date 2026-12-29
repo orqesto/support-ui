@@ -8,6 +8,7 @@ import {
 import { emptyRecipientDraft, type RecipientDraft } from './RecipientFields';
 import { organizationService } from '@/services/organization.service';
 import { useAuthStore } from '@/stores/authStore';
+import { useMovablePanel } from '@/hooks/useMovablePanel';
 import { useQuery } from '@tanstack/react-query';
 import type { AssignOnReplyPrompt } from './assignOnReplyPrompt';
 import { shouldShowHistoryBanner } from './historyBanner';
@@ -40,7 +41,6 @@ import { composerReplyFrom } from './messageDetail/replyFrom';
 import { useLiveThreadSync } from './messageDetail/useLiveThreadSync';
 import { useGhostOption } from './messageDetail/useGhostOption';
 import { DetailSidebar } from './messageDetail/DetailSidebar';
-import { useMovablePanel } from './messageDetail/useMovablePanel';
 import { usePanelTabs } from './messageDetail/usePanelTabs';
 import { useThreadScrollPin } from './messageDetail/useThreadScrollPin';
 import { useThreadPanelsData } from './messageDetail/useThreadPanelsData';
