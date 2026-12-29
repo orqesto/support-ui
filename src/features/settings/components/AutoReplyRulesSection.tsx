@@ -60,10 +60,10 @@ export const RULE_CHECK_NOTE =
  * cannot run, so the backend holds every rule reply (`question_unchecked`) and none is sent.
  */
 export const NO_AI_PROVIDER_WARNING =
-  'No AI provider is set up. Every keyword rule reply is checked by AI before it is sent, so until a provider is set up no rule reply is sent: each one is held for a person.';
+  'No AI provider is set up. Every keyword rule reply is checked by AI before it is sent, so until a provider is set up no rule reply is sent or suggested: each one is held for a person.';
 /** A provider is switched on, but its key or settings are missing or cannot be read: the same hold. */
 export const UNUSABLE_AI_PROVIDER_WARNING =
-  'The AI provider set up for this workspace cannot be used: its key or settings are missing or could not be read. Every keyword rule reply is checked by AI before it is sent, so until this is fixed no rule reply is sent: each one is held for a person.';
+  'The AI provider set up for this workspace cannot be used: its key or settings are missing or could not be read. Every keyword rule reply is checked by AI before it is sent, so until this is fixed no rule reply is sent or suggested: each one is held for a person.';
 
 export const AutoReplyRulesSection = ({
   canManage,
@@ -86,14 +86,14 @@ export const AutoReplyRulesSection = ({
   const showDescription = descriptionSupported(rules);
   const showOrderLookup = lookupOrderSupported(rules, orderLookupAvailable);
   const orderLookup: OrderLookup = showOrderLookup ? { available: orderLookupAvailable } : null;
-  const rulesCouldSend =
-    autoReplyEnabled && rules.some((rule) => rule.enabled && !rule.suggestOnly);
-  const noAiForRules = rulesCouldSend && (ruleCheckAi === 'none' || ruleCheckAi === 'unusable');
+  // A rule that only suggests needs the AI check too: without it nothing is suggested either.
+  const rulesInUse = autoReplyEnabled && rules.some((rule) => rule.enabled);
+  const noAiForRules = rulesInUse && (ruleCheckAi === 'none' || ruleCheckAi === 'unusable');
   // The AI is usable, but the workspace's AI is paused (a standing state the backend names): the
   // check of every rule reply is refused. Never together with the warning above — `heldReason`
   // is only set for a usable AI.
   // A positive test: anything but a reason in words (an unknown shape included) is not a hold.
-  const aiPausedForRules = rulesCouldSend && typeof heldReason === 'string';
+  const aiPausedForRules = rulesInUse && typeof heldReason === 'string';
 
   useEffect(() => {
     let cancelled = false;

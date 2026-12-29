@@ -380,7 +380,7 @@ describe('Keyword rules: no AI provider to check the replies', () => {
     renderSection();
     await waitFor(() => expect(warning()).toBeTruthy());
     expect(NO_AI_PROVIDER_WARNING).toBe(
-      'No AI provider is set up. Every keyword rule reply is checked by AI before it is sent, so until a provider is set up no rule reply is sent: each one is held for a person.'
+      'No AI provider is set up. Every keyword rule reply is checked by AI before it is sent, so until a provider is set up no rule reply is sent or suggested: each one is held for a person.'
     );
     const link = screen.getByRole('link', { name: 'Set up an AI provider' });
     expect(link.getAttribute('href')).toBe('/settings#integrations/ai-providers');

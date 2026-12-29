@@ -3,8 +3,9 @@
  * The dialogs are drawn by the host in the app layout, never inside the box. Invented data.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { Permission } from '@/types/roles';
 import type { ReplyTemplate } from '@/services/replyTemplates.service';
 import { useReplyTemplateDialogStore } from '@/stores/replyTemplateDialogStore';
@@ -52,15 +53,22 @@ const READ_ONLY = template({ id: 2, name: 'Opening hours', canEdit: false });
 let stored: ReplyTemplate[] = [];
 const onPick = vi.fn();
 const outside = vi.fn();
+let goElsewhere: () => void = () => undefined;
+const GoElsewhere = () => {
+  const navigate = useNavigate();
+  goElsewhere = () => void navigate('/tickets');
+  return null;
+};
 const show = (manage = true) => {
   render(
-    <>
+    <MemoryRouter>
+      <GoElsewhere />
       {/* What a reply box is to the menu: a parent with its own handlers. */}
       <div onDrop={outside} onPaste={outside}>
         <TemplatePicker use="thread" onPick={onPick} manage={manage} />
       </div>
       <ReplyTemplateDialogHost />
-    </>
+    </MemoryRouter>
   );
   return userEvent.setup();
 };
@@ -210,10 +218,47 @@ describe('TemplatePicker — manage templates from the reply box', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it('only the marked row is on the Tab path: its controls, then "New template"', async () => {
+    const user = show();
+    await openMenu(user);
+    await user.keyboard('{ArrowDown}');
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Delete Refund approved' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'New template' })).toHaveFocus();
+  });
+
+  it('a closed dialog gives the focus back to the Templates button (else a letter is a shortcut)', async () => {
+    const user = show();
+    await openMenu(user);
+    await user.click(screen.getByRole('button', { name: 'View Refund approved' }));
+    await screen.findByRole('dialog', { name: 'Template: Refund approved' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Templates' })).toHaveFocus());
+  });
+
+  it('leaving the page closes a template opened to read, never a form with unsaved text', async () => {
+    const user = show();
+    await openMenu(user);
+    await user.click(screen.getByRole('button', { name: 'View Refund approved' }));
+    await screen.findByRole('dialog', { name: 'Template: Refund approved' });
+    act(() => goElsewhere());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openMenu(user);
+    await user.click(screen.getByRole('button', { name: 'New template' }));
+    await screen.findByRole('dialog', { name: 'New reply template' });
+    act(() => goElsewhere());
+    expect(screen.getByRole('dialog', { name: 'New reply template' })).toBeTruthy();
+  });
+
   it('Escape on a row’s control closes the menu', async () => {
     const user = show();
     await openMenu(user);
+    await user.keyboard('{ArrowDown}');
     await user.tab();
+    expect(screen.getByRole('button', { name: 'View Refund approved' })).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('option', { name: 'Refund approved' })).toBeNull();
   });

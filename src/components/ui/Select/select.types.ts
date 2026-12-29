@@ -25,6 +25,16 @@ export type Option = {
 /** A titled section of the menu, as react-select draws it. */
 export type OptionGroup = { label: string; options: Option[] };
 
+/**
+ * Controls at the end of a 'popover' row. `close` shuts the panel, for a control that opens
+ * something else. Give each control the `tabIndex`: only the marked row's are on the Tab path, so a
+ * long list does not put hundreds of stops before what follows it.
+ */
+export type OptionActions = (
+  option: Option,
+  row: { close: () => void; tabIndex: number }
+) => React.ReactNode;
+
 /** Same scale as `Input` — sm 32px / md 40px / lg 48px — so a Select beside an Input lines up. */
 export type SelectSize = 'sm' | 'md' | 'lg';
 
@@ -53,9 +63,9 @@ type BaseSelectProps = Omit<
   popoverWidth?: number;
   /**
    * 'popover' only: controls at the end of each row (view, edit, delete). Pressing one does not pick
-   * the row; `close` shuts the panel first when the control opens something else.
+   * the row. See `OptionActions`.
    */
-  optionActions?: (option: Option, close: () => void) => React.ReactNode;
+  optionActions?: OptionActions;
   /** 'popover' only: a fixed line under the list (e.g. "New template"). */
   footer?: (close: () => void) => React.ReactNode;
   /** 'popover' only: control the open state from the parent (both or neither). */

@@ -16,12 +16,17 @@ export type ReplyTemplateDialogRequest =
  */
 type ReplyTemplateDialogState = {
   request: ReplyTemplateDialogRequest | null;
-  open: (request: ReplyTemplateDialogRequest) => void;
+  /** The Templates button it was opened from: gets the focus back when the dialog closes. */
+  returnFocusTo: HTMLElement | null;
+  /** `returnFocusTo` omitted: kept, for a dialog opened from another (view → edit). */
+  open: (request: ReplyTemplateDialogRequest, returnFocusTo?: HTMLElement | null) => void;
   close: () => void;
 };
 
 export const useReplyTemplateDialogStore = create<ReplyTemplateDialogState>((set) => ({
   request: null,
-  open: (request) => set({ request }),
+  returnFocusTo: null,
+  open: (request, returnFocusTo) =>
+    set(returnFocusTo === undefined ? { request } : { request, returnFocusTo }),
   close: () => set({ request: null }),
 }));

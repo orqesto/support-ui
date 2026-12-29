@@ -11,7 +11,7 @@ import CreatableSelect from 'react-select/creatable';
 import { Check } from 'lucide-react';
 import { cn, safeCssColor } from '@/lib/utils';
 import { matchesLabel } from './selectFilter';
-import type { Option } from './select.types';
+import type { Option, OptionActions } from './select.types';
 
 /** Gap kept between the panel and either edge of the visible page. */
 const EDGE_MARGIN_PX = 8;
@@ -66,12 +66,14 @@ type SelectPopoverProps = {
   noOptionsMessage?: ReactSelectProps<Option, boolean>['noOptionsMessage'];
   filterOption?: ReactSelectProps<Option, boolean>['filterOption'];
   panelProps?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | boolean>;
-  optionActions?: (option: Option, close: () => void) => React.ReactNode;
+  optionActions?: OptionActions;
   footer?: (close: () => void) => React.ReactNode;
 };
 
 /** What the row reads from react-select's own props (`selectProps` carries every prop given). */
-type WithRowActions = { rowActions?: (option: Option) => React.ReactNode };
+type WithRowActions = {
+  rowActions?: (option: Option, isFocused: boolean) => React.ReactNode;
+};
 
 /**
  * A row with its own controls at the end. The controls sit outside the pick: a press on one stops
@@ -86,8 +88,10 @@ const OptionWithActions = (props: OptionProps<Option, boolean>) => {
         { ...props.innerProps, 'aria-label': props.data.label } as typeof props.innerProps
       }
     >
-      <span className="flex-1 min-w-0">{props.children}</span>
-      {rowActions?.(props.data)}
+      <span className="flex gap-2 items-center w-full">
+        <span className="flex-1 min-w-0">{props.children}</span>
+        {rowActions?.(props.data, props.isFocused)}
+      </span>
     </components.Option>
   );
 };
@@ -344,7 +348,7 @@ export const SelectPopover = ({
     },
     ...(optionActions
       ? {
-          rowActions: (option: Option) => (
+          rowActions: (option: Option, isFocused: boolean) => (
             // Not a control itself: it only keeps the presses on its controls from the row.
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
             <span
@@ -352,7 +356,7 @@ export const SelectPopover = ({
               onClick={(event) => event.stopPropagation()}
               onKeyDown={onControlKeyDown}
             >
-              {optionActions(option, close)}
+              {optionActions(option, { close, tabIndex: isFocused ? 0 : -1 })}
             </span>
           ),
           inputValue: search,

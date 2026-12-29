@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Eye, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { Select } from '@/components/ui/Select';
+import { Select, type OptionActions } from '@/components/ui/Select';
 import { usePermissions } from '@/hooks/usePermissions';
 import { logger } from '@/lib/logger';
 import {
@@ -10,7 +10,10 @@ import {
   replyTemplatesService,
   type ReplyTemplate,
 } from '@/services/replyTemplates.service';
-import { useReplyTemplateDialogStore } from '@/stores/replyTemplateDialogStore';
+import {
+  useReplyTemplateDialogStore,
+  type ReplyTemplateDialogRequest,
+} from '@/stores/replyTemplateDialogStore';
 import { Permission } from '@/types/roles';
 
 /**
@@ -40,15 +43,21 @@ export const useReplyTemplates = (use: 'thread' | 'ticket') => {
   return templates;
 };
 
-type RowActionProps = { label: string; icon: typeof Eye; onPress: () => void };
+type RowActionProps = {
+  label: string;
+  icon: typeof Eye;
+  tabIndex: number;
+  onPress: () => void;
+};
 
-const RowAction = ({ label, icon: Icon, onPress }: RowActionProps) => (
+const RowAction = ({ label, icon: Icon, tabIndex, onPress }: RowActionProps) => (
   <Button
     type="button"
     variant="ghost"
     size="icon"
     aria-label={label}
     title={label}
+    tabIndex={tabIndex}
     onClick={onPress}
     className="p-0 w-7 h-7 max-sm:w-9 max-sm:h-9 text-muted-foreground hover:text-foreground"
   >
@@ -92,44 +101,47 @@ export const TemplatePicker = ({
   const templates = useReplyTemplates(use);
   const { hasPermission } = usePermissions();
   const canCreate = manage && hasPermission(Permission.MANAGE_REPLY_TEMPLATES);
-  const openDialog = useReplyTemplateDialogStore((state) => state.open);
+  const open = useReplyTemplateDialogStore((state) => state.open);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const openDialog = (request: ReplyTemplateDialogRequest) => open(request, triggerRef.current);
   // The view dialog outlives this menu's render: its Insert uses the box as it is by then.
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
   if (!templates || (templates.length === 0 && !canCreate)) return null;
   const byValue = (value: string) => templates.find((row) => String(row.id) === value);
 
-  const rowActions = ({ value }: { value: string }, close: () => void) => {
+  const rowActions: OptionActions = ({ value }, { close, tabIndex }) => {
     const template = byValue(value);
     if (!template) return null;
-    const press = (open: () => void) => () => {
+    const press = (request: ReplyTemplateDialogRequest) => () => {
       close();
-      open();
+      openDialog(request);
     };
     return (
       <>
         <RowAction
           label={`View ${template.name}`}
           icon={Eye}
-          onPress={press(() =>
-            openDialog({
-              kind: 'view',
-              template,
-              onInsert: (picked) => pickRef.current(picked),
-            })
-          )}
+          tabIndex={tabIndex}
+          onPress={press({
+            kind: 'view',
+            template,
+            onInsert: (picked) => pickRef.current(picked),
+          })}
         />
         {template.canEdit && (
           <>
             <RowAction
               label={`Edit ${template.name}`}
               icon={Pencil}
-              onPress={press(() => openDialog({ kind: 'edit', template }))}
+              tabIndex={tabIndex}
+              onPress={press({ kind: 'edit', template })}
             />
             <RowAction
               label={`Delete ${template.name}`}
               icon={Trash2}
-              onPress={press(() => openDialog({ kind: 'delete', template }))}
+              tabIndex={tabIndex}
+              onPress={press({ kind: 'delete', template })}
             />
           </>
         )}
@@ -175,6 +187,7 @@ export const TemplatePicker = ({
       trigger={({ toggle }) => {
         const trigger = (
           <Button
+            ref={triggerRef}
             type="button"
             variant="ghost"
             size="sm"

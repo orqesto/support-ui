@@ -18,6 +18,7 @@ import {
   type RuleDraftErrors,
 } from './autoReplyRuleForm';
 import { AutoReplyRuleDeliveryField } from './AutoReplyRuleDeliveryField';
+import { AFTER_REPLY_SUGGEST_ONLY_HELP } from './autoReplyRuleSuggestOnly';
 import { AutoReplyRuleDescriptionField, HoldingReplyField } from './AutoReplyRuleDescriptionField';
 import { AutoReplyRuleOrderLookupField } from './AutoReplyRuleOrderLookupField';
 import { ReplyPlaceholders } from './AutoReplyRulePlaceholders';
@@ -240,7 +241,11 @@ export const AutoReplyRuleEditor = ({
           options={AFTER_REPLY_OPTIONS}
           value={draft.afterReply}
           error={errors.afterReply}
-          hint={AFTER_REPLY_OPTIONS.find((option) => option.value === draft.afterReply)?.help}
+          hint={
+            showDelivery && draft.suggestOnly
+              ? AFTER_REPLY_SUGGEST_ONLY_HELP
+              : AFTER_REPLY_OPTIONS.find((option) => option.value === draft.afterReply)?.help
+          }
           disabled={saving}
           onChange={(next) =>
             onChange({ ...draft, afterReply: next === 'pending' ? 'pending' : 'resolve' })

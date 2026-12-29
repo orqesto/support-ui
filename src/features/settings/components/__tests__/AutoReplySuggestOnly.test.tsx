@@ -112,6 +112,9 @@ describe('Keyword rules: send, or only suggest', () => {
     fillNewRule();
     await chooseOption(screen.getByLabelText(DELIVERY), 'Only suggest the reply');
     expect(screen.getByText(/never emails the customer on its own/)).toBeTruthy();
+    // "The reply is sent and the thread is resolved" would contradict the choice above it.
+    expect(screen.getByText(/Used only when this rule sends its reply/)).toBeTruthy();
+    expect(screen.queryByText('The reply is sent and the thread is resolved.')).toBeNull();
     fireEvent.click(saveButton());
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0]).toMatchObject({ suggestOnly: true });

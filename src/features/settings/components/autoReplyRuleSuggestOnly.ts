@@ -15,9 +15,13 @@ export const RULE_DELIVERY_OPTIONS: { value: RuleDelivery; label: string; help: 
   {
     value: 'suggest',
     label: 'Only suggest the reply',
-    help: 'The reply is kept as the draft on the thread for a person to send. This rule never emails the customer on its own.',
+    help: 'The reply is kept as the draft on the thread for a person to send. This rule never emails the customer on its own, and no AI reply is sent for the same email.',
   },
 ];
+
+/** Under "After the reply": the setting is kept, and used only once the rule sends. */
+export const AFTER_REPLY_SUGGEST_ONLY_HELP =
+  'Used only when this rule sends its reply. A suggested reply leaves the thread as it is.';
 
 export const ruleDelivery = (suggestOnly: boolean): RuleDelivery =>
   suggestOnly ? 'suggest' : 'send';
