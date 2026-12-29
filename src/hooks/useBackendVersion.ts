@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { setIdleSignOutMinutes } from '@/lib/idleSignOut';
 import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 
 type BackendVersion = {
@@ -52,10 +53,12 @@ export const useBackendVersion = () =>
           bedrockInstanceProfile?: boolean;
           selfHostedDeployment?: boolean;
           hipaaMode?: unknown;
+          sessionIdleMinutes?: unknown;
         };
       }>('/api/health/version');
       const deployment = data.deployment ?? {};
       const hipaaMode = deployment.hipaaMode === true;
+      setIdleSignOutMinutes(deployment.sessionIdleMinutes);
       // Only a plain `true` counts: missing (an older BE) or anything else is off. Billing is off with
       // it (no payment provider may be contacted), so `billingEnabled` is too. Stored here: the answer counts even when its query was dropped meanwhile (useHipaaMode.ts).
       // Once on it stays on until the page is loaded again: an answer without it proves nothing.

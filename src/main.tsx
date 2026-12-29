@@ -7,7 +7,9 @@ import './index.css';
 import './styles/tiptap.css';
 import App from './App.tsx';
 import { HipaaModeReader } from './hooks/useHipaaMode';
+import { IdleSignOutWarning } from './components/shared/IdleSignOutWarning';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { startIdleSignOut } from './lib/idleSignOut';
 import { startUserIdleWatch } from './lib/userIdle';
 import { startSessionRenewal } from './lib/sessionRenewal';
 import { installStaleChunkReload } from './lib/lazyWithReload';
@@ -31,6 +33,8 @@ pruneUnsentDraftsOnce();
 // Nobody touches this tab for 10 minutes: it stops asking the server anything.
 startUserIdleWatch();
 pauseQueriesWhileIdle();
+// On a server with an automatic sign-out: after its time without input. Elsewhere it does nothing.
+startIdleSignOut();
 
 // Renew the access token on a timer rather than letting a background poller discover its
 // death with a 401. Started before render so a tab restored into an authenticated session
@@ -52,6 +56,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <HipaaModeReader />
+      <IdleSignOutWarning />
       <ThemeProvider>
         <App />
       </ThemeProvider>

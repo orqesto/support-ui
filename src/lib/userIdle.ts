@@ -100,9 +100,20 @@ export const whenUserActive = (): Promise<void> => {
   });
 };
 
+const inputListeners = new Set<() => void>();
+/** Called at every input, BEFORE it counts: `msSinceInput()` still gives the quiet time it ends. */
+export const onUserInput = (listener: () => void): (() => void) => {
+  inputListeners.add(listener);
+  return () => inputListeners.delete(listener);
+};
+
+/** How long nobody has touched this tab, by the clocks. */
+export const msSinceInput = (): number => since(lastInput);
+
 /** The person did something in this tab. */
 export const noteUserInput = (): void => {
   if (!started) return;
+  inputListeners.forEach((listener) => listener());
   // Slept past the limit with no timer run: idle first, so everything that resumes does resume.
   isUserIdle();
   lastInput = now();
