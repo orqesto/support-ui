@@ -37,6 +37,9 @@ export type KbAutoGate = {
   reason: 'not_enough_rated' | 'low_agreement' | null;
 };
 
+/** The nightly check moved the action from Automatic back to Shadow: when, and on what figures. */
+export type KbAutoSwitchedBack = { at: string; acted: number; disagreed: number };
+
 /** One action as the overview reports it (absent on a backend older than the one-page release). */
 export type KbAutoActionOverview = {
   mode: KbAutoRemoveMode;
@@ -49,6 +52,8 @@ export type KbAutoActionOverview = {
     atThreshold: { total: number; agreed: number; rate: number | null } | null;
   };
   gate: KbAutoGate;
+  /** Null when a person chose the mode, and on an older backend. */
+  switchedBack: KbAutoSwitchedBack | null;
   wouldAct: number;
   actedLast90d: number;
   /** Feature-flag keys that stop the action from acting at all. */
@@ -202,6 +207,16 @@ export const normaliseSettings = (value: unknown): KbAutoActionsSettings => {
 const modeOf = (value: unknown): KbAutoRemoveMode =>
   value === 'off' || value === 'auto' ? value : 'shadow';
 
+const normaliseSwitchedBack = (value: unknown): KbAutoSwitchedBack | null => {
+  const raw = (value ?? {}) as Partial<KbAutoSwitchedBack>;
+  return typeof raw.at === 'string' &&
+    !Number.isNaN(Date.parse(raw.at)) &&
+    typeof raw.acted === 'number' &&
+    typeof raw.disagreed === 'number'
+    ? { at: raw.at, acted: raw.acted, disagreed: raw.disagreed }
+    : null;
+};
+
 const normaliseGate = (value: unknown): KbAutoGate => {
   const raw = asObj(value);
   const reason =
@@ -232,6 +247,7 @@ const normaliseAction = (value: unknown): KbAutoActionOverview => {
         : null,
     },
     gate: normaliseGate(raw.gate),
+    switchedBack: normaliseSwitchedBack(raw.switchedBack),
     wouldAct: num(raw.wouldAct),
     actedLast90d: num(raw.actedLast90d),
     blockedBy: flags(raw.blockedBy),

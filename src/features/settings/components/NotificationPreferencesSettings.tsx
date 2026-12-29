@@ -46,6 +46,7 @@ const GROUPS: Array<{ title: string; hint: string; kinds: string[] }> = [
       'ai_token_limit_reached',
       'mailbox_address_undeclared',
       'slack_connection_broken',
+      'kb_action_switched_back',
     ],
   },
 ];

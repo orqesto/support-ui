@@ -17,6 +17,8 @@ import { senderLabel } from '@/lib/visitorEmail';
  */
 /** `auto_reply_check_unreadable`: the reply check could not be read, so replies are being held. */
 const AUTO_REPLY_CHECK = 'auto_reply_check';
+/** `kb_action_switched_back`: the nightly check moved a KB action from Automatic to Shadow. */
+const KB_AUTOMATIC_ACTION = 'kb_automatic_action';
 
 export const typeLabel = (type: SLABreachNotification['type']): string => {
   switch (type) {
@@ -36,6 +38,7 @@ export const typeLabel = (type: SLABreachNotification['type']): string => {
       return 'Slack notifications';
     default:
       if ((type as string) === AUTO_REPLY_CHECK) return 'Automatic replies';
+      if ((type as string) === KB_AUTOMATIC_ACTION) return 'Knowledge base';
       return 'Notification';
   }
 };
@@ -58,16 +61,19 @@ export const SLABreachItem = ({
   // Not a breach either: no overrun, and its entity is the workspace — it links to the AI
   // providers (Settings › Integrations), where the model that checks the replies is set.
   const isReplyCheck = (notification.type as string) === AUTO_REPLY_CHECK;
-  const isNotice = isSlack || isReplyCheck;
+  const isKbAction = (notification.type as string) === KB_AUTOMATIC_ACTION;
+  const isNotice = isSlack || isReplyCheck || isKbAction;
   const href = isReplyCheck
     ? '/settings#integrations/ai-providers'
-    : isSlack
-      ? '/settings#notifications'
-      : notification.type === 'message' ||
-          notification.type === 'message_resolution' ||
-          notification.type === 'conversation'
-        ? `/threads/${notification.entityId}`
-        : `/tickets/${notification.entityId}`;
+    : isKbAction
+      ? '/settings#ai/automatic-actions'
+      : isSlack
+        ? '/settings#notifications'
+        : notification.type === 'message' ||
+            notification.type === 'message_resolution' ||
+            notification.type === 'conversation'
+          ? `/threads/${notification.entityId}`
+          : `/tickets/${notification.entityId}`;
   return (
     <div
       className={cn(
@@ -117,6 +123,8 @@ export const SLABreachItem = ({
             Replies that could not be checked are kept as drafts for a person, not sent. Check the
             AI provider in Settings › Integrations › AI providers.
           </p>
+        ) : isKbAction ? (
+          <p className="mt-1 text-xs text-muted-foreground">{notification.details.subject}</p>
         ) : isSlack ? (
           <p className="mt-1 text-xs text-muted-foreground">
             {notification.details.subject ??
