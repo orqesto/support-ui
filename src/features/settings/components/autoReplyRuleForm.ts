@@ -117,14 +117,23 @@ export const descriptionNotStored = (
   payload: { description?: string | null },
   saved: { description?: string | null }
 ): boolean => typeof payload.description === 'string' && saved.description === undefined;
-/** What a save says: "saved", or that an older backend dropped the description. */
+/**
+ * What a save says: "saved", or what an older backend dropped. "Only suggest" first: without it the
+ * rule SENDS its reply to customers (a backend rolled back while the form was open).
+ */
 export const ruleSavedAlert = (
-  payload: { description?: string | null },
-  saved: { description?: string | null }
-): { description: string; variant: 'success' | 'warning' } =>
-  descriptionNotStored(payload, saved)
+  payload: { description?: string | null; suggestOnly?: boolean },
+  saved: { description?: string | null; suggestOnly?: boolean }
+): { description: string; variant: 'success' | 'warning' } => {
+  if (payload.suggestOnly === true && saved.suggestOnly !== true) {
+    return { description: RULE_SUGGEST_ONLY_NOT_STORED, variant: 'warning' };
+  }
+  return descriptionNotStored(payload, saved)
     ? { description: RULE_DESCRIPTION_NOT_STORED, variant: 'warning' }
     : { description: 'Keyword rule saved', variant: 'success' };
+};
+export const RULE_SUGGEST_ONLY_NOT_STORED =
+  'Keyword rule saved, but this server does not know "only suggest" yet: the rule SENDS its reply. Switch the rule off if it must not send.';
 export const RULE_DESCRIPTION_NOT_STORED =
   'Keyword rule saved, but this server does not store rule descriptions yet: the rule matches its keywords only.';
 

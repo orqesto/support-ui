@@ -14,6 +14,8 @@ import {
   KEYWORDS_PER_RULE_MAX,
   validateDraft,
   kbMatchFraction,
+  ruleSavedAlert,
+  RULE_SUGGEST_ONLY_NOT_STORED,
 } from '../autoReplyRuleForm';
 
 /** Keyword auto-reply rule form, the pure half. Invented data. */
@@ -344,5 +346,18 @@ describe('holdingReplyPayload — the holdingReply part of a save (FE/BE skew)',
       holdingReply: 'Not allowed here.',
     });
     expect(errorsFromFields(['holdingReply', 'name']).holdingReply).toMatch(/not accepted/);
+  });
+});
+
+describe('ruleSavedAlert', () => {
+  it('warns when a server did not store "only suggest": the rule would send', () => {
+    const warning = { description: RULE_SUGGEST_ONLY_NOT_STORED, variant: 'warning' };
+    expect(ruleSavedAlert({ suggestOnly: true }, {})).toEqual(warning);
+    expect(ruleSavedAlert({ suggestOnly: true }, { suggestOnly: false })).toEqual(warning);
+  });
+  it('CONTROL: a stored choice, and a rule that sends, are simply saved', () => {
+    expect(ruleSavedAlert({ suggestOnly: true }, { suggestOnly: true }).variant).toBe('success');
+    expect(ruleSavedAlert({ suggestOnly: false }, {}).variant).toBe('success');
+    expect(ruleSavedAlert({}, {}).variant).toBe('success');
   });
 });

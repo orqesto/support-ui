@@ -2,10 +2,11 @@ import { COMPOSER_TOOL } from '../messageDetailConstants';
 
 /*
   v4 mobile (M7). What may stay open on an outside press: a menu, list, dialog or sheet the
-  composer opened (AI panel options, the similar-messages dialog, a select menu) is not "outside".
+  composer opened (AI panel options, the similar-messages dialog, a select menu) is not "outside" —
+  nor is a dialog's backdrop, pressed to close it.
 */
 export const KEEPS_COMPOSER_OPEN =
-  '[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]';
+  '[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"], [data-dialog-layer]';
 
 /** Inputs that take typed text — where a focus means the agent is about to write. */
 export const NON_TEXT_INPUTS = new Set([
