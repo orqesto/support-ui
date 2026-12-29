@@ -13,6 +13,12 @@ export const drawerBackdropVariants = cva('fixed inset-0 transition-opacity curs
   },
 });
 
+/**
+ * The wide reading sheet: most of the screen, all of it below 1100px. The thread's slide-over is
+ * not a Drawer (its own backdrop and close) but opens at this width, as a ticket's sheet does.
+ */
+export const SHEET_WIDTH = 'w-full max-w-full min-[1100px]:max-w-[min(1120px,88vw)]';
+
 // z-[70], above the mobile top bar's z-[65]. At z-50 the bar covered the drawer's own
 // header — title and close button both — so on a narrow screen a Drawer had no visible
 // way out. A modal surface has to sit above the page chrome it is covering.
@@ -30,8 +36,7 @@ export const drawerContentVariants = cva(
         lg: 'max-w-2xl w-full',
         xl: 'max-w-4xl w-full',
         full: 'max-w-full w-full',
-        /** A wide reading sheet: most of the screen, all of it on small ones. */
-        sheet: 'w-full max-w-full min-[1100px]:max-w-[min(1120px,88vw)]',
+        sheet: SHEET_WIDTH,
       },
     },
     defaultVariants: {

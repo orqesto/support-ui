@@ -1,6 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import ReactSelectLib, { type AriaOnFocus, type Props as ReactSelectProps } from 'react-select';
+import ReactSelectLib, {
+  components,
+  type AriaOnFocus,
+  type InputActionMeta,
+  type OptionProps,
+  type Props as ReactSelectProps,
+} from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import { Check } from 'lucide-react';
 import { cn, safeCssColor } from '@/lib/utils';
@@ -60,6 +66,30 @@ type SelectPopoverProps = {
   noOptionsMessage?: ReactSelectProps<Option, boolean>['noOptionsMessage'];
   filterOption?: ReactSelectProps<Option, boolean>['filterOption'];
   panelProps?: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | boolean>;
+  optionActions?: (option: Option, close: () => void) => React.ReactNode;
+  footer?: (close: () => void) => React.ReactNode;
+};
+
+/** What the row reads from react-select's own props (`selectProps` carries every prop given). */
+type WithRowActions = { rowActions?: (option: Option) => React.ReactNode };
+
+/**
+ * A row with its own controls at the end. The controls sit outside the pick: a press on one stops
+ * there. The row keeps its plain name — the controls' names would be read out as part of it.
+ */
+const OptionWithActions = (props: OptionProps<Option, boolean>) => {
+  const { rowActions } = props.selectProps as unknown as WithRowActions;
+  return (
+    <components.Option
+      {...props}
+      innerProps={
+        { ...props.innerProps, 'aria-label': props.data.label } as typeof props.innerProps
+      }
+    >
+      <span className="flex-1 min-w-0">{props.children}</span>
+      {rowActions?.(props.data)}
+    </components.Option>
+  );
 };
 
 /** The colour dot a stored colour (label hex) draws before the option text. */
@@ -105,6 +135,8 @@ export const SelectPopover = ({
   noOptionsMessage,
   filterOption,
   panelProps,
+  optionActions,
+  footer,
 }: SelectPopoverProps) => {
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
@@ -115,6 +147,8 @@ export const SelectPopover = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  /** With row controls only: the search text, kept while the focus moves to a row's control. */
+  const [search, setSearch] = useState('');
   /** Cancels a pending focus-return wait (its document listeners, observer and timer). */
   const stopWaitRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopWaitRef.current?.(), []);
@@ -122,6 +156,7 @@ export const SelectPopover = ({
   useLayoutEffect(() => {
     if (!open || !rootRef.current) {
       setPos(null);
+      setSearch('');
       return undefined;
     }
     const place = (event?: Event) => {
@@ -133,6 +168,7 @@ export const SelectPopover = ({
       const wanted = align === 'end' ? rect.right - width : rect.left;
       const inView = Math.max(
         EDGE_MARGIN_PX,
+        // Drawn no wider than the page (maxWidth below).
         Math.min(wanted, visibleWidth - width - EDGE_MARGIN_PX)
       );
       // Page coordinates: the panel is absolutely positioned in <body>.
@@ -251,6 +287,20 @@ export const SelectPopover = ({
     }, 0);
   };
 
+  /**
+   * Keys pressed on a row's control or in the footer. They are not the list's (Enter there presses
+   * the control, it does not pick the row), Escape closes this panel and not the dialog around the
+   * trigger, and Tab goes on to the next control: a dialog's focus trap would pull it back.
+   */
+  const onControlKeyDown = (event: React.KeyboardEvent) => {
+    event.stopPropagation();
+    if (event.key === 'Tab') event.nativeEvent.stopPropagation();
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.nativeEvent.stopPropagation();
+    closeToTrigger();
+  };
+
   const value = multi
     ? options.filter((opt) => selectedValues.includes(opt.value))
     : (options.find((opt) => opt.value === selectedValues[0]) ?? null);
@@ -278,6 +328,8 @@ export const SelectPopover = ({
       if (!multi) closeToTrigger();
     },
     onKeyDown: (event: React.KeyboardEvent) => {
+      // On to the rows' controls and the footer, past a surrounding dialog's focus trap.
+      if (event.key === 'Tab' && (optionActions || footer)) event.nativeEvent.stopPropagation();
       if (event.key === 'Escape') {
         event.preventDefault();
         // The popover's Escape, not the surrounding Dialog's (see Select's onKeyDown).
@@ -285,7 +337,32 @@ export const SelectPopover = ({
         closeToTrigger();
       }
     },
-    components: { DropdownIndicator: null, IndicatorSeparator: null },
+    components: {
+      DropdownIndicator: null,
+      IndicatorSeparator: null,
+      ...(optionActions ? { Option: OptionWithActions } : {}),
+    },
+    ...(optionActions
+      ? {
+          rowActions: (option: Option) => (
+            // Not a control itself: it only keeps the presses on its controls from the row.
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+            <span
+              className="flex flex-none items-center"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={onControlKeyDown}
+            >
+              {optionActions(option, close)}
+            </span>
+          ),
+          inputValue: search,
+          // Only what is typed: leaving the box for a row's control (react-select then reports
+          // a blur and a closed menu) must not bring the whole list back.
+          onInputChange: (next: string, { action }: InputActionMeta) => {
+            if (action === 'input-change') setSearch(next);
+          },
+        }
+      : {}),
     ...(options.some((opt) => opt.note)
       ? { ariaLiveMessages: { onFocus: announceFocusWithNote } }
       : {}),
@@ -309,7 +386,12 @@ export const SelectPopover = ({
               <span className="text-xs text-muted-foreground">{data.note}</span>
             </span>
           ) : (
-            <span className="flex-1 truncate">{data.menuLabel ?? data.label}</span>
+            <span
+              className={cn('flex-1', optionActions ? 'line-clamp-2 break-words' : 'truncate')}
+              title={optionActions ? data.label : undefined}
+            >
+              {data.menuLabel ?? data.label}
+            </span>
           )}
           {selectedValues.includes(data.value) && (
             <Check className="w-3.5 h-3.5 flex-shrink-0 opacity-70" />
@@ -358,7 +440,12 @@ export const SelectPopover = ({
             ref={panelRef}
             role="dialog"
             aria-label={ariaLabel}
-            style={{ top: pos.top, left: pos.left, width }}
+            style={{
+              top: pos.top,
+              left: pos.left,
+              width,
+              maxWidth: `calc(100vw - ${2 * EDGE_MARGIN_PX}px)`,
+            }}
             className="absolute z-[9999] rounded-lg border border-border bg-card text-card-foreground shadow-xl p-1"
           >
             {creatable ? (
@@ -379,6 +466,12 @@ export const SelectPopover = ({
               />
             ) : (
               <ReactSelectLib<Option, boolean> {...shared} />
+            )}
+            {footer && (
+              // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+              <div className="pt-1 mt-1 border-t border-border" onKeyDown={onControlKeyDown}>
+                {footer(close)}
+              </div>
             )}
           </div>,
           document.body

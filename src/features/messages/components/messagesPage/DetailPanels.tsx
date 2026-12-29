@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SHEET_WIDTH } from '@/components/ui/Drawer';
 import { cn } from '@/lib/utils';
 
 /** The split pane beside the list (Messages list v2). Moved unchanged from MessagesPage. */
@@ -43,10 +44,15 @@ export const DetailSlideOver = ({
       onClick={onBackdropClick}
     />
 
-    {/* Detail panel — slides in from right, full viewport height. Never on a phone:
+    {/* Detail panel — slides in from right, full viewport height, as wide as a ticket's sheet
+        (owner 2026-12-29). Never on a phone:
         there every selection opens the full page (usePhoneOpensMessageAsPage). */}
     <div
-      className="fixed right-0 bottom-0 w-full sm:w-[40rem] z-[60] border-l border-border bg-background flex flex-col overflow-hidden shadow-2xl transition-[top] duration-300"
+      data-testid="detail-slide-over"
+      className={cn(
+        'fixed right-0 bottom-0 z-[60] border-l border-border bg-background flex flex-col overflow-hidden shadow-2xl transition-[top] duration-300',
+        SHEET_WIDTH
+      )}
       style={{ top: 'var(--mobile-header-h, 0px)' }}
     >
       {detail}

@@ -111,17 +111,24 @@ export const suggestionNotSentNote = (mark: unknown): string | null =>
  */
 export const SUGGESTION_WOULD_SEND =
   'Checked and would have been sent automatically — check-only mode';
+/** The same for a rule set to "Only suggest the reply" (`ruleSuggestsOnly`): the rule, not the mode. */
+export const SUGGESTION_RULE_ONLY = 'Checked — this rule only suggests, it does not send';
 
 /** The stored draft's pill beside "AI": "Answers the question", "… · not sent", "not sent", or nothing. */
 export const suggestionSublabel = (
   coverage: unknown,
   notSent: unknown,
-  wouldSend?: unknown
+  wouldSend?: unknown,
+  ruleSuggestsOnly?: unknown
 ): string | undefined =>
   [
     coverageLabel(coverage) ?? null,
     suggestionNotSentNote(notSent),
-    wouldSend === true ? SUGGESTION_WOULD_SEND : null,
+    wouldSend === true
+      ? ruleSuggestsOnly === true
+        ? SUGGESTION_RULE_ONLY
+        : SUGGESTION_WOULD_SEND
+      : null,
   ]
     .filter(Boolean)
     .join(' · ') || undefined;
@@ -138,13 +145,19 @@ export const suggestionSublabelOf = (draft: {
   coverage?: unknown;
   notSent?: unknown;
   wouldSend?: unknown;
+  ruleSuggestsOnly?: unknown;
   source?: unknown;
   keywordRule?: unknown;
   /** Not the warning's key (order-lookup and refreshed would-send drafts have it too). */
   suggestedOnly?: unknown;
   declined?: unknown;
 }): string | undefined => {
-  const base = suggestionSublabel(draft.coverage, draft.notSent, draft.wouldSend);
+  const base = suggestionSublabel(
+    draft.coverage,
+    draft.notSent,
+    draft.wouldSend,
+    draft.ruleSuggestsOnly
+  );
   if (!isKeywordRuleDraft(draft)) return base;
   const rest =
     draft.declined === true ? [base, RULE_NOT_CONFIRMED].filter(Boolean).join(' · ') : base;

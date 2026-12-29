@@ -1,6 +1,6 @@
 /**
  * Settings › Rules › Reply templates (build spec B): everyone who reads messages sees the list;
- * "New template" needs MANAGE_REPLY_TEMPLATES; edit/archive show only on templates the server says
+ * "New template" needs MANAGE_REPLY_TEMPLATES; edit/delete show only on templates the server says
  * the caller may change (`canEdit`); a backend without templates shows no list.
  */
 import { forwardRef, useImperativeHandle } from 'react';
@@ -108,12 +108,12 @@ describe('ReplyTemplatesSettings', () => {
     expect(within(items[1]).getByText('Both')).toBeInTheDocument();
   });
 
-  it('edit and archive only on templates the server says the caller may change', async () => {
+  it('edit and delete only on templates the server says the caller may change', async () => {
     render(<ReplyTemplatesSettings />);
     expect(await screen.findByRole('button', { name: 'Edit Refund approved' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive Refund approved' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Refund approved' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit Outage update' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Archive Outage update' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Outage update' })).toBeNull();
   });
 
   it('"New template" needs MANAGE_REPLY_TEMPLATES', async () => {
@@ -214,13 +214,13 @@ describe('ReplyTemplatesSettings', () => {
     );
   });
 
-  it('archive asks first, then archives', async () => {
+  it('delete asks first, then archives it on the server', async () => {
     archive.mockResolvedValue(undefined);
     const user = userEvent.setup();
     render(<ReplyTemplatesSettings />);
-    await user.click(await screen.findByRole('button', { name: 'Archive Refund approved' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete Refund approved' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(archive).toHaveBeenCalledWith(1));
   });
 });

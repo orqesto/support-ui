@@ -1,6 +1,6 @@
 import { apiClient } from '@/lib/api-client';
 import { getErrorStatus } from '@/lib/errorMessages';
-import { scopedLookup } from '@/lib/scopedLookup';
+import { invalidateScopedLookup, scopedLookup } from '@/lib/scopedLookup';
 import type { ApiResponse } from '@/types';
 
 /**
@@ -20,6 +20,14 @@ export const TEMPLATE_USES: readonly TemplateUse[] = ['thread', 'ticket', 'both'
 /** The server's limits on a template's name and body (build spec A3). */
 export const MAX_TEMPLATE_NAME = 120;
 export const MAX_TEMPLATE_BODY = 100_000;
+/** The server's limit on files per template (build spec A3). */
+export const MAX_TEMPLATE_FILES = 10;
+
+export const TEMPLATE_USE_LABELS: Record<TemplateUse, string> = {
+  thread: 'Thread replies',
+  ticket: 'Ticket replies',
+  both: 'Both',
+};
 
 export type ReplyTemplateAttachment = {
   id: number;
@@ -130,6 +138,22 @@ const readTemplates = async (use?: 'thread' | 'ticket'): Promise<ReplyTemplates>
   }
 };
 
+/** The open Templates menus, told when a template was written so each reads its list again. */
+const changeListeners = new Set<() => void>();
+
+export const onReplyTemplatesChange = (listener: () => void): (() => void) => {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+};
+
+/** The lists on screen are out of date: drop the shared read and have every open menu ask again. */
+export const refreshReplyTemplates = (): void => {
+  invalidateScopedLookup('reply-templates');
+  for (const listener of [...changeListeners]) listener();
+};
+
 export const replyTemplatesService = {
   /**
    * The live templates the caller can see — for one reply box (`use`), or all of them. A reply
@@ -146,6 +170,7 @@ export const replyTemplatesService = {
       '/api/reply-templates',
       payloadOf({ ...input }, files)
     );
+    refreshReplyTemplates();
     return templateOf(res.data.data);
   },
 
@@ -162,12 +187,14 @@ export const replyTemplatesService = {
         files
       )
     );
+    refreshReplyTemplates();
     return templateOf(res.data.data);
   },
 
   /** Archive: the template leaves every menu; replies already written from it are untouched. */
   async archive(id: number): Promise<void> {
     await apiClient.delete(`/api/reply-templates/${id}`);
+    refreshReplyTemplates();
   },
 
   /** One of a template's files, as a File the thread reply box can attach. */

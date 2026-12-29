@@ -77,6 +77,7 @@ export function MessageDetail({
   onReadChanged,
   onRegisterRequestClose,
   isFullPage: isFullPageProp,
+  isSideOver = false,
   onReplied,
   onOptimisticMove,
   onClassify,
@@ -195,7 +196,7 @@ export function MessageDetail({
     twoColumn,
     isPhone,
     detailRootRef,
-  } = usePanelTabs(message, fullPage);
+  } = usePanelTabs(message, fullPage || isSideOver);
 
   // The SAME gate as the tab itself (useLookupsTab). An admin can remove the last lookup while an
   // agent sits on its tab; fall back, never blank.
@@ -476,8 +477,9 @@ export function MessageDetail({
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  // Tabbed panel. In the slide-over it sits above the thread and its Thread tab gives the space
-  // back; on the wide full page (v3) it is the right sidebar, always showing, beside the thread.
+  // Tabbed panel. In the split pane it sits above the thread and its Thread tab gives the space
+  // back; on the wide full page (v3) and in the wide slide-over it is the right sidebar, always
+  // showing, beside the thread.
   const panelTabs = (
     <MessagePanelTabs
       /*
@@ -771,11 +773,12 @@ export function MessageDetail({
 
         {/* v4: the sidebar grows with the window — 312px (the v3 width, and what 1024px leaves room
           for) up to 520px, 30% of the VIEWPORT between (vw, so the sidebar tops out at 520px
-          however wide the page is). */}
+          however wide the page is). The slide-over is narrower than the window: the ticket sheet's
+          share of the PANEL, or a wide screen would leave the thread less room than its sidebar. */}
         {twoColumn && (
           <aside
             data-testid="detail-sidebar"
-            className="flex flex-col flex-none w-[clamp(312px,30vw,520px)] min-h-0 border-l border-border bg-card"
+            className={`flex flex-col flex-none ${isSideOver ? 'w-[clamp(312px,31%,380px)]' : 'w-[clamp(312px,30vw,520px)]'} min-h-0 border-l border-border bg-card`}
           >
             <div ref={setSideMetaEl} className="flex-none" />
             {panelTabs}

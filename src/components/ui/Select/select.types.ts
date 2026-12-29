@@ -51,6 +51,13 @@ type BaseSelectProps = Omit<
   align?: 'start' | 'end';
   /** 'popover' only: panel width in px (also what the on-screen clamp uses). Default 220. */
   popoverWidth?: number;
+  /**
+   * 'popover' only: controls at the end of each row (view, edit, delete). Pressing one does not pick
+   * the row; `close` shuts the panel first when the control opens something else.
+   */
+  optionActions?: (option: Option, close: () => void) => React.ReactNode;
+  /** 'popover' only: a fixed line under the list (e.g. "New template"). */
+  footer?: (close: () => void) => React.ReactNode;
   /** 'popover' only: control the open state from the parent (both or neither). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

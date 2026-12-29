@@ -109,7 +109,7 @@ export function AuditAutoReplyCounts({
               <Figure
                 label="Would have been sent"
                 value={state.counts.totals.wouldSend}
-                hint="Check-only mode: passed every check, kept as a draft, not sent"
+                hint="Check-only mode, or a keyword rule that only suggests: passed every check, kept as a draft, not sent"
               />
               <Figure
                 label="Held for a person"
