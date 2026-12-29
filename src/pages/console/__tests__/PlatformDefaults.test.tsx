@@ -70,7 +70,7 @@ vi.mock('@/components/console/platformDefaults/OfflineTranslationCard', () => ({
   OfflineTranslationCard: () => null,
 }));
 vi.mock('@/components/console/platformDefaults/CommentConditionGateCard', () => ({
-  CommentConditionGateCard: () => null,
+  CommentConditionGateCard: () => <p>Model check card</p>,
 }));
 vi.mock('@/hooks/useBackendVersion', () => ({
   useBackendVersion: () => ({ data: { bedrockInstanceProfile: false }, isLoading: false }),
@@ -122,6 +122,21 @@ beforeEach(() => {
 });
 
 describe('PlatformDefaults', () => {
+  it('shows the four model checks, but not in HIPAA mode (the platform model is off)', () => {
+    render(<PlatformDefaults />);
+    expect(screen.getAllByText('Model check card')).toHaveLength(4);
+    cleanup();
+    useHipaaModeStore.setState({ hipaaMode: true });
+    try {
+      render(<PlatformDefaults />);
+      expect(screen.queryByText('Model check card')).toBeNull();
+      expect(screen.getByText('AI drafts')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      useHipaaModeStore.setState({ hipaaMode: false });
+    }
+  });
+
   it('shows the knowledge-base capture setting (absent from this backend: says so)', () => {
     render(<PlatformDefaults />);
     expect(screen.getByText('Rewrite captured questions with AI')).toBeInTheDocument();

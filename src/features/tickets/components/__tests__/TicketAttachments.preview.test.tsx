@@ -30,6 +30,7 @@ vi.mock('@/lib/socketManager', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { TicketAttachments } from '@/features/tickets/components/TicketAttachments';
 
 const pdf = (over: Partial<Attachment>): Attachment =>
@@ -65,6 +66,7 @@ describe('TicketAttachments preview routing', () => {
 
   afterEach(() => {
     cleanup();
+    useHipaaModeStore.setState({ hipaaMode: false });
     vi.unstubAllGlobals();
   });
 
@@ -92,5 +94,26 @@ describe('TicketAttachments preview routing', () => {
       pdf({ externalId: '', url: 'https://cdn.example.com/x.pdf' } as Partial<Attachment>)
     );
     expect(calls).toEqual([['/api/attachments/42/download', { responseType: 'blob' }]]);
+  });
+
+  it('HIPAA mode: a file held in Jira has no preview and its picture is not asked for', async () => {
+    useHipaaModeStore.setState({ hipaaMode: true });
+    const jira = { externalId: '10001', url: 'https://jira.example.com/attachment/10001' };
+    getTicketAttachments.mockResolvedValue({
+      success: true,
+      data: [
+        pdf({ id: 901, ...jira }),
+        pdf({ id: 902, ...jira, mimeType: 'image/png', originalFilename: 'photo.png' }),
+        pdf({ id: 903, mimeType: 'image/png', originalFilename: 'ours.png' }),
+      ],
+    });
+    render(<TicketAttachments ticketId={6} />);
+    await screen.findByText('photo.png');
+    await waitFor(() =>
+      expect(getBlob.mock.calls).toEqual([
+        ['/api/attachments/903/download', { responseType: 'blob' }],
+      ])
+    );
+    expect(screen.getAllByRole('button', { name: 'Preview' })).toHaveLength(1);
   });
 });
