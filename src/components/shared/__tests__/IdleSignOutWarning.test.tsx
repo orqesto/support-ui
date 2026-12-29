@@ -28,6 +28,24 @@ it('counts the last minute down and closes on "Stay signed in"', () => {
   act(() => void vi.advanceTimersByTime(20_000));
   expect(screen.getByRole('dialog')).toHaveTextContent('signed out in 40 seconds');
   fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+  act(() => void vi.advanceTimersByTime(500));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(useAuthStore.getState().isAuthenticated).toBe(true);
+});
+
+it('gives the focus back, and stays a moment so that the tap that answers presses nothing below', () => {
+  render(
+    <>
+      <textarea aria-label="Reply" />
+      <IdleSignOutWarning />
+    </>
+  );
+  screen.getByLabelText('Reply').focus();
+  act(() => void vi.advanceTimersByTime(14 * 60_000));
+  expect(screen.getByLabelText('Reply')).not.toHaveFocus();
+  act(() => void window.dispatchEvent(new Event('touchstart')));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  act(() => void vi.advanceTimersByTime(500));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByLabelText('Reply')).toHaveFocus();
 });

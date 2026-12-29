@@ -7,11 +7,13 @@ vi.mock('@/lib/api-client', () => ({ apiClient: { post: (url: string) => post(ur
 const { setIdleSignOutMinutes, signOutAtSnapshot, startIdleSignOut, stopIdleSignOut } =
   await import('../idleSignOut');
 const { startUserIdleWatch, stopUserIdleWatch } = await import('../userIdle');
+const { forgetDraftsOfRevokedLogin } = await import('@/lib/unsentDrafts');
 const { useAuthStore } = await import('@/stores/authStore');
 
 const MINUTE = 60_000;
 const INPUT_KEY = 'session.lastInputAt';
 const LIMIT_KEY = 'session.idleMinutes';
+const PENDING_KEY = 'session.signOutPending';
 const press = () => window.dispatchEvent(new Event('keydown'));
 const signedIn = () => useAuthStore.getState().isAuthenticated;
 /** Another tab writes: this tab hears a `storage` event. */
@@ -94,7 +96,7 @@ describe('with a limit of 15 minutes', () => {
     expect(signedIn()).toBe(true);
     await vi.advanceTimersByTimeAsync(MINUTE);
     expect(signedIn()).toBe(false);
-    expect(post.mock.calls).toEqual([['/api/auth/logout']]);
+    expect(post.mock.calls).toEqual([['/api/auth/refresh/end']]);
     expect(wentTo).toBe('/login?next=%2Ftickets%2F7&reason=idle');
   });
 
@@ -165,6 +167,71 @@ describe('with a limit of 15 minutes', () => {
   });
 });
 
+describe('the edges a review found', () => {
+  it('a computer that wakes with nobody at it signs out within 30 seconds', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    vi.setSystemTime(Date.now() + 40 * MINUTE);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(signedIn()).toBe(false);
+  });
+
+  it('the key that answers the warning does nothing else on the page', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    const onPage = vi.fn();
+    document.addEventListener('keydown', onPage);
+    const escape = () =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await vi.advanceTimersByTimeAsync(14.5 * MINUTE);
+    escape();
+    expect(signOutAtSnapshot()).toBeNull();
+    expect(onPage).not.toHaveBeenCalled();
+    escape();
+    expect(onPage).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', onPage);
+  });
+
+  it('a tab opened before the server had a limit learns it from another tab', () => {
+    startIdleSignOut();
+    localStorage.setItem(LIMIT_KEY, '15');
+    window.dispatchEvent(new StorageEvent('storage', { key: LIMIT_KEY, newValue: '15' }));
+    localStorage.removeItem(INPUT_KEY);
+    vi.setSystemTime(Date.now() + 6_000);
+    press();
+    expect(localStorage.getItem(INPUT_KEY)).toBe(String(Date.now()));
+  });
+
+  it('a clock set back does not keep the working tab silent', () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    vi.setSystemTime(Date.now() - 60 * MINUTE);
+    press();
+    expect(localStorage.getItem(INPUT_KEY)).toBe(String(Date.now()));
+  });
+
+  it('a sign-out the server did not hear is sent again when the connection is back', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    post.mockRejectedValueOnce(new Error('offline'));
+    await vi.advanceTimersByTimeAsync(16 * MINUTE);
+    expect(localStorage.getItem(PENDING_KEY)).toBe('1');
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  it('another tab hearing "revoked" for this sign-out does not delete the unsent text', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    await vi.advanceTimersByTimeAsync(15 * MINUTE);
+    expect(forgetDraftsOfRevokedLogin(Date.now())).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * MINUTE);
+    expect(forgetDraftsOfRevokedLogin(Date.now())).toBe(true);
+  });
+});
+
 describe('opening the app again', () => {
   const reopenAfter = (minutes: number) => {
     localStorage.setItem(LIMIT_KEY, '15');
@@ -176,6 +243,18 @@ describe('opening the app again', () => {
     reopenAfter(20);
     expect(signedIn()).toBe(false);
   });
+
+  it.each([
+    [20, false],
+    [31, true],
+  ])(
+    'back from single sign-on %i minutes after the last input ⇒ stays signed in: %p',
+    (minutes, stays) => {
+      window.location.pathname = '/sso/callback';
+      reopenAfter(minutes);
+      expect(signedIn()).toBe(stays);
+    }
+  );
 
   it('within the limit: goes on', async () => {
     reopenAfter(10);

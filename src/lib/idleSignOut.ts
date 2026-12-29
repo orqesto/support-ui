@@ -9,16 +9,21 @@
  */
 import { apiClient } from '@/lib/api-client';
 import { loginPathFor } from '@/lib/postLoginRedirect';
+import { noteIdleSignOut } from '@/lib/unsentDrafts';
 import { msSinceInput, onUserInput } from '@/lib/userIdle';
 import { useAuthStore } from '@/stores/authStore';
 
 const LIMIT_KEY = 'session.idleMinutes';
 const INPUT_KEY = 'session.lastInputAt';
+/** The server could not be told of a sign-out: tried again at the next load or connection. */
+const PENDING_KEY = 'session.signOutPending';
 const MINUTE_MS = 60_000;
 /** The warning is up for the last minute. */
 export const IDLE_WARNING_MS = MINUTE_MS;
 /** Input is told to the other tabs this often at most. */
 const TELL_TABS_EVERY_MS = 5_000;
+/** The clocks are read at least this often: a sleeping computer runs no timer. */
+const LOOK_EVERY_MS = 30_000;
 /** How long the sign-out may wait for the server before the page leaves anyway. */
 const SIGN_OUT_WAIT_MS = 3_000;
 
@@ -82,17 +87,36 @@ const tellTabs = (): void => {
   write(INPUT_KEY, toldTabsAt);
 };
 
+/**
+ * Ends the session on the server by its refresh token: the access token has usually expired by now,
+ * and `/api/auth/logout` knows the session only by that one.
+ */
+const endSession = async (): Promise<void> => {
+  try {
+    await apiClient.post('/api/auth/refresh/end');
+    write(PENDING_KEY, null);
+  } catch {
+    // Still pending: `startIdleSignOut` tries again.
+  }
+};
+
+const retryPending = (): void => {
+  if (read(PENDING_KEY) !== null && !useAuthStore.getState().isAuthenticated) void endSession();
+};
+
 const signOut = async (): Promise<void> => {
   if (leaving) return;
   leaving = true;
   stopTimer();
   setSignOutAt(null);
   const login = loginPathFor(window.location);
+  noteIdleSignOut();
+  write(PENDING_KEY, 1);
   // The screen first: it must not wait for the network. What was typed stays for the same person.
   useAuthStore.getState().logout({ keepDrafts: true });
   sessionStorage.clear();
   await Promise.race([
-    apiClient.post('/api/auth/logout').catch(() => undefined),
+    endSession(),
     new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS)),
   ]);
   // A full page load: nothing that was read stays in memory.
@@ -118,10 +142,13 @@ const check = (): void => {
     return;
   }
   setSignOutAt(left <= IDLE_WARNING_MS ? Date.now() + left : null);
-  timer = setTimeout(check, left <= IDLE_WARNING_MS ? left : left - IDLE_WARNING_MS);
+  timer = setTimeout(
+    check,
+    Math.min(left <= IDLE_WARNING_MS ? left : left - IDLE_WARNING_MS, LOOK_EVERY_MS)
+  );
 };
 
-const onInput = (): void => {
+const onInput = (event?: Event): void => {
   if (limitMinutes === null || leaving || !useAuthStore.getState().isAuthenticated) return;
   // The computer slept past the limit and no timer ran: this input comes too late.
   if (quietMs() >= limitMinutes * MINUTE_MS) {
@@ -129,7 +156,10 @@ const onInput = (): void => {
     return;
   }
   const warned = signOutAt !== null;
-  if (warned || Date.now() - toldTabsAt >= TELL_TABS_EVERY_MS) tellTabs();
+  // The key that answers the warning is only that: Escape must not also close the form below it.
+  if (warned && event?.type === 'keydown') event.stopImmediatePropagation();
+  // `abs`: a clock set back must not keep this tab silent.
+  if (warned || Math.abs(Date.now() - toldTabsAt) >= TELL_TABS_EVERY_MS) tellTabs();
   // Otherwise the running timer looks again by itself.
   if (warned) check();
 };
@@ -153,20 +183,35 @@ export const startIdleSignOut = (): void => {
   started = true;
   limitMinutes = asLimit(read(LIMIT_KEY));
   if (limitMinutes !== null && useAuthStore.getState().isAuthenticated) {
-    // The page was closed (or asleep) past the limit: opening it is not "still here".
-    if ((msSinceToldInput() ?? 0) >= limitMinutes * MINUTE_MS) void signOut();
+    // The page was closed (or asleep) past the limit: opening it is not "still here". Except on the
+    // way back from single sign-on once the old session is dead on the server too (it lives at most
+    // twice the limit after the last input): then the cookies are those of the new sign-in.
+    const limitMs = limitMinutes * MINUTE_MS;
+    const quiet = msSinceToldInput() ?? 0;
+    const backFromSso = window.location.pathname === '/sso/callback' && quiet >= 2 * limitMs;
+    if (quiet >= limitMs && !backFromSso) void signOut();
     else tellTabs();
-  }
+  } else if (window.location.pathname !== '/sso/callback') retryPending();
   const onStorage = (event: StorageEvent) => {
     if (event.key === INPUT_KEY && signOutAt !== null) check();
+    // Another tab learned that the server has a limit now (or none any more): this tab's work counts
+    // from then on. An open tab hardly ever asks the server for it again.
+    if (event.key === LIMIT_KEY) {
+      setIdleSignOutMinutes(event.newValue === null ? null : Number(event.newValue));
+    }
   };
   window.addEventListener('storage', onStorage);
+  window.addEventListener('online', retryPending);
   teardown = [
     () => window.removeEventListener('storage', onStorage),
+    () => window.removeEventListener('online', retryPending),
     onUserInput(onInput),
     useAuthStore.subscribe((state, previous) => {
       if (state.isAuthenticated === previous.isAuthenticated) return;
-      if (state.isAuthenticated && limitMinutes !== null) tellTabs();
+      if (state.isAuthenticated) {
+        write(PENDING_KEY, null);
+        if (limitMinutes !== null) tellTabs();
+      }
       check();
     }),
   ];

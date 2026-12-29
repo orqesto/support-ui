@@ -54,6 +54,8 @@ const RULES: Rule[] = [
       'features/messages/presence/presenceArbiter.ts': 1,
       // 12 reads in the minute after "check mail" was clicked, then it ends.
       'pages/DashboardPage.tsx': 1,
+      // No request: counts the last minute before the automatic sign-out down.
+      'components/shared/IdleSignOutWarning.tsx': 1,
     },
   },
   {
@@ -103,6 +105,8 @@ const RULES: Rule[] = [
       'features/messages/presence/usePresenceReporter.ts': 1, // socket only
       'hooks/useUnsentDraft.ts': 1, // saves to this browser
       'hooks/useStaleBundle.ts': 1, // one /index.html read, at most every 5 minutes
+      // One write, signed out only: ends a session the server could not be told about earlier.
+      'lib/idleSignOut.ts': 1,
     },
   },
 ];
@@ -168,6 +172,8 @@ describe('nothing polls an idle tab', () => {
         .filter(([, times]) => times > 0)
     );
     expect(found).toEqual({
+      // No request: reads the clock, and only on a server with an automatic sign-out.
+      'lib/idleSignOut.ts': 1,
       // Retries of a failed read or one save: a fixed number of tries.
       'App.tsx': 1,
       'components/onboarding/steps/TeamPresetPicker.tsx': 1,
