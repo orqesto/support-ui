@@ -167,6 +167,75 @@ describe('useMovablePanel', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Dialog field'));
   });
 
+  describe('a movable panel inside a movable panel (the thread and its tabs)', () => {
+    const Thread = ({ beside }: { beside: boolean }) => {
+      const tabs = useMovablePanel(<Note />);
+      return (
+        <div>
+          <div>{!beside && tabs.slot}</div>
+          {beside && <aside>{tabs.slot}</aside>}
+          {tabs.content}
+        </div>
+      );
+    };
+    const Both = ({ split, wide }: { split: boolean; wide: boolean }) => {
+      const thread = useMovablePanel(<Thread beside={!split && wide} />);
+      return (
+        <>
+          {split && <section data-testid="pane">{thread.slot}</section>}
+          {!split && <section data-testid="over">{thread.slot}</section>}
+          {thread.content}
+        </>
+      );
+    };
+
+    it('both move in one step: typing still goes on in the field, at its caret', async () => {
+      // Split layout crossing 1024px: the page's width answer comes a moment before the
+      // thread's own, so the first step moves the thread AND its tabs, the second the tabs back.
+      const { rerender } = render(<Both split wide />);
+      const note = screen.getByLabelText<HTMLInputElement>('Note');
+      await userEvent.type(note, 'half a note');
+      note.setSelectionRange(4, 6);
+      rerender(<Both split={false} wide />);
+      await Promise.resolve();
+      expect(screen.getByTestId('over').contains(note)).toBe(true);
+      expect(document.activeElement).toBe(note);
+      rerender(<Both split={false} wide={false} />);
+      await Promise.resolve();
+      expect(screen.getByLabelText('Note')).toBe(note);
+      expect(document.activeElement).toBe(note);
+      expect([note.selectionStart, note.selectionEnd]).toEqual([4, 6]);
+      await userEvent.keyboard('X');
+      expect(note).toHaveValue('halfX note');
+    });
+
+    it('both move in one step with the focus elsewhere (the layout switch): the inner scroll is put back', async () => {
+      const { rerender } = render(<Both split wide />);
+      const scroller = screen.getByTestId('scroller');
+      // As a browser has it (jsdom keeps what is set): out of the document a box is at 0, and
+      // setting it there leaves it at 0 — it comes back unscrolled.
+      let top = 140;
+      Object.defineProperty(scroller, 'scrollTop', {
+        configurable: true,
+        get: () => (scroller.isConnected ? top : 0),
+        set: (next: number) => {
+          top = scroller.isConnected ? next : 0;
+        },
+      });
+      rerender(<Both split={false} wide />);
+      await Promise.resolve();
+      expect(scroller.scrollTop).toBe(140);
+    });
+
+    it('CONTROL: only the outer one moves — nothing is put off, the focus is back at once', () => {
+      const { rerender } = render(<Both split wide={false} />);
+      const note = screen.getByLabelText('Note');
+      note.focus();
+      rerender(<Both split={false} wide={false} />);
+      expect(document.activeElement).toBe(note);
+    });
+  });
+
   it('StrictMode (effects run twice): the panel is not taken out and put back', async () => {
     render(
       <StrictMode>

@@ -85,8 +85,19 @@ function PanelSlot({ host, kept }: { host: HTMLElement; kept: MutableRefObject<K
     if (!slot) return undefined;
     // Not again into the place it is in: that too takes it out of the document for a moment.
     if (host.parentNode !== slot) slot.appendChild(host);
-    if (kept.current) giveBack(kept.current);
+    const taken = kept.current;
     kept.current = null;
+    if (taken) {
+      giveBack(taken);
+      // A movable panel INSIDE this one that moves in the same step is put into its place after
+      // this one (its effect runs later), so what was kept inside it is not in the document
+      // yet: given back once the step is done. (The inner panel itself kept nothing: when it
+      // was asked, this one's old place had already left the document.)
+      const notThereYet =
+        (taken.focused !== null && !taken.focused.isConnected) ||
+        taken.scrolled.some(({ element }) => !element.isConnected);
+      if (notThereYet) queueMicrotask(() => giveBack(taken));
+    }
     // React runs this before it takes the place out of the document: the panel is still in it.
     return () => {
       const taken = keep(host);

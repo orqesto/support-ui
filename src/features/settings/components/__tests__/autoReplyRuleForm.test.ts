@@ -16,6 +16,7 @@ import {
   kbMatchFraction,
   ruleSavedAlert,
   RULE_SUGGEST_ONLY_CHANGED,
+  RULE_SUGGEST_ONLY_NOT_KEPT,
   RULE_SUGGEST_ONLY_NOT_STORED,
 } from '../autoReplyRuleForm';
 import { suggestOnlyPayload } from '../autoReplyRuleSuggestOnly';
@@ -362,6 +363,17 @@ describe('ruleSavedAlert', () => {
     expect(changed).toEqual({ description: RULE_SUGGEST_ONLY_CHANGED, variant: 'warning' });
     expect(changed.description).toContain('SENDS');
     expect(changed.description).not.toContain('does not know');
+  });
+  it('…but when THIS save sent "only suggest" and it came back off, nobody else is blamed', () => {
+    // A new rule, or an edit that switched it on.
+    const notKept = ruleSavedAlert({ suggestOnly: true }, { suggestOnly: false }, true);
+    expect(notKept).toEqual({ description: RULE_SUGGEST_ONLY_NOT_KEPT, variant: 'warning' });
+    expect(notKept.description).toContain('SENDS');
+    expect(notKept.description).not.toContain('while this form was open');
+    // An older server that drops the field is still said as that.
+    expect(ruleSavedAlert({ suggestOnly: true }, {}, true).description).toBe(
+      RULE_SUGGEST_ONLY_NOT_STORED
+    );
   });
   it('…also on an edit that left the choice as it was and so sent no suggestOnly', () => {
     // The rule was stored as "only suggest"; the admin changed the reply text; the server was
