@@ -27,11 +27,23 @@ const NOT_WORTH_RETURNING = [
 ];
 
 /**
- * A path as the router matches it: it ignores letter case and a trailing slash, so `/SSO/callback/`
- * shows the same page as `/sso/callback` and must be the same page here.
+ * A path as the router matches it: it ignores letter case and a trailing slash, and reads an
+ * escaped letter as the letter, so `/SSO/callback/` and `/sso/c%61llback` show the same page as
+ * `/sso/callback` and must be the same page here.
  */
-export const routePath = (pathname: string): string =>
-  pathname.replace(/\/+$/, '').toLowerCase() || '/';
+export const routePath = (pathname: string): string => {
+  let decoded = pathname;
+  try {
+    // Segment by segment, as the router does: an escaped slash stays an escaped slash.
+    decoded = pathname
+      .split('/')
+      .map((segment) => decodeURIComponent(segment).replace(/\//g, '%2F'))
+      .join('/');
+  } catch {
+    // Not valid escapes: the router matches the path as it is written, too.
+  }
+  return decoded.replace(/\/+$/, '').toLowerCase() || '/';
+};
 
 type PathLike = { pathname: string; search?: string; hash?: string };
 

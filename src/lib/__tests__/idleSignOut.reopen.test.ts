@@ -218,6 +218,11 @@ describe('opening the app again', () => {
       'a time that is no number',
       () => get.mockResolvedValue({ data: { data: [{ isCurrent: true, signedInAgoMs: 'now' }] } }),
     ],
+    [
+      'a list that is not one of sessions',
+      () =>
+        get.mockResolvedValue({ data: { data: [null, { isCurrent: true, signedInAgoMs: 0 }] } }),
+    ],
   ])('the single sign-on address and %s: signed out', async (_name, arrange) => {
     arrange();
     expect(await backFromSso(20)).toBe(false);
@@ -241,35 +246,55 @@ describe('opening the app again', () => {
     expect(signedIn()).toBe(false);
   });
 
-  it.each(['/sso/callback/', '/SSO/Callback', '/Sso/callback//'])(
-    'the router shows the same page at %s: decided the same way',
-    async (path) => {
-      const at = async (began: number) => {
-        sessionBegan(began);
-        window.location.pathname = path;
-        reopenAfter(20);
-        let shown = false;
-        void whenIdleSignOutDecided().then(() => {
-          shown = true;
-        });
-        await vi.advanceTimersByTimeAsync(0);
-        return shown;
-      };
-      // A sign-in made a moment ago goes on …
-      expect(await at(0)).toBe(true);
-      expect(signedIn()).toBe(true);
-      stopIdleSignOut();
-      // … the old session is ended, and the sign-in page is not told to come back here.
-      expect(await at(50)).toBe(false);
+  it.each([
+    '/sso/callback/',
+    '/SSO/Callback',
+    '/Sso/callback//',
+    '/sso/c%61llback',
+    '/%73so/Callback/',
+  ])('the router shows the same page at %s: decided the same way', async (path) => {
+    const at = async (began: number) => {
+      sessionBegan(began);
+      window.location.pathname = path;
+      reopenAfter(20);
+      let shown = false;
+      void whenIdleSignOutDecided().then(() => {
+        shown = true;
+      });
       await vi.advanceTimersByTimeAsync(0);
-      expect(wentTo).toBe('/login?reason=idle');
-    }
-  );
+      return shown;
+    };
+    // A sign-in made a moment ago goes on …
+    expect(await at(0)).toBe(true);
+    expect(signedIn()).toBe(true);
+    stopIdleSignOut();
+    // … the old session is ended, and the sign-in page is not told to come back here.
+    expect(await at(50)).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wentTo).toBe('/login?reason=idle');
+  });
 
   it('CONTROL: back from single sign-on within the limit asks nothing', async () => {
     expect(await backFromSso(10)).toBe(true);
     expect(get).not.toHaveBeenCalled();
     expect(signedIn()).toBe(true);
+  });
+
+  it.each(['/Login', '/login/', '/TRACK/abc', '/tr%61ck/abc'])(
+    'signed out at %s (a page that needs no sign-in, as the router matches it): the page stays',
+    async (path) => {
+      window.location.pathname = path;
+      reopenAfter(20);
+      expect(signedIn()).toBe(false);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(wentTo).toBeNull();
+    }
+  );
+
+  it('CONTROL: signed out on a page of the app: sent to the sign-in page', async () => {
+    reopenAfter(20);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(wentTo).toBe('/login?next=%2Ftickets%2F7&reason=idle');
   });
 
   it('a page that loads again is not somebody at the keyboard: the time goes on', async () => {

@@ -27,11 +27,21 @@ describe('postLoginRedirect', () => {
     expect(loginPathFor({ pathname: '/sso/callback', search: '?sso=ok' })).toBe('/login');
     expect(safeNextPath('/sso/callback')).toBeNull();
     // As the router matches: letter case and a trailing slash make no other page.
-    for (const same of ['/sso/callback/', '/SSO/Callback', '/Login/', '/sso/callback/?sso=ok']) {
+    // Nor does an escaped letter.
+    for (const same of [
+      '/sso/callback/',
+      '/SSO/Callback',
+      '/Login/',
+      '/sso/callback/?sso=ok',
+      '/sso/c%61llback',
+    ]) {
       expect(safeNextPath(same)).toBeNull();
     }
     // CONTROL: any other page keeps its address as it was written.
     expect(safeNextPath('/Tickets/7/')).toBe('/Tickets/7/');
+    // …also one whose escapes cannot be read, and one with an escaped slash in it.
+    expect(safeNextPath('/kb/100%')).toBe('/kb/100%');
+    expect(safeNextPath('/kb/a%2Fb')).toBe('/kb/a%2Fb');
   });
 
   it('after login: next wins, otherwise the dashboard', () => {

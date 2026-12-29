@@ -372,25 +372,14 @@ describe('the edges a review found', () => {
     expect(localStorage.getItem(PENDING_KEY)).toBeNull();
   });
 
-  it.each([404, 405])(
-    'a server that does not know the sign-out address (%i, from before the feature) leaves no sign-out pending',
-    async (status) => {
-      startIdleSignOut();
-      setIdleSignOutMinutes(15);
-      // As the client's own error handler hands it on: the status on the error itself.
-      post.mockRejectedValue(Object.assign(new Error('Not found'), { status }));
-      await vi.advanceTimersByTimeAsync(15 * MINUTE);
-      expect(signedIn()).toBe(false);
-      await vi.advanceTimersByTimeAsync(0);
-      // Kept, the mark ended every later single sign-on in this browser.
-      expect(localStorage.getItem(PENDING_KEY)).toBeNull();
-    }
-  );
-
   it.each([
     ['a server error', Object.assign(new Error('Unavailable'), { status: 503 })],
     ['no network', new Error('Network Error')],
-  ])('CONTROL: after %s the sign-out stays pending', async (_name, failure) => {
+    // A gateway that does not know the address yet answers this as much as an older server does:
+    // forgotten, the session left alive came back at the single sign-on address.
+    ['"not found"', Object.assign(new Error('Not found'), { status: 404 })],
+    ['"not allowed"', Object.assign(new Error('Not allowed'), { status: 405 })],
+  ])('after %s the sign-out stays pending', async (_name, failure) => {
     startIdleSignOut();
     setIdleSignOutMinutes(15);
     post.mockRejectedValue(failure);

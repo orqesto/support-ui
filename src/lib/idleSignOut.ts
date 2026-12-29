@@ -8,7 +8,6 @@
  * for a browser that never comes back (support-service, config/sessionLimits.ts).
  */
 import { apiClient } from '@/lib/api-client';
-import { getErrorStatus } from '@/lib/errorMessages';
 import { loginPathFor, routePath } from '@/lib/postLoginRedirect';
 import {
   forgetSignOutOnItsWay,
@@ -16,6 +15,7 @@ import {
   SIGN_OUT_WAIT_MS,
 } from '@/lib/signOutInFlight';
 import { noteIdleSignOut } from '@/lib/unsentDrafts';
+import { reconnectSocketAfterServerCut } from '@/lib/socketManager';
 import { msSinceHandsInput, onUserInput, type InputKind } from '@/lib/userIdle';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -147,13 +147,12 @@ const endSession = (): Promise<void> => {
     try {
       await apiClient.post(END_URL, undefined, { signal: abort.signal });
       write(PENDING_KEY, null);
-    } catch (error) {
-      // A server that does not know this address is one from before the feature (a rollback, the
-      // older instance while a deploy rolls): it will never hear of this sign-out, and a mark kept
-      // for it ended every later single sign-on in this browser. Anything else: still pending,
-      // `startIdleSignOut` tries again.
-      const status = getErrorStatus(error);
-      if (status === 404 || status === 405) write(PENDING_KEY, null);
+    } catch {
+      // Still pending, whatever the refusal: `startIdleSignOut` tries again. Also after a 404 —
+      // a gateway that does not know the address yet answers it as much as a server from before
+      // the feature does, and the session it leaves alive must not come back at the single
+      // sign-on address. (A server from before the feature is told apart there, by its answer
+      // about the session: `sessionBeganAfter`.)
     }
   })();
   // A sign-in made meanwhile waits for it (lib/signOutInFlight.ts).
@@ -253,6 +252,7 @@ export const setIdleSignOutMinutes = (value: unknown): void => {
   if (next === limitMinutes) return;
   const wasOff = limitMinutes === null;
   limitMinutes = next;
+  reconnectSocketAfterServerCut(next !== null);
   write(LIMIT_KEY, next);
   // An old time from before the limit was on must not count.
   if (wasOff) {
@@ -353,6 +353,7 @@ export const startIdleSignOut = (): void => {
   if (started) return;
   started = true;
   limitMinutes = asLimit(read(LIMIT_KEY));
+  reconnectSocketAfterServerCut(limitMinutes !== null);
   const onSsoReturn = routePath(window.location.pathname) === '/sso/callback';
   if (limitMinutes !== null && useAuthStore.getState().isAuthenticated) {
     // The page was closed (or asleep) past the limit: opening it is not "still here", and neither
@@ -428,6 +429,7 @@ export const stopIdleSignOut = (): void => {
   decided = Promise.resolve();
   deciding = false;
   limitMinutes = null;
+  reconnectSocketAfterServerCut(false);
   toldTabsAt = 0;
   setSignOutAt(null);
 };

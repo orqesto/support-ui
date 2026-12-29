@@ -150,6 +150,22 @@ const slowRetriesWhileIdle = (made: Socket): void => {
   });
 };
 
+/**
+ * A server with an automatic sign-out closes a socket whose session ran out (its
+ * idleSessionWatch). The tab can be signed in all the same: another tab that switched workspace
+ * began a new session, and this tab's socket still named the old one, which nobody renews any
+ * more. socket.io does not reconnect after a close by the server, so that tab had no live
+ * updates until it was loaded again. With such a server (lib/idleSignOut.ts says so) the socket
+ * connects again, once: a session that really ended is refused at the handshake and goes the
+ * `connect_error` way below. A socket the server closes again within a minute is left closed.
+ * Without the limit nothing changes: a close by the server is a revoked session, as before.
+ */
+let reconnectAfterServerCut = false;
+export const reconnectSocketAfterServerCut = (on: boolean): void => {
+  reconnectAfterServerCut = on;
+};
+const SERVER_CUT_RECONNECT_MIN_MS = 60_000;
+
 export const getSocket = (): Socket => {
   // Clear any pending disconnect
   if (disconnectTimeout) {
@@ -176,9 +192,11 @@ export const getSocket = (): Socket => {
 
     // Per socket: its first connect is the start, every later one a reconnect (see below).
     let connectedBefore = false;
+    let connectedAt: number | null = null;
     const createdAt = Date.now();
     socket.on('connect', () => {
       logger.info('✅ WebSocket connected', socket?.id);
+      connectedAt = Date.now();
       // A first connect re-reads too when it is late, or when a request failed to reach the backend
       // since this socket was made: the views' mount reads then found nothing to show.
       const reconnected =
@@ -207,8 +225,15 @@ export const getSocket = (): Socket => {
       firstConnected?.forEach((listener) => listener(undefined));
     });
 
+    const made = socket;
     socket.on('disconnect', (reason) => {
       logger.info('❌ WebSocket disconnected:', reason);
+      if (reason !== 'io server disconnect' || !reconnectAfterServerCut) return;
+      const lastedMs = connectedAt === null ? 0 : Date.now() - connectedAt;
+      // Torn down or replaced meanwhile, or closed again right after it connected: left closed.
+      if (socket !== made || lastedMs < SERVER_CUT_RECONNECT_MIN_MS) return;
+      logger.info('🔌 Closed by the server — connecting again once');
+      made.connect();
     });
 
     socket.on('connect_error', (err) => {
