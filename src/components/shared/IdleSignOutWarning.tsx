@@ -57,7 +57,8 @@ export const IdleSignOutWarning = () => {
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
           You will be signed out in {seconds} {seconds === 1 ? 'second' : 'seconds'}. Move the
-          mouse, touch the screen or press a key to stay. Text you have typed is kept.
+          mouse, touch the screen or press a key to stay. Unsent replies, notes and new tickets are
+          kept; other forms you have open are not.
         </p>
         <DialogFooter>
           <Button onClick={() => noteUserInput()}>Stay signed in</Button>

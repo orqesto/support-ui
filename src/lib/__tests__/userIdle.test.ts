@@ -68,6 +68,16 @@ describe('becoming idle', () => {
     expect(userIdleSnapshot()).toBe(false);
   });
 
+  it('the first pointer move after a load only says where the pointer is; the next one is input', () => {
+    vi.advanceTimersByTime(USER_IDLE_AFTER_MS + 1_000);
+    expect(isUserIdle()).toBe(true);
+    // A page that loads under a still pointer gets one move.
+    move(100);
+    expect(userIdleSnapshot()).toBe(true);
+    move(103);
+    expect(userIdleSnapshot()).toBe(false);
+  });
+
   it('the person coming back to the tab ends idle; an element getting the focus does not', () => {
     vi.advanceTimersByTime(USER_IDLE_AFTER_MS + 1_000);
     const field = document.createElement('input');

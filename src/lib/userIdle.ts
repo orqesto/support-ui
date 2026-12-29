@@ -163,8 +163,11 @@ export const startUserIdleWatch = (): void => {
     const { screenX, screenY } = event as MouseEvent;
     const point = `${screenX},${screenY}`;
     if (point === lastPoint) return;
+    // The first one after a load only says where the pointer is: a page that loads under a still
+    // pointer gets one too. A hand that moves sends the next at once.
+    const first = lastPoint === null;
     lastPoint = point;
-    noteUserInput();
+    if (!first) noteUserInput();
   };
   listen(window, 'pointermove', onMove);
 

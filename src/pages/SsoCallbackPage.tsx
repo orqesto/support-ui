@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { whenIdleSignOutDecided } from '@/lib/idleSignOut';
 import { takeSsoNextPath } from '@/lib/postLoginRedirect';
 import { useAuthStore } from '@/stores/authStore';
 import { userService } from '@/services/user.service';
@@ -52,8 +53,10 @@ export const SsoCallbackPage = () => {
     // was minted for. Drop it first so the session's own workspace answers.
     useAuthStore.setState({ selectedOrganizationId: null });
 
-    userService
-      .getCurrentUser()
+    // On a server with an idle limit: not before it is known that these cookies are a new sign-in
+    // (lib/idleSignOut). Every other time this resolves at once.
+    whenIdleSignOutDecided()
+      .then(() => userService.getCurrentUser())
       .then((user) => {
         // Mirror the password-login path: cookie-only session, no bearer token to store.
         useAuthStore.getState().login(null, user);

@@ -2,10 +2,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const post = vi.fn((_url: string) => Promise.resolve({}));
-vi.mock('@/lib/api-client', () => ({ apiClient: { post: (url: string) => post(url) } }));
+const get = vi.fn((_url: string): Promise<unknown> => Promise.resolve({ data: { data: [] } }));
+type BeforeRequest = (config: { url?: string }) => Promise<{ url?: string }>;
+const beforeRequest: BeforeRequest[] = [];
+vi.mock('@/lib/api-client', () => ({
+  apiClient: {
+    post: (url: string) => post(url),
+    get: (url: string) => get(url),
+    interceptors: {
+      request: {
+        use: (handler: BeforeRequest) => beforeRequest.push(handler) - 1,
+        eject: (id: number) => beforeRequest.splice(id, 1),
+      },
+    },
+  },
+}));
 
-const { setIdleSignOutMinutes, signOutAtSnapshot, startIdleSignOut, stopIdleSignOut } =
-  await import('../idleSignOut');
+const {
+  setIdleSignOutMinutes,
+  signOutAtSnapshot,
+  startIdleSignOut,
+  stopIdleSignOut,
+  whenIdleSignOutDecided,
+} = await import('../idleSignOut');
 const { startUserIdleWatch, stopUserIdleWatch } = await import('../userIdle');
 const { forgetDraftsOfRevokedLogin } = await import('@/lib/unsentDrafts');
 const { useAuthStore } = await import('@/stores/authStore');
@@ -31,6 +50,7 @@ beforeEach(() => {
   });
   localStorage.clear();
   post.mockReset().mockResolvedValue({});
+  get.mockReset().mockResolvedValue({ data: { data: [] } });
   wentTo = null;
   Object.defineProperty(window, 'location', {
     configurable: true,
@@ -40,6 +60,9 @@ beforeEach(() => {
       hash: '',
       set href(to: string) {
         wentTo = to;
+      },
+      reload: () => {
+        wentTo = 'reload';
       },
     },
   });
@@ -244,21 +267,199 @@ describe('opening the app again', () => {
     expect(signedIn()).toBe(false);
   });
 
+  /** What the server says of the session the cookies belong to. */
+  const sessionBegan = (minutesAgo: number) =>
+    get.mockResolvedValue({
+      data: {
+        data: [
+          { isCurrent: false, signedInAgoMs: 0 },
+          { isCurrent: true, signedInAgoMs: minutesAgo * MINUTE },
+        ],
+      },
+    });
+  const backFromSso = async (quietMinutes: number) => {
+    window.location.pathname = '/sso/callback';
+    reopenAfter(quietMinutes);
+    let shown = false;
+    void whenIdleSignOutDecided().then(() => {
+      shown = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    return shown;
+  };
+
+  it.each([20, 31, 600])(
+    'back from single sign-on %i minutes after the last input, signed in a moment ago: goes on',
+    async (minutes) => {
+      sessionBegan(0);
+      expect(await backFromSso(minutes)).toBe(true);
+      expect(get.mock.calls).toEqual([['/api/auth/sessions']]);
+      expect(signedIn()).toBe(true);
+      // … with the whole limit ahead, counted from now.
+      await vi.advanceTimersByTimeAsync(14 * MINUTE - 1000);
+      expect(signedIn()).toBe(true);
+      await vi.advanceTimersByTimeAsync(MINUTE + 1000);
+      expect(signedIn()).toBe(false);
+    }
+  );
+
   it.each([
-    [20, false],
-    [31, true],
+    ['the old session, however long ago the last input was', 45, 50],
+    ['a session that began with the last input', 20, 20],
   ])(
-    'back from single sign-on %i minutes after the last input ⇒ stays signed in: %p',
-    (minutes, stays) => {
-      window.location.pathname = '/sso/callback';
-      reopenAfter(minutes);
-      expect(signedIn()).toBe(stays);
+    'the single sign-on address with %s: signed out, nothing shown',
+    async (_name, quiet, began) => {
+      sessionBegan(began);
+      expect(await backFromSso(quiet)).toBe(false);
+      expect(signedIn()).toBe(false);
+      expect(post.mock.calls).toEqual([['/api/auth/refresh/end']]);
+    }
+  );
+
+  it.each([
+    ['no answer', () => get.mockRejectedValue(new Error('offline'))],
+    ['an older server', () => get.mockResolvedValue({ data: { data: [{ isCurrent: true }] } })],
+  ])('the single sign-on address and %s: signed out', async (_name, arrange) => {
+    arrange();
+    expect(await backFromSso(20)).toBe(false);
+    expect(signedIn()).toBe(false);
+  });
+
+  it('CONTROL: back from single sign-on within the limit asks nothing', async () => {
+    expect(await backFromSso(10)).toBe(true);
+    expect(get).not.toHaveBeenCalled();
+    expect(signedIn()).toBe(true);
+  });
+
+  it('a page that loads again is not somebody at the keyboard: the time goes on', async () => {
+    reopenAfter(10);
+    expect(localStorage.getItem(INPUT_KEY)).toBe(String(Date.now() - 10 * MINUTE));
+    await vi.advanceTimersByTimeAsync(4 * MINUTE + 1000);
+    expect(signOutAtSnapshot()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(signedIn()).toBe(false);
+  });
+
+  it('… and the first real input after the load starts the time again', async () => {
+    reopenAfter(10);
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    press();
+    await vi.advanceTimersByTimeAsync(14 * MINUTE - 1000);
+    expect(signedIn()).toBe(true);
+    expect(signOutAtSnapshot()).toBeNull();
+  });
+
+  it('nothing known of the last input (a first load): counted from the load', async () => {
+    localStorage.setItem(LIMIT_KEY, '15');
+    startIdleSignOut();
+    expect(localStorage.getItem(INPUT_KEY)).toBe(String(Date.now()));
+    await vi.advanceTimersByTimeAsync(14 * MINUTE - 1000);
+    expect(signedIn()).toBe(true);
+    await vi.advanceTimersByTimeAsync(MINUTE + 1000);
+    expect(signedIn()).toBe(false);
+  });
+
+  it.each(['/reset-password', '/verify-email', '/login', '/track/acme/support/12'])(
+    'past the limit on %s: the session ends and the page stays where it is',
+    async (pathname) => {
+      window.location.pathname = pathname;
+      window.location.search = '?token=abc';
+      reopenAfter(20);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(signedIn()).toBe(false);
+      expect(post.mock.calls).toEqual([['/api/auth/refresh/end']]);
+      expect(wentTo).toBeNull();
     }
   );
 
   it('within the limit: goes on', async () => {
     reopenAfter(10);
-    await vi.advanceTimersByTimeAsync(14 * MINUTE - 1000);
+    await vi.advanceTimersByTimeAsync(4 * MINUTE - 1000);
     expect(signedIn()).toBe(true);
+    expect(signOutAtSnapshot()).toBeNull();
+  });
+});
+
+describe('a page that outlives its sign-out', () => {
+  const signOutByIdle = async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    await vi.advanceTimersByTimeAsync(16 * MINUTE);
+    expect(signedIn()).toBe(false);
+  };
+
+  it('a sign-in on it ("Stay" on the leave question) is under the limit again', async () => {
+    await signOutByIdle();
+    post.mockClear();
+    useAuthStore.setState({ user: { id: 1 } as never, isAuthenticated: true });
+    await vi.advanceTimersByTimeAsync(14 * MINUTE + 1000);
+    expect(signOutAtSnapshot()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(signedIn()).toBe(false);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('brought back by the browser (Back): loaded again from nothing', async () => {
+    await signOutByIdle();
+    wentTo = null;
+    const shown = new Event('pageshow');
+    Object.defineProperty(shown, 'persisted', { value: true });
+    window.dispatchEvent(shown);
+    expect(wentTo).toBe('reload');
+  });
+
+  it('CONTROL: a page that was never signed out is not loaded again', () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    const shown = new Event('pageshow');
+    Object.defineProperty(shown, 'persisted', { value: true });
+    window.dispatchEvent(shown);
+    expect(wentTo).toBeNull();
+  });
+});
+
+describe('a sign-in while the sign-out is still on its way to the server', () => {
+  const before = (url: string) => {
+    let passed = false;
+    void beforeRequest[0]({ url }).then(() => {
+      passed = true;
+    });
+    return () => passed;
+  };
+
+  it('waits for the answer, so that it cannot delete the new cookies', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    let answer: () => void = () => undefined;
+    post.mockReturnValue(new Promise((resolve) => (answer = () => resolve({}))));
+    await vi.advanceTimersByTimeAsync(15 * MINUTE);
+    const signIn = before('/api/auth/login');
+    const other = before('/api/health/version');
+    const end = before('/api/auth/refresh/end');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([signIn(), other(), end()]).toEqual([false, true, true]);
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(signIn()).toBe(true);
+  });
+
+  it('… but not for ever: three seconds', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    post.mockReturnValue(new Promise(() => {}));
+    await vi.advanceTimersByTimeAsync(15 * MINUTE);
+    const signIn = before('/api/auth/login');
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(signIn()).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(signIn()).toBe(true);
+  });
+
+  it('CONTROL: with no sign-out on its way nothing waits', async () => {
+    startIdleSignOut();
+    setIdleSignOutMinutes(15);
+    const signIn = before('/api/auth/login');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(signIn()).toBe(true);
   });
 });
