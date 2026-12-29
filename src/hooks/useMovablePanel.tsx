@@ -57,8 +57,15 @@ const giveBack = ({ focused, caret, range, scrolled }: Kept): void => {
     element.scrollLeft = left;
   }
   if (!focused?.isConnected) return;
+  // Only where the move left the focus nowhere: never away from what was focused since.
+  const active = document.activeElement;
+  if (active !== null && active !== document.body && active !== focused) return;
   focused.focus({ preventScroll: true });
-  if (caret && (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)) {
+  if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) {
+    // A field keeps its caret itself where it has one (not an email or number field). The
+    // page's selection is not put back for it: for a focused field the browser reports the
+    // field's parent there, and setting that takes the caret out of the field.
+    if (!caret) return;
     try {
       focused.setSelectionRange(...caret);
     } catch {
@@ -82,7 +89,13 @@ function PanelSlot({ host, kept }: { host: HTMLElement; kept: MutableRefObject<K
     kept.current = null;
     // React runs this before it takes the place out of the document: the panel is still in it.
     return () => {
-      kept.current = keep(host);
+      const taken = keep(host);
+      kept.current = taken;
+      // A move puts the panel into its other place in this same commit, which takes this back.
+      // Still here afterwards, the panel was closed, not moved: its elements are let go.
+      queueMicrotask(() => {
+        if (kept.current === taken) kept.current = null;
+      });
     };
   }, [host, kept]);
   return <div ref={slotRef} className="contents" />;

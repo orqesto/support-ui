@@ -15,6 +15,7 @@ import {
   validateDraft,
   kbMatchFraction,
   ruleSavedAlert,
+  RULE_SUGGEST_ONLY_CHANGED,
   RULE_SUGGEST_ONLY_NOT_STORED,
 } from '../autoReplyRuleForm';
 import { suggestOnlyPayload } from '../autoReplyRuleSuggestOnly';
@@ -354,7 +355,13 @@ describe('ruleSavedAlert', () => {
   const warning = { description: RULE_SUGGEST_ONLY_NOT_STORED, variant: 'warning' };
   it('warns when a server did not store "only suggest": the rule would send', () => {
     expect(ruleSavedAlert({}, {}, true)).toEqual(warning);
-    expect(ruleSavedAlert({}, { suggestOnly: false }, true)).toEqual(warning);
+  });
+  it('a server that knows the choice and says the rule sends: someone switched it meanwhile, said as that', () => {
+    // Not "this server does not know it": it does. The warning that the rule SENDS stays.
+    const changed = ruleSavedAlert({}, { suggestOnly: false }, true);
+    expect(changed).toEqual({ description: RULE_SUGGEST_ONLY_CHANGED, variant: 'warning' });
+    expect(changed.description).toContain('SENDS');
+    expect(changed.description).not.toContain('does not know');
   });
   it('…also on an edit that left the choice as it was and so sent no suggestOnly', () => {
     // The rule was stored as "only suggest"; the admin changed the reply text; the server was

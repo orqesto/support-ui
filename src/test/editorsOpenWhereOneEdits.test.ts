@@ -21,9 +21,13 @@ const files = (dir: string): string[] =>
 /** The reply box at rest: folded until the agent presses it. */
 const FOLDED_AT_REST = ['features/messages/components/MessageComposer.tsx'];
 
-/** Each `<RichTextEditor …>` opening tag of a source that does not say how it starts. */
+/**
+ * Each `<RichTextEditor … />` of a source that does not say how it starts, written over several
+ * lines or on one. (A prop holding its own `… />` ends the match early: counted as silent, so
+ * the guard fails rather than passes.)
+ */
 const silentUses = (source: string): number =>
-  [...source.matchAll(/<(?:Lazy)?RichTextEditor\b(?![A-Za-z])([^]*?)\n\s*\/>/g)].filter(
+  [...source.matchAll(/<(?:Lazy)?RichTextEditor\b(?![A-Za-z])([^]*?)\/>/g)].filter(
     (use) => !/\binitiallyHidden\b/.test(use[1] ?? '')
   ).length;
 
@@ -31,6 +35,11 @@ describe('a rich-text editor says whether it starts open', () => {
   it('control: the scan sees a use that leaves it out, and one that says it', () => {
     expect(silentUses('<RichTextEditor\n  content={text}\n  minHeight="52px"\n/>')).toBe(1);
     expect(silentUses('<RichTextEditor\n  content={text}\n  initiallyHidden={false}\n/>')).toBe(0);
+    // On one line too.
+    expect(silentUses('<RichTextEditor content={text} onChange={set} />')).toBe(1);
+    expect(silentUses('<LazyRichTextEditor content={text} initiallyHidden={false} />')).toBe(0);
+    // Not another component whose name begins the same.
+    expect(silentUses('<RichTextEditorToolbar editor={editor} />')).toBe(0);
   });
 
   it('only the reply box at rest takes the folded default', () => {

@@ -130,7 +130,13 @@ export const ruleSavedAlert = (
   formSuggestsOnly: boolean
 ): { description: string; variant: 'success' | 'warning' } => {
   if (formSuggestsOnly && saved.suggestOnly !== true) {
-    return { description: RULE_SUGGEST_ONLY_NOT_STORED, variant: 'warning' };
+    // No field at all: an older server. `false`: the server knows it and the rule sends — someone
+    // switched it back while this form was open (an edit that leaves the choice alone sends none).
+    return {
+      description:
+        saved.suggestOnly === undefined ? RULE_SUGGEST_ONLY_NOT_STORED : RULE_SUGGEST_ONLY_CHANGED,
+      variant: 'warning',
+    };
   }
   return descriptionNotStored(payload, saved)
     ? { description: RULE_DESCRIPTION_NOT_STORED, variant: 'warning' }
@@ -138,6 +144,8 @@ export const ruleSavedAlert = (
 };
 export const RULE_SUGGEST_ONLY_NOT_STORED =
   'Keyword rule saved, but this server does not know "only suggest" yet: the rule SENDS its reply. Switch the rule off if it must not send.';
+export const RULE_SUGGEST_ONLY_CHANGED =
+  'Keyword rule saved, but "only suggest" was switched off for it while this form was open: the rule SENDS its reply. Open the rule and switch "only suggest" on again if it must not send.';
 export const RULE_DESCRIPTION_NOT_STORED =
   'Keyword rule saved, but this server does not store rule descriptions yet: the rule matches its keywords only.';
 
