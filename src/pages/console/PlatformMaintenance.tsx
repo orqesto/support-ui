@@ -12,6 +12,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { JobActivityCard } from '@/components/console/maintenance/JobActivityCard';
+import { JobGroupSection } from '@/components/console/maintenance/JobGroupSection';
+import { groupJobs } from '@/components/console/maintenance/jobGroups';
 import { SyncCheckpointsCard } from '@/components/console/maintenance/SyncCheckpointsCard';
 import { SpoofedSenderReportView } from '@/components/console/maintenance/SpoofedSenderReportView';
 import { SplitThreadsView } from '@/components/console/maintenance/SplitThreadsView';
@@ -103,12 +105,6 @@ const OUTCOME_BADGE = {
   failed: { variant: 'danger', label: 'Failed' },
   skipped: { variant: 'secondary', label: 'Skipped (off)' },
 } as const;
-
-const JOB_GROUPS: Array<{ title: string; match: (job: MaintenanceJob) => boolean }> = [
-  { title: 'Every few minutes or hours', match: (job) => job.schedule.kind === 'interval' },
-  { title: 'Daily', match: (job) => job.schedule.kind === 'daily' },
-  { title: 'At start-up', match: (job) => job.schedule.kind === 'startup' },
-];
 
 const JobRow = ({
   job,
@@ -567,13 +563,11 @@ export const PlatformMaintenance = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {JOB_GROUPS.map((group) => {
-            const jobs = state.jobs.filter(group.match);
-            if (jobs.length === 0) return null;
+          {groupJobs(state.jobs).map((entry) => {
+            const { jobs } = entry;
             return (
-              <section key={group.title}>
-                <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
-                <ul>
+              <JobGroupSection key={entry.group.id} entry={entry}>
+                <>
                   {jobs.map((job) => (
                     <JobRow
                       key={job.id}
@@ -588,8 +582,8 @@ export const PlatformMaintenance = () => {
                       }
                     />
                   ))}
-                </ul>
-              </section>
+                </>
+              </JobGroupSection>
             );
           })}
           <JobActivityCard />
