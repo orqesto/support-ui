@@ -29,7 +29,23 @@ const LANGUAGE_OPTIONS = [
   { value: 'pl', label: 'Polish' },
   { value: 'tr', label: 'Turkish' },
   { value: 'ja', label: 'Japanese' },
+  { value: 'nl', label: 'Dutch' },
+  { value: 'cs', label: 'Czech' },
+  { value: 'lv', label: 'Latvian' },
+  { value: 'et', label: 'Estonian' },
+  { value: 'lt', label: 'Lithuanian' },
+  { value: 'ar', label: 'Arabic' },
+  { value: 'ko', label: 'Korean' },
 ];
+
+/**
+ * The languages the page offers: only those the backend returned texts for. A backend that does
+ * not know a language has no built-in text for it and refuses to save one.
+ */
+export const offeredLanguages = (texts: readonly BotText[]) => {
+  const returned = new Set(texts.map((row) => row.language));
+  return LANGUAGE_OPTIONS.filter((option) => returned.has(option.value));
+};
 
 const CARDS: { key: BotTextKey; label: string; help: string }[] = [
   {
@@ -248,7 +264,7 @@ export const BotTextsSection = () => {
       <div className="max-w-xs">
         <Select
           label="Language"
-          options={LANGUAGE_OPTIONS}
+          options={offeredLanguages(data.texts)}
           value={language}
           onChange={setLanguage}
         />

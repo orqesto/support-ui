@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { answerSourceLine } from '@/features/settings/components/chatAnswerSourceLine';
 import {
   chatWidgetService,
   type ChatWidget,
@@ -271,6 +272,11 @@ export function ChatWidgetChats({
                         {formatDate(message.createdAt)}
                       </p>
                       <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      {answerSourceLine(message.answerSource) && (
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {answerSourceLine(message.answerSource)}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ol>
