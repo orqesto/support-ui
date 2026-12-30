@@ -5,12 +5,14 @@
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { chooseOption } from '@/test/chooseOption';
+import { chooseOption, listOptions } from '@/test/chooseOption';
 
 const api = vi.hoisted(() => ({
   /** The workspace's stored rows, "key:language" -> text (a model of the real backend). */
   rows: new Map<string, string>(),
   offerEnabled: false,
+  /** The languages the backend has texts in (19 today; 12 before the seven were added). */
+  languages: [] as string[],
   /** The fixed out-of-scope decline is switched on for the workspace (backend flag). */
   declineInUse: false,
   gets: 0,
@@ -35,7 +37,7 @@ vi.mock('@/lib/api-client', () => ({
         'no_answer',
         'low_confidence',
       ].flatMap((key) =>
-        ['en', 'ru', 'uk', 'de', 'es', 'fr', 'zh', 'it', 'pt', 'pl', 'tr', 'ja'].map((language) => {
+        api.languages.map((language) => {
           const stored = api.rows.get(`${key}:${language}`);
           const text = stored ?? builtIn(key, language);
           return {
@@ -103,7 +105,11 @@ const setRow = (key: string, language: string, text: string) => {
   api.rows.set(`${key}:${language}`, text);
 };
 
+const OLD_BACKEND = ['en', 'ru', 'uk', 'de', 'es', 'fr', 'zh', 'it', 'pt', 'pl', 'tr', 'ja'];
+const NEW_BACKEND = [...OLD_BACKEND, 'nl', 'cs', 'lv', 'et', 'lt', 'ar', 'ko'];
+
 beforeEach(() => {
+  api.languages = NEW_BACKEND;
   api.rows = new Map();
   api.offerEnabled = false;
   api.declineInUse = false;
@@ -153,6 +159,61 @@ describe('BotTextsSection', () => {
       'value',
       'Built-in no_answer de'
     );
+  });
+
+  it('offers every language the backend returned texts for: 19 from today’s backend', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    expect(await listOptions(screen.getByRole('combobox', { name: 'Language' }))).toEqual([
+      'English',
+      'Russian',
+      'Ukrainian',
+      'German',
+      'Spanish',
+      'French',
+      'Chinese',
+      'Italian',
+      'Portuguese',
+      'Polish',
+      'Turkish',
+      'Japanese',
+      'Dutch',
+      'Czech',
+      'Latvian',
+      'Estonian',
+      'Lithuanian',
+      'Arabic',
+      'Korean',
+    ]);
+  });
+
+  it('an older backend that returns 12 languages gets 12: none it would refuse to save', async () => {
+    api.languages = OLD_BACKEND;
+    render(<BotTextsSection />);
+    await ready();
+    const offered = await listOptions(screen.getByRole('combobox', { name: 'Language' }));
+    expect(offered).toHaveLength(12);
+    expect(offered).not.toContain('Latvian');
+    expect(offered).toContain('Japanese');
+  });
+
+  it('a text in a new language is edited, saved and set back to the built-in one', async () => {
+    render(<BotTextsSection />);
+    await ready();
+    await chooseOption(screen.getByRole('combobox', { name: 'Language' }), 'Latvian');
+    const box = () => within(card('No answer')).getByRole('textbox');
+    expect(box()).toHaveProperty('value', 'Built-in no_answer lv');
+    fireEvent.change(box(), { target: { value: 'Atbildes nav.' } });
+    fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.puts).toEqual([
+        { url: '/api/bot-texts/no_answer/lv', body: { text: 'Atbildes nav.' } },
+      ])
+    );
+    await waitFor(() => expect(within(card('No answer')).getByText('Your text')).toBeTruthy());
+    fireEvent.click(within(card('No answer')).getByRole('button', { name: 'Use built-in' }));
+    await waitFor(() => expect(api.deletes).toEqual(['/api/bot-texts/no_answer/lv']));
+    await waitFor(() => expect(box()).toHaveProperty('value', 'Built-in no_answer lv'));
   });
 
   it('keeps an unsaved draft per language, marks the card, and clears the mark on save', async () => {
