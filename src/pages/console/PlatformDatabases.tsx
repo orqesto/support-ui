@@ -45,7 +45,7 @@ const RetentionSettingCard = () => {
         </CardTitle>
         <CardDescription>
           A workspace with no active plan (trial expired, cancelled, or none) still on the managed
-          database gets a deadline this many days out — Free workspaces do not; org admins are emailed at 60, 30, 7 and 1 days. Changing the
+          database gets a deadline this many days out — Free workspaces do not; workspace admins are emailed at 60, 30, 7 and 1 days. Changing the
           number applies to workspaces stamped from now on — existing deadlines stay where they are.
         </CardDescription>
       </CardHeader>
