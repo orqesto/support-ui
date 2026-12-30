@@ -17,6 +17,8 @@ export interface RepairEntry {
   method?: 'post' | 'get';
   /** A read-only report: no Apply. */
   checkOnly?: boolean;
+  /** A report read before one repair: shown inside that repair's row, not as a row of its own. */
+  reportFor?: string;
   /** Runs in the background: a GET on the same path reads the newest run. */
   hasProgress?: boolean;
   /** A warning shown before Apply. */
@@ -129,6 +131,7 @@ export const REPAIRS: RepairEntry[] = [
     path: 'relayed-fusion-report',
     method: 'get',
     checkOnly: true,
+    reportFor: 'repair-relayed-direction',
   },
   {
     id: 'spoofed-sender-report',

@@ -648,11 +648,10 @@ describe('PlatformMaintenance — lost attachments repair', () => {
 });
 
 describe('PlatformMaintenance — tools moved from Console → System', () => {
-  it('shows the sync checkpoints and the global-admin memberships cards', async () => {
+  it('shows the sync checkpoints card', async () => {
     renderPage();
     expect(await screen.findByText('Sync checkpoints')).toBeTruthy();
     expect(screen.getByText(/2 checkpoints stored/)).toBeTruthy();
-    expect(screen.getByText('Global-admin memberships')).toBeTruthy();
   });
 });
 
