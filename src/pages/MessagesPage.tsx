@@ -19,8 +19,7 @@ import {
   MessagesPageHeader,
   ThreadListView,
   SpamPreviewDialog,
-  SplitDetailPane,
-  DetailSlideOver,
+  DetailPlaces,
   countActiveFilters,
   countClearableFilters,
   useMessagesDisplayMode,
@@ -754,26 +753,20 @@ export const MessagesPage = () => {
         </div>
         {/* end list panel inner container */}
 
-        {/* ── Split pane (Messages list v2) ─────────────────────────────
-            The thread beside the list: no backdrop, no body lock, the list stays live, and
-            J/K walk it from the pane. An empty pane says what it is for — beside the list; the
-            board keeps the whole width until a card is opened (an empty pane would only make
-            it stack its lanes). */}
-        {split && (selectedMessage ?? !isKanban) && <SplitDetailPane detail={withTabs(detail)} />}
-
-        {/* ── Modal overlay ─────────────────────────────────────────── */}
-        {selectedMessage && !isPhone && !split && (
-          <DetailSlideOver
-            detail={withTabs(detail)}
-            onBackdropClick={() => {
-              if (detailRequestCloseRef.current) {
-                detailRequestCloseRef.current();
-                return;
-              }
-              closeDetail();
-            }}
-          />
-        )}
+        {/* ── The open thread ───────────────────────────────────────────
+            Split (Messages list v2): beside the list — no backdrop, no body lock, the list stays
+            live, and J/K walk it from the pane. An empty pane says what it is for — beside the
+            list; the board keeps the whole width until a card is opened (an empty pane would
+            only make it stack its lanes). Otherwise over the list, with a backdrop. One element
+            for both: the window's width moves an open thread between them (DetailPlaces). */}
+        <DetailPlaces
+          detail={withTabs(detail)}
+          split={split}
+          paneWhenEmpty={!isKanban}
+          mayOverlay={!isPhone}
+          // The panel's prompt-aware close when it has registered one (see DetailSlideOver).
+          onBackdropClick={() => (detailRequestCloseRef.current ?? closeDetail)()}
+        />
       </div>
       {/* end flex row wrapper */}
 

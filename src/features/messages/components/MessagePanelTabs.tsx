@@ -578,6 +578,7 @@ export function MessagePanelTabs({
                             onChange={setEditNoteContent}
                             placeholder="Edit note…"
                             minHeight="52px"
+                            initiallyHidden={false}
                             className="rounded-none border-0 shadow-none"
                           />
                         </div>

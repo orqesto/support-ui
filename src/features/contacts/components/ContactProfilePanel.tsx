@@ -182,9 +182,16 @@ export function ContactProfilePanel({
 
   return (
     <>
-      <div className="fixed inset-0 z-[75] bg-black/40" onClick={onClose} aria-hidden="true" />
+      {/* data-dialog-layer: a press on the panel or its backdrop is not a press on the page behind. */}
+      <div
+        data-dialog-layer=""
+        className="fixed inset-0 z-[75] bg-black/40"
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         ref={panelRef}
+        data-dialog-layer=""
         className="flex fixed top-0 right-0 bottom-0 z-[80] flex-col w-[440px] max-w-[92vw] border-l shadow-2xl bg-card border-border"
       >
         {loading ? (

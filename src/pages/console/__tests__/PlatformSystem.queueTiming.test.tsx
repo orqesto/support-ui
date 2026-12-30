@@ -41,12 +41,22 @@ const queues = [
     completed: 0,
     failed: 0,
     total: 11,
-    timing: { ...timing, sampled: 0, medianRunMs: null, slowestRunMs: null, medianWaitMs: null, lastFinishedAt: null, finishesPerMinute: null, rateSample: 0 },
+    timing: {
+      ...timing,
+      sampled: 0,
+      medianRunMs: null,
+      slowestRunMs: null,
+      medianWaitMs: null,
+      lastFinishedAt: null,
+      finishesPerMinute: null,
+      rateSample: 0,
+    },
   },
   { name: 'notify', waiting: 0, active: 0, completed: 2, failed: 0, total: 0 },
 ];
 
 vi.mock('@/hooks/usePlatformAdmin', () => ({
+  usePlatformWorkspaces: () => ({ isLoading: false, data: { data: [] } }),
   usePlatformQueueStatus: () => ({
     isLoading: false,
     isError: false,
@@ -58,7 +68,9 @@ vi.mock('@/hooks/usePlatformAdmin', () => ({
 }));
 vi.mock('@/components/console/FailureAnalysisCard', () => ({ FailureAnalysisCard: () => null }));
 vi.mock('@/components/console/WorkspaceHealthCard', () => ({ WorkspaceHealthCard: () => null }));
-vi.mock('@/services/license.service', () => ({ licenseService: { getLicenseStatus: vi.fn(() => Promise.resolve(null)) } }));
+vi.mock('@/services/license.service', () => ({
+  licenseService: { getLicenseStatus: vi.fn(() => Promise.resolve(null)) },
+}));
 
 import { PlatformSystem } from '../PlatformSystem';
 
@@ -66,14 +78,18 @@ afterEach(cleanup);
 
 const renderPage = () =>
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <PlatformSystem />
     </QueryClientProvider>
   );
 
 const cells = (queueName: string): string[] => {
   // The queue table's row — the name also appears in the history picker.
-  const row = screen.getAllByRole('row').find((tr) => tr.firstElementChild?.textContent === queueName);
+  const row = screen
+    .getAllByRole('row')
+    .find((tr) => tr.firstElementChild?.textContent === queueName);
   if (!row) throw new Error(`no row for ${queueName}`);
   return within(row)
     .getAllByRole('cell')
@@ -123,11 +139,19 @@ describe('PlatformSystem — per-queue timing', () => {
     expect(screen.getByText(/Typical job and Waited are the median/)).toBeTruthy();
     // The history panel is on the page, opened on the queue with the most jobs waiting.
     expect(
-      screen.getByRole('combobox', { name: 'Queue to show history for' }).closest('.select__control')?.textContent
+      screen
+        .getByRole('combobox', { name: 'Queue to show history for' })
+        .closest('.select__control')?.textContent
     ).toContain('process-message');
     // The slowest recent job is one hover away on the typical-job cell — and absent without timing.
     expect(screen.getByText('2.4 s').getAttribute('title')).toBe('Slowest of the last 20: 9.0 s');
-    const notifyRow = screen.getAllByRole('row').find((tr) => tr.firstElementChild?.textContent === 'notify');
-    expect(within(notifyRow as HTMLElement).getAllByRole('cell')[5].getAttribute('title')).toBeNull();
+    const notifyRow = screen
+      .getAllByRole('row')
+      .find((tr) => tr.firstElementChild?.textContent === 'notify');
+    expect(
+      within(notifyRow as HTMLElement)
+        .getAllByRole('cell')[5]
+        .getAttribute('title')
+    ).toBeNull();
   });
 });

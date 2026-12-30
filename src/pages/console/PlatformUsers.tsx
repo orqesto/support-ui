@@ -9,6 +9,7 @@ import { getButtonClasses } from '@/components/ui/Button/button.styles';
 import { Select } from '@/components/ui/Select';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { ConsoleLoading } from '@/components/console/ConsoleLoading';
+import { GlobalAdminMembershipsCard } from '@/components/console/maintenance/GlobalAdminMembershipsCard';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { CONSOLE_PAGE_SIZE as PAGE_SIZE } from '@/components/console/consoleConstants';
 import { usePlatformUsers } from '@/hooks/usePlatformAdmin';
@@ -175,7 +176,9 @@ export const PlatformUsers = () => {
       id: 'joined',
       header: 'Joined',
       cell: (row) => (
-        <span className="font-mono whitespace-nowrap text-muted-foreground">{formatDate(row.createdAt)}</span>
+        <span className="font-mono whitespace-nowrap text-muted-foreground">
+          {formatDate(row.createdAt)}
+        </span>
       ),
     },
   ];
@@ -269,6 +272,10 @@ export const PlatformUsers = () => {
         </CardContent>
       </Card>
 
+      {/* From Maintenance (2026-12-30): it decides who has access, so it sits with the users. */}
+      <div className="flex-shrink-0">
+        <GlobalAdminMembershipsCard />
+      </div>
     </div>
   );
 };

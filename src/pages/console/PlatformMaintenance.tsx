@@ -12,8 +12,8 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { JobActivityCard } from '@/components/console/maintenance/JobActivityCard';
-import { GlobalAdminMembershipsCard } from '@/components/console/maintenance/GlobalAdminMembershipsCard';
-import { SearchDiagnosticsCard } from '@/components/console/maintenance/SearchDiagnosticsCard';
+import { JobGroupSection } from '@/components/console/maintenance/JobGroupSection';
+import { groupJobs } from '@/components/console/maintenance/jobGroups';
 import { SyncCheckpointsCard } from '@/components/console/maintenance/SyncCheckpointsCard';
 import { SpoofedSenderReportView } from '@/components/console/maintenance/SpoofedSenderReportView';
 import { SplitThreadsView } from '@/components/console/maintenance/SplitThreadsView';
@@ -105,12 +105,6 @@ const OUTCOME_BADGE = {
   failed: { variant: 'danger', label: 'Failed' },
   skipped: { variant: 'secondary', label: 'Skipped (off)' },
 } as const;
-
-const JOB_GROUPS: Array<{ title: string; match: (job: MaintenanceJob) => boolean }> = [
-  { title: 'Every few minutes or hours', match: (job) => job.schedule.kind === 'interval' },
-  { title: 'Daily', match: (job) => job.schedule.kind === 'daily' },
-  { title: 'At start-up', match: (job) => job.schedule.kind === 'startup' },
-];
 
 const JobRow = ({
   job,
@@ -240,6 +234,7 @@ const RepairRow = ({
   };
 
   const applyDisabled = !allowed || needsWorkspace || busy !== null || checked === null;
+  const reports = REPAIRS.filter((entry) => entry.reportFor === repair.id);
 
   return (
     <li
@@ -311,6 +306,21 @@ const RepairRow = ({
           <RepairResultView title="Applied" result={applied} />
         ))}
       {progress && <RepairResultView title="Newest run" result={progress} />}
+      {reports.length > 0 && (
+        <ul
+          className="pl-4 mt-2 border-l-2 border-border"
+          aria-label={`Reports for ${repair.label}`}
+        >
+          {reports.map((report) => (
+            <RepairRow
+              key={report.id}
+              repair={report}
+              organizationId={organizationId}
+              allowed={allowed}
+            />
+          ))}
+        </ul>
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -530,6 +540,15 @@ export const PlatformMaintenance = () => {
       <ConsolePageHeader
         title="Maintenance"
         description="Everything that runs besides the normal mail work: background jobs and one-off repairs."
+        actions={
+          <Toggle
+            checked={allowed}
+            disabled={toggleRepairs.isPending}
+            onChange={(next) => toggleRepairs.mutate(next)}
+            label={allowed ? 'Repairs allowed' : 'Repairs switched off'}
+            ariaLabel="Repairs allowed"
+          />
+        }
       />
 
       <Card>
@@ -544,13 +563,11 @@ export const PlatformMaintenance = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {JOB_GROUPS.map((group) => {
-            const jobs = state.jobs.filter(group.match);
-            if (jobs.length === 0) return null;
+          {groupJobs(state.jobs).map((entry) => {
+            const { jobs } = entry;
             return (
-              <section key={group.title}>
-                <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
-                <ul>
+              <JobGroupSection key={entry.group.id} entry={entry}>
+                <>
                   {jobs.map((job) => (
                     <JobRow
                       key={job.id}
@@ -565,14 +582,13 @@ export const PlatformMaintenance = () => {
                       }
                     />
                   ))}
-                </ul>
-              </section>
+                </>
+              </JobGroupSection>
             );
           })}
+          <JobActivityCard />
         </CardContent>
       </Card>
-
-      <JobActivityCard />
 
       <Card>
         <CardHeader>
@@ -587,20 +603,12 @@ export const PlatformMaintenance = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-4 justify-between items-center">
-            <div>
-              <Toggle
-                checked={allowed}
-                disabled={toggleRepairs.isPending}
-                onChange={(next) => toggleRepairs.mutate(next)}
-                label={allowed ? 'Repairs allowed' : 'Repairs switched off'}
-                ariaLabel="Repairs allowed"
-              />
-              {state.repairs.source === 'default' && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Not saved here yet — following the server&rsquo;s setting.
-                </p>
-              )}
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {allowed ? 'Repairs are allowed' : 'Repairs are switched off'} (the switch at the top
+              of the page).
+              {state.repairs.source === 'default' &&
+                ' Not saved here yet — following the server’s setting.'}
+            </p>
             <div className="w-full max-w-xs">
               <Select
                 inputId="maintenance-workspace"
@@ -623,7 +631,7 @@ export const PlatformMaintenance = () => {
           {/* A result read in one workspace must not sit next to an Apply that now writes to
               another: remount the rows on a switch. */}
           <ul key={workspace || 'none'}>
-            {REPAIRS.map((repair) => (
+            {REPAIRS.filter((repair) => !repair.reportFor).map((repair) => (
               <RepairRow
                 key={repair.id}
                 repair={repair}
@@ -672,12 +680,9 @@ export const PlatformMaintenance = () => {
         />
       )}
 
-      {/* Why a workspace's search is slow: plans and data sizes, read-only (2026-11-04). */}
-      <SearchDiagnosticsCard />
-
-      {/* Platform-wide tools moved here from Console → System (2026-10-20). */}
+      {/* Moved here from Console → System (2026-10-20). Search diagnostics is on System, and the
+          global-admin memberships on Users (2026-12-30). */}
       <SyncCheckpointsCard />
-      <GlobalAdminMembershipsCard />
     </div>
   );
 };

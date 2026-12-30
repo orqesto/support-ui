@@ -483,11 +483,11 @@ export const SyncedGroupsCard = ({ allianceId }: { allianceId: number }) => {
     void submitWire(group, target);
   };
 
-  const confirmText = 'Grant org admin';
+  const confirmText = 'Grant workspace admin';
   const confirmTitle =
-    adminConfirm === null ? '' : `Grant org admin to ${adminConfirm.group.displayName}?`;
+    adminConfirm === null ? '' : `Grant workspace admin to ${adminConfirm.group.displayName}?`;
   const confirmDescription =
-    'Every current and future member of this IdP group will gain org-admin rights in the selected workspaces. Already-synced members are updated immediately. Only confirm if you intend to grant workspace administration.';
+    'Every current and future member of this IdP group will gain workspace admin rights in the selected workspaces. Already-synced members are updated immediately. Only confirm if you intend to grant workspace administration.';
 
   return (
     <Card>

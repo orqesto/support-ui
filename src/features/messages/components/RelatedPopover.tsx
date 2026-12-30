@@ -203,7 +203,7 @@ export const RelatedPopover = ({ label, onClose, children }: RelatedPopoverProps
     <>
       {/* Phones: the popover is a bottom sheet over a scrim. A press on the scrim is outside the
           popover, so the listener above closes it — the scrim needs no handler of its own. */}
-      <div aria-hidden data-testid="related-scrim" className={MOBILE_SCRIM} />
+      <div aria-hidden data-dialog-layer="" data-testid="related-scrim" className={MOBILE_SCRIM} />
       <div
         ref={ref}
         role="dialog"
