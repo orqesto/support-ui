@@ -277,7 +277,13 @@ export const messageAiApi = {
     const response = await apiClient.post<
       ApiResponse<{
         refreshed: boolean;
-        reason?: 'no_rule_draft' | 'rule_removed' | 'no_event' | 'unfillable' | 'superseded';
+        reason?:
+          | 'no_rule_draft'
+          | 'rule_removed'
+          | 'no_event'
+          | 'unfillable'
+          | 'superseded'
+          | 'already_sent';
         suggestedAnswer?: unknown;
       }>
     >(`/api/messages/${id}/refresh-rule-draft`, {});
