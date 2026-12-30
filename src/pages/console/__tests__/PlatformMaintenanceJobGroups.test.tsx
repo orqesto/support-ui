@@ -17,7 +17,7 @@ vi.mock('@/hooks/usePlatformAdmin', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { PlatformMaintenance } from '../PlatformMaintenance';
+import { PlatformMaintenance, describeProgress } from '../PlatformMaintenance';
 import { JOB_GROUPS, groupJobs } from '@/components/console/maintenance/jobGroups';
 
 const job = (id: string, over: Record<string, unknown> = {}) => ({
@@ -245,5 +245,64 @@ describe('Background jobs: finished one-time work is one line', () => {
     for (const entry of groupJobs(all)) {
       expect(entry.active.length + entry.finished.length).toBe(entry.jobs.length);
     }
+  });
+});
+
+describe('Background jobs: a run that was held', () => {
+  const HELD = 'repairs are switched off';
+  const startup = { schedule: { kind: 'startup' } };
+  const ranAt = '2026-12-30T10:00:00.000Z';
+
+  it('in words: "Not run" with the reason, never "In progress"', () => {
+    expect(describeProgress({ done: false, held: HELD })).toBe(`Not run: ${HELD}`);
+    // CONTROL: the same run without the reason is work under way.
+    expect(describeProgress({ done: false })).toBe('In progress');
+    // Only a reason in words counts.
+    expect(describeProgress({ done: false, held: true })).toBe('In progress');
+  });
+
+  it('its row says so and shows no green OK badge', async () => {
+    renderWith([
+      job('personTurnRepair', {
+        ...startup,
+        lastRun: { at: ranAt, outcome: 'ok', progress: { done: false, held: HELD } },
+      }),
+      job('acknowledgmentTurnRepair', {
+        ...startup,
+        lastRun: { at: ranAt, outcome: 'ok', progress: { done: false } },
+      }),
+    ]);
+    const group = await screen.findByTestId('job-group-one-time');
+    fireEvent.click(within(group).getByRole('button', { name: /One-time work/ }));
+
+    const heldRow = within(group).getByTestId('job-personTurnRepair');
+    expect(within(heldRow).getByTestId('job-progress-personTurnRepair')).toHaveTextContent(
+      `Not run: ${HELD}`
+    );
+    expect(within(heldRow).queryByText('OK')).not.toBeInTheDocument();
+    expect(within(heldRow).getByText('Not run')).toBeInTheDocument();
+    expect(heldRow).not.toHaveTextContent('In progress');
+
+    // CONTROL: a run that did work keeps its OK badge and "In progress".
+    const ranRow = within(group).getByTestId('job-acknowledgmentTurnRepair');
+    expect(within(ranRow).getByText('OK')).toBeInTheDocument();
+    expect(ranRow).toHaveTextContent('In progress');
+  });
+
+  it('a held run that was recorded as failed keeps its Failed badge', async () => {
+    renderWith([
+      job('personTurnRepair', {
+        ...startup,
+        lastRun: {
+          at: ranAt,
+          outcome: 'failed',
+          error: 'Did not run',
+          progress: { done: false, held: 'whether repairs are allowed could not be read' },
+        },
+      }),
+    ]);
+    const row = await screen.findByTestId('job-personTurnRepair');
+    expect(within(row).getByText('Failed')).toBeInTheDocument();
+    expect(within(row).queryByText('Not run')).not.toBeInTheDocument();
   });
 });
