@@ -234,7 +234,9 @@ export const PlatformUsers = () => {
     <div className="flex flex-col gap-4 h-full min-h-0">
       <ConsolePageHeader title="Users" description="Every user across all workspaces." />
 
-      <Card className="flex overflow-hidden flex-col flex-1 min-h-0">
+      {/* Never under 24rem: with the memberships card below, a short screen scrolls the page
+          instead of squeezing the table away. */}
+      <Card className="flex overflow-hidden flex-col flex-1 min-h-[24rem]">
         <CardHeader className="flex-shrink-0">
           <CardTitle>Directory</CardTitle>
         </CardHeader>
