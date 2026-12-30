@@ -4,7 +4,6 @@ import { Activity } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { Spinner } from '@/components/ui/Spinner';
 import { apiErrorMessage } from '@/lib/apiError';
@@ -16,7 +15,7 @@ import {
 } from '@/services/jobActivity.service';
 
 /**
- * Console → Maintenance: what each background job did. Read-only. A number nobody counts shows
+ * Console → Maintenance, inside the Background jobs card: what each job did. Read-only. A number nobody counts shows
  * "not known", never 0.
  */
 
@@ -230,19 +229,17 @@ export const JobActivityCard = () => {
   // An older backend: the table arrives with its next release, and the rest of the page works.
   if (query.data === null) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex gap-2 items-center">
-          <Activity className="w-5 h-5 text-muted-foreground" />
-          Background job activity
-        </CardTitle>
-        <CardDescription>
-          &ldquo;Backstop found work&rdquo; counts how often the safety check found work that
-          nothing had announced. How often that check runs is set in Platform Defaults → Mail import
-          → Background jobs.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <section className="pt-4 border-t border-border" data-testid="job-activity">
+      <h3 className="flex gap-2 items-center text-sm font-semibold text-foreground">
+        <Activity className="w-4 h-4 text-muted-foreground" />
+        What each job did
+      </h3>
+      <p className="mt-1 mb-3 text-sm text-muted-foreground">
+        &ldquo;Backstop found work&rdquo; counts how often the safety check found work that nothing
+        had announced. How often that check runs is set in Platform Defaults → Mail import →
+        Background jobs.
+      </p>
+      <div>
         {query.isLoading && <Spinner size={24} />}
         {query.isError && (
           <Alert variant="danger" className="mb-3">
@@ -255,7 +252,7 @@ export const JobActivityCard = () => {
           </Alert>
         )}
         {query.data && <Report report={query.data} />}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 };
