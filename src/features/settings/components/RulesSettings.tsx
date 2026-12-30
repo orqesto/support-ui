@@ -11,16 +11,11 @@ import { PriorityRulesSettings } from './PriorityRulesSettings';
 import { ReplyTemplatesSettings } from './ReplyTemplatesSettings';
 import { RoutingRulesSettings } from './RoutingRulesSettings';
 import { SpamRulesSettings } from './SpamRulesSettings';
+import { settingsSectionInfo } from '@/lib/settingsMap';
 
 type RuleType = 'spam' | 'detection' | 'routing' | 'priority' | 'templates';
 
-const KNOWN_RULE_TYPES: RuleType[] = [
-  'spam',
-  'detection',
-  'routing',
-  'priority',
-  'templates',
-];
+const KNOWN_RULE_TYPES: RuleType[] = ['spam', 'detection', 'routing', 'priority', 'templates'];
 const isRuleType = (value: string): value is RuleType =>
   (KNOWN_RULE_TYPES as string[]).includes(value);
 
@@ -51,18 +46,14 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
 
   // Declared before the section logic that reads them (settings simplification, 2026-11-23).
   // Spam, Detection and Routing are engine rules: behind "Show advanced settings".
-  const ruleTypes: Array<{ id: RuleType; label: string; description: string; advanced?: boolean }> = [
-    { id: 'spam', label: 'Spam Rules', description: 'Filter spam and unwanted messages', advanced: true },
-    { id: 'detection', label: 'Detection Rules', description: 'Identify legitimate messages', advanced: true },
-    {
-      id: 'routing',
-      label: 'Routing Rules',
-      description: 'Route threads to teams by subject, sender, or header',
-      advanced: true,
-    },
-    { id: 'priority', label: 'Priority Rules', description: 'Decide which threads are critical, high, medium, or low' },
-    { id: 'templates', label: 'Reply templates', description: 'Saved replies for a thread’s or a ticket’s reply box' },
-  ];
+  const ruleTypes: Array<{ id: RuleType; label: string; description: string; advanced?: boolean }> =
+    [
+      settingsSectionInfo<RuleType>('rules', 'spam'),
+      settingsSectionInfo<RuleType>('rules', 'detection'),
+      settingsSectionInfo<RuleType>('rules', 'routing'),
+      settingsSectionInfo<RuleType>('rules', 'priority'),
+      settingsSectionInfo<RuleType>('rules', 'templates'),
+    ];
 
   // Hide what the role cannot use (BE returns 403 on save), then what Advanced hides. A section a
   // link asks for (the raw `section` prop — never a default) stays visible.
@@ -127,19 +118,23 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
           Nothing to show here. Show advanced settings to see more.
         </p>
       ) : (
-      <Tabs<RuleType>
-        tabs={shown.map((type) => ({ id: type.id, label: type.label, description: type.description }))}
-        activeTab={active}
-        onTabChange={goToRuleType}
-        variant="simple"
-        showIcons={false}
-      >
-        {active === 'spam' && <SpamRulesSettings />}
-        {active === 'detection' && <DetectionRulesSettings />}
-        {active === 'routing' && canManageRouting && <RoutingRulesSettings />}
-        {active === 'priority' && canManageRouting && <PriorityRulesSettings />}
-        {active === 'templates' && canSeeTemplates && <ReplyTemplatesSettings />}
-      </Tabs>
+        <Tabs<RuleType>
+          tabs={shown.map((type) => ({
+            id: type.id,
+            label: type.label,
+            description: type.description,
+          }))}
+          activeTab={active}
+          onTabChange={goToRuleType}
+          variant="simple"
+          showIcons={false}
+        >
+          {active === 'spam' && <SpamRulesSettings />}
+          {active === 'detection' && <DetectionRulesSettings />}
+          {active === 'routing' && canManageRouting && <RoutingRulesSettings />}
+          {active === 'priority' && canManageRouting && <PriorityRulesSettings />}
+          {active === 'templates' && canSeeTemplates && <ReplyTemplatesSettings />}
+        </Tabs>
       )}
     </div>
   );

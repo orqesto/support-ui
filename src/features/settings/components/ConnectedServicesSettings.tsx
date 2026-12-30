@@ -14,6 +14,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/types/roles';
 import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
 import { AdvancedToggle } from './AdvancedToggle';
+import { settingsSectionInfo } from '@/lib/settingsMap';
 
 type ServiceSection =
   | 'message-sources'
@@ -45,22 +46,25 @@ export const ConnectedServicesSettings = ({ section }: Props) => {
   // back to the default rather than selecting a tab that renders blank.
   // Declared before the section logic that reads them. AI providers, storage, database and custom
   // APIs are infrastructure: behind "Show advanced settings" (settings simplification, 2026-11-23).
-  const sections: Array<{ id: ServiceSection; label: string; description: string; advanced?: boolean }> = useMemo(
+  const sections: Array<{
+    id: ServiceSection;
+    label: string;
+    description: string;
+    advanced?: boolean;
+  }> = useMemo(
     () => [
-      { id: 'message-sources', label: 'Message Sources', description: 'Configure Email, Gmail, Telegram, Slack inboxes' },
-      { id: 'ticket-automation', label: 'Ticket Automation', description: 'Configure Jira and ticket workflows' },
+      settingsSectionInfo<ServiceSection>('integrations', 'message-sources'),
+      settingsSectionInfo<ServiceSection>('integrations', 'ticket-automation'),
       ...(canManageIntegrations
         ? [
-            { id: 'ai-providers' as ServiceSection, label: 'AI Providers', description: 'Configure OpenAI, Anthropic and models', advanced: true },
-            { id: 'object-storage' as ServiceSection, label: 'Object Storage', description: 'Store attachments in your own S3 bucket', advanced: true },
-            { id: 'database' as ServiceSection, label: 'Database', description: 'Keep your data in your own Postgres', advanced: true },
-            { id: 'chat-widgets' as ServiceSection, label: 'Chat Widgets', description: 'Create embeddable AI chat widgets' },
-            { id: 'custom-apis' as ServiceSection, label: 'Custom APIs', description: 'Look up orders, shipments or bookings from your own systems', advanced: true },
+            settingsSectionInfo<ServiceSection>('integrations', 'ai-providers'),
+            settingsSectionInfo<ServiceSection>('integrations', 'object-storage'),
+            settingsSectionInfo<ServiceSection>('integrations', 'database'),
+            settingsSectionInfo<ServiceSection>('integrations', 'chat-widgets'),
+            settingsSectionInfo<ServiceSection>('integrations', 'custom-apis'),
           ]
         : []),
-      ...(canImport
-        ? [{ id: 'import' as ServiceSection, label: 'Import', description: 'Move your Zendesk tickets over as threads' }]
-        : []),
+      ...(canImport ? [settingsSectionInfo<ServiceSection>('integrations', 'import')] : []),
     ],
     [canManageIntegrations, canImport]
   );
@@ -118,7 +122,11 @@ export const ConnectedServicesSettings = ({ section }: Props) => {
       </div>
 
       <Tabs<ServiceSection>
-        tabs={shown.map((sect) => ({ id: sect.id, label: sect.label, description: sect.description }))}
+        tabs={shown.map((sect) => ({
+          id: sect.id,
+          label: sect.label,
+          description: sect.description,
+        }))}
         activeTab={active}
         onTabChange={goToSection}
         variant="simple"

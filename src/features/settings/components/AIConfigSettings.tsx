@@ -27,6 +27,7 @@ import { SUGGESTION_DOMAIN_PERMISSIONS } from '@/lib/learningSuggestionPermissio
 import { Permission } from '@/types/roles';
 import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
 import { AdvancedToggle } from './AdvancedToggle';
+import { settingsSectionInfo } from '@/lib/settingsMap';
 
 type AISection =
   | 'prompts'
@@ -57,23 +58,23 @@ type SectionDef = {
 };
 
 const ALL_SECTIONS: SectionDef[] = [
-  { id: 'prompts', label: 'AI Prompts', description: 'Customize AI prompt templates' },
-  { id: 'auto-reply', label: 'Automatic replies', description: 'Keyword rules and AI replies sent by email without an agent — workspace default and per-team overrides' },
-  { id: 'bot-texts', label: 'Bot texts', description: 'What the chat says when it declines, offers a hand-over, has no answer or is unsure', needsAiPrompts: true },
-  { id: 'lead-qualification', label: 'Lead Qualification', description: 'Configure AI lead qualification for any team', advanced: true },
+  settingsSectionInfo<AISection>('ai', 'prompts'),
+  settingsSectionInfo<AISection>('ai', 'auto-reply'),
+  { ...settingsSectionInfo<AISection>('ai', 'bot-texts'), needsAiPrompts: true },
+  settingsSectionInfo<AISection>('ai', 'lead-qualification'),
   // Operational engine view: pending suggestions (need my action) stacked over
   // recent auto-actions (already fired, may want to undo). Trust stays its own
   // section because it's set-and-forget configuration, not daily activity.
   // Not adminOnly: a moderator may act on suggestions in the domains they already manage
   // (see lib/learningSuggestionPermissions.ts). Gated below on holding ANY of those permissions.
-  { id: 'learning', label: 'Learning activity', description: 'What the learning engine found and changed. Each suggestion is decided where it applies.', needsAnyLearningPermission: true },
+  { ...settingsSectionInfo<AISection>('ai', 'learning'), needsAnyLearningPermission: true },
   // Was the page /knowledge-base/automatic (and a sidebar item) until 2026-10-22; that address
   // redirects here.
-  { id: 'automatic-actions', label: 'Automatic actions', description: 'What the learning engine may change by itself — Off, Shadow or Automatic per action', needsKbAutoActions: true, advanced: true },
+  { ...settingsSectionInfo<AISection>('ai', 'automatic-actions'), needsKbAutoActions: true },
   // Was the Knowledge Base page's Documentation tab until KB engine Stage 1;
   // `/knowledge-base#documentation` redirects here.
-  { id: 'documentation', label: 'Documentation', description: 'Documents and Confluence pages the AI answers from' },
-  { id: 'learning-trust', label: 'Learning Trust', description: 'Control how aggressively the engine auto-acts', adminOnly: true, advanced: true },
+  settingsSectionInfo<AISection>('ai', 'documentation'),
+  { ...settingsSectionInfo<AISection>('ai', 'learning-trust'), adminOnly: true },
 ];
 
 type AIConfigSettingsProps = {
@@ -150,7 +151,9 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
       .get<{ success: boolean; data: { plan: { features: Record<string, boolean> } } }>(
         '/api/subscriptions/current'
       )
-      .then((res) => setHasLeadQualification(res.data.data.plan.features.leadQualification === true))
+      .then((res) =>
+        setHasLeadQualification(res.data.data.plan.features.leadQualification === true)
+      )
       .catch(() => setHasLeadQualification(false));
   }, []);
 
@@ -197,7 +200,11 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
       <AiDraftsSettings />
 
       <Tabs<AISection>
-        tabs={shown.map((sect) => ({ id: sect.id, label: sect.label, description: sect.description }))}
+        tabs={shown.map((sect) => ({
+          id: sect.id,
+          label: sect.label,
+          description: sect.description,
+        }))}
         activeTab={active}
         onTabChange={goToSection}
         variant="simple"
@@ -225,8 +232,8 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
           </div>
         )}
         {active === 'learning-trust' && <LearningTrustSettings />}
-        {active === 'lead-qualification' && (
-          hasLeadQualification === false ? (
+        {active === 'lead-qualification' &&
+          (hasLeadQualification === false ? (
             <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
               <Lock className="w-10 h-10 text-muted-foreground" />
               <div>
@@ -237,14 +244,11 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
                     : 'AI Lead Qualification isn’t enabled for your plan. Contact your administrator to enable it.'}
                 </p>
               </div>
-              {billingEnabled && (
-                <Button onClick={() => navigate('/pricing')}>View Plans</Button>
-              )}
+              {billingEnabled && <Button onClick={() => navigate('/pricing')}>View Plans</Button>}
             </div>
           ) : hasLeadQualification === true ? (
             <LeadQualificationSection />
-          ) : null
-        )}
+          ) : null)}
       </Tabs>
 
       <AlertDialog
