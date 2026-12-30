@@ -1,5 +1,10 @@
 import type { OrganizationRole } from '@/types/roles';
 
+/**
+ * Part of STORED group names: never reword these ("Org admin" stays, although the product says
+ * "Workspace admin" everywhere else). A new wording would make a group minted tomorrow read
+ * differently from one minted yesterday, and the editor re-derives the name from this.
+ */
 export const ORG_ROLE_LABELS: Record<OrganizationRole, string> = {
   org_admin: 'Org admin',
   moderator: 'Moderator',
