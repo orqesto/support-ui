@@ -92,7 +92,11 @@ export const GlobalAdminMembershipsCard = () => {
             </span>
           </Alert>
         ) : (
-          <ul className="rounded-md border border-border">
+          // Its own scroll: a long scan must not push the Directory table off the Users page.
+          <ul
+            data-testid="stray-memberships"
+            className="overflow-y-auto max-h-40 rounded-md border sm:max-h-64 border-border"
+          >
             {rows.map((row) => (
               <li
                 key={row.membershipId}

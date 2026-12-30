@@ -76,6 +76,8 @@ const countOf = (count: number, noun: string): string =>
  */
 export const describeProgress = (progress: MaintenanceJobProgress | undefined): string | null => {
   if (!progress) return null;
+  // A run that was held (repairs switched off, …) did nothing: say so, never "In progress".
+  if (typeof progress.held === 'string') return `Not run: ${progress.held}`;
   const { stepsDone, stepsTotal, changed, leftForPerson } = progress;
   if (typeof stepsDone === 'number' && typeof stepsTotal === 'number') {
     const parts = [
@@ -100,6 +102,9 @@ export const describeProgress = (progress: MaintenanceJobProgress | undefined): 
     : rows;
 };
 
+/** The run was recorded as fine, and it did nothing: it was held. */
+const HELD_BADGE = { variant: 'secondary', label: 'Not run' } as const;
+
 const OUTCOME_BADGE = {
   ok: { variant: 'success', label: 'OK' },
   failed: { variant: 'danger', label: 'Failed' },
@@ -115,7 +120,8 @@ const JobRow = ({
   onToggle: (enabled: boolean) => void;
   pending: boolean;
 }) => {
-  const outcome = job.lastRun ? OUTCOME_BADGE[job.lastRun.outcome] : null;
+  const held = job.lastRun?.outcome === 'ok' && typeof job.lastRun.progress?.held === 'string';
+  const outcome = !job.lastRun ? null : held ? HELD_BADGE : OUTCOME_BADGE[job.lastRun.outcome];
   const progress = describeProgress(job.lastRun?.progress);
   return (
     <li className="py-3 border-b border-border last:border-b-0" data-testid={`job-${job.id}`}>
@@ -564,25 +570,28 @@ export const PlatformMaintenance = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           {groupJobs(state.jobs).map((entry) => {
-            const { jobs } = entry;
+            const rows = (jobs: MaintenanceJob[]) =>
+              jobs.map((job) => (
+                <JobRow
+                  key={job.id}
+                  job={job}
+                  pending={toggleJob.isPending}
+                  onToggle={(enabled) =>
+                    toggleJob.mutate({
+                      id: job.id,
+                      enabled,
+                      startup: job.schedule.kind === 'startup',
+                    })
+                  }
+                />
+              ));
             return (
-              <JobGroupSection key={entry.group.id} entry={entry}>
-                <>
-                  {jobs.map((job) => (
-                    <JobRow
-                      key={job.id}
-                      job={job}
-                      pending={toggleJob.isPending}
-                      onToggle={(enabled) =>
-                        toggleJob.mutate({
-                          id: job.id,
-                          enabled,
-                          startup: job.schedule.kind === 'startup',
-                        })
-                      }
-                    />
-                  ))}
-                </>
+              <JobGroupSection
+                key={entry.group.id}
+                entry={entry}
+                finishedRows={rows(entry.finished)}
+              >
+                {rows(entry.active)}
               </JobGroupSection>
             );
           })}
