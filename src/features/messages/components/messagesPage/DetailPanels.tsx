@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SHEET_WIDTH } from '@/components/ui/Drawer';
+import { useMovablePanel } from '@/hooks/useMovablePanel';
 import { cn } from '@/lib/utils';
 
 /** The split pane beside the list (Messages list v2). Moved unchanged from MessagesPage. */
@@ -59,3 +60,47 @@ export const DetailSlideOver = ({
     </div>
   </>
 );
+
+/**
+ * The open thread in the place the layout gives it: the pane beside the list (split) or the
+ * slide-over. In split the window's width picks between the two (the pane needs 1024px), so the
+ * thread is drawn ONCE and moved (useMovablePanel): drawn in each place, turning a tablet built
+ * the whole thread again, and a half-written note in its side panel was gone.
+ */
+export const DetailPlaces = ({
+  detail,
+  split,
+  paneWhenEmpty,
+  mayOverlay,
+  onBackdropClick,
+}: {
+  /** The open thread, or nothing. */
+  detail: ReactNode;
+  /** The split layout, on a window wide enough for it. */
+  split: boolean;
+  /** Split with no thread open: the pane says what it is for (the list) or is not shown (the board). */
+  paneWhenEmpty: boolean;
+  /** Not on a phone: there every thread opens as its own page. */
+  mayOverlay: boolean;
+  onBackdropClick: () => void;
+}) => {
+  const thread = useMovablePanel(detail);
+  const open = detail !== null && detail !== undefined && detail !== false;
+  const place = split
+    ? open || paneWhenEmpty
+      ? 'pane'
+      : null
+    : open && mayOverlay
+      ? 'over'
+      : null;
+  return (
+    <>
+      {place === 'pane' && <SplitDetailPane detail={open ? thread.slot : null} />}
+      {place === 'over' && open && (
+        <DetailSlideOver detail={thread.slot} onBackdropClick={onBackdropClick} />
+      )}
+      {/* Only while a place shows it: a thread drawn into no place would still load and mark read. */}
+      {place !== null && open ? thread.content : null}
+    </>
+  );
+};

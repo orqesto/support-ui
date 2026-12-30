@@ -688,7 +688,7 @@ export const LeadQualificationSettings = () => {
               value={recipientsInput}
               onChange={(event) => setRecipientsInput(event.target.value)}
               className={inputCls}
-              placeholder="Comma-separated emails — leave blank to send to org admins"
+              placeholder="Comma-separated emails — leave blank to send to workspace admins"
             />
             <p className="mt-1 text-xs text-muted-foreground">
               Leave blank to send to all workspace admins.

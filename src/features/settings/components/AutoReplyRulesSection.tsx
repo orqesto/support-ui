@@ -197,7 +197,11 @@ export const AutoReplyRulesSection = ({
       }
       setEditing(null);
       // A description an older backend dropped is said, never passed off as saved.
-      onShowAlert({ open: true, title: 'Saved', ...ruleSavedAlert(payload, stored) });
+      onShowAlert({
+        open: true,
+        title: 'Saved',
+        ...ruleSavedAlert(payload, stored, showDelivery && editing.draft.suggestOnly),
+      });
     } catch (err) {
       const fieldErrors = errorsFromFields(
         ruleErrorFields(err),

@@ -19,7 +19,9 @@ export const Drawer = ({
 
   return (
     <>
+      {/* data-dialog-layer (backdrop and sheet): a press on it is not a press on the page behind. */}
       <div
+        data-dialog-layer=""
         className={getDrawerBackdropClasses(blur)}
         style={{ zIndex: 68 }}
         onClick={onClose}
@@ -27,7 +29,7 @@ export const Drawer = ({
       />
 
       {/* data-drawer: single-key shortcuts behind it (the KB question card) stay quiet. */}
-      <div className={getDrawerContentClasses(side, size)} data-drawer="open">
+      <div className={getDrawerContentClasses(side, size)} data-drawer="open" data-dialog-layer="">
         {header !== undefined ? (
           header
         ) : (

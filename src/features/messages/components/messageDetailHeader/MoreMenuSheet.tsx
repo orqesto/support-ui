@@ -17,6 +17,7 @@ export function MoreMenuSheet({ moreMenuItems, moreSheetRef, setMoreOpen }: More
       <button
         type="button"
         aria-label="Close"
+        data-dialog-layer=""
         className="fixed inset-0 z-40 cursor-default max-sm:z-[69] max-sm:bg-black/40"
         onClick={() => setMoreOpen(false)}
       />

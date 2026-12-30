@@ -14,7 +14,12 @@ import {
   KEYWORDS_PER_RULE_MAX,
   validateDraft,
   kbMatchFraction,
+  ruleSavedAlert,
+  RULE_SUGGEST_ONLY_CHANGED,
+  RULE_SUGGEST_ONLY_NOT_KEPT,
+  RULE_SUGGEST_ONLY_NOT_STORED,
 } from '../autoReplyRuleForm';
+import { suggestOnlyPayload } from '../autoReplyRuleSuggestOnly';
 
 /** Keyword auto-reply rule form, the pure half. Invented data. */
 describe('addKeywords', () => {
@@ -344,5 +349,41 @@ describe('holdingReplyPayload — the holdingReply part of a save (FE/BE skew)',
       holdingReply: 'Not allowed here.',
     });
     expect(errorsFromFields(['holdingReply', 'name']).holdingReply).toMatch(/not accepted/);
+  });
+});
+
+describe('ruleSavedAlert', () => {
+  const warning = { description: RULE_SUGGEST_ONLY_NOT_STORED, variant: 'warning' };
+  it('warns when a server did not store "only suggest": the rule would send', () => {
+    expect(ruleSavedAlert({}, {}, true)).toEqual(warning);
+  });
+  it('a server that knows the choice and says the rule sends: someone switched it meanwhile, said as that', () => {
+    // Not "this server does not know it": it does. The warning that the rule SENDS stays.
+    const changed = ruleSavedAlert({}, { suggestOnly: false }, true);
+    expect(changed).toEqual({ description: RULE_SUGGEST_ONLY_CHANGED, variant: 'warning' });
+    expect(changed.description).toContain('SENDS');
+    expect(changed.description).not.toContain('does not know');
+  });
+  it('…but when THIS save sent "only suggest" and it came back off, nobody else is blamed', () => {
+    // A new rule, or an edit that switched it on.
+    const notKept = ruleSavedAlert({ suggestOnly: true }, { suggestOnly: false }, true);
+    expect(notKept).toEqual({ description: RULE_SUGGEST_ONLY_NOT_KEPT, variant: 'warning' });
+    expect(notKept.description).toContain('SENDS');
+    expect(notKept.description).not.toContain('while this form was open');
+    // An older server that drops the field is still said as that.
+    expect(ruleSavedAlert({ suggestOnly: true }, {}, true).description).toBe(
+      RULE_SUGGEST_ONLY_NOT_STORED
+    );
+  });
+  it('…also on an edit that left the choice as it was and so sent no suggestOnly', () => {
+    // The rule was stored as "only suggest"; the admin changed the reply text; the server was
+    // rolled back while the form was open. What was sent carries no suggestOnly (suggestOnlyPayload).
+    expect(suggestOnlyPayload(true, true)).toEqual({});
+    expect(ruleSavedAlert({}, {}, true)).toEqual(warning);
+  });
+  it('CONTROL: a stored choice, and a rule that sends, are simply saved', () => {
+    expect(ruleSavedAlert({}, { suggestOnly: true }, true).variant).toBe('success');
+    expect(ruleSavedAlert({}, {}, false).variant).toBe('success');
+    expect(ruleSavedAlert({}, { suggestOnly: false }, false).variant).toBe('success');
   });
 });

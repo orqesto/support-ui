@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   sessionAsked: [] as Array<[number, number]>,
   sessionsFail: false,
   sessionFail: false,
+  /** `answerSource` by message id; a message not named here has none (an older backend). */
+  answerSources: {} as Record<number, unknown>,
   /** True: a save waits until `release` is called. */
   hold: false,
   release: null as null | (() => void),
@@ -111,7 +113,11 @@ vi.mock('@/features/settings/services/chatWidget.service', () => ({
             createdAt: '2026-11-22T10:01:00Z',
             confidence: null,
           },
-        ],
+        ].map((message) =>
+          message.id in state.answerSources
+            ? { ...message, answerSource: state.answerSources[message.id] }
+            : message
+        ),
         truncated: sessionId === 32,
       });
     },
@@ -172,6 +178,7 @@ beforeEach(() => {
     sessionAsked: [],
     sessionsFail: false,
     sessionFail: false,
+    answerSources: {},
     hold: false,
     release: null,
   });
@@ -319,6 +326,39 @@ describe('a widget’s chats', () => {
     expect(view.queryByRole('textbox')).toBeNull();
     fireEvent.click(view.getByRole('button', { name: 'All chats' }));
     expect(await view.findByRole('list', { name: 'Chats of this widget' })).toBeInTheDocument();
+  });
+
+  it('says under each bot line where it came from; a visitor’s line has no such line', async () => {
+    state.answerSources = {
+      2: {
+        kind: 'knowledge',
+        sources: [
+          { kind: 'knowledge_base', title: 'Shipping zones', teams: ['Sales'], removed: false },
+          { kind: 'documentation', title: 'Delivery guide', teams: [], removed: false },
+        ],
+      },
+      3: { kind: 'fixed', sources: [] },
+    };
+    const view = await open();
+    fireEvent.click(
+      await view.findByRole('button', { name: 'Open the chat with Website visitor (no email)' })
+    );
+    const said = within(
+      await view.findByRole('list', { name: 'What was said in this chat' })
+    ).getAllByRole('listitem');
+    expect(said[0].textContent).not.toMatch(/From:|Fixed text/);
+    expect(said[1].textContent).toContain('From: Shipping zones (Sales), Delivery guide');
+    expect(said[2].textContent).toContain('Fixed text');
+  });
+
+  it('CONTROL: a backend that sends no answer source gets no source line', async () => {
+    const view = await open();
+    fireEvent.click(
+      await view.findByRole('button', { name: 'Open the chat with Website visitor (no email)' })
+    );
+    const list = await view.findByRole('list', { name: 'What was said in this chat' });
+    expect(list.textContent).toContain('Yes, to most countries.');
+    expect(list.textContent).not.toMatch(/From:|Fixed text/);
   });
 
   it('a list the server refuses is said in its own words, and can be tried again', async () => {

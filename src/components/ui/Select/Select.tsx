@@ -334,6 +334,7 @@ export const Select = forwardRef<unknown, SelectProps>(
           {createPortal(
             <div
               aria-hidden
+              data-dialog-layer=""
               data-testid="select-sheet-scrim"
               className={SHEET_SCRIM}
               // Keep the focus in the select, so the menu is closed here, after the click.

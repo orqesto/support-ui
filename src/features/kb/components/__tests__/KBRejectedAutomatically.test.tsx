@@ -32,6 +32,34 @@ const rejected = (over: Partial<KBEntry> = {}): KBEntry => ({
   ...over,
 });
 
+describe('A document rejected because its text was never read from its file', () => {
+  const INVENTED =
+    'Rejected automatically — its text was written from the file name, not read from the file';
+  const invented = (over: Partial<KBEntry> = {}) =>
+    rejected({ type: 'document', metadata: { rejectedReason: 'invented_scan_text' }, ...over });
+
+  it('says so, next to its deletion date', () => {
+    render(<KBStatusBadge entry={invented()} />);
+    expect(screen.getByText(/^Turned down · deleted after /)).toBeTruthy();
+    expect(screen.getByText(INVENTED)).toBeTruthy();
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('in a narrow column: a short label, the whole sentence for a screen reader and on hover', () => {
+    render(<KBStatusBadge entry={invented()} compact />);
+    expect(screen.getByText('Not read from file')).toBeTruthy();
+    expect(screen.getByTitle(INVENTED)).toBeTruthy();
+  });
+
+  it('control: a person’s reject, and an entry approved again, have no such note', () => {
+    render(<KBStatusBadge entry={invented({ rejectedBy: 4 })} />);
+    expect(screen.queryByText(INVENTED)).toBeNull();
+    cleanup();
+    render(<KBStatusBadge entry={invented({ rejectedAt: null, hidden: false, approved: true })} />);
+    expect(screen.queryByText(INVENTED)).toBeNull();
+  });
+});
+
 describe('A rejected entry the backend retired itself', () => {
   it('says it is an automatic duplicate, next to its deletion date', () => {
     render(<KBStatusBadge entry={rejected()} />);
