@@ -564,25 +564,28 @@ export const PlatformMaintenance = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           {groupJobs(state.jobs).map((entry) => {
-            const { jobs } = entry;
+            const rows = (jobs: MaintenanceJob[]) =>
+              jobs.map((job) => (
+                <JobRow
+                  key={job.id}
+                  job={job}
+                  pending={toggleJob.isPending}
+                  onToggle={(enabled) =>
+                    toggleJob.mutate({
+                      id: job.id,
+                      enabled,
+                      startup: job.schedule.kind === 'startup',
+                    })
+                  }
+                />
+              ));
             return (
-              <JobGroupSection key={entry.group.id} entry={entry}>
-                <>
-                  {jobs.map((job) => (
-                    <JobRow
-                      key={job.id}
-                      job={job}
-                      pending={toggleJob.isPending}
-                      onToggle={(enabled) =>
-                        toggleJob.mutate({
-                          id: job.id,
-                          enabled,
-                          startup: job.schedule.kind === 'startup',
-                        })
-                      }
-                    />
-                  ))}
-                </>
+              <JobGroupSection
+                key={entry.group.id}
+                entry={entry}
+                finishedRows={rows(entry.finished)}
+              >
+                {rows(entry.active)}
               </JobGroupSection>
             );
           })}
