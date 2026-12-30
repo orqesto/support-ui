@@ -28,7 +28,8 @@ export type AutoReplyRule = {
   /**
    * What the rule does to the thread once its reply is sent (BE 2026-11-27): resolve it, or
    * `pending` — the reply counts as the first response and the thread waits on the customer, back
-   * to the team when they write. Absent or unknown (an older backend) → 'resolve' (what it always did).
+   * to the team when they write — or `keep_open` (BE 2026-12-29): the thread stays with the team, in
+   * Needs us. Absent or unknown (an older backend) → 'resolve' (what it always did).
    */
   afterReply: AfterReply;
   /**
@@ -58,7 +59,12 @@ export type AutoReplyRule = {
   updatedAt: string;
 };
 
-export type AfterReply = 'resolve' | 'pending';
+const AFTER_REPLY_VALUES = ['resolve', 'pending', 'keep_open'] as const;
+export type AfterReply = (typeof AFTER_REPLY_VALUES)[number];
+
+/** A stored or chosen value as this bundle knows it; anything else reads as 'resolve'. */
+export const afterReplyOf = (value: unknown): AfterReply =>
+  AFTER_REPLY_VALUES.find((known) => known === value) ?? 'resolve';
 
 export type AutoReplyRuleInput = {
   name?: string;
@@ -115,7 +121,7 @@ const normalizeRule = (raw: Partial<AutoReplyRule> | null | undefined): AutoRepl
     ignoredKeywords: Array.isArray(raw.ignoredKeywords)
       ? raw.ignoredKeywords.filter((kw): kw is string => typeof kw === 'string')
       : [],
-    afterReply: raw.afterReply === 'pending' ? 'pending' : 'resolve',
+    afterReply: afterReplyOf(raw.afterReply),
     holdingReply: raw.holdingReply === true,
     ...('description' in raw
       ? {

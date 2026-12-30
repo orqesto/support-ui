@@ -158,6 +158,11 @@ export const AFTER_REPLY_OPTIONS: { value: AfterReply; label: string; help: stri
     label: 'Wait for the customer',
     help: 'The reply is sent and the thread waits for the customer; it returns to the team when they write back.',
   },
+  {
+    value: 'keep_open',
+    label: 'Keep with the team',
+    help: 'The reply is sent and the thread stays open in Needs us, so a teammate still answers it.',
+  },
 ];
 
 /** The customer's name in a reply ("customer" when unknown; `{{customer_name|there}}` sets your own). */
