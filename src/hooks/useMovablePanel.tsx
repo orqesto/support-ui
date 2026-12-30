@@ -93,10 +93,17 @@ function PanelSlot({ host, kept }: { host: HTMLElement; kept: MutableRefObject<K
       // this one (its effect runs later), so what was kept inside it is not in the document
       // yet: given back once the step is done. (The inner panel itself kept nothing: when it
       // was asked, this one's old place had already left the document.)
-      const notThereYet =
-        (taken.focused !== null && !taken.focused.isConnected) ||
-        taken.scrolled.some(({ element }) => !element.isConnected);
-      if (notThereYet) queueMicrotask(() => giveBack(taken));
+      // Only that: what was given back above is not set a second time, over what an effect of
+      // this same step did since (a list that scrolled to its newest row, a field that took the
+      // focus).
+      const focusLater = taken.focused !== null && !taken.focused.isConnected;
+      const scrolledLater = taken.scrolled.filter(({ element }) => !element.isConnected);
+      if (focusLater || scrolledLater.length > 0) {
+        const later: Kept = focusLater
+          ? { ...taken, scrolled: scrolledLater }
+          : { focused: null, caret: null, range: null, scrolled: scrolledLater };
+        queueMicrotask(() => giveBack(later));
+      }
     }
     // React runs this before it takes the place out of the document: the panel is still in it.
     return () => {

@@ -171,7 +171,7 @@ describe('useMovablePanel', () => {
     const Thread = ({ beside }: { beside: boolean }) => {
       const tabs = useMovablePanel(<Note />);
       return (
-        <div>
+        <div data-testid="thread">
           <div>{!beside && tabs.slot}</div>
           {beside && <aside>{tabs.slot}</aside>}
           {tabs.content}
@@ -225,6 +225,24 @@ describe('useMovablePanel', () => {
       rerender(<Both split={false} wide />);
       await Promise.resolve();
       expect(scroller.scrollTop).toBe(140);
+    });
+
+    it('what was put back at once is not set a second time, over what the step did since', async () => {
+      const { rerender } = render(<Both split wide />);
+      // The thread's own scrolled box moves with the outer panel and is back at once; the tabs'
+      // box (the inner panel) is not in the document yet and is put back after the step.
+      const thread = screen.getByTestId('thread');
+      const scroller = screen.getByTestId('scroller');
+      const threadSet = vi.spyOn(thread, 'scrollTop', 'set');
+      const innerSet = vi.spyOn(scroller, 'scrollTop', 'set');
+      thread.scrollTop = 50;
+      scroller.scrollTop = 140;
+      threadSet.mockClear();
+      innerSet.mockClear();
+      rerender(<Both split={false} wide />);
+      await Promise.resolve();
+      expect(innerSet).toHaveBeenCalledWith(140);
+      expect(threadSet.mock.calls).toEqual([[50]]);
     });
 
     it('CONTROL: only the outer one moves — nothing is put off, the focus is back at once', () => {
