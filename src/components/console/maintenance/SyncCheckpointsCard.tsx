@@ -6,8 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { usePlatformSyncCheckpoints, useClearSyncCheckpoints } from '@/hooks/usePlatformAdmin';
 
-/** Mail sync checkpoints: how many are stored, and clearing them all (a full re-sync). */
-export const SyncCheckpointsCard = () => {
+/**
+ * Mail sync checkpoints: how many are stored, and clearing them all (a full re-sync). Clearing is
+ * a repair: the backend refuses it while "Repairs allowed" is off, so the button is off then too
+ * and the card says why.
+ */
+export const SyncCheckpointsCard = ({ repairsAllowed }: { repairsAllowed: boolean }) => {
   const checkpointsQuery = usePlatformSyncCheckpoints();
   const clearCheckpoints = useClearSyncCheckpoints();
   const [confirming, setConfirming] = useState(false);
@@ -44,11 +48,17 @@ export const SyncCheckpointsCard = () => {
             variant="destructive"
             size="sm"
             onClick={() => setConfirming(true)}
-            disabled={checkpointCount === 0}
+            disabled={checkpointCount === 0 || !repairsAllowed}
           >
             Clear all
           </Button>
         </div>
+        {!repairsAllowed && (
+          <p data-testid="clear-checkpoints-held" className="mt-2 text-sm text-muted-foreground">
+            Repairs are switched off (the switch at the top of this page), so checkpoints cannot be
+            cleared.
+          </p>
+        )}
       </CardContent>
 
       <ConfirmDialog

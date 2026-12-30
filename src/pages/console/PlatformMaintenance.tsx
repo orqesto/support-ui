@@ -685,7 +685,7 @@ export const PlatformMaintenance = () => {
 
       {/* Moved here from Console → System (2026-10-20). Search diagnostics is on System, and the
           global-admin memberships on Users (2026-12-30). */}
-      <SyncCheckpointsCard />
+      <SyncCheckpointsCard repairsAllowed={allowed} />
     </div>
   );
 };
