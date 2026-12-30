@@ -401,6 +401,7 @@ export const TicketComments = ({
                     onChange={setEditContent}
                     placeholder="Edit comment…"
                     minHeight="80px"
+                    initiallyHidden={false}
                   />
                   <div className="flex gap-1.5">
                     <Button

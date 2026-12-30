@@ -595,6 +595,7 @@ export const TicketDetail = ({
                     onChange={setLocalDescription}
                     placeholder="Enter ticket description..."
                     minHeight="120px"
+                    initiallyHidden={false}
                   />
                   <div className="flex gap-1.5">
                     <Button

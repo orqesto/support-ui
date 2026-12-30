@@ -303,7 +303,7 @@ export const InviteUserModal = ({
             <div>
               <span className="block mb-2 text-sm font-medium text-foreground">Teams</span>
               <div className="px-3 py-2 text-sm rounded-md border bg-muted/30 text-muted-foreground">
-                <strong>All active teams</strong> — org admins are auto-linked to every
+                <strong>All active teams</strong> — workspace admins are auto-linked to every
                 team for cross-team visibility.
               </div>
             </div>
