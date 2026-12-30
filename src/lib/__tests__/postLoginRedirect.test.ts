@@ -39,6 +39,11 @@ describe('postLoginRedirect', () => {
       'javascript:alert(1)',
       'tickets/101',
       '',
+      // A browser drops tabs and line breaks before it reads an address: these are `//host`.
+      '/\t/evil.example',
+      '/\n/evil.example',
+      '/\r\\evil.example',
+      '/tickets\u0000',
     ]) {
       expect(safeNextPath(bad)).toBeNull();
       expect(afterLoginPath(`?next=${encodeURIComponent(bad)}`)).toBe('/dashboard');

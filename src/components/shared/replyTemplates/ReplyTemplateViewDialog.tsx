@@ -37,6 +37,8 @@ export const ReplyTemplateViewDialog = ({
         content={template.body}
         onChange={() => undefined}
         editable={false}
+        // The whole text at once: by default the editor starts as a one-line preview.
+        initiallyHidden={false}
         minHeight="80px"
       />
       {template.attachments.length > 0 && (

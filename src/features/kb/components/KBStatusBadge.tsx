@@ -11,11 +11,7 @@ import {
 } from '@/features/kb/lib/kbConsolidation';
 import { KBApprovalBadge } from './KBApprovalProvenance';
 import { Short } from '@/features/kb/components/KbPendingDecisionBadge';
-import {
-  AUTO_SUPERSEDED_NOTE,
-  formatPurgeDate,
-  isAutoSupersededReject,
-} from '@/features/kb/lib/kbRejection';
+import { automaticRejectNote, formatPurgeDate } from '@/features/kb/lib/kbRejection';
 import {
   isUnreadableOnly,
   personalDataKindsText,
@@ -143,6 +139,7 @@ export const KBStatusBadge = ({
   }
   if (entry.rejectedAt) {
     const purge = formatPurgeDate(entry.rejectedAt);
+    const automatic = automaticRejectNote(entry);
     return (
       <>
         <Badge
@@ -161,19 +158,16 @@ export const KBStatusBadge = ({
         {purge && compact && (
           <span className="w-full text-xs text-muted-foreground">deleted after {purge}</span>
         )}
-        {/* Nobody rejected it: the backend retired a duplicate automatic capture. */}
-        {isAutoSupersededReject(entry) && (
+        {/* Nobody rejected it: the backend retired a duplicate automatic capture, or a document
+            whose text was never read from its file. */}
+        {automatic && (
           <Badge
             variant="secondary"
             // The full sentence wraps wherever it is shown: `rounded-md` in both modes.
             className={`rounded-md ${className}`}
-            title={AUTO_SUPERSEDED_NOTE}
+            title={automatic.full}
           >
-            {compact ? (
-              <Short short="Auto duplicate" full={AUTO_SUPERSEDED_NOTE} />
-            ) : (
-              AUTO_SUPERSEDED_NOTE
-            )}
+            {compact ? <Short short={automatic.short} full={automatic.full} /> : automatic.full}
           </Badge>
         )}
       </>

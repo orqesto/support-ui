@@ -117,14 +117,40 @@ export const descriptionNotStored = (
   payload: { description?: string | null },
   saved: { description?: string | null }
 ): boolean => typeof payload.description === 'string' && saved.description === undefined;
-/** What a save says: "saved", or that an older backend dropped the description. */
+/**
+ * What a save says: "saved", or what an older backend dropped. "Only suggest" first: without it the
+ * rule SENDS its reply to customers (a backend rolled back while the form was open).
+ * `formSuggestsOnly` is what the FORM shows, not what was sent: an edit that leaves the choice as
+ * it was sends no `suggestOnly` (suggestOnlyPayload), and the rule that comes back without it
+ * sends all the same.
+ */
 export const ruleSavedAlert = (
-  payload: { description?: string | null },
-  saved: { description?: string | null }
-): { description: string; variant: 'success' | 'warning' } =>
-  descriptionNotStored(payload, saved)
+  payload: { description?: string | null; suggestOnly?: boolean },
+  saved: { description?: string | null; suggestOnly?: boolean },
+  formSuggestsOnly: boolean
+): { description: string; variant: 'success' | 'warning' } => {
+  if (formSuggestsOnly && saved.suggestOnly !== true) {
+    // No field at all: an older server. `false` after a save that sent no choice (an edit that
+    // left it alone): someone switched it back while this form was open. `false` after a save
+    // that SENT "only suggest": it was not kept, whoever or whatever undid it.
+    const description =
+      saved.suggestOnly === undefined
+        ? RULE_SUGGEST_ONLY_NOT_STORED
+        : payload.suggestOnly === true
+          ? RULE_SUGGEST_ONLY_NOT_KEPT
+          : RULE_SUGGEST_ONLY_CHANGED;
+    return { description, variant: 'warning' };
+  }
+  return descriptionNotStored(payload, saved)
     ? { description: RULE_DESCRIPTION_NOT_STORED, variant: 'warning' }
     : { description: 'Keyword rule saved', variant: 'success' };
+};
+export const RULE_SUGGEST_ONLY_NOT_STORED =
+  'Keyword rule saved, but this server does not know "only suggest" yet: the rule SENDS its reply. Switch the rule off if it must not send.';
+export const RULE_SUGGEST_ONLY_NOT_KEPT =
+  'Keyword rule saved, but "only suggest" was not kept: the rule SENDS its reply. Switch the rule off if it must not send.';
+export const RULE_SUGGEST_ONLY_CHANGED =
+  'Keyword rule saved, but "only suggest" was switched off for it while this form was open: the rule SENDS its reply. Open the rule and switch "only suggest" on again if it must not send.';
 export const RULE_DESCRIPTION_NOT_STORED =
   'Keyword rule saved, but this server does not store rule descriptions yet: the rule matches its keywords only.';
 
