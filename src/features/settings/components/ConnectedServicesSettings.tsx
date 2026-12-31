@@ -54,14 +54,16 @@ export const ConnectedServicesSettings = ({ section }: Props) => {
       settingsSectionInfo<ServiceSection>('integrations', 'message-sources'),
       settingsSectionInfo<ServiceSection>('integrations', 'ticket-automation'),
       ...(canManageIntegrations
+        ? [settingsSectionInfo<ServiceSection>('integrations', 'chat-widgets')]
+        : []),
+      ...(canImport ? [settingsSectionInfo<ServiceSection>('integrations', 'import')] : []),
+      ...(canManageIntegrations
         ? [
             settingsSectionInfo<ServiceSection>('integrations', 'object-storage'),
             settingsSectionInfo<ServiceSection>('integrations', 'database'),
-            settingsSectionInfo<ServiceSection>('integrations', 'chat-widgets'),
             settingsSectionInfo<ServiceSection>('integrations', 'custom-apis'),
           ]
         : []),
-      ...(canImport ? [settingsSectionInfo<ServiceSection>('integrations', 'import')] : []),
     ],
     [canManageIntegrations, canImport]
   );

@@ -55,7 +55,7 @@ describe('Spam Rules › Suggestions', () => {
   });
   it('CONTROL: no pending suggestion, no panel', async () => {
     render(<SpamRulesSettings />);
-    await screen.findByText('Spam Detection Rules');
+    await screen.findByText('Spam rules');
     expect(screen.queryByRole('button', { name: 'Accept this suggestion' })).toBeNull();
   });
 

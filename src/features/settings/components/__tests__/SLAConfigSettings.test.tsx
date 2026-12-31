@@ -148,6 +148,19 @@ describe('SLA settings: tickets, threads by priority, threads by channel', () =>
     });
   });
 
+  it('closing the page right after a save leaves no timer behind (it fired after teardown in CI)', async () => {
+    get.mockResolvedValue({ data: { success: true, data: newBackend } });
+    const view = render(<SLAConfigSettings />);
+    const cap = await screen.findByRole('spinbutton', { name: 'Thread SLA by channel Email resolution' });
+    fireEvent.change(cap, { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    view.unmount();
+    expect(cleared).toHaveBeenCalled();
+    cleared.mockRestore();
+  });
+
   it('a load error is shown', async () => {
     get.mockRejectedValue(new Error('boom'));
     render(<SLAConfigSettings />);

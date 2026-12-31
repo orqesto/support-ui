@@ -52,7 +52,7 @@ afterEach(cleanup);
 describe('Settings › Rules: Routing skills', () => {
   it('is not offered to a support agent, by a link either', () => {
     open('routing-skills');
-    expect(screen.queryByText('Routing Skills')).toBeNull();
+    expect(screen.queryByText('Routing skills')).toBeNull();
     expect(screen.queryByText('RoutingKeysSettings')).toBeNull();
     expect(screen.getByText(/Nothing to show here/)).toBeInTheDocument();
   });
@@ -60,7 +60,7 @@ describe('Settings › Rules: Routing skills', () => {
   it('is offered to a moderator (manage_routing_rules) and opens from a link with Advanced off', () => {
     perms = grant('manage_routing_rules', 'view_organization_settings', 'view_ai_settings');
     open('routing-skills');
-    expect(screen.getByText('Routing Skills')).toBeInTheDocument();
+    expect(screen.getByText('Routing skills')).toBeInTheDocument();
     expect(screen.getByText('RoutingKeysSettings')).toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('Settings › Rules: Routing skills', () => {
     useAdvancedStore.setState({ show: true });
     open();
     expect(screen.getByText('RoutingKeysSettings')).toBeInTheDocument();
-    for (const label of ['Spam Rules', 'Routing Rules', 'Priority Rules', 'Reply templates']) {
+    for (const label of ['Spam rules', 'Routing rules', 'Priority rules', 'Reply templates']) {
       expect(screen.queryByText(label)).toBeNull();
     }
   });
@@ -95,7 +95,7 @@ describe('Settings › Rules: Routing skills', () => {
     );
     useAdvancedStore.setState({ show: true });
     open();
-    for (const label of ['Spam Rules', 'Routing Rules', 'Routing Skills', 'Priority Rules']) {
+    for (const label of ['Spam rules', 'Routing rules', 'Routing skills', 'Priority rules']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
   });

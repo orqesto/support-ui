@@ -52,25 +52,70 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       },
       {
         id: 'sla-config',
-        label: 'SLA Thresholds',
+        label: 'SLA targets',
         description: 'Response and resolution time targets',
       },
       {
         id: 'business-hours',
-        label: 'Business Hours',
+        label: 'Business hours',
         description: 'Working calendar used for open-hours response times',
       },
       {
         id: 'open-conversations',
-        label: 'Open Threads',
+        label: 'Open threads',
         description: 'How old an email may be and still count as open work',
         advanced: true,
       },
       {
         id: 'automatic-replies',
-        label: 'Automated email subjects',
+        label: 'Automated emails to ignore',
         description:
           'Subjects of automatic emails that do not count as your answer. This does not send anything.',
+        advanced: true,
+      },
+    ],
+  },
+  {
+    id: 'integrations',
+    label: 'Integrations',
+    description: 'Connect channels, ticket systems and your own services',
+    sections: [
+      {
+        id: 'message-sources',
+        label: 'Channels',
+        description: 'Configure Email, Gmail, Telegram, Slack inboxes',
+      },
+      {
+        id: 'ticket-automation',
+        label: 'Jira',
+        description: 'Configure Jira and ticket workflows',
+      },
+      {
+        id: 'chat-widgets',
+        label: 'Chat widgets',
+        description: 'Create embeddable AI chat widgets',
+      },
+      {
+        id: 'import',
+        label: 'Zendesk import',
+        description: 'Move your Zendesk tickets over as threads',
+      },
+      {
+        id: 'object-storage',
+        label: 'Object storage',
+        description: 'Store attachments in your own S3 bucket',
+        advanced: true,
+      },
+      {
+        id: 'database',
+        label: 'Database',
+        description: 'Keep your data in your own Postgres',
+        advanced: true,
+      },
+      {
+        id: 'custom-apis',
+        label: 'Custom APIs',
+        description: 'Look up orders, shipments or bookings from your own systems',
         advanced: true,
       },
     ],
@@ -80,6 +125,41 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
     label: 'Teams',
     description: 'Switch teams on or off, add, rename and colour them',
     sections: [],
+  },
+  {
+    id: 'rules',
+    label: 'Rules',
+    description: 'What happens to a mail when it arrives: spam, urgency, and who gets it',
+    sections: [
+      {
+        id: 'priority',
+        label: 'Priority rules',
+        description: 'Decide which threads are critical, high, medium, or low',
+      },
+      {
+        id: 'routing',
+        label: 'Routing rules',
+        description: 'Route threads to teams by subject, sender, or header',
+      },
+      {
+        id: 'spam',
+        label: 'Spam rules',
+        description: 'Filter spam and unwanted messages',
+        advanced: true,
+      },
+      {
+        id: 'detection',
+        label: 'Detection rules',
+        description: 'Identify legitimate messages',
+        advanced: true,
+      },
+      {
+        id: 'routing-skills',
+        label: 'Routing skills',
+        description: 'Skill keys for auto-assignment',
+        advanced: true,
+      },
+    ],
   },
   {
     id: 'replies',
@@ -105,7 +185,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       },
       {
         id: 'lead-qualification',
-        label: 'Lead Qualification',
+        label: 'Lead qualification',
         description: 'Configure AI lead qualification for any team',
         advanced: true,
       },
@@ -124,17 +204,17 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       },
       {
         id: 'documentation',
-        label: 'Documentation',
+        label: 'Knowledge documents',
         description: 'Documents and Confluence pages the AI answers from',
       },
       {
         id: 'ai-providers',
-        label: 'AI Providers',
+        label: 'AI providers',
         description: 'Configure OpenAI, Anthropic and models',
       },
       {
         id: 'ai-usage',
-        label: 'AI usage',
+        label: 'AI budget',
         description: 'AI budget per billing period and bulk processing',
       },
       {
@@ -146,60 +226,15 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       },
       {
         id: 'learning-trust',
-        label: 'Learning Trust',
+        label: 'Learning trust',
         description: 'Control how aggressively the engine auto-acts',
         advanced: true,
       },
       {
         id: 'prompts',
-        label: 'AI Prompts',
+        label: 'AI prompts',
         description: 'Customize AI prompt templates',
         advanced: true,
-      },
-    ],
-  },
-  {
-    id: 'integrations',
-    label: 'Integrations',
-    description: 'Connect channels, ticket systems and your own services',
-    sections: [
-      {
-        id: 'message-sources',
-        label: 'Message Sources',
-        description: 'Configure Email, Gmail, Telegram, Slack inboxes',
-      },
-      {
-        id: 'ticket-automation',
-        label: 'Ticket Automation',
-        description: 'Configure Jira and ticket workflows',
-      },
-      {
-        id: 'object-storage',
-        label: 'Object Storage',
-        description: 'Store attachments in your own S3 bucket',
-        advanced: true,
-      },
-      {
-        id: 'database',
-        label: 'Database',
-        description: 'Keep your data in your own Postgres',
-        advanced: true,
-      },
-      {
-        id: 'chat-widgets',
-        label: 'Chat Widgets',
-        description: 'Create embeddable AI chat widgets',
-      },
-      {
-        id: 'custom-apis',
-        label: 'Custom APIs',
-        description: 'Look up orders, shipments or bookings from your own systems',
-        advanced: true,
-      },
-      {
-        id: 'import',
-        label: 'Import',
-        description: 'Move your Zendesk tickets over as threads',
       },
     ],
   },
@@ -217,42 +252,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         id: 'notification-roles',
         label: 'Defaults by role',
         description: 'What each role is notified about by default, and what is locked',
-      },
-    ],
-  },
-  {
-    id: 'rules',
-    label: 'Rules',
-    description: 'What happens to a mail when it arrives: spam, urgency, and who gets it',
-    sections: [
-      {
-        id: 'spam',
-        label: 'Spam Rules',
-        description: 'Filter spam and unwanted messages',
-        advanced: true,
-      },
-      {
-        id: 'detection',
-        label: 'Detection Rules',
-        description: 'Identify legitimate messages',
-        advanced: true,
-      },
-      {
-        id: 'routing',
-        label: 'Routing Rules',
-        description: 'Route threads to teams by subject, sender, or header',
-        advanced: true,
-      },
-      {
-        id: 'routing-skills',
-        label: 'Routing Skills',
-        description: 'Skill keys for auto-assignment',
-        advanced: true,
-      },
-      {
-        id: 'priority',
-        label: 'Priority Rules',
-        description: 'Decide which threads are critical, high, medium, or low',
       },
     ],
   },
@@ -292,12 +291,12 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       },
       {
         id: 'deleted',
-        label: 'Deleted Threads',
+        label: 'Deleted threads',
         description: 'Recover soft-deleted threads',
       },
       {
         id: 'orphaned',
-        label: 'Orphaned Outbound',
+        label: 'Orphaned outbound',
         description: 'Outbound messages with no threaded parent',
       },
     ],

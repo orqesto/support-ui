@@ -78,9 +78,9 @@ describe('Settings › Rules with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: only Priority rules; it opens on Priority, not on the hidden Spam', () => {
+  it('Advanced off: Priority and Routing rules; it opens on Priority, not on the hidden Spam', () => {
     renderAs('org_admin');
-    expect(tabIds()).toEqual(['priority']);
+    expect(tabIds()).toEqual(['priority', 'routing']);
     expect(screen.getByTestId('priority-content')).toBeVisible();
     expect(screen.getByTestId('rule-tab-priority')).toHaveAttribute('data-active', 'true');
     expect(screen.queryByTestId('spam-content')).toBeNull();
@@ -95,7 +95,7 @@ describe('Settings › Rules with "Show advanced settings"', () => {
   it('Advanced on: every section is back', () => {
     renderAs('org_admin');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(tabIds()).toEqual(['spam', 'detection', 'routing', 'routing-skills', 'priority']);
+    expect(tabIds()).toEqual(['priority', 'routing', 'spam', 'detection', 'routing-skills']);
   });
 
   it('switching Advanced off on Spam moves to Priority and rewrites the link', () => {
@@ -107,7 +107,7 @@ describe('Settings › Rules with "Show advanced settings"', () => {
     expect(screen.getByTestId('hash')).toHaveTextContent('#rules/priority');
   });
 
-  it.each(['spam', 'routing'])('a link into a hidden section still opens it (#rules/%s)', (id) => {
+  it.each(['spam', 'detection'])('a link into a hidden section still opens it (#rules/%s)', (id) => {
     renderAs('org_admin', id);
     expect(screen.getByTestId(`${id}-content`)).toBeVisible();
     expect(screen.getByTestId(`rule-tab-${id}`)).toHaveAttribute('data-active', 'true');
@@ -115,7 +115,7 @@ describe('Settings › Rules with "Show advanced settings"', () => {
 
   it('an old link to the removed KB Detection section opens the default one', () => {
     renderAs('org_admin', 'knowledge');
-    expect(tabIds()).toEqual(['priority']);
+    expect(tabIds()).toEqual(['priority', 'routing']);
     expect(screen.getByTestId('priority-content')).toBeVisible();
   });
 

@@ -173,7 +173,7 @@ export const ChatWidgetSettings = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-display text-2xl font-bold">Chat Widgets</h2>
+          <h2 className="font-display text-2xl font-bold">Chat widgets</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {aiDraftsOff
               ? 'Embeddable chat widgets for your website. AI drafts are off, so they collect the visitor’s email and hand the chat to your people.'

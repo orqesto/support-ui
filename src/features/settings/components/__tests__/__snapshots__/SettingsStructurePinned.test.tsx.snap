@@ -5,25 +5,25 @@ exports[`Settings as it is: tabs and sections per permission set > associate, ad
 exports[`Settings as it is: tabs and sections per permission set > associate, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > global admin, advanced off 1`] = `
-"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in, system
+"tabs: profile, organization, integrations, teams, rules, replies, ai, notifications, sign-in, system
 organization: details*, categories, labels, sla-config, business-hours
+integrations: message-sources*, ticket-automation, chat-widgets, import
+rules: priority*, routing
 replies: auto-reply*, bot-texts, templates
 ai: learning*, documentation, ai-providers, ai-usage
-integrations: message-sources*, ticket-automation, chat-widgets, import
 notifications: slack*, notification-roles
-rules: priority*
 sign-in: security*
 system: cleanup*, deleted, orphaned"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > global admin, advanced on 1`] = `
-"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in, system
+"tabs: profile, organization, integrations, teams, rules, replies, ai, notifications, sign-in, system
 organization: details*, categories, labels, sla-config, business-hours, open-conversations, automatic-replies
+integrations: message-sources*, ticket-automation, chat-widgets, import, object-storage, database, custom-apis
+rules: priority*, routing, spam, detection, routing-skills
 replies: auto-reply*, bot-texts, templates, lead-qualification
 ai: learning*, documentation, ai-providers, ai-usage, automatic-actions, learning-trust, prompts
-integrations: message-sources*, ticket-automation, object-storage, database, chat-widgets, custom-apis, import
 notifications: slack*, notification-roles
-rules: spam*, detection, routing, routing-skills, priority
 sign-in: security*, sso, scim
 system: cleanup*, deleted, orphaned"
 `;
@@ -33,89 +33,89 @@ exports[`Settings as it is: tabs and sections per permission set > member with n
 exports[`Settings as it is: tabs and sections per permission set > member with no workspace role, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_integrations, advanced off 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config
-replies: auto-reply*, bot-texts, templates
-ai: learning*, documentation
 integrations: message-sources*, ticket-automation
-rules: priority*"
+rules: priority*, routing
+replies: auto-reply*, bot-texts, templates
+ai: learning*, documentation"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_integrations, advanced on 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config, automatic-replies
-replies: auto-reply*, bot-texts, templates, lead-qualification
-ai: learning*, documentation, automatic-actions, prompts
 integrations: message-sources*, ticket-automation
-rules: spam*, detection, routing, routing-skills, priority"
+rules: priority*, routing, spam, detection, routing-skills
+replies: auto-reply*, bot-texts, templates, lead-qualification
+ai: learning*, documentation, automatic-actions, prompts"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_routing_rules, advanced off 1`] = `
-"tabs: profile, organization, replies, ai, integrations
+"tabs: profile, organization, integrations, replies, ai
 organization: details*, categories, labels, sla-config
+integrations: message-sources*, ticket-automation, chat-widgets
 replies: auto-reply*, bot-texts, templates
-ai: learning*, documentation, ai-providers
-integrations: message-sources*, ticket-automation, chat-widgets"
+ai: learning*, documentation, ai-providers"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_routing_rules, advanced on 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config, automatic-replies
+integrations: message-sources*, ticket-automation, chat-widgets, object-storage, database, custom-apis
+rules: spam*, detection
 replies: auto-reply*, bot-texts, templates, lead-qualification
-ai: learning*, documentation, ai-providers, automatic-actions, prompts
-integrations: message-sources*, ticket-automation, object-storage, database, chat-widgets, custom-apis
-rules: spam*, detection"
+ai: learning*, documentation, ai-providers, automatic-actions, prompts"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_ai_settings, advanced off 1`] = `
-"tabs: profile, organization, ai, integrations
+"tabs: profile, organization, integrations, ai
 organization: details*, categories, labels, sla-config
-ai: ai-providers*
-integrations: message-sources*, ticket-automation, chat-widgets"
+integrations: message-sources*, ticket-automation, chat-widgets
+ai: ai-providers*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_ai_settings, advanced on 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, ai
 organization: details*, categories, labels, sla-config, automatic-replies
-ai: ai-providers*
-integrations: message-sources*, ticket-automation, object-storage, database, chat-widgets, custom-apis
-rules: routing-skills*"
+integrations: message-sources*, ticket-automation, chat-widgets, object-storage, database, custom-apis
+rules: routing-skills*
+ai: ai-providers*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_messages, advanced off 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config
-replies: auto-reply*, bot-texts
-ai: learning*, documentation, ai-providers
 integrations: message-sources*, ticket-automation, chat-widgets
-rules: priority*"
+rules: priority*, routing
+replies: auto-reply*, bot-texts
+ai: learning*, documentation, ai-providers"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_messages, advanced on 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config, automatic-replies
+integrations: message-sources*, ticket-automation, chat-widgets, object-storage, database, custom-apis
+rules: priority*, routing, spam, detection, routing-skills
 replies: auto-reply*, bot-texts, lead-qualification
-ai: learning*, documentation, ai-providers, automatic-actions, prompts
-integrations: message-sources*, ticket-automation, object-storage, database, chat-widgets, custom-apis
-rules: spam*, detection, routing, routing-skills, priority"
+ai: learning*, documentation, ai-providers, automatic-actions, prompts"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator, advanced off 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config
-replies: auto-reply*, bot-texts, templates
-ai: learning*, documentation, ai-providers
 integrations: message-sources*, ticket-automation, chat-widgets
-rules: priority*"
+rules: priority*, routing
+replies: auto-reply*, bot-texts, templates
+ai: learning*, documentation, ai-providers"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator, advanced on 1`] = `
-"tabs: profile, organization, replies, ai, integrations, rules
+"tabs: profile, organization, integrations, rules, replies, ai
 organization: details*, categories, labels, sla-config, automatic-replies
+integrations: message-sources*, ticket-automation, chat-widgets, object-storage, database, custom-apis
+rules: priority*, routing, spam, detection, routing-skills
 replies: auto-reply*, bot-texts, templates, lead-qualification
-ai: learning*, documentation, ai-providers, automatic-actions, prompts
-integrations: message-sources*, ticket-automation, object-storage, database, chat-widgets, custom-apis
-rules: spam*, detection, routing, routing-skills, priority"
+ai: learning*, documentation, ai-providers, automatic-actions, prompts"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > support with view_ai_settings, advanced off 1`] = `
@@ -125,10 +125,10 @@ ai: documentation*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > support with view_ai_settings, advanced on 1`] = `
-"tabs: profile, replies, ai, rules
+"tabs: profile, rules, replies, ai
+rules: spam*, detection
 replies: auto-reply*, templates, lead-qualification
-ai: documentation*, prompts
-rules: spam*, detection"
+ai: documentation*, prompts"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > support, advanced off 1`] = `"tabs: profile"`;
@@ -136,24 +136,24 @@ exports[`Settings as it is: tabs and sections per permission set > support, adva
 exports[`Settings as it is: tabs and sections per permission set > support, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > workspace admin, advanced off 1`] = `
-"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in
+"tabs: profile, organization, integrations, teams, rules, replies, ai, notifications, sign-in
 organization: details*, categories, labels, sla-config, business-hours
+integrations: message-sources*, ticket-automation, chat-widgets, import
+rules: priority*, routing
 replies: auto-reply*, bot-texts, templates
 ai: learning*, documentation, ai-providers, ai-usage
-integrations: message-sources*, ticket-automation, chat-widgets, import
 notifications: slack*, notification-roles
-rules: priority*
 sign-in: security*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > workspace admin, advanced on 1`] = `
-"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in
+"tabs: profile, organization, integrations, teams, rules, replies, ai, notifications, sign-in
 organization: details*, categories, labels, sla-config, business-hours, open-conversations, automatic-replies
+integrations: message-sources*, ticket-automation, chat-widgets, import, object-storage, database, custom-apis
+rules: priority*, routing, spam, detection, routing-skills
 replies: auto-reply*, bot-texts, templates, lead-qualification
 ai: learning*, documentation, ai-providers, ai-usage, automatic-actions, learning-trust, prompts
-integrations: message-sources*, ticket-automation, object-storage, database, chat-widgets, custom-apis, import
 notifications: slack*, notification-roles
-rules: spam*, detection, routing, routing-skills, priority
 sign-in: security*, sso, scim"
 `;
 

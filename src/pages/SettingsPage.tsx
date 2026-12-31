@@ -86,10 +86,33 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     visible: (ctx) => ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS),
   },
   {
+    ...settingsTabInfo('integrations'),
+    icon: Plug,
+    render: (ctx) => <ConnectedServicesSettings section={ctx.section} />,
+    visible: (ctx) => ctx.can(Permission.VIEW_INTEGRATIONS),
+  },
+  {
     ...settingsTabInfo('teams'),
     icon: UsersRound,
     render: () => <TeamsSettings />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
+  },
+  {
+    ...settingsTabInfo('rules'),
+    icon: ShieldAlert,
+    render: (ctx) => <RulesSettings section={ctx.section} />,
+    // The rule sections need VIEW_AI_SETTINGS; routing skills (from the Workspace tab) needs
+    // MANAGE_ROUTING_RULES and VIEW_ORGANIZATION_SETTINGS. The tab shows for either, so nobody
+    // lost routing skills when it moved; RulesSettings hides the sections a person may not see.
+    visible: (ctx) =>
+      ctx.can(Permission.VIEW_AI_SETTINGS) ||
+      ctx.isGlobalAdmin ||
+      (ctx.can(Permission.MANAGE_ROUTING_RULES) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
+    // Priority and Routing rules are the tab's plain sections; without them there is nothing to
+    // show until Advanced is on.
+    onlyAdvanced: (ctx) =>
+      !ctx.isGlobalAdmin &&
+      !(ctx.can(Permission.VIEW_AI_SETTINGS) && ctx.can(Permission.MANAGE_ROUTING_RULES)),
   },
   {
     // What Odly sends or offers as a reply. Its sections came from the AI and Rules tabs, which
@@ -112,12 +135,6 @@ const SETTINGS_TABS: SettingsTabDef[] = [
       ((ctx.isGlobalAdmin || ctx.isOrgAdmin) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
   },
   {
-    ...settingsTabInfo('integrations'),
-    icon: Plug,
-    render: (ctx) => <ConnectedServicesSettings section={ctx.section} />,
-    visible: (ctx) => ctx.can(Permission.VIEW_INTEGRATIONS),
-  },
-  {
     // The Slack connect callback returns to `/settings?tab=notifications`; the bell's
     // `slack_connection_broken` item links to `/settings#notifications` — so the id stays. The
     // label names Slack: a plain "Notifications" read as the personal notification preferences,
@@ -126,23 +143,6 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     icon: Bell,
     render: (ctx) => <WorkspaceNotificationsSettings section={ctx.section} />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
-  },
-  {
-    ...settingsTabInfo('rules'),
-    icon: ShieldAlert,
-    render: (ctx) => <RulesSettings section={ctx.section} />,
-    // The rule sections need VIEW_AI_SETTINGS; routing skills (from the Workspace tab) needs
-    // MANAGE_ROUTING_RULES and VIEW_ORGANIZATION_SETTINGS. The tab shows for either, so nobody
-    // lost routing skills when it moved; RulesSettings hides the sections a person may not see.
-    visible: (ctx) =>
-      ctx.can(Permission.VIEW_AI_SETTINGS) ||
-      ctx.isGlobalAdmin ||
-      (ctx.can(Permission.MANAGE_ROUTING_RULES) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
-    // Priority rules is the tab's only plain section; without it there is nothing to show until
-    // Advanced is on.
-    onlyAdvanced: (ctx) =>
-      !ctx.isGlobalAdmin &&
-      !(ctx.can(Permission.VIEW_AI_SETTINGS) && ctx.can(Permission.MANAGE_ROUTING_RULES)),
   },
   {
     // How members sign in. The two-factor policy, SSO and SCIM were each admin-only before they

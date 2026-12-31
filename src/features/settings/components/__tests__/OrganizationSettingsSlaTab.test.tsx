@@ -1,4 +1,4 @@
-/** SLA Thresholds: workspace admins and moderators see and change it (owner, 2026-11-16); an agent does not. */
+/** SLA targets: workspace admins and moderators see and change it (owner, 2026-11-16); an agent does not. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { Permission, rolePermissions } from '@/types/roles';
@@ -32,18 +32,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Workspace settings: SLA Thresholds tab', () => {
+describe('Workspace settings: SLA targets tab', () => {
   it('opens for a moderator, including from a deep link', () => {
     asRole('moderator');
     render(<OrganizationSettings section="sla-config" />);
-    expect(screen.getByText('SLA Thresholds')).toBeInTheDocument();
+    expect(screen.getByText('SLA targets')).toBeInTheDocument();
     expect(screen.getByText('SLAConfigSettings')).toBeInTheDocument();
   });
 
   it('is not offered to an agent, and a deep link falls back to another tab', () => {
     asRole('support');
     render(<OrganizationSettings section="sla-config" />);
-    expect(screen.queryByText('SLA Thresholds')).toBeNull();
+    expect(screen.queryByText('SLA targets')).toBeNull();
     expect(screen.queryByText('SLAConfigSettings')).toBeNull();
   });
 

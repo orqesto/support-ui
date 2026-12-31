@@ -197,7 +197,7 @@ export const LearningTrustSettings = () => {
         <div className="flex justify-between items-center">
           <CardTitle className="flex gap-2 items-center">
             <Shield className="w-5 h-5" />
-            Learning Trust Mode
+            Learning trust
           </CardTitle>
           <div className="flex gap-2">
             <Button

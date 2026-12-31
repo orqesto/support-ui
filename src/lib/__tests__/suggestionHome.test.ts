@@ -4,7 +4,7 @@ import { suggestionHome, suggestionHomeName } from '../suggestionHome';
 const home = (domain: string, suggestionType: string) => suggestionHome({ domain, suggestionType });
 
 describe('suggestionHome', () => {
-  it('routing rows are decided in Routing Rules', () => {
+  it('routing rows are decided in Routing rules', () => {
     expect(home('routing', 'resolve_routing_disagreement')?.href).toBe('/settings#rules/routing');
     expect(home('routing', 'propose_rule')?.href).toBe('/settings#rules/routing');
     expect(home('routing', 'confirm_learned_rule')?.href).toBe('/settings#rules/routing');
@@ -37,8 +37,8 @@ describe('suggestionHome', () => {
   });
 
   it('names the feature for the "Decide in" link', () => {
-    expect(suggestionHomeName(home('spam', 'promote')!)).toBe('Spam Rules');
-    expect(suggestionHomeName(home('routing', 'propose_rule')!)).toBe('Routing Rules');
+    expect(suggestionHomeName(home('spam', 'promote')!)).toBe('Spam rules');
+    expect(suggestionHomeName(home('routing', 'propose_rule')!)).toBe('Routing rules');
   });
 
   it('a capture or merge suggestion with an id opens its question card', () => {

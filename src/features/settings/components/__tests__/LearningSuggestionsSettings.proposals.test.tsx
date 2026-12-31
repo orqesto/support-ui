@@ -1,5 +1,5 @@
 /**
- * Learning activity (was Engine Activity; routing cards now live in Routing Rules, see
+ * Learning activity (was Engine Activity; routing cards now live in Routing rules, see
  * FeatureSuggestions.test): promote rows show the engine's summary,
  * the empty state says when proposals appear, and `?focus=<id>` (the bell's deep link) opens and
  * scrolls to that suggestion. All data invented.
@@ -103,7 +103,7 @@ describe('Learning activity', () => {
     expect(screen.queryByText('No pending suggestions.')).toBeNull();
   });
 
-  it('without Manage Routing Rules the empty state does not mention routing', async () => {
+  it('without Manage Routing rules the empty state does not mention routing', async () => {
     rows.canRoute = false;
     renderAt();
     expect(await screen.findByText('No suggestions yet — they appear as people in your workspace work through mail.')).toBeTruthy();
@@ -131,12 +131,12 @@ describe('Learning activity', () => {
     expect(titles).toContain('Accept');
   });
 
-  it('a routing-domain promote row is shown with a link to Routing Rules, not a proposal card', async () => {
+  it('a routing-domain promote row is shown with a link to Routing rules, not a proposal card', async () => {
     rows.list = [row(6, 'promote', { ruleId: 3, ruleTable: 'routing_rules', summary: 's' })];
     renderAt();
     expect(await screen.findByText('Promote: s')).toBeTruthy();
     expect(screen.queryByTestId('card-6')).toBeNull();
-    expect(screen.getByRole('button', { name: /Decide in Routing Rules/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Decide in Routing rules/ })).toBeTruthy();
   });
 
   it('promote without a summary keeps the old fallback', async () => {
@@ -185,7 +185,7 @@ describe('Learning activity', () => {
   it('?focus=<id> scrolls to a row that is decided elsewhere too', async () => {
     rows.list = [conflict(9), row(5, 'propose_rule', { ruleId: 1, value: 'pallet label', ruleType: 'body_contains', departmentId: 1 })];
     renderAt('/settings?focus=5');
-    await screen.findByRole('button', { name: /Decide in Routing Rules/ });
+    await screen.findByRole('button', { name: /Decide in Routing rules/ });
     // The scroll runs in an effect after the rows render: wait for it, not just for the row.
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
     expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('[data-suggestion-id="5"]'));

@@ -121,6 +121,6 @@ describe('learning inbox — KB merge rows', () => {
     expect(await screen.findByText('consolidate of 3')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Accept this suggestion' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Decide in Routing Rules/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Decide in Routing rules/ })).toBeInTheDocument();
   });
 });
