@@ -130,8 +130,8 @@ export const SLABreachItem = ({
           <p className="mt-1 text-xs text-muted-foreground">
             {notification.details.subject ??
               (notification.type === 'slack_channel_route'
-                ? `Check the Slack channel in ${settingsPathText('notifications')}.`
-                : `Open ${settingsPathText('notifications')} to reconnect Slack.`)}
+                ? `Check the Slack channel in ${settingsPathText('notifications', 'slack')}.`
+                : `Open ${settingsPathText('notifications', 'slack')} to reconnect Slack.`)}
           </p>
         ) : (
           <div className="flex gap-2 items-center mt-1 text-xs text-muted-foreground">

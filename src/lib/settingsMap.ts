@@ -84,11 +84,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         label: 'AI usage',
         description: 'AI budget per billing period and bulk processing',
       },
-      {
-        id: 'notification-roles',
-        label: 'Notifications by role',
-        description: 'What each role is notified about by default, and what is locked',
-      },
     ],
   },
   {
@@ -204,9 +199,20 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
   },
   {
     id: 'notifications',
-    label: 'Slack notifications',
-    description: 'Send new work and workspace problems to Slack',
-    sections: [],
+    label: 'Workspace notifications',
+    description: 'Who is told about what: Slack, and what each role is notified about',
+    sections: [
+      {
+        id: 'slack',
+        label: 'Slack',
+        description: 'Send new work and workspace problems to Slack',
+      },
+      {
+        id: 'notification-roles',
+        label: 'Defaults by role',
+        description: 'What each role is notified about by default, and what is locked',
+      },
+    ],
   },
   {
     id: 'rules',
@@ -333,6 +339,7 @@ export const settingsPathText = (tabId: string, sectionId?: string): string => {
  */
 export const SETTINGS_MOVED: Readonly<Record<string, string>> = {
   'organization/security': 'sign-in/security',
+  'organization/notification-roles': 'notifications/notification-roles',
   sso: 'sign-in/sso',
   scim: 'sign-in/scim',
 };

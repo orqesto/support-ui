@@ -69,7 +69,7 @@ describe('Slack connection broken in the bell', () => {
   it('a channel row without a subject points at the channel, not at reconnecting', () => {
     renderRow(row('slack_channel_route', { title: 'Slack admin channel stopped' }));
     expect(
-      screen.getByText('Check the Slack channel in Settings › Slack notifications.')
+      screen.getByText('Check the Slack channel in Settings › Workspace notifications › Slack.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/reconnect Slack/)).toBeNull();
   });

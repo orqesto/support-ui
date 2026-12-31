@@ -13,9 +13,6 @@ import { AutomaticReplySubjectsSettings } from './AutomaticReplySubjectsSettings
 import { SLAConfigSettings } from './SLAConfigSettings';
 import { WorkspaceDetailsSettings } from './WorkspaceDetailsSettings';
 import { WorkspaceAiUsage } from './WorkspaceAiUsage';
-import { NotificationRoleDefaults } from './NotificationRoleDefaults';
-import { loadRoleDefaults } from '@/features/settings/services/notificationRoleDefaultsShared';
-import { useAuthStore } from '@/stores/authStore';
 import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
 import { AdvancedToggle } from './AdvancedToggle';
 import { settingsSectionInfo } from '@/lib/settingsMap';
@@ -29,8 +26,7 @@ type OrgSection =
   | 'business-hours'
   | 'open-conversations'
   | 'automatic-replies'
-  | 'ai-usage'
-  | 'notification-roles';
+  | 'ai-usage';
 
 // Settings simplification (2026-11-23): engine knobs behind "Show advanced settings".
 const sections: Array<{ id: OrgSection; label: string; description: string; advanced?: boolean }> =
@@ -44,7 +40,6 @@ const sections: Array<{ id: OrgSection; label: string; description: string; adva
     settingsSectionInfo<OrgSection>('organization', 'open-conversations'),
     settingsSectionInfo<OrgSection>('organization', 'automatic-replies'),
     settingsSectionInfo<OrgSection>('organization', 'ai-usage'),
-    settingsSectionInfo<OrgSection>('organization', 'notification-roles'),
   ];
 
 // Workspace-wide policy sub-sections — admin-only (org_admin+/global), hidden from
@@ -54,7 +49,6 @@ const ADMIN_ONLY_SECTIONS: OrgSection[] = [
   'open-conversations',
   // Money (≈ $) is for workspace / platform admins; the AI usage tab is all money.
   'ai-usage',
-  'notification-roles',
 ];
 
 const KNOWN_ORG_SECTIONS = sections.map((sect) => sect.id);
@@ -92,30 +86,10 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
     isAdmin ||
     (hasPermission(Permission.MANAGE_ROUTING_RULES) &&
       hasPermission(Permission.VIEW_ORGANIZATION_SETTINGS));
-  // Hidden until the server shows it has the endpoint (an older backend answers 403/400/404 for the path). The read is shared with the tab itself and remembered per workspace.
-  const orgKey = useAuthStore(
-    (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
-  );
-  const [rolesAvailable, setRolesAvailable] = useState(false);
-  useEffect(() => {
-    setRolesAvailable(false);
-    if (!canManageOrgPolicy) return;
-    let live = true;
-    loadRoleDefaults(orgKey)
-      .then((res) => live && setRolesAvailable(res !== null))
-      // A server error (5xx, network) says nothing about the endpoint: keep the tab so the admin can
-      // open it and press Try again, rather than hiding it until the next reload. (An older server
-      // answers 400/403/404, which the read turns into null above.)
-      .catch(() => live && setRolesAvailable(true));
-    return () => {
-      live = false;
-    };
-  }, [canManageOrgPolicy, orgKey]);
   const isHidden = (sect: OrgSection): boolean =>
     (ADMIN_ONLY_SECTIONS.includes(sect) && !canManageOrgPolicy) ||
     (sect === 'sla-config' && !canManageSla) ||
-    (sect === 'routing-skills' && !canManageRouting) ||
-    (sect === 'notification-roles' && !rolesAvailable);
+    (sect === 'routing-skills' && !canManageRouting);
   const gatedSections = sections.filter((sect) => !isHidden(sect.id));
   const [showAdvanced] = useShowAdvanced();
   const linked = section && isOrgSection(section) ? section : undefined;
@@ -134,7 +108,7 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
     if (!linked) return;
     setActive(shown.some((sect) => sect.id === linked) ? linked : fallbackFor('categories'));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- shown derives from these flags
-  }, [section, canManageOrgPolicy, canManageRouting, canManageSla, rolesAvailable]);
+  }, [section, canManageOrgPolicy, canManageRouting, canManageSla]);
 
   // Clamp at render: the open section is always one that is shown.
   const active: OrgSection = shown.some((sect) => sect.id === selected)
@@ -192,7 +166,6 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
         {/* Not admin-only: any member may read the list; the card itself offers editing to admins. */}
         {active === 'automatic-replies' && <AutomaticReplySubjectsSettings />}
         {active === 'ai-usage' && canManageOrgPolicy && <WorkspaceAiUsage />}
-        {active === 'notification-roles' && canManageOrgPolicy && <NotificationRoleDefaults />}
       </Tabs>
     </div>
   );
