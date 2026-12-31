@@ -53,7 +53,7 @@ vi.mock('@/features/settings/components/RulesSettings', () => ({ RulesSettings: 
 vi.mock('@/features/settings/components/SystemSettings', () => ({ SystemSettings: () => <div data-testid="system-content" /> }));
 vi.mock('@/features/settings/components/SSOConfigSettings', () => ({ SSOConfigSettings: () => <div /> }));
 vi.mock('@/features/settings/components/SCIMConfigSettings', () => ({ SCIMConfigSettings: () => <div /> }));
-vi.mock('@/features/settings/components/SlackNotificationsSettings', () => ({ SlackNotificationsSettings: () => <div /> }));
+vi.mock('@/features/settings/components/WorkspaceNotificationsSettings', () => ({ WorkspaceNotificationsSettings: () => <div /> }));
 
 import { SettingsPage } from '@/pages/SettingsPage';
 
@@ -92,7 +92,7 @@ describe('Settings › System tab visibility (global-admin only)', () => {
   });
 });
 
-describe('Settings › Slack notifications tab visibility (workspace admins and global admins)', () => {
+describe('Settings › Workspace notifications tab visibility (workspace admins and global admins)', () => {
   afterEach(() => {
     cleanup();
     mockUser = null;
@@ -104,8 +104,8 @@ describe('Settings › Slack notifications tab visibility (workspace admins and 
     mockUser = { ...base, role: 'user', organizationRole: 'org_admin' };
     renderAt('/settings?tab=notifications');
     expect(screen.getByTestId('tab-notifications')).toBeTruthy();
-    // Named for what it holds, so it is not mistaken for the personal notification preferences.
-    expect(screen.getByTestId('tab-notifications')).toHaveTextContent(/^Slack notifications$/);
+    // Not a plain "Notifications": that reads as the personal notification preferences.
+    expect(screen.getByTestId('tab-notifications')).toHaveTextContent(/^Workspace notifications$/);
   });
 
   it('SHOWS the Notifications tab to a global admin', () => {

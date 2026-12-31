@@ -202,12 +202,12 @@ describe('Settings as it is: tabs and sections per permission set', () => {
 });
 
 describe('Settings as it is: what depends on the backend', () => {
-  it('without role defaults the workspace admin has no "Notifications by role"', async () => {
+  it('without role defaults the workspace admin has no "Defaults by role"', async () => {
     mockUser = member('org_admin');
     useAdvancedStore.setState({ show: true });
-    expect((await open('/settings#organization')).sections).toContain('notification-roles');
+    expect((await open('/settings#notifications')).sections).toContain('notification-roles');
     capability.roleDefaults = false;
-    expect((await open('/settings#organization')).sections).not.toContain('notification-roles');
+    expect((await open('/settings#notifications')).sections).not.toContain('notification-roles');
   });
 
   it('without automatic actions the workspace admin has no "Automatic actions"', async () => {
@@ -231,6 +231,7 @@ describe('Settings as it is: where a link lands', () => {
     '/settings#sso',
     '/settings?tab=scim',
     '/settings#organization/security',
+    '/settings#organization/notification-roles',
     // The forms other pages and the backend use.
     '/settings?tab=notifications',
     '/settings?tab=notifications&slack=connected',

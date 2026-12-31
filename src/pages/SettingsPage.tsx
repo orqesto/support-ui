@@ -21,7 +21,7 @@ import {
   ProfileSettings,
   NotificationPreferencesSettings,
   RulesSettings,
-  SlackNotificationsSettings,
+  WorkspaceNotificationsSettings,
   SystemSettings,
   SignInSettings,
   TeamsSettings,
@@ -106,7 +106,7 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     // which live under Profile.
     ...settingsTabInfo('notifications'),
     icon: Bell,
-    render: () => <SlackNotificationsSettings />,
+    render: (ctx) => <WorkspaceNotificationsSettings section={ctx.section} />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
