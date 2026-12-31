@@ -116,17 +116,10 @@ const formatMonth = (month: string): string => {
 const monthStart = (month: string): Date => new Date(`${month}-01T00:00:00.000Z`);
 
 /** A cap bar. Amber past 75%, red past 90% — the point is to notice before it bites. */
-const CallCap = ({
-  calls,
-  via,
-}: {
-  calls: ManagedAiOrgUsage['calls'];
-  via?: ManagedAiOrgUsage['via'];
-}) => {
+const CallCap = ({ calls, via }: { calls: ManagedAiOrgUsage['calls']; via?: ManagedAiOrgUsage['via'] }) => {
   // The monthly cap governs the PLATFORM key; on its own key a workspace has none — that is
   // not "unknown", and saying so would send someone looking for a missing number.
-  if (!calls && via === 'own_key')
-    return <span className="text-muted-foreground">own key · no cap</span>;
+  if (!calls && via === 'own_key') return <span className="text-muted-foreground">own key · no cap</span>;
   // Listed only for its limit override: nothing ran in the range, so no cap was read for it.
   if (!calls && via === 'no_usage')
     return <span className="text-muted-foreground">not read · no usage</span>;
@@ -231,33 +224,36 @@ export const PlatformAiSpend = () => {
           unpricedTokens: number;
         }
       >
-    >((acc, org) => {
-      for (const row of org.byModel ?? []) {
-        const entry = (acc[row.model] ??= {
-          model: row.model,
-          totalTokens: 0,
-          promptTokens: 0,
-          completionTokens: 0,
-          requests: 0,
-          costUsd: null,
-          priced: false,
-          unpricedTokens: 0,
-        });
-        entry.totalTokens += row.totalTokens;
-        entry.promptTokens = addKnown(entry.promptTokens, knownTokens(row.promptTokens));
-        entry.completionTokens = addKnown(
-          entry.completionTokens,
-          knownTokens(row.completionTokens)
-        );
-        entry.requests += row.requests;
-        entry.unpricedTokens += row.unpricedTokens ?? (row.costUsd === null ? row.totalTokens : 0);
-        if (row.costUsd !== null) {
-          entry.costUsd = (entry.costUsd ?? 0) + row.costUsd;
-          entry.priced = true;
+    >(
+      (acc, org) => {
+        for (const row of org.byModel ?? []) {
+          const entry = (acc[row.model] ??= {
+            model: row.model,
+            totalTokens: 0,
+            promptTokens: 0,
+            completionTokens: 0,
+            requests: 0,
+            costUsd: null,
+            priced: false,
+            unpricedTokens: 0,
+          });
+          entry.totalTokens += row.totalTokens;
+          entry.promptTokens = addKnown(entry.promptTokens, knownTokens(row.promptTokens));
+          entry.completionTokens = addKnown(
+            entry.completionTokens,
+            knownTokens(row.completionTokens)
+          );
+          entry.requests += row.requests;
+          entry.unpricedTokens += row.unpricedTokens ?? (row.costUsd === null ? row.totalTokens : 0);
+          if (row.costUsd !== null) {
+            entry.costUsd = (entry.costUsd ?? 0) + row.costUsd;
+            entry.priced = true;
+          }
         }
-      }
-      return acc;
-    }, {})
+        return acc;
+      },
+      {}
+    )
   ).sort((left, right) => right.totalTokens - left.totalTokens);
 
   /**
@@ -280,9 +276,7 @@ export const PlatformAiSpend = () => {
   const pricedFromParts = [
     rateSources.has('operator') && 'your configured rates',
     rateSources.has('provider') && 'workspace rates',
-    cost &&
-      (rateSources.has('list') || rateSources.size === 0) &&
-      `list prices as of ${cost.pricesAsOf}`,
+    cost && (rateSources.has('list') || rateSources.size === 0) && `list prices as of ${cost.pricesAsOf}`,
   ].filter((part): part is string => typeof part === 'string');
   const pricedFrom = !cost
     ? 'configured rates' // pre-#697 backend: env tier rates were the only source there was
@@ -353,9 +347,7 @@ export const PlatformAiSpend = () => {
             <Card>
               <CardContent className="flex flex-col gap-1 p-4">
                 <span className="text-xs text-muted-foreground">Tokens</span>
-                <span className="font-mono text-2xl font-semibold">
-                  {formatTokens(totalTokens)}
-                </span>
+                <span className="font-mono text-2xl font-semibold">{formatTokens(totalTokens)}</span>
                 {split && (
                   <span
                     className="text-xs text-muted-foreground"
@@ -370,9 +362,7 @@ export const PlatformAiSpend = () => {
             <Card>
               <CardContent className="flex flex-col gap-1 p-4">
                 <span className="text-xs text-muted-foreground">Calls</span>
-                <span className="font-mono text-2xl font-semibold">
-                  {formatTokens(totalRequests)}
-                </span>
+                <span className="font-mono text-2xl font-semibold">{formatTokens(totalRequests)}</span>
               </CardContent>
             </Card>
             <Card>
@@ -526,16 +516,14 @@ export const PlatformAiSpend = () => {
                         <td className="font-mono px-3 py-2 text-right text-muted-foreground">
                           {orgInOut(org)}
                         </td>
-                        {(['default', 'strong', 'vision', 'other'] as ManagedAiTier[]).map(
-                          (tier) => (
-                            <td
-                              key={tier}
-                              className="font-mono px-3 py-2 text-right text-muted-foreground"
-                            >
-                              {formatTokens(tokensFor(org, tier))}
-                            </td>
-                          )
-                        )}
+                        {(['default', 'strong', 'vision', 'other'] as ManagedAiTier[]).map((tier) => (
+                          <td
+                            key={tier}
+                            className="font-mono px-3 py-2 text-right text-muted-foreground"
+                          >
+                            {formatTokens(tokensFor(org, tier))}
+                          </td>
+                        ))}
                         {hasBudgets && (
                           <td className="px-3 py-2">
                             {org.tokenBudget && (
@@ -563,8 +551,8 @@ export const PlatformAiSpend = () => {
             {capWindowIsShorter && capMonth && (
               <p className="px-3 py-2 text-xs border-t text-muted-foreground border-border">
                 The AI-calls column counts {formatMonth(capMonth)} only — it resets on the 1st and
-                does not follow the range above, so a workspace can show heavy token spend beside a
-                nearly untouched cap.
+                does not follow the range above, so a workspace can show heavy token spend
+                beside a nearly untouched cap.
               </p>
             )}
           </Card>
@@ -573,10 +561,10 @@ export const PlatformAiSpend = () => {
             <Card>
               <CardContent padding="none">
                 <p className="px-3 py-2 text-xs border-b text-muted-foreground border-border">
-                  By model · what the tier columns above are made of. A model with no published rate
-                  is flagged here with its tokens; the AI budgets count it at the highest known
-                  rate, so it is never free. Platform-key usage takes the tier rates under Platform
-                  defaults; a workspace&apos;s own-key usage takes the cost rates on its AI provider
+                  By model · what the tier columns above are made of. A model with no
+                  published rate is flagged here with its tokens; the AI budgets count it at
+                  the highest known rate, so it is never free. Platform-key usage takes the tier rates under Platform defaults;
+                  a workspace&apos;s own-key usage takes the cost rates on its AI provider
                   ({settingsPathText('integrations', 'ai-providers')}).
                 </p>
                 <table className="w-full text-sm">
@@ -660,29 +648,29 @@ export const PlatformAiSpend = () => {
             {usage.totals.tokenBudgets ? (
               <TokenLimitsCard budgets={usage.totals.tokenBudgets} kbMin={kbMin} />
             ) : (
-              <Card>
-                <CardContent className="flex flex-col gap-1 p-4">
-                  <span className="text-xs text-muted-foreground">Daily token ceiling</span>
-                  {/* A cap nobody can see is not meaningfully different from no cap: the
+            <Card>
+              <CardContent className="flex flex-col gap-1 p-4">
+                <span className="text-xs text-muted-foreground">Daily token ceiling</span>
+                {/* A cap nobody can see is not meaningfully different from no cap: the
                     2026-08-28 burn spent 20.8M tokens while the CALL ceiling read 8% used. */}
-                  <span className="text-2xl font-semibold">
-                    {usage.totals.tokenCeilingPerOrgPerDay === undefined
-                      ? '—'
-                      : usage.totals.tokenCeilingPerOrgPerDay === 0
-                        ? 'none'
-                        : formatTokens(usage.totals.tokenCeilingPerOrgPerDay)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {usage.totals.tokenCeilingPerOrgPerDay === undefined
-                      ? 'this backend does not report one'
-                      : usage.totals.tokenCeilingPerOrgPerDay === 0
-                        ? 'the budget is switched off, per workspace per day'
-                        : usage.totals.tokenCeilingIsDefault
-                          ? 'per workspace per day — platform default, not configured'
-                          : 'per workspace per day — configured'}
-                  </span>
-                </CardContent>
-              </Card>
+                <span className="text-2xl font-semibold">
+                  {usage.totals.tokenCeilingPerOrgPerDay === undefined
+                    ? '—'
+                    : usage.totals.tokenCeilingPerOrgPerDay === 0
+                      ? 'none'
+                      : formatTokens(usage.totals.tokenCeilingPerOrgPerDay)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {usage.totals.tokenCeilingPerOrgPerDay === undefined
+                    ? 'this backend does not report one'
+                    : usage.totals.tokenCeilingPerOrgPerDay === 0
+                      ? 'the budget is switched off, per workspace per day'
+                      : usage.totals.tokenCeilingIsDefault
+                        ? 'per workspace per day — platform default, not configured'
+                        : 'per workspace per day — configured'}
+                </span>
+              </CardContent>
+            </Card>
             )}
           </div>
           {/* Wave 2: monthly + alliance limits and the thresholds — only from a backend that sends

@@ -29,8 +29,8 @@ type Props = {
 export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
   <div className="space-y-4">
     <p className="text-sm text-muted-foreground">
-      Choose how AI features (analysis, suggested answers, auto-replies) get their model access. You
-      can change this later in Settings.
+      Choose how AI features (analysis, suggested answers, auto-replies) get their model access.
+      You can change this later in Settings.
     </p>
     <div className="grid gap-4 sm:grid-cols-2">
       {managedAvailable ? (

@@ -379,8 +379,8 @@ export const WhatsAppIntegrationCard = ({
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
                     WhatsApp &rarr; API Setup, next to the phone number id. Without it, approved
-                    templates cannot be synced &mdash; so a thread whose 24-hour reply window has
-                    closed cannot be continued at all.
+                    templates cannot be synced &mdash; so a thread whose 24-hour reply window
+                    has closed cannot be continued at all.
                   </p>
                 </div>
               </div>
@@ -448,8 +448,7 @@ export const WhatsAppIntegrationCard = ({
                   />
                   {!deptPicker.loading && deptPicker.departments.length === 0 && (
                     <p className="text-xs text-warning">
-                      No active teams. Add one in {settingsPathText('teams')} before adding a
-                      channel.
+                      No active teams. Add one in {settingsPathText('teams')} before adding a channel.
                     </p>
                   )}
                   {!deptPicker.loading &&
@@ -464,8 +463,8 @@ export const WhatsAppIntegrationCard = ({
 
               <p className="text-xs text-muted-foreground">
                 WhatsApp only allows free-form replies within 24 hours of a customer’s last message.
-                Outside that window a thread can only be continued with a Meta-approved template,
-                which isn’t supported yet.
+                Outside that window a thread can only be continued with a Meta-approved
+                template, which isn’t supported yet.
               </p>
 
               <div className="flex gap-2">

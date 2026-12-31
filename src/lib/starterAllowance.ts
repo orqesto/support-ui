@@ -1,5 +1,3 @@
-import { settingsPath } from '@/lib/settingsMap';
-
 import { fmtMoney } from '@/lib/money';
 import {
   aiNotConfiguredText,
@@ -7,6 +5,7 @@ import {
   isAiNotConfiguredError,
   rateLimitedText,
 } from '@/lib/errorMessages';
+import { settingsPath } from '@/lib/settingsMap';
 
 /*
  * Free AI starter allowance (owner decision 2026-10-22): a one-time allowance on our AI key for a
@@ -213,10 +212,9 @@ export const parseStarterAllowance = (ai: unknown): StarterAllowance | undefined
  * read the money. Without microsPerMessage: "about 63% left".
  */
 export const starterAllowanceLine = (allowance: StarterAllowance, isAdmin: boolean): string => {
-  const money =
-    isAdmin && !allowance.moneyFree
-      ? ` (${fmtMoney(allowance.exhausted ? 0 : allowance.remainingMicros)} of ${fmtMoney(allowance.totalMicros).replace(/^≈ /, '')} left)`
-      : '';
+  const money = isAdmin && !allowance.moneyFree
+    ? ` (${fmtMoney(allowance.exhausted ? 0 : allowance.remainingMicros)} of ${fmtMoney(allowance.totalMicros).replace(/^≈ /, '')} left)`
+    : '';
   if (allowance.exhausted || allowance.remainingMicros <= 0) {
     return `AI starter allowance: used up${money}.`;
   }
@@ -238,10 +236,9 @@ export const starterAllowanceLine = (allowance: StarterAllowance, isAdmin: boole
  * "Knowledge base and history import allowance: about 63% left." Admins also read the money.
  */
 export const kbAllowanceLine = (allowance: StarterAllowance, isAdmin: boolean): string => {
-  const money =
-    isAdmin && !allowance.moneyFree
-      ? ` (${fmtMoney(allowance.exhausted ? 0 : allowance.remainingMicros)} of ${fmtMoney(allowance.totalMicros).replace(/^≈ /, '')} left)`
-      : '';
+  const money = isAdmin && !allowance.moneyFree
+    ? ` (${fmtMoney(allowance.exhausted ? 0 : allowance.remainingMicros)} of ${fmtMoney(allowance.totalMicros).replace(/^≈ /, '')} left)`
+    : '';
   const label = 'AI allowance for the knowledge base and history import';
   if (allowance.exhausted || allowance.remainingMicros <= 0) return `${label}: used up${money}.`;
   const pct = Math.min(100, Math.round((allowance.remainingMicros / allowance.totalMicros) * 100));

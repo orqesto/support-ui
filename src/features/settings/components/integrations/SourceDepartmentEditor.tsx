@@ -2,7 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { Building2, X, Loader2, MessageCircleReply, MessageCircleOff } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { departmentService, type Department } from '@/services/department.service';
-import { integrationsService, type SourceDepartmentLink } from '@/services/integrations.service';
+import {
+  integrationsService,
+  type SourceDepartmentLink,
+} from '@/services/integrations.service';
 import { logger } from '@/lib/logger';
 import { DepartmentMultiPicker } from '@/components/shared/DepartmentMultiPicker';
 import { useAiDraftsOff } from '@/features/settings/hooks/useAiDraftsOff';
@@ -30,7 +33,7 @@ type Props = {
  */
 const SWITCH_HELP: Record<Exclude<SourceAutoReplyKind, 'none'>, string> = {
   mailbox:
-    "Mailbox: stops keyword rules and AI replies for this mailbox, the AI's missing-info email " +
+    'Mailbox: stops keyword rules and AI replies for this mailbox, the AI\'s missing-info email ' +
     `included. They also need ${settingsPathText('ai', 'auto-reply')} switched on. Not covered: the ` +
     'receipt confirmation.',
   telegram:
@@ -141,13 +144,7 @@ export const SourceDepartmentEditor = ({
             </>
           )}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label="Close"
-          className="p-0 w-auto h-auto text-muted-foreground hover:text-foreground"
-        >
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="p-0 w-auto h-auto text-muted-foreground hover:text-foreground">
           <X className="w-4 h-4" />
         </Button>
       </div>
@@ -176,10 +173,9 @@ export const SourceDepartmentEditor = ({
           )}
           {aiDraftsOff && (
             <p className="text-xs text-warning mb-2">
-              AI drafts are switched off for this workspace, so the AI sends no automatic reply —
-              whatever is set here. Keyword rules with a plain prepared reply still send; rules that
-              add a knowledge base answer do not. These apply again when AI drafts are switched back
-              on.
+              AI drafts are switched off for this workspace, so the AI sends no automatic reply — whatever
+              is set here. Keyword rules with a plain prepared reply still send; rules that add a
+              knowledge base answer do not. These apply again when AI drafts are switched back on.
             </p>
           )}
           <div className="flex flex-col gap-1.5">

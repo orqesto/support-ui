@@ -350,7 +350,9 @@ export const OnboardingWizard = () => {
   // keeps its trial), so say so on the button rather than leaving the user
   // wondering whether they're about to skip something they needed.
   const finishLabel =
-    currentId === 'payment' && !cardAdded ? 'Finish without a card' : 'Finish setup';
+    currentId === 'payment' && !cardAdded
+      ? 'Finish without a card'
+      : 'Finish setup';
 
   // Only where the AI step is asked: a self-serve signup on our AI already has its choice saved.
   const missingAiChoice = steps.includes('ai') && !aiChoice;
@@ -420,12 +422,9 @@ export const OnboardingWizard = () => {
       <div className="space-y-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-semibold text-foreground">
-              Set up your workspace
-            </h1>
+            <h1 className="font-display text-2xl font-semibold text-foreground">Set up your workspace</h1>
             <p className="text-sm text-muted-foreground">
-              {COUNT_WORD[steps.length] ?? steps.length} quick steps. Finish setup to start your
-              14-day trial of everything — then Free, no card needed.
+              {COUNT_WORD[steps.length] ?? steps.length} quick steps. Finish setup to start your 14-day trial of everything — then Free, no card needed.
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -485,27 +484,23 @@ export const OnboardingWizard = () => {
       )}
 
       <div className="flex items-center justify-between border-t border-border pt-6">
-        <Button variant="outline" disabled={index === 0} onClick={() => goTo(steps[index - 1])}>
+        <Button
+          variant="outline"
+          disabled={index === 0}
+          onClick={() => goTo(steps[index - 1])}
+        >
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back
         </Button>
         {!isLastStep ? (
           <div className="flex flex-col items-end gap-1.5">
             {nextDisabled && (
-              <p
-                className="text-right text-xs text-muted-foreground"
-                data-testid="database-step-required"
-              >
-                This workspace has no active plan — start on Free (no card) or connect your own
-                Postgres to continue, or use “Finish later”.
+              <p className="text-right text-xs text-muted-foreground" data-testid="database-step-required">
+                This workspace has no active plan — start on Free (no card) or connect your own Postgres to continue, or use “Finish later”.
               </p>
             )}
             {nextDisabled && (
-              <Button
-                variant="outline"
-                onClick={() => void handleStartFree()}
-                isLoading={startingFree}
-              >
+              <Button variant="outline" onClick={() => void handleStartFree()} isLoading={startingFree}>
                 Start on Free
               </Button>
             )}
