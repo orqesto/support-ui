@@ -73,11 +73,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
           'Subjects of automatic emails that do not count as your answer. This does not send anything.',
         advanced: true,
       },
-      {
-        id: 'ai-usage',
-        label: 'AI usage',
-        description: 'AI budget per billing period and bulk processing',
-      },
     ],
   },
   {
@@ -119,18 +114,28 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
   {
     id: 'ai',
     label: 'AI',
-    description: 'Configure AI prompts and lead qualification',
+    description: 'Which AI runs, what it knows, what it may spend and how it learns',
     sections: [
-      {
-        id: 'prompts',
-        label: 'AI Prompts',
-        description: 'Customize AI prompt templates',
-      },
       {
         id: 'learning',
         label: 'Learning activity',
         description:
           'What the learning engine found and changed. Each suggestion is decided where it applies.',
+      },
+      {
+        id: 'documentation',
+        label: 'Documentation',
+        description: 'Documents and Confluence pages the AI answers from',
+      },
+      {
+        id: 'ai-providers',
+        label: 'AI Providers',
+        description: 'Configure OpenAI, Anthropic and models',
+      },
+      {
+        id: 'ai-usage',
+        label: 'AI usage',
+        description: 'AI budget per billing period and bulk processing',
       },
       {
         id: 'automatic-actions',
@@ -140,14 +145,15 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         advanced: true,
       },
       {
-        id: 'documentation',
-        label: 'Documentation',
-        description: 'Documents and Confluence pages the AI answers from',
-      },
-      {
         id: 'learning-trust',
         label: 'Learning Trust',
         description: 'Control how aggressively the engine auto-acts',
+        advanced: true,
+      },
+      {
+        id: 'prompts',
+        label: 'AI Prompts',
+        description: 'Customize AI prompt templates',
         advanced: true,
       },
     ],
@@ -155,7 +161,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
   {
     id: 'integrations',
     label: 'Integrations',
-    description: 'Connect channels, ticket systems, and AI providers',
+    description: 'Connect channels, ticket systems and your own services',
     sections: [
       {
         id: 'message-sources',
@@ -166,12 +172,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         id: 'ticket-automation',
         label: 'Ticket Automation',
         description: 'Configure Jira and ticket workflows',
-      },
-      {
-        id: 'ai-providers',
-        label: 'AI Providers',
-        description: 'Configure OpenAI, Anthropic and models',
-        advanced: true,
       },
       {
         id: 'object-storage',
@@ -349,6 +349,8 @@ export const SETTINGS_MOVED: Readonly<Record<string, string>> = {
   'ai/bot-texts': 'replies/bot-texts',
   'ai/lead-qualification': 'replies/lead-qualification',
   'rules/templates': 'replies/templates',
+  'integrations/ai-providers': 'ai/ai-providers',
+  'organization/ai-usage': 'ai/ai-usage',
   'organization/routing-skills': 'rules/routing-skills',
   'organization/security': 'sign-in/security',
   'organization/notification-roles': 'notifications/notification-roles',

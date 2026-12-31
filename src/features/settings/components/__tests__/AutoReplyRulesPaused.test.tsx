@@ -152,7 +152,7 @@ describe('Keyword rules: AI is paused for the workspace, so every rule reply is 
     renderSection();
     await waitFor(() => expect(held()).toBeTruthy());
     expect(held()?.textContent).toContain(`${AI_PAUSED_FOR_RULES} ${why}`);
-    expect(linkTo('Add your own AI key')).toBe('/settings#integrations/ai-providers');
+    expect(linkTo('Add your own AI key')).toBe('/settings#ai/ai-providers');
     await waitFor(() => expect(linkTo('Upgrade')).toBe('/pricing'));
   });
 
@@ -161,7 +161,7 @@ describe('Keyword rules: AI is paused for the workspace, so every rule reply is 
     api.canViewSubscription = false;
     renderSection();
     await waitFor(() => expect(held()).toBeTruthy());
-    expect(linkTo('Add your own AI key')).toBe('/settings#integrations/ai-providers');
+    expect(linkTo('Add your own AI key')).toBe('/settings#ai/ai-providers');
     expect(screen.queryByRole('link', { name: 'Upgrade' })).toBeNull();
     cleanup();
 
@@ -198,7 +198,7 @@ describe('Keyword rules: AI is paused for the workspace, so every rule reply is 
       expect(links).not.toContain('/subscription');
       // An own key is still a way out where there is nothing to buy.
       expect(links).toEqual(
-        reason === 'not_in_plan' ? ['/settings#integrations/ai-providers'] : []
+        reason === 'not_in_plan' ? ['/settings#ai/ai-providers'] : []
       );
     }
   );
@@ -207,7 +207,7 @@ describe('Keyword rules: AI is paused for the workspace, so every rule reply is 
     paused('not_in_plan');
     renderSection();
     await waitFor(() => expect(linkTo('Upgrade')).toBe('/pricing'));
-    expect(linkTo('Add your own AI key')).toBe('/settings#integrations/ai-providers');
+    expect(linkTo('Add your own AI key')).toBe('/settings#ai/ai-providers');
   });
 
   it('budget_used on a deployment without billing: no link, nothing to buy', async () => {

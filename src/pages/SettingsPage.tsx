@@ -103,7 +103,13 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     ...settingsTabInfo('ai'),
     icon: BrainCog,
     render: (ctx) => <AIConfigSettings section={ctx.section} />,
-    visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
+    // The AI sections need VIEW_AI_SETTINGS. AI providers (from Integrations) and the AI budget
+    // (from Workspace) keep their own rules, so the tab shows for any of the three and
+    // AIConfigSettings hides the sections a person may not see.
+    visible: (ctx) =>
+      ctx.can(Permission.VIEW_AI_SETTINGS) ||
+      (ctx.can(Permission.VIEW_INTEGRATIONS) && ctx.can(Permission.MANAGE_INTEGRATIONS)) ||
+      ((ctx.isGlobalAdmin || ctx.isOrgAdmin) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
   },
   {
     ...settingsTabInfo('integrations'),

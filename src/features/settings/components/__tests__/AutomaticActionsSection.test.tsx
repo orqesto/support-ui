@@ -13,7 +13,12 @@ vi.mock('@/hooks/usePermissions', () => ({
   usePermissions: () => ({
     isOrgAdmin: perms.orgAdmin,
     hasPermission: (permission: string) =>
-      permission === 'manage_knowledge_base' ? perms.manageKb : perms.orgAdmin,
+      // The tab's own gate (VIEW_AI_SETTINGS) is now checked per section, so everyone here has it.
+      permission === 'view_ai_settings'
+        ? true
+        : permission === 'manage_knowledge_base'
+          ? perms.manageKb
+          : perms.orgAdmin,
     hasAnyPermission: () => perms.orgAdmin,
   }),
 }));

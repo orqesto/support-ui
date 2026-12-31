@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plug } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { AIProvidersSettings } from './AIProvidersSettings';
 import { CustomApiSection } from './customApi/CustomApiSection';
 import { ChatWidgetSettings } from './ChatWidgetSettings';
 import { MessageSourcesSettings } from './MessageSourcesSettings';
@@ -19,7 +18,6 @@ import { settingsSectionInfo } from '@/lib/settingsMap';
 type ServiceSection =
   | 'message-sources'
   | 'ticket-automation'
-  | 'ai-providers'
   | 'chat-widgets'
   | 'object-storage'
   | 'database'
@@ -57,7 +55,6 @@ export const ConnectedServicesSettings = ({ section }: Props) => {
       settingsSectionInfo<ServiceSection>('integrations', 'ticket-automation'),
       ...(canManageIntegrations
         ? [
-            settingsSectionInfo<ServiceSection>('integrations', 'ai-providers'),
             settingsSectionInfo<ServiceSection>('integrations', 'object-storage'),
             settingsSectionInfo<ServiceSection>('integrations', 'database'),
             settingsSectionInfo<ServiceSection>('integrations', 'chat-widgets'),
@@ -116,7 +113,7 @@ export const ConnectedServicesSettings = ({ section }: Props) => {
           Integrations
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Connect message channels, ticket systems, and AI providers
+          Connect message channels, ticket systems, and your own services
         </p>
         <AdvancedToggle onTurnOff={onTurnOff} />
       </div>
@@ -134,9 +131,6 @@ export const ConnectedServicesSettings = ({ section }: Props) => {
       >
         {active === 'message-sources' && <MessageSourcesSettings />}
         {active === 'ticket-automation' && <TicketAutomationSettings />}
-        {canManageIntegrations && active === 'ai-providers' && (
-          <AIProvidersSettings showModeSwitch={isOrgAdmin} showCostRates />
-        )}
         {canManageIntegrations && active === 'object-storage' && <ObjectStorageConfigCard />}
         {canManageIntegrations && active === 'database' && <DatabaseConfigCard />}
         {canManageIntegrations && active === 'chat-widgets' && <ChatWidgetSettings />}

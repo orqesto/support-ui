@@ -82,7 +82,7 @@ export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
         <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">
           You&apos;re all set — we handle the AI. Features switch on when you finish setup. You can
-          switch to your own provider anytime in {settingsPathText('integrations', 'ai-providers')}.
+          switch to your own provider anytime in {settingsPathText('ai', 'ai-providers')}.
         </p>
       </div>
     )}
@@ -90,7 +90,7 @@ export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
       <div className="space-y-3 rounded-lg border border-border p-4">
         <p className="text-sm text-muted-foreground">
           Add a provider now — pick one, enter your API key, and save. You can add or change
-          providers later in {settingsPathText('integrations', 'ai-providers')}.
+          providers later in {settingsPathText('ai', 'ai-providers')}.
         </p>
         <AIProvidersSettings />
       </div>

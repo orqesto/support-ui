@@ -11,7 +11,6 @@ import { OpenConversationWindowSettings } from './OpenConversationWindowSettings
 import { AutomaticReplySubjectsSettings } from './AutomaticReplySubjectsSettings';
 import { SLAConfigSettings } from './SLAConfigSettings';
 import { WorkspaceDetailsSettings } from './WorkspaceDetailsSettings';
-import { WorkspaceAiUsage } from './WorkspaceAiUsage';
 import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
 import { AdvancedToggle } from './AdvancedToggle';
 import { settingsSectionInfo } from '@/lib/settingsMap';
@@ -23,8 +22,7 @@ type OrgSection =
   | 'sla-config'
   | 'business-hours'
   | 'open-conversations'
-  | 'automatic-replies'
-  | 'ai-usage';
+  | 'automatic-replies';
 
 // Settings simplification (2026-11-23): engine knobs behind "Show advanced settings".
 const sections: Array<{ id: OrgSection; label: string; description: string; advanced?: boolean }> =
@@ -36,7 +34,6 @@ const sections: Array<{ id: OrgSection; label: string; description: string; adva
     settingsSectionInfo<OrgSection>('organization', 'business-hours'),
     settingsSectionInfo<OrgSection>('organization', 'open-conversations'),
     settingsSectionInfo<OrgSection>('organization', 'automatic-replies'),
-    settingsSectionInfo<OrgSection>('organization', 'ai-usage'),
   ];
 
 // Workspace-wide policy sub-sections — admin-only (org_admin+/global), hidden from
@@ -44,8 +41,6 @@ const sections: Array<{ id: OrgSection; label: string; description: string; adva
 const ADMIN_ONLY_SECTIONS: OrgSection[] = [
   'business-hours',
   'open-conversations',
-  // Money (≈ $) is for workspace / platform admins; the AI usage tab is all money.
-  'ai-usage',
 ];
 
 const KNOWN_ORG_SECTIONS = sections.map((sect) => sect.id);
@@ -151,7 +146,6 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
         )}
         {/* Not admin-only: any member may read the list; the card itself offers editing to admins. */}
         {active === 'automatic-replies' && <AutomaticReplySubjectsSettings />}
-        {active === 'ai-usage' && canManageOrgPolicy && <WorkspaceAiUsage />}
       </Tabs>
     </div>
   );
