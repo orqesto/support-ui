@@ -24,7 +24,7 @@ vi.mock('@/lib/api-client', () => ({
   apiClient: { get: vi.fn(() => Promise.resolve({ data: { data: { plan: { features: {} } } } })) },
 }));
 vi.mock('@/hooks/useBackendVersion', () => ({ useBackendVersion: () => ({ data: undefined }) }));
-vi.mock('../AiDraftsSettings', () => ({ AiDraftsSettings: () => null }));
+vi.mock('../AiDraftsOffNotice', () => ({ AiDraftsOffNotice: () => null }));
 vi.mock('@/components/ui/Tabs', () => ({
   Tabs: ({
     tabs,

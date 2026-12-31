@@ -44,6 +44,7 @@ vi.mock('../DocumentationSettings', () => ({
   DocumentationSettings: () => <div data-testid="documentation-content" />,
 }));
 vi.mock('../PromptsSettings', () => ({ PromptsSettings: () => null }));
+vi.mock('../AiDraftsOffNotice', () => ({ AiDraftsOffNotice: () => null }));
 vi.mock('@/components/ui/Tabs', () => ({
   Tabs: ({
     tabs,
