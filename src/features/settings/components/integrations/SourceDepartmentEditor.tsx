@@ -2,14 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { Building2, X, Loader2, MessageCircleReply, MessageCircleOff } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { departmentService, type Department } from '@/services/department.service';
-import {
-  integrationsService,
-  type SourceDepartmentLink,
-} from '@/services/integrations.service';
+import { integrationsService, type SourceDepartmentLink } from '@/services/integrations.service';
 import { logger } from '@/lib/logger';
 import { DepartmentMultiPicker } from '@/components/shared/DepartmentMultiPicker';
 import { useAiDraftsOff } from '@/features/settings/hooks/useAiDraftsOff';
 import { deriveTeamsEnabled } from '@/hooks/useTeamsEnabled';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * Which channel the editor serves: its automatic-replies switch means something different on each.
@@ -32,11 +30,11 @@ type Props = {
  */
 const SWITCH_HELP: Record<Exclude<SourceAutoReplyKind, 'none'>, string> = {
   mailbox:
-    'Mailbox: stops keyword rules and AI replies for this mailbox, the AI\'s missing-info email ' +
-    'included. They also need Settings → AI → Automatic replies switched on. Not covered: the ' +
+    "Mailbox: stops keyword rules and AI replies for this mailbox, the AI's missing-info email " +
+    `included. They also need ${settingsPathText('ai', 'auto-reply')} switched on. Not covered: the ` +
     'receipt confirmation.',
   telegram:
-    'Telegram: stops the bot\'s answers and commands; the Settings → AI → Automatic replies ' +
+    `Telegram: stops the bot's answers and commands; the ${settingsPathText('ai', 'auto-reply')} ` +
     'setting does not affect the bot.',
 };
 
@@ -143,7 +141,13 @@ export const SourceDepartmentEditor = ({
             </>
           )}
         </span>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="p-0 w-auto h-auto text-muted-foreground hover:text-foreground">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label="Close"
+          className="p-0 w-auto h-auto text-muted-foreground hover:text-foreground"
+        >
           <X className="w-4 h-4" />
         </Button>
       </div>
@@ -172,9 +176,10 @@ export const SourceDepartmentEditor = ({
           )}
           {aiDraftsOff && (
             <p className="text-xs text-warning mb-2">
-              AI drafts are switched off for this workspace, so the AI sends no automatic reply — whatever
-              is set here. Keyword rules with a plain prepared reply still send; rules that add a
-              knowledge base answer do not. These apply again when AI drafts are switched back on.
+              AI drafts are switched off for this workspace, so the AI sends no automatic reply —
+              whatever is set here. Keyword rules with a plain prepared reply still send; rules that
+              add a knowledge base answer do not. These apply again when AI drafts are switched back
+              on.
             </p>
           )}
           <div className="flex flex-col gap-1.5">

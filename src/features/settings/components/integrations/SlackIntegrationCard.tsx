@@ -1,13 +1,5 @@
 import { useState } from 'react';
-import {
-  Zap,
-  Plus,
-  Save,
-  TestTube2,
-  Trash2,
-  Edit,
-  Building2,
-} from 'lucide-react';
+import { Zap, Plus, Save, TestTube2, Trash2, Edit, Building2 } from 'lucide-react';
 import DepartmentBadge from '@/components/admin/DepartmentBadge';
 import { DepartmentMultiPicker } from '@/components/shared/DepartmentMultiPicker';
 import { SourceDepartmentEditor } from '@/features/settings/components/integrations/SourceDepartmentEditor';
@@ -18,6 +10,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useCreateSourceDepartments } from '@/features/settings/hooks/useCreateSourceDepartments';
 import { useIntegrationCard } from '@/features/settings/hooks/useIntegrationCard';
+import { settingsPathText } from '@/lib/settingsMap';
 
 type SlackConfig = {
   botToken: string;
@@ -254,7 +247,8 @@ export const SlackIntegrationCard = ({
                   />
                   {!deptPicker.loading && deptPicker.departments.length === 0 && (
                     <p className="text-xs text-warning">
-                      No active teams. Add one in Settings › Teams before adding a channel.
+                      No active teams. Add one in {settingsPathText('teams')} before adding a
+                      channel.
                     </p>
                   )}
                   {!deptPicker.loading &&

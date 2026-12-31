@@ -302,3 +302,21 @@ export const settingsSectionInfo = <Id extends string>(
   if (!section) throw new Error(`No Settings section "${tabId}/${sectionId}"`);
   return section as SettingsSectionInfo<Id>;
 };
+
+/** The address of a tab or section: `/settings#rules/spam`. */
+export const settingsPath = (tabId: string, sectionId?: string): string => {
+  const tab = settingsTabInfo(tabId);
+  return sectionId
+    ? `/settings#${tab.id}/${settingsSectionInfo(tabId, sectionId).id}`
+    : `/settings#${tab.id}`;
+};
+
+/**
+ * A place in Settings as a person reads it: "Settings › Rules › Spam Rules". Every text that tells
+ * someone where to go uses this, so a moved or renamed section changes the texts with it.
+ */
+export const settingsPathText = (tabId: string, sectionId?: string): string => {
+  const parts = ['Settings', settingsTabInfo(tabId).label];
+  if (sectionId) parts.push(settingsSectionInfo(tabId, sectionId).label);
+  return parts.join(' › ');
+};
