@@ -87,15 +87,10 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
     sections: [],
   },
   {
-    id: 'ai',
-    label: 'AI',
-    description: 'Configure AI prompts and lead qualification',
+    id: 'replies',
+    label: 'Replies',
+    description: 'What Odly sends or offers as a reply: automatic replies, bot texts and templates',
     sections: [
-      {
-        id: 'prompts',
-        label: 'AI Prompts',
-        description: 'Customize AI prompt templates',
-      },
       {
         id: 'auto-reply',
         label: 'Automatic replies',
@@ -109,10 +104,27 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
           'What the chat says when it declines, offers a hand-over, has no answer or is unsure',
       },
       {
+        id: 'templates',
+        label: 'Reply templates',
+        description: 'Saved replies for a thread’s or a ticket’s reply box',
+      },
+      {
         id: 'lead-qualification',
         label: 'Lead Qualification',
         description: 'Configure AI lead qualification for any team',
         advanced: true,
+      },
+    ],
+  },
+  {
+    id: 'ai',
+    label: 'AI',
+    description: 'Configure AI prompts and lead qualification',
+    sections: [
+      {
+        id: 'prompts',
+        label: 'AI Prompts',
+        description: 'Customize AI prompt templates',
       },
       {
         id: 'learning',
@@ -242,11 +254,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         label: 'Priority Rules',
         description: 'Decide which threads are critical, high, medium, or low',
       },
-      {
-        id: 'templates',
-        label: 'Reply templates',
-        description: 'Saved replies for a thread’s or a ticket’s reply box',
-      },
     ],
   },
   {
@@ -338,6 +345,10 @@ export const settingsPathText = (tabId: string, sectionId?: string): string => {
  * Keys and values are `<tab>` or `<tab>/<section>`.
  */
 export const SETTINGS_MOVED: Readonly<Record<string, string>> = {
+  'ai/auto-reply': 'replies/auto-reply',
+  'ai/bot-texts': 'replies/bot-texts',
+  'ai/lead-qualification': 'replies/lead-qualification',
+  'rules/templates': 'replies/templates',
   'organization/routing-skills': 'rules/routing-skills',
   'organization/security': 'sign-in/security',
   'organization/notification-roles': 'notifications/notification-roles',

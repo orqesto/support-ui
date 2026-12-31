@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BrainCog, Lock } from 'lucide-react';
+import { BrainCog } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { AutoReplyConfiguration } from './AutoReplyConfiguration';
-import { BotTextsSection } from './BotTextsSection';
-import { AiDraftsSettings } from './AiDraftsSettings';
 import { DocumentationSettings } from './DocumentationSettings';
 import {
   ConfluenceCatalogSection,
@@ -11,18 +8,13 @@ import {
   KnowledgeMarketsSection,
   useAutoActionsAvailable,
 } from '@/features/kb';
-import { LeadQualificationSection } from './LeadQualificationSection';
 import { LearningNotificationsInbox } from './LearningNotificationsInbox';
 import { LearningEvidenceCard } from './LearningEvidenceCard';
 import { LearningSuggestionsSettings } from './LearningSuggestionsSettings';
 import { LearningTrustSettings } from './LearningTrustSettings';
 import { PromptsSettings } from './PromptsSettings';
-import { AlertDialog } from '@/components/ui/AlertDialog';
-import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useBackendVersion } from '@/hooks/useBackendVersion';
-import { apiClient } from '@/lib/api-client';
 import { SUGGESTION_DOMAIN_PERMISSIONS } from '@/lib/learningSuggestionPermissions';
 import { Permission } from '@/types/roles';
 import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
@@ -59,9 +51,6 @@ type SectionDef = {
 
 const ALL_SECTIONS: SectionDef[] = [
   settingsSectionInfo<AISection>('ai', 'prompts'),
-  settingsSectionInfo<AISection>('ai', 'auto-reply'),
-  { ...settingsSectionInfo<AISection>('ai', 'bot-texts'), needsAiPrompts: true },
-  settingsSectionInfo<AISection>('ai', 'lead-qualification'),
   // Operational engine view: pending suggestions (need my action) stacked over
   // recent auto-actions (already fired, may want to undo). Trust stays its own
   // section because it's set-and-forget configuration, not daily activity.
@@ -89,11 +78,6 @@ const DEFAULT_AI_SECTION: AISection = 'prompts';
 
 export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
   const { isOrgAdmin, hasAnyPermission, hasPermission } = usePermissions();
-  const { data: backendVersion } = useBackendVersion();
-  // When no billing provider is configured, plans are assigned by an admin, not
-  // purchased — so the paywall drops the "Upgrade to Enterprise" / pricing CTA
-  // and just states the feature isn't in the current plan.
-  const billingEnabled = backendVersion?.billingEnabled ?? false;
   const canReviewSuggestions = hasAnyPermission(Object.values(SUGGESTION_DOMAIN_PERMISSIONS));
   const autoActionsAvailable = useAutoActionsAvailable(
     hasPermission(Permission.MANAGE_KNOWLEDGE_BASE)
@@ -102,7 +86,6 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
     () =>
       ALL_SECTIONS.filter((sect) => {
         if (sect.adminOnly) return isOrgAdmin;
-        if (sect.needsAiPrompts) return hasPermission(Permission.MANAGE_AI_PROMPTS);
         // Learning activity: visible to anyone who can act on at least one domain. An admin always
         // qualifies (they hold every permission); a moderator qualifies through routing/spam/etc.
         if (sect.needsAnyLearningPermission) return isOrgAdmin || canReviewSuggestions;
@@ -132,30 +115,12 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
   const active: AISection = (visibleIds as string[]).includes(selected)
     ? selected
     : ((firstVisibleId(shown, DEFAULT_AI_SECTION) ?? DEFAULT_AI_SECTION) as AISection);
-  const [hasLeadQualification, setHasLeadQualification] = useState<boolean | null>(null);
-  const [alertDialog, setAlertDialog] = useState<{
-    open: boolean;
-    title: string;
-    description: string;
-    variant: 'success' | 'error' | 'warning' | 'info';
-  }>({ open: false, title: '', description: '', variant: 'info' });
   const navigate = useNavigate();
   // Shared KB revision: the Confluence catalog and the Documentation list are separate
   // components over an overlapping doc set, so a mutation in one bumps this to make the
   // other re-fetch (Process adds a doc → list refreshes; Remove/Delete → both refresh).
   const [kbVersion, setKbVersion] = useState(0);
   const bumpKb = useCallback(() => setKbVersion((version) => version + 1), []);
-
-  useEffect(() => {
-    apiClient
-      .get<{ success: boolean; data: { plan: { features: Record<string, boolean> } } }>(
-        '/api/subscriptions/current'
-      )
-      .then((res) =>
-        setHasLeadQualification(res.data.data.plan.features.leadQualification === true)
-      )
-      .catch(() => setHasLeadQualification(false));
-  }, []);
 
   // Sync local state when the URL changes externally (browser back/forward,
   // an in-app link landing on `/settings#ai/learning`, etc). Visibility filter
@@ -192,12 +157,10 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
           AI Configuration
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Configure AI behavior, prompt templates, and lead qualification
+          Which AI runs, what it knows, and how it learns
         </p>
         <AdvancedToggle onTurnOff={onTurnOff} />
       </div>
-
-      <AiDraftsSettings />
 
       <Tabs<AISection>
         tabs={shown.map((sect) => ({
@@ -211,8 +174,6 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
         showIcons={false}
       >
         {active === 'prompts' && <PromptsSettings />}
-        {active === 'auto-reply' && <AutoReplyConfiguration onShowAlert={setAlertDialog} />}
-        {active === 'bot-texts' && <BotTextsSection />}
         {active === 'learning' && (
           <div className="space-y-6">
             {/* Above the suggestion list on purpose: the first question anyone asks
@@ -232,32 +193,7 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
           </div>
         )}
         {active === 'learning-trust' && <LearningTrustSettings />}
-        {active === 'lead-qualification' &&
-          (hasLeadQualification === false ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
-              <Lock className="w-10 h-10 text-muted-foreground" />
-              <div>
-                <p className="font-semibold">Lead Qualification not included in your plan</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {billingEnabled
-                    ? 'Upgrade to Enterprise or Admin plan to access AI Lead Qualification.'
-                    : 'AI Lead Qualification isn’t enabled for your plan. Contact your administrator to enable it.'}
-                </p>
-              </div>
-              {billingEnabled && <Button onClick={() => navigate('/pricing')}>View Plans</Button>}
-            </div>
-          ) : hasLeadQualification === true ? (
-            <LeadQualificationSection />
-          ) : null)}
       </Tabs>
-
-      <AlertDialog
-        open={alertDialog.open}
-        onOpenChange={(open) => setAlertDialog({ ...alertDialog, open })}
-        title={alertDialog.title}
-        description={alertDialog.description}
-        variant={alertDialog.variant}
-      />
     </div>
   );
 };

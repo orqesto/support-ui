@@ -51,9 +51,6 @@ vi.mock('@/features/settings/components/RoutingRulesSettings', () => ({
 vi.mock('@/features/settings/components/PriorityRulesSettings', () => ({
   PriorityRulesSettings: () => <div data-testid="priority-content" />,
 }));
-vi.mock('@/features/settings/components/ReplyTemplatesSettings', () => ({
-  ReplyTemplatesSettings: () => <div data-testid="templates-content" />,
-}));
 
 import { useAdvancedStore } from '@/features/settings/advanced';
 import { RulesSettings } from '@/features/settings/components/RulesSettings';
@@ -81,9 +78,9 @@ describe('Settings › Rules with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: only Priority rules and Reply templates; it opens on Priority, not on the hidden Spam', () => {
+  it('Advanced off: only Priority rules; it opens on Priority, not on the hidden Spam', () => {
     renderAs('org_admin');
-    expect(tabIds()).toEqual(['priority', 'templates']);
+    expect(tabIds()).toEqual(['priority']);
     expect(screen.getByTestId('priority-content')).toBeVisible();
     expect(screen.getByTestId('rule-tab-priority')).toHaveAttribute('data-active', 'true');
     expect(screen.queryByTestId('spam-content')).toBeNull();
@@ -98,14 +95,7 @@ describe('Settings › Rules with "Show advanced settings"', () => {
   it('Advanced on: every section is back', () => {
     renderAs('org_admin');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(tabIds()).toEqual([
-      'spam',
-      'detection',
-      'routing',
-      'routing-skills',
-      'priority',
-      'templates',
-    ]);
+    expect(tabIds()).toEqual(['spam', 'detection', 'routing', 'routing-skills', 'priority']);
   });
 
   it('switching Advanced off on Spam moves to Priority and rewrites the link', () => {
@@ -125,7 +115,7 @@ describe('Settings › Rules with "Show advanced settings"', () => {
 
   it('an old link to the removed KB Detection section opens the default one', () => {
     renderAs('org_admin', 'knowledge');
-    expect(tabIds()).toEqual(['priority', 'templates']);
+    expect(tabIds()).toEqual(['priority']);
     expect(screen.getByTestId('priority-content')).toBeVisible();
   });
 
@@ -134,11 +124,10 @@ describe('Settings › Rules with "Show advanced settings"', () => {
     expect(screen.getByTestId('rule-tab-priority')).toHaveAttribute('data-active', 'true');
   });
 
-  it('switching Advanced off on Reply templates (still shown) keeps you there', () => {
+  it('switching Advanced off on Priority (still shown) keeps you there', () => {
     useAdvancedStore.setState({ show: true });
-    renderAs('org_admin', 'templates');
+    renderAs('org_admin', 'priority');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(screen.getByTestId('templates-content')).toBeVisible();
-    expect(screen.getByTestId('hash')).not.toHaveTextContent('#rules/priority');
+    expect(screen.getByTestId('priority-content')).toBeVisible();
   });
 });

@@ -5,23 +5,25 @@ exports[`Settings as it is: tabs and sections per permission set > associate, ad
 exports[`Settings as it is: tabs and sections per permission set > associate, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > global admin, advanced off 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in, system
+"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in, system
 organization: details*, categories, labels, sla-config, business-hours, ai-usage
-ai: prompts*, auto-reply, bot-texts, learning, documentation
+replies: auto-reply*, bot-texts, templates
+ai: prompts*, learning, documentation
 integrations: message-sources*, ticket-automation, chat-widgets, import
 notifications: slack*, notification-roles
-rules: priority*, templates
+rules: priority*
 sign-in: security*
 system: cleanup*, deleted, orphaned"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > global admin, advanced on 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in, system
+"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in, system
 organization: details*, categories, labels, sla-config, business-hours, open-conversations, automatic-replies, ai-usage
-ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation, learning-trust
+replies: auto-reply*, bot-texts, templates, lead-qualification
+ai: prompts*, learning, automatic-actions, documentation, learning-trust
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis, import
 notifications: slack*, notification-roles
-rules: spam*, detection, routing, routing-skills, priority, templates
+rules: spam*, detection, routing, routing-skills, priority
 sign-in: security*, sso, scim
 system: cleanup*, deleted, orphaned"
 `;
@@ -31,35 +33,38 @@ exports[`Settings as it is: tabs and sections per permission set > member with n
 exports[`Settings as it is: tabs and sections per permission set > member with no workspace role, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_integrations, advanced off 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config
-ai: prompts*, auto-reply, bot-texts, learning, documentation
+replies: auto-reply*, bot-texts, templates
+ai: prompts*, learning, documentation
 integrations: message-sources*, ticket-automation
-rules: priority*, templates"
+rules: priority*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_integrations, advanced on 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config, automatic-replies
-ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation
+replies: auto-reply*, bot-texts, templates, lead-qualification
+ai: prompts*, learning, automatic-actions, documentation
 integrations: message-sources*, ticket-automation
-rules: spam*, detection, routing, routing-skills, priority, templates"
+rules: spam*, detection, routing, routing-skills, priority"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_routing_rules, advanced off 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations
 organization: details*, categories, labels, sla-config
-ai: prompts*, auto-reply, bot-texts, learning, documentation
-integrations: message-sources*, ticket-automation, chat-widgets
-rules: templates*"
+replies: auto-reply*, bot-texts, templates
+ai: prompts*, learning, documentation
+integrations: message-sources*, ticket-automation, chat-widgets"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without manage_routing_rules, advanced on 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config, automatic-replies
-ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation
+replies: auto-reply*, bot-texts, templates, lead-qualification
+ai: prompts*, learning, automatic-actions, documentation
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis
-rules: spam*, detection, templates"
+rules: spam*, detection"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_ai_settings, advanced off 1`] = `
@@ -76,47 +81,52 @@ rules: routing-skills*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_messages, advanced off 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config
-ai: prompts*, auto-reply, bot-texts, learning, documentation
+replies: auto-reply*, bot-texts
+ai: prompts*, learning, documentation
 integrations: message-sources*, ticket-automation, chat-widgets
 rules: priority*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator without view_messages, advanced on 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config, automatic-replies
-ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation
+replies: auto-reply*, bot-texts, lead-qualification
+ai: prompts*, learning, automatic-actions, documentation
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis
 rules: spam*, detection, routing, routing-skills, priority"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator, advanced off 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config
-ai: prompts*, auto-reply, bot-texts, learning, documentation
+replies: auto-reply*, bot-texts, templates
+ai: prompts*, learning, documentation
 integrations: message-sources*, ticket-automation, chat-widgets
-rules: priority*, templates"
+rules: priority*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > moderator, advanced on 1`] = `
-"tabs: profile, organization, ai, integrations, rules
+"tabs: profile, organization, replies, ai, integrations, rules
 organization: details*, categories, labels, sla-config, automatic-replies
-ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation
+replies: auto-reply*, bot-texts, templates, lead-qualification
+ai: prompts*, learning, automatic-actions, documentation
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis
-rules: spam*, detection, routing, routing-skills, priority, templates"
+rules: spam*, detection, routing, routing-skills, priority"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > support with view_ai_settings, advanced off 1`] = `
-"tabs: profile, ai, rules
-ai: prompts*, auto-reply, documentation
-rules: templates*"
+"tabs: profile, replies, ai
+replies: auto-reply*, templates
+ai: prompts*, documentation"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > support with view_ai_settings, advanced on 1`] = `
-"tabs: profile, ai, rules
-ai: prompts*, auto-reply, lead-qualification, documentation
-rules: spam*, detection, templates"
+"tabs: profile, replies, ai, rules
+replies: auto-reply*, templates, lead-qualification
+ai: prompts*, documentation
+rules: spam*, detection"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > support, advanced off 1`] = `"tabs: profile"`;
@@ -124,22 +134,24 @@ exports[`Settings as it is: tabs and sections per permission set > support, adva
 exports[`Settings as it is: tabs and sections per permission set > support, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > workspace admin, advanced off 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in
+"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in
 organization: details*, categories, labels, sla-config, business-hours, ai-usage
-ai: prompts*, auto-reply, bot-texts, learning, documentation
+replies: auto-reply*, bot-texts, templates
+ai: prompts*, learning, documentation
 integrations: message-sources*, ticket-automation, chat-widgets, import
 notifications: slack*, notification-roles
-rules: priority*, templates
+rules: priority*
 sign-in: security*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > workspace admin, advanced on 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in
+"tabs: profile, organization, teams, replies, ai, integrations, notifications, rules, sign-in
 organization: details*, categories, labels, sla-config, business-hours, open-conversations, automatic-replies, ai-usage
-ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation, learning-trust
+replies: auto-reply*, bot-texts, templates, lead-qualification
+ai: prompts*, learning, automatic-actions, documentation, learning-trust
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis, import
 notifications: slack*, notification-roles
-rules: spam*, detection, routing, routing-skills, priority, templates
+rules: spam*, detection, routing, routing-skills, priority
 sign-in: security*, sso, scim"
 `;
 
@@ -162,6 +174,11 @@ exports[`Settings as it is: where a link lands > moderator, advanced off 1`] = `
 /settings#organization/security -> profile
 /settings#organization/notification-roles -> profile
 /settings#rules/routing-skills -> rules/routing-skills
+/settings#ai/auto-reply -> replies/auto-reply
+/settings#ai/bot-texts -> replies/bot-texts
+/settings#ai/lead-qualification -> replies/lead-qualification
+/settings#rules/templates -> replies/templates
+/settings#replies -> replies/auto-reply
 /settings?tab=notifications -> profile
 /settings?tab=notifications&slack=connected -> profile
 /settings?tab=teams -> profile
@@ -191,6 +208,11 @@ exports[`Settings as it is: where a link lands > support, advanced off 1`] = `
 /settings#organization/security -> profile
 /settings#organization/notification-roles -> profile
 /settings#rules/routing-skills -> profile
+/settings#ai/auto-reply -> profile
+/settings#ai/bot-texts -> profile
+/settings#ai/lead-qualification -> profile
+/settings#rules/templates -> profile
+/settings#replies -> profile
 /settings?tab=notifications -> profile
 /settings?tab=notifications&slack=connected -> profile
 /settings?tab=teams -> profile
@@ -220,6 +242,11 @@ exports[`Settings as it is: where a link lands > workspace admin, advanced off 1
 /settings#organization/security -> sign-in/security
 /settings#organization/notification-roles -> notifications/notification-roles
 /settings#rules/routing-skills -> rules/routing-skills
+/settings#ai/auto-reply -> replies/auto-reply
+/settings#ai/bot-texts -> replies/bot-texts
+/settings#ai/lead-qualification -> replies/lead-qualification
+/settings#rules/templates -> replies/templates
+/settings#replies -> replies/auto-reply
 /settings?tab=notifications -> notifications/slack
 /settings?tab=notifications&slack=connected -> notifications/slack
 /settings?tab=teams -> teams

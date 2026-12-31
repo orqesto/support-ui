@@ -8,6 +8,7 @@ import {
   Layers,
   Plug,
   KeyRound,
+  MessageSquareReply,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
   WorkspaceNotificationsSettings,
   SystemSettings,
   SignInSettings,
+  RepliesSettings,
   TeamsSettings,
   AdvancedToggle,
   useShowAdvanced,
@@ -90,6 +92,14 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
+    // What Odly sends or offers as a reply. Its sections came from the AI and Rules tabs, which
+    // both needed VIEW_AI_SETTINGS, so this tab does.
+    ...settingsTabInfo('replies'),
+    icon: MessageSquareReply,
+    render: (ctx) => <RepliesSettings section={ctx.section} />,
+    visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
+  },
+  {
     ...settingsTabInfo('ai'),
     icon: BrainCog,
     render: (ctx) => <AIConfigSettings section={ctx.section} />,
@@ -122,8 +132,11 @@ const SETTINGS_TABS: SettingsTabDef[] = [
       ctx.can(Permission.VIEW_AI_SETTINGS) ||
       ctx.isGlobalAdmin ||
       (ctx.can(Permission.MANAGE_ROUTING_RULES) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
-    // Someone who has only routing skills has nothing plain in this tab.
-    onlyAdvanced: (ctx) => !ctx.isGlobalAdmin && !ctx.can(Permission.VIEW_AI_SETTINGS),
+    // Priority rules is the tab's only plain section; without it there is nothing to show until
+    // Advanced is on.
+    onlyAdvanced: (ctx) =>
+      !ctx.isGlobalAdmin &&
+      !(ctx.can(Permission.VIEW_AI_SETTINGS) && ctx.can(Permission.MANAGE_ROUTING_RULES)),
   },
   {
     // How members sign in. The two-factor policy, SSO and SCIM were each admin-only before they
