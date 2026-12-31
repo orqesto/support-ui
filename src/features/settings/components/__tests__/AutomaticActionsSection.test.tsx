@@ -1,7 +1,7 @@
 /**
  * Settings › AI › Automatic actions (owner decision 2026-10-22: the page moved here from the
  * sidebar). Shown to a KB manager only, and only when the backend has the routes — the FE reaches
- * production on merge, the backend on a tag. It sits between Learning activity and Learning Trust.
+ * production on merge, the backend on a tag. It sits between Learning activity and Learning trust.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -69,19 +69,19 @@ const tabLabels = () =>
     .getAllByRole('button')
     .map((button) => button.textContent ?? '')
     .filter((text) =>
-      ['Learning activity', 'Automatic actions', 'Learning Trust'].some((label) =>
+      ['Learning activity', 'Automatic actions', 'Learning trust'].some((label) =>
         text.includes(label)
       )
     );
 
 describe('Settings › AI › Automatic actions', () => {
-  it('a deep link opens the section for a KB manager, between Learning activity and Learning Trust', async () => {
+  it('a deep link opens the section for a KB manager, between Learning activity and Learning trust', async () => {
     renderAt('automatic-actions');
     expect(await screen.findByTestId('auto-actions-panel')).toBeInTheDocument();
     const labels = tabLabels();
     const at = (label: string) => labels.findIndex((text) => text.includes(label));
     expect(at('Automatic actions')).toBeGreaterThan(at('Learning activity'));
-    expect(at('Automatic actions')).toBeLessThan(at('Learning Trust'));
+    expect(at('Automatic actions')).toBeLessThan(at('Learning trust'));
   });
 
   it('a KB manager who is not an org admin sees it too', async () => {
@@ -93,7 +93,7 @@ describe('Settings › AI › Automatic actions', () => {
   it('hidden without MANAGE_KNOWLEDGE_BASE, and the backend is not even asked', async () => {
     perms.manageKb = false;
     renderAt('automatic-actions');
-    await screen.findAllByRole('button', { name: /AI Prompts/ });
+    await screen.findAllByRole('button', { name: /Knowledge documents/ });
     expect(screen.queryByTestId('auto-actions-panel')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Automatic actions/ })).not.toBeInTheDocument();
     expect(overviewCall.getOverview).not.toHaveBeenCalled();

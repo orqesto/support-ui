@@ -95,7 +95,7 @@ export const OrphanedOutbound = () => {
           <div>
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <MailWarning className="w-6 h-6" />
-              Orphaned Outbound
+              Orphaned outbound
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               Sent messages with no matching inbound thread — a data-health diagnostic

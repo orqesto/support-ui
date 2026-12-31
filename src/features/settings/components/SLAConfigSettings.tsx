@@ -248,7 +248,7 @@ export const SLAConfigSettings = () => {
       <div>
         <h3 className="font-display flex gap-2 items-center text-sm font-semibold mb-1">
           <Timer className="w-4 h-4" />
-          SLA Thresholds
+          SLA targets
         </h3>
         <p className="text-xs text-muted-foreground mb-4">
           Response and resolution targets per priority and channel. Changes apply to new tickets and

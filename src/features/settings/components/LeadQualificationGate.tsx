@@ -33,7 +33,7 @@ export const LeadQualificationGate = () => {
     <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
       <Lock className="w-10 h-10 text-muted-foreground" />
       <div>
-        <p className="font-semibold">Lead Qualification not included in your plan</p>
+        <p className="font-semibold">Lead qualification is not included in your plan</p>
         <p className="text-sm text-muted-foreground mt-1">
           {billingEnabled
             ? 'Upgrade to Enterprise or Admin plan to access AI Lead Qualification.'

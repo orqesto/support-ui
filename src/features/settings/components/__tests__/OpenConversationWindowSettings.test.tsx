@@ -344,7 +344,7 @@ describe('OpenConversationWindowSettings — Off', () => {
   });
 });
 
-describe('Workspace → Open Threads tab', () => {
+describe('Workspace → Open threads', () => {
   it('an org admin can open it by deep link', async () => {
     getOpenConversationWindow.mockResolvedValue(supported(14));
     render(
@@ -352,7 +352,7 @@ describe('Workspace → Open Threads tab', () => {
         <OrganizationSettings section="open-conversations" />
       </MemoryRouter>
     );
-    expect(screen.getByText('Open Threads')).toBeInTheDocument();
+    expect(screen.getByText('Open threads')).toBeInTheDocument();
     expect(await screen.findByText(/Currently 14 days/)).toBeInTheDocument();
   });
 
@@ -363,7 +363,7 @@ describe('Workspace → Open Threads tab', () => {
         <OrganizationSettings section="open-conversations" />
       </MemoryRouter>
     );
-    expect(screen.queryByText('Open Threads')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open threads')).not.toBeInTheDocument();
     expect(screen.getByText('categories')).toBeInTheDocument();
     expect(getOpenConversationWindow).not.toHaveBeenCalled();
   });

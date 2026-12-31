@@ -402,7 +402,7 @@ export const RoutingRulesSettings = () => {
             })}
           </div>
         )}
-        title="Routing Rules"
+        title="Routing rules"
         description="Team-scoped rules that decide which team incoming threads route to. Rules apply to all channels serving the team. Highest score wins; if nothing matches, the source default is used."
         dialogTitle="Routing Rule"
         emptyMessage="No routing rules yet. Add one to route threads by subject, sender, or header."

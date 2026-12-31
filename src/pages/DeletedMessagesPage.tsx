@@ -124,7 +124,7 @@ export const DeletedMessages = () => {
           <div>
             <h2 className="font-display flex gap-2 items-center text-2xl font-bold">
               <Trash2 className="w-7 h-7" />
-              Deleted Threads
+              Deleted threads
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Soft-deleted threads that can be restored
