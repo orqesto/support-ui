@@ -19,6 +19,7 @@ import { loadRoleDefaults } from '@/features/settings/services/notificationRoleD
 import { useAuthStore } from '@/stores/authStore';
 import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
 import { AdvancedToggle } from './AdvancedToggle';
+import { settingsSectionInfo } from '@/lib/settingsMap';
 
 type OrgSection =
   | 'details'
@@ -34,19 +35,20 @@ type OrgSection =
   | 'notification-roles';
 
 // Settings simplification (2026-11-23): engine knobs behind "Show advanced settings".
-const sections: Array<{ id: OrgSection; label: string; description: string; advanced?: boolean }> = [
-  { id: 'details' as OrgSection, label: 'Details', description: 'Workspace name and description' },
-  { id: 'categories' as OrgSection, label: 'Categories', description: 'Ticket categories and keywords' },
-  { id: 'labels' as OrgSection, label: 'Labels', description: 'Custom ticket labels' },
-  { id: 'routing-skills' as OrgSection, label: 'Routing Skills', description: 'Skill keys for auto-assignment', advanced: true },
-  { id: 'sla-config' as OrgSection, label: 'SLA Thresholds', description: 'Response and resolution time targets' },
-  { id: 'business-hours' as OrgSection, label: 'Business Hours', description: 'Working calendar used for open-hours response times' },
-  { id: 'open-conversations' as OrgSection, label: 'Open Threads', description: 'How old an email may be and still count as open work', advanced: true },
-  { id: 'automatic-replies' as OrgSection, label: 'Automated email subjects', description: 'Subjects of automatic emails that do not count as your answer. This does not send anything.', advanced: true },
-  { id: 'security' as OrgSection, label: 'Authentication', description: 'Workspace two-factor authentication policy' },
-  { id: 'ai-usage' as OrgSection, label: 'AI usage', description: 'AI budget per billing period and bulk processing' },
-  { id: 'notification-roles' as OrgSection, label: 'Notifications by role', description: 'What each role is notified about by default, and what is locked' },
-];
+const sections: Array<{ id: OrgSection; label: string; description: string; advanced?: boolean }> =
+  [
+    settingsSectionInfo<OrgSection>('organization', 'details'),
+    settingsSectionInfo<OrgSection>('organization', 'categories'),
+    settingsSectionInfo<OrgSection>('organization', 'labels'),
+    settingsSectionInfo<OrgSection>('organization', 'routing-skills'),
+    settingsSectionInfo<OrgSection>('organization', 'sla-config'),
+    settingsSectionInfo<OrgSection>('organization', 'business-hours'),
+    settingsSectionInfo<OrgSection>('organization', 'open-conversations'),
+    settingsSectionInfo<OrgSection>('organization', 'automatic-replies'),
+    settingsSectionInfo<OrgSection>('organization', 'security'),
+    settingsSectionInfo<OrgSection>('organization', 'ai-usage'),
+    settingsSectionInfo<OrgSection>('organization', 'notification-roles'),
+  ];
 
 // Workspace-wide policy sub-sections — admin-only (org_admin+/global), hidden from
 // moderators who can otherwise reach the Workspace tab via VIEW_ORGANIZATION_SETTINGS.
@@ -95,7 +97,9 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
     (hasPermission(Permission.MANAGE_ROUTING_RULES) &&
       hasPermission(Permission.VIEW_ORGANIZATION_SETTINGS));
   // Hidden until the server shows it has the endpoint (an older backend answers 403/400/404 for the path). The read is shared with the tab itself and remembered per workspace.
-  const orgKey = useAuthStore((state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null);
+  const orgKey = useAuthStore(
+    (state) => state.selectedOrganizationId ?? state.user?.organizationId ?? null
+  );
   const [rolesAvailable, setRolesAvailable] = useState(false);
   useEffect(() => {
     setRolesAvailable(false);
@@ -125,7 +129,9 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
     (firstVisibleId(shown, preferred) ?? 'details') as OrgSection;
 
   const [selected, setActive] = useState<OrgSection>(
-    linked && shown.some((sect) => sect.id === linked) ? linked : fallbackFor(linked ? 'categories' : 'details')
+    linked && shown.some((sect) => sect.id === linked)
+      ? linked
+      : fallbackFor(linked ? 'categories' : 'details')
   );
 
   useEffect(() => {
@@ -135,7 +141,9 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
   }, [section, canManageOrgPolicy, canManageRouting, canManageSla, rolesAvailable]);
 
   // Clamp at render: the open section is always one that is shown.
-  const active: OrgSection = shown.some((sect) => sect.id === selected) ? selected : fallbackFor('details');
+  const active: OrgSection = shown.some((sect) => sect.id === selected)
+    ? selected
+    : fallbackFor('details');
 
   const goToSection = (next: OrgSection) => {
     setActive(next);
@@ -146,7 +154,8 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
   const onTurnOff = () => {
     // Only a section that Advanced off now hides is left; one still shown keeps your place.
     if (visibleSections(gatedSections, false).some((sect) => sect.id === active)) return;
-    const target = (firstVisibleId(visibleSections(gatedSections, false), 'details') ?? 'details') as OrgSection;
+    const target = (firstVisibleId(visibleSections(gatedSections, false), 'details') ??
+      'details') as OrgSection;
     setActive(target);
     void navigate(`#organization/${target}`, { replace: true });
   };
@@ -165,7 +174,11 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
       </div>
 
       <Tabs<OrgSection>
-        tabs={shown.map((sect) => ({ id: sect.id, label: sect.label, description: sect.description }))}
+        tabs={shown.map((sect) => ({
+          id: sect.id,
+          label: sect.label,
+          description: sect.description,
+        }))}
         activeTab={active}
         onTabChange={goToSection}
         variant="simple"
@@ -177,7 +190,9 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
         {active === 'routing-skills' && canManageRouting && <RoutingKeysSettings />}
         {active === 'sla-config' && canManageSla && <SLAConfigSettings />}
         {active === 'business-hours' && canManageOrgPolicy && <BusinessHoursSettings />}
-        {active === 'open-conversations' && canManageOrgPolicy && <OpenConversationWindowSettings />}
+        {active === 'open-conversations' && canManageOrgPolicy && (
+          <OpenConversationWindowSettings />
+        )}
         {/* Not admin-only: any member may read the list; the card itself offers editing to admins. */}
         {active === 'automatic-replies' && <AutomaticReplySubjectsSettings />}
         {active === 'security' && canManageOrgPolicy && <SecuritySettings />}

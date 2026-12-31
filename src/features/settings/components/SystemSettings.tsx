@@ -4,13 +4,14 @@ import { SystemManagementSettings } from './SystemManagementSettings';
 import { Tabs, type Tab } from '@/components/ui/Tabs';
 import { DeletedMessages } from '@/pages/DeletedMessagesPage';
 import { OrphanedOutbound } from '@/pages/OrphanedOutboundPage';
+import { settingsSectionInfo } from '@/lib/settingsMap';
 
 type SystemSection = 'cleanup' | 'deleted' | 'orphaned';
 
 const SECTIONS: { id: SystemSection; label: string; description: string; globalOnly: boolean }[] = [
-  { id: 'cleanup', label: 'Cleanup', description: 'Queues, data cleanup, and nuclear options', globalOnly: true },
-  { id: 'deleted', label: 'Deleted Threads', description: 'Recover soft-deleted threads', globalOnly: true },
-  { id: 'orphaned', label: 'Orphaned Outbound', description: 'Outbound messages with no threaded parent', globalOnly: true },
+  { ...settingsSectionInfo<SystemSection>('system', 'cleanup'), globalOnly: true },
+  { ...settingsSectionInfo<SystemSection>('system', 'deleted'), globalOnly: true },
+  { ...settingsSectionInfo<SystemSection>('system', 'orphaned'), globalOnly: true },
 ];
 
 const sectionAllowed = (value: string, isGlobalAdmin: boolean): value is SystemSection =>

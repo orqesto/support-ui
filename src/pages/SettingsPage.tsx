@@ -15,10 +15,25 @@ import {
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, type Tab } from '@/components/ui/Tabs';
-import { AIConfigSettings, ConnectedServicesSettings, OrganizationSettings, ProfileSettings, NotificationPreferencesSettings, RulesSettings, SlackNotificationsSettings, SystemSettings, SSOConfigSettings, SCIMConfigSettings, TeamsSettings, AdvancedToggle, useShowAdvanced } from '@/features/settings';
+import {
+  AIConfigSettings,
+  ConnectedServicesSettings,
+  OrganizationSettings,
+  ProfileSettings,
+  NotificationPreferencesSettings,
+  RulesSettings,
+  SlackNotificationsSettings,
+  SystemSettings,
+  SSOConfigSettings,
+  SCIMConfigSettings,
+  TeamsSettings,
+  AdvancedToggle,
+  useShowAdvanced,
+} from '@/features/settings';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuthStore } from '@/stores/authStore';
 import { Permission } from '@/types/roles';
+import { settingsTabInfo } from '@/lib/settingsMap';
 
 export type SettingsTabContext = {
   isGlobalAdmin: boolean;
@@ -53,10 +68,8 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     // workspace tabs below need the permission the server checks on their reads — before
     // 2026-11-06 only the sidebar link was hidden, so an Associate who opened /settings by
     // URL saw the Workspace, AI, Integrations and Rules tabs.
-    id: 'profile',
-    label: 'Profile',
+    ...settingsTabInfo('profile'),
     icon: User,
-    description: 'Manage your account and password',
     render: () => (
       <div className="space-y-8">
         <ProfileSettings />
@@ -65,34 +78,26 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     ),
   },
   {
-    id: 'organization',
-    label: 'Workspace',
+    ...settingsTabInfo('organization'),
     icon: Layers,
-    description: 'Manage categories and labels',
     render: (ctx) => <OrganizationSettings section={ctx.section} />,
     visible: (ctx) => ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS),
   },
   {
-    id: 'teams',
-    label: 'Teams',
+    ...settingsTabInfo('teams'),
     icon: UsersRound,
-    description: 'Switch teams on or off, add, rename and colour them',
     render: () => <TeamsSettings />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
-    id: 'ai',
-    label: 'AI',
+    ...settingsTabInfo('ai'),
     icon: BrainCog,
-    description: 'Configure AI prompts and lead qualification',
     render: (ctx) => <AIConfigSettings section={ctx.section} />,
     visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
   },
   {
-    id: 'integrations',
-    label: 'Integrations',
+    ...settingsTabInfo('integrations'),
     icon: Plug,
-    description: 'Connect channels, ticket systems, and AI providers',
     render: (ctx) => <ConnectedServicesSettings section={ctx.section} />,
     visible: (ctx) => ctx.can(Permission.VIEW_INTEGRATIONS),
   },
@@ -101,26 +106,20 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     // `slack_connection_broken` item links to `/settings#notifications` — so the id stays. The
     // label names Slack: a plain "Notifications" read as the personal notification preferences,
     // which live under Profile.
-    id: 'notifications',
-    label: 'Slack notifications',
+    ...settingsTabInfo('notifications'),
     icon: Bell,
-    description: 'Send new work and workspace problems to Slack',
     render: () => <SlackNotificationsSettings />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
-    id: 'rules',
-    label: 'Rules',
+    ...settingsTabInfo('rules'),
     icon: ShieldAlert,
-    description: 'Configure spam, detection, and KB extraction rules',
     render: (ctx) => <RulesSettings section={ctx.section} />,
     visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
   },
   {
-    id: 'system',
-    label: 'System',
+    ...settingsTabInfo('system'),
     icon: Database,
-    description: 'Cleanup, recovery, and system operations',
     render: (ctx) => <SystemSettings section={ctx.section} isGlobalAdmin={ctx.isGlobalAdmin} />,
     // GLOBAL-ADMIN only. Every sub-section is now global-admin: Cleanup hits the
     // /api/system/* routes the backend locked to global-admin (BE #272), and
@@ -129,22 +128,16 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     visible: (ctx) => ctx.isGlobalAdmin,
   },
   {
-    id: 'sso',
-    label: 'SSO',
+    ...settingsTabInfo('sso'),
     icon: KeyRound,
-    description: 'Configure single sign-on (OIDC) for your workspace',
     render: () => <SSOConfigSettings />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
-    advanced: true,
   },
   {
-    id: 'scim',
-    label: 'SCIM',
+    ...settingsTabInfo('scim'),
     icon: Users,
-    description: 'Provision members and map groups from your identity provider',
     render: () => <SCIMConfigSettings />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
-    advanced: true,
   },
 ];
 
