@@ -103,6 +103,11 @@ export type ChatAnswerSource = {
     teams: string[];
     removed: boolean;
   }>;
+  /**
+   * Only for `knowledge`: false = `sources` are all the AI was given, not known which it used.
+   * Absent (an older backend) reads as before.
+   */
+  sourcesUsed?: boolean;
 };
 export type ChatWidgetTranscript = {
   session: ChatWidgetSession;
