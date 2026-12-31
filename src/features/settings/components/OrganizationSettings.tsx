@@ -6,7 +6,6 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/types/roles';
 import { CategoriesSettings } from './CategoriesSettings';
 import { LabelsSettings } from './LabelsSettings';
-import { RoutingKeysSettings } from './RoutingKeysSettings';
 import { BusinessHoursSettings } from './BusinessHoursSettings';
 import { OpenConversationWindowSettings } from './OpenConversationWindowSettings';
 import { AutomaticReplySubjectsSettings } from './AutomaticReplySubjectsSettings';
@@ -21,7 +20,6 @@ type OrgSection =
   | 'details'
   | 'categories'
   | 'labels'
-  | 'routing-skills'
   | 'sla-config'
   | 'business-hours'
   | 'open-conversations'
@@ -34,7 +32,6 @@ const sections: Array<{ id: OrgSection; label: string; description: string; adva
     settingsSectionInfo<OrgSection>('organization', 'details'),
     settingsSectionInfo<OrgSection>('organization', 'categories'),
     settingsSectionInfo<OrgSection>('organization', 'labels'),
-    settingsSectionInfo<OrgSection>('organization', 'routing-skills'),
     settingsSectionInfo<OrgSection>('organization', 'sla-config'),
     settingsSectionInfo<OrgSection>('organization', 'business-hours'),
     settingsSectionInfo<OrgSection>('organization', 'open-conversations'),
@@ -77,19 +74,9 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
     isAdmin ||
     (hasPermission(Permission.MANAGE_SLA_CONFIG) &&
       hasPermission(Permission.VIEW_ORGANIZATION_SETTINGS));
-  // Routing Skills is all editing (assignment mode, self-edit toggles, keys, value descriptions,
-  // the test box) and every one of those calls needs manage_routing_rules on the BE (admins and
-  // moderators). Without it an agent saw every control, got 403 on each, and read a false
-  // "No routing keys defined yet" (staging 2026-11-03). Agents keep their own skills on Profile.
-  // The page also READS keys, mode and self-edit, which need view_organization_settings.
-  const canManageRouting =
-    isAdmin ||
-    (hasPermission(Permission.MANAGE_ROUTING_RULES) &&
-      hasPermission(Permission.VIEW_ORGANIZATION_SETTINGS));
   const isHidden = (sect: OrgSection): boolean =>
     (ADMIN_ONLY_SECTIONS.includes(sect) && !canManageOrgPolicy) ||
-    (sect === 'sla-config' && !canManageSla) ||
-    (sect === 'routing-skills' && !canManageRouting);
+    (sect === 'sla-config' && !canManageSla);
   const gatedSections = sections.filter((sect) => !isHidden(sect.id));
   const [showAdvanced] = useShowAdvanced();
   const linked = section && isOrgSection(section) ? section : undefined;
@@ -108,7 +95,7 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
     if (!linked) return;
     setActive(shown.some((sect) => sect.id === linked) ? linked : fallbackFor('categories'));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- shown derives from these flags
-  }, [section, canManageOrgPolicy, canManageRouting, canManageSla]);
+  }, [section, canManageOrgPolicy, canManageSla]);
 
   // Clamp at render: the open section is always one that is shown.
   const active: OrgSection = shown.some((sect) => sect.id === selected)
@@ -157,7 +144,6 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
         {active === 'details' && <WorkspaceDetailsSettings />}
         {active === 'categories' && <CategoriesSettings />}
         {active === 'labels' && <LabelsSettings />}
-        {active === 'routing-skills' && canManageRouting && <RoutingKeysSettings />}
         {active === 'sla-config' && canManageSla && <SLAConfigSettings />}
         {active === 'business-hours' && canManageOrgPolicy && <BusinessHoursSettings />}
         {active === 'open-conversations' && canManageOrgPolicy && (

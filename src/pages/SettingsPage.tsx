@@ -58,6 +58,8 @@ type SettingsTabDef = {
   visible?: (ctx: SettingsTabContext) => boolean;
   /** Behind "Show advanced settings" unless the URL asks for it (settings simplification, 2026-11-23). */
   advanced?: boolean;
+  /** True when every section this person may see is advanced: the tab then behaves as `advanced`. */
+  onlyAdvanced?: (ctx: SettingsTabContext) => boolean;
 };
 
 const SETTINGS_TABS: SettingsTabDef[] = [
@@ -113,7 +115,15 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     ...settingsTabInfo('rules'),
     icon: ShieldAlert,
     render: (ctx) => <RulesSettings section={ctx.section} />,
-    visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
+    // The rule sections need VIEW_AI_SETTINGS; routing skills (from the Workspace tab) needs
+    // MANAGE_ROUTING_RULES and VIEW_ORGANIZATION_SETTINGS. The tab shows for either, so nobody
+    // lost routing skills when it moved; RulesSettings hides the sections a person may not see.
+    visible: (ctx) =>
+      ctx.can(Permission.VIEW_AI_SETTINGS) ||
+      ctx.isGlobalAdmin ||
+      (ctx.can(Permission.MANAGE_ROUTING_RULES) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
+    // Someone who has only routing skills has nothing plain in this tab.
+    onlyAdvanced: (ctx) => !ctx.isGlobalAdmin && !ctx.can(Permission.VIEW_AI_SETTINGS),
   },
   {
     // How members sign in. The two-factor policy, SSO and SCIM were each admin-only before they
@@ -184,7 +194,7 @@ export const SettingsPage = () => {
   };
 
   const visibleTabs = SETTINGS_TABS.filter((tab) => (tab.visible ? tab.visible(ctx) : true)).filter(
-    (tab) => !tab.advanced || showAdvanced || tab.id === hashTab
+    (tab) => !(tab.advanced || tab.onlyAdvanced?.(ctx)) || showAdvanced || tab.id === hashTab
   );
   const validIds = visibleTabs.map((tab) => tab.id);
 
