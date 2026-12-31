@@ -157,7 +157,7 @@ const OpenEditDialog = ({
             This is a merged case. Edit its wording here; to change what this case is about,
             {mayRemoveCase(entry)
               ? ' Unmerge it.'
-              : ' only a moderator covering every team it serves, or an org admin, can Unmerge it.'}
+              : ' only a moderator covering every team it serves, or a workspace admin, can Unmerge it.'}
           </p>
         )}
         <div className="space-y-4">

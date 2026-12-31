@@ -181,7 +181,9 @@ hidden automation tab pauses CSS transitions, which freezes measured colours mid
   toolbars, list headers: `size="sm"`.
 - **Variants**: `default` (form field), `chip` (status/priority chip in headers and cards), `value`
   (compact sentence-case value in a meta row), `popover` (a menu opened from your own trigger).
-  `size` applies to `default`.
+  `size` applies to `default`. A `popover` can carry controls at the end of each row (`optionActions`;
+  give each control the `tabIndex` it passes) and a fixed line under the list (`footer`) — see
+  `components/shared/TemplatePicker.tsx`.
 - **Search** turns on by itself at 8 or more options (`SEARCHABLE_FROM`); `searchable` overrides.
 - **Multi**: `multi value={string[]} onChange={(values) => …}` — checklist menu that stays open.
 - **Label** it: `label`, `aria-label`, or an `id` a `<Label htmlFor>` points at. Enforced by

@@ -102,6 +102,8 @@ export const Select = forwardRef<unknown, SelectProps>(
       open,
       onOpenChange,
       panelProps,
+      optionActions,
+      footer,
       creatable = false,
       onCreate,
       createLabel,
@@ -185,6 +187,8 @@ export const Select = forwardRef<unknown, SelectProps>(
           open={open}
           onOpenChange={onOpenChange}
           panelProps={panelProps}
+          optionActions={optionActions}
+          footer={footer}
           noOptionsMessage={props.noOptionsMessage}
           filterOption={props.filterOption}
           searchable={searchable ?? true}
@@ -330,6 +334,7 @@ export const Select = forwardRef<unknown, SelectProps>(
           {createPortal(
             <div
               aria-hidden
+              data-dialog-layer=""
               data-testid="select-sheet-scrim"
               className={SHEET_SCRIM}
               // Keep the focus in the select, so the menu is closed here, after the click.

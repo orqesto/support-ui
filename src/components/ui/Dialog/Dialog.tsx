@@ -87,6 +87,8 @@ export const Dialog = ({
   */
   return createPortal(
     <div
+      // The backdrop too belongs to the dialog: a press on it is not a press on the page behind.
+      data-dialog-layer=""
       className={cn(
         `flex fixed inset-0 ${DIALOG_LAYER} justify-center items-center`,
         sheetOnPhone && DIALOG_SHEET_WRAPPER

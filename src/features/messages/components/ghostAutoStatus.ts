@@ -41,7 +41,10 @@ export const autoStatusText = (
     const words = phraseWords(status) ?? askHeldWords(status.reason, status.checkReason);
     return `Held · ${words ?? 'held for a person'}`;
   }
-  if (status.kind === 'would_send') return 'Check only · would have been sent';
+  if (status.kind === 'would_send')
+    return status.byRule
+      ? 'Suggested · this rule does not send'
+      : 'Check only · would have been sent';
   if (status.reason === 'low_confidence') {
     // Also on a restricted topic (2026-11-25): the topic first — it matters more than the score.
     const topic =

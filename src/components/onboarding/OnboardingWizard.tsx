@@ -38,6 +38,7 @@ import { useBackendVersion } from '@/hooks/useBackendVersion';
 import { getApiErrorMessage, getErrorBody } from '@/lib/errorMessages';
 import { logger } from '@/lib/logger';
 import { subscriptionService } from '@/services/subscription.service';
+import { settingsPathText } from '@/lib/settingsMap';
 
 type StepNumber = OnboardingState['currentStep'];
 
@@ -307,7 +308,7 @@ export const OnboardingWizard = () => {
       // way out) cannot be followed here: say what can.
       const noPlanWithoutDatabaseStep = `This workspace has no active plan. ${
         showPaymentStep ? 'Choose one in the Payment step (Free included), or use' : 'Use'
-      } “Finish later”, then connect your own Postgres in Settings › Integrations › Database (turn on “Show advanced settings”).`;
+      } “Finish later”, then connect your own Postgres in ${settingsPathText('integrations', 'database')} (turn on “Show advanced settings”).`;
       setExitError(
         getErrorBody(error)?.code === 'MANAGED_DB_NOT_ENTITLED'
           ? steps.includes('database')

@@ -380,10 +380,10 @@ describe('Keyword rules: no AI provider to check the replies', () => {
     renderSection();
     await waitFor(() => expect(warning()).toBeTruthy());
     expect(NO_AI_PROVIDER_WARNING).toBe(
-      'No AI provider is set up. Every keyword rule reply is checked by AI before it is sent, so until a provider is set up no rule reply is sent: each one is held for a person.'
+      'No AI provider is set up. Every keyword rule reply is checked by AI before it is sent, so until a provider is set up no rule reply is sent or suggested: each one is held for a person.'
     );
     const link = screen.getByRole('link', { name: 'Set up an AI provider' });
-    expect(link.getAttribute('href')).toBe('/settings#integrations/ai-providers');
+    expect(link.getAttribute('href')).toBe('/settings#ai/ai-providers');
   });
 
   it('someone who cannot manage integrations is told to ask an admin, with no link', async () => {
@@ -468,7 +468,7 @@ describe('Keyword rules: the backend says whether its AI can be used (`usable`)'
     expect(held()?.textContent).toContain(UNUSABLE_AI_PROVIDER_WARNING);
     expect(held()?.textContent).not.toContain(NO_AI_PROVIDER_WARNING);
     expect(screen.getByRole('link', { name: 'Check the AI provider' }).getAttribute('href')).toBe(
-      '/settings#integrations/ai-providers'
+      '/settings#ai/ai-providers'
     );
   });
 

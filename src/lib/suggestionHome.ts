@@ -1,3 +1,7 @@
+import { settingsPath, settingsSectionInfo } from '@/lib/settingsMap';
+
+const sectionLabel = (tab: string, section: string): string =>
+  settingsSectionInfo(tab, section).label;
 /**
  * Where a learning suggestion is decided. Owner rule: every suggestion is decided only in the
  * feature it belongs to; Settings › AI › Learning activity only SHOWS what the engine found.
@@ -48,17 +52,31 @@ export const suggestionHome = (row: SuggestionRef): SuggestionHome | null => {
     case 'routing':
       return {
         label:
-          row.suggestionType === 'propose_rule' ? 'Routing Rules' : 'Routing Rules › Suggestions',
-        href: '/settings#rules/routing',
+          row.suggestionType === 'propose_rule'
+            ? sectionLabel('rules', 'routing')
+            : `${sectionLabel('rules', 'routing')} › Suggestions`,
+        href: settingsPath('rules', 'routing'),
       };
     case 'spam':
-      return { label: 'Spam Rules › Suggestions', href: '/settings#rules/spam' };
+      return {
+        label: `${sectionLabel('rules', 'spam')} › Suggestions`,
+        href: settingsPath('rules', 'spam'),
+      };
     case 'detection':
-      return { label: 'Detection Rules › Suggestions', href: '/settings#rules/detection' };
+      return {
+        label: `${sectionLabel('rules', 'detection')} › Suggestions`,
+        href: settingsPath('rules', 'detection'),
+      };
     case 'reply_style':
-      return { label: 'AI Prompts › Suggested house style', href: '/settings#ai/prompts' };
+      return {
+        label: `${sectionLabel('ai', 'prompts')} › Suggested house style`,
+        href: settingsPath('ai', 'prompts'),
+      };
     case 'auto_reply':
-      return { label: 'Automatic replies › Suggestions', href: '/settings#ai/auto-reply' };
+      return {
+        label: 'Automatic replies › Suggestions',
+        href: settingsPath('replies', 'auto-reply'),
+      };
     default:
       return null;
   }

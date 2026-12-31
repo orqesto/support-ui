@@ -57,10 +57,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Learning activity', () => {
-  it('a routing row links to Routing Rules and carries no decide button', async () => {
+  it('a routing row links to Routing rules and carries no decide button', async () => {
     rows.list = [row(1, 'routing', 'resolve_routing_disagreement', { options: [] })];
     renderIt();
-    const link = await screen.findByRole('button', { name: /Decide in Routing Rules/ });
+    const link = await screen.findByRole('button', { name: /Decide in Routing rules/ });
     expect(screen.queryByRole('button', { name: 'Accept this suggestion' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
@@ -79,7 +79,7 @@ describe('Learning activity', () => {
     ];
     renderIt();
     await screen.findAllByRole('button', { name: /Decide in/ });
-    for (const name of ['Knowledge Base', 'Spam Rules', 'Detection Rules', 'AI Prompts', 'Automatic replies']) {
+    for (const name of ['Knowledge Base', 'Spam rules', 'Detection rules', 'AI prompts', 'Automatic replies']) {
       expect(screen.getAllByRole('button', { name: new RegExp(`Decide in ${name}`) }).length).toBeGreaterThan(0);
     }
     expect(screen.queryByRole('button', { name: 'Accept this suggestion' })).toBeNull();

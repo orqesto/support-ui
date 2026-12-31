@@ -13,6 +13,7 @@ import {
   DialogClose,
 } from '@/components/ui/Dialog';
 import { Spinner } from '@/components/ui/Spinner';
+import { SearchDiagnosticsCard } from '@/components/console/maintenance/SearchDiagnosticsCard';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { FailureAnalysisCard } from '@/components/console/FailureAnalysisCard';
 import { WorkspaceHealthCard } from '@/components/console/WorkspaceHealthCard';
@@ -310,6 +311,10 @@ export const PlatformSystem = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Why a workspace's search is slow: plans and data sizes, read-only. From Maintenance
+          (2026-12-30): it repairs nothing. */}
+      <SearchDiagnosticsCard />
     </div>
   );
 };

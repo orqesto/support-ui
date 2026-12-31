@@ -72,7 +72,7 @@ export const PriorityRulesSettings = () => {
   return (
     <RuleEditor<PriorityRuleView, PriorityRuleFormData>
       {...ruleManagement}
-      title="Priority Rules"
+      title="Priority rules"
       description="Decide which threads are critical, high, medium, or low"
       dialogTitle="Priority Rule"
       emptyMessage="No priority rules configured. Every thread will be treated as medium priority until one exists."

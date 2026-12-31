@@ -1,6 +1,6 @@
 /**
  * Settings › Rules › Reply templates (build spec B): everyone who reads messages sees the list;
- * "New template" needs MANAGE_REPLY_TEMPLATES; edit/archive show only on templates the server says
+ * "New template" needs MANAGE_REPLY_TEMPLATES; edit/delete show only on templates the server says
  * the caller may change (`canEdit`); a backend without templates shows no list.
  */
 import { forwardRef, useImperativeHandle } from 'react';
@@ -10,7 +10,6 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Permission } from '@/types/roles';
 import { chooseOption } from '@/test/chooseOption';
-import { useAdvancedStore } from '@/features/settings/advanced';
 
 const list = vi.fn();
 const create = vi.fn();
@@ -55,14 +54,16 @@ vi.mock('@/components/shared/RichTextEditor', () => ({
     }
   ),
 }));
-// The other rule tabs are not under test here.
-vi.mock('../SpamRulesSettings', () => ({ SpamRulesSettings: () => <p>spam rules</p> }));
-vi.mock('../DetectionRulesSettings', () => ({ DetectionRulesSettings: () => null }));
-vi.mock('../RoutingRulesSettings', () => ({ RoutingRulesSettings: () => null }));
-vi.mock('../PriorityRulesSettings', () => ({ PriorityRulesSettings: () => null }));
+// The other sections of the Replies tab are not under test here.
+vi.mock('../AutoReplyConfiguration', () => ({
+  AutoReplyConfiguration: () => <p>automatic replies</p>,
+}));
+vi.mock('../BotTextsSection', () => ({ BotTextsSection: () => null }));
+vi.mock('../LeadQualificationGate', () => ({ LeadQualificationGate: () => null }));
+vi.mock('../AiDraftsSettings', () => ({ AiDraftsSettings: () => null }));
 
 const { ReplyTemplatesSettings } = await import('../ReplyTemplatesSettings');
-const { RulesSettings } = await import('../RulesSettings');
+const { RepliesSettings } = await import('../RepliesSettings');
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: 1,
@@ -78,7 +79,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  perms.granted = new Set([Permission.VIEW_MESSAGES]);
+  perms.granted = new Set([Permission.VIEW_MESSAGES, Permission.VIEW_AI_SETTINGS]);
   perms.orgAdmin = false;
   list.mockResolvedValue({
     unavailable: false,
@@ -108,12 +109,12 @@ describe('ReplyTemplatesSettings', () => {
     expect(within(items[1]).getByText('Both')).toBeInTheDocument();
   });
 
-  it('edit and archive only on templates the server says the caller may change', async () => {
+  it('edit and delete only on templates the server says the caller may change', async () => {
     render(<ReplyTemplatesSettings />);
     expect(await screen.findByRole('button', { name: 'Edit Refund approved' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive Refund approved' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Refund approved' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit Outage update' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Archive Outage update' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Outage update' })).toBeNull();
   });
 
   it('"New template" needs MANAGE_REPLY_TEMPLATES', async () => {
@@ -214,58 +215,49 @@ describe('ReplyTemplatesSettings', () => {
     );
   });
 
-  it('archive asks first, then archives', async () => {
+  it('delete asks first, then archives it on the server', async () => {
     archive.mockResolvedValue(undefined);
     const user = userEvent.setup();
     render(<ReplyTemplatesSettings />);
-    await user.click(await screen.findByRole('button', { name: 'Archive Refund approved' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete Refund approved' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(archive).toHaveBeenCalledWith(1));
   });
 });
 
-describe('RulesSettings — the Reply templates tab', () => {
-  const renderRules = (section?: string) =>
+describe('Settings › Replies: the Reply templates section', () => {
+  const renderReplies = (section?: string) =>
     render(
       <MemoryRouter>
-        <RulesSettings section={section} />
+        <RepliesSettings section={section} />
       </MemoryRouter>
     );
 
-  it('#rules/templates opens the tab for anyone who reads messages', async () => {
-    renderRules('templates');
+  it('#replies/templates opens the section for anyone who reads messages', async () => {
+    renderReplies('templates');
     expect(await screen.findByText('Refund approved')).toBeInTheDocument();
   });
 
-  it('a permission lost while the tab is open takes its content away too', async () => {
+  it('a permission lost while the section is open takes its content away too', async () => {
     const user = userEvent.setup();
-    const view = renderRules();
+    const view = renderReplies();
     await user.click(screen.getByText('Reply templates'));
     expect(await screen.findByText('Refund approved')).toBeInTheDocument();
     perms.granted = new Set();
     view.rerender(
       <MemoryRouter>
-        <RulesSettings />
+        <RepliesSettings />
       </MemoryRouter>
     );
     expect(screen.queryByText('Refund approved')).toBeNull();
   });
 
-  it('without VIEW_MESSAGES the tab is hidden and the deep link falls back to spam (Advanced on)', () => {
-    perms.granted = new Set();
-    useAdvancedStore.setState({ show: true });
-    renderRules('templates');
+  it('without VIEW_MESSAGES the section is hidden and the link falls back to the first one', () => {
+    perms.granted = new Set([Permission.VIEW_AI_SETTINGS]);
+    renderReplies('templates');
     expect(screen.queryByText('Reply templates')).toBeNull();
-    expect(screen.getByText('spam rules')).toBeInTheDocument();
+    expect(screen.getByText('automatic replies')).toBeInTheDocument();
     expect(list).not.toHaveBeenCalled();
-  });
-
-  it('with no section the role can see and Advanced off, the tab says so instead of opening a hidden panel', () => {
-    perms.granted = new Set();
-    useAdvancedStore.setState({ show: false });
-    renderRules('templates');
-    expect(screen.getByText(/Nothing to show here/i)).toBeVisible();
-    expect(screen.queryByText('spam rules')).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { settingsPathText } from '@/lib/settingsMap';
+
 /**
  * The one-off repairs Console → Maintenance can run (backend `/api/system/*`, each global-admin
  * only, dry run unless `apply` is exactly `true`, audit-logged on apply). Each runs in ONE
@@ -17,6 +19,8 @@ export interface RepairEntry {
   method?: 'post' | 'get';
   /** A read-only report: no Apply. */
   checkOnly?: boolean;
+  /** A report read before one repair: shown inside that repair's row, not as a row of its own. */
+  reportFor?: string;
   /** Runs in the background: a GET on the same path reads the newest run. */
   hasProgress?: boolean;
   /** A warning shown before Apply. */
@@ -129,6 +133,7 @@ export const REPAIRS: RepairEntry[] = [
     path: 'relayed-fusion-report',
     method: 'get',
     checkOnly: true,
+    reportFor: 'repair-relayed-direction',
   },
   {
     id: 'spoofed-sender-report',
@@ -158,18 +163,21 @@ export const REPAIRS: RepairEntry[] = [
 
 /** Repairs that have a screen of their own — listed so the page names every repair. */
 export const REPAIRS_ELSEWHERE: Array<{ label: string; where: string }> = [
-  { label: 'KB question text clean-up', where: 'Workspace Settings → System → Cleanup' },
+  {
+    label: 'KB question text clean-up',
+    where: `Workspace ${settingsPathText('system', 'cleanup')}`,
+  },
   {
     label: 'Repair bounce damage',
-    where: 'Workspace Settings → System → Cleanup (Bounce repair)',
+    where: `Workspace ${settingsPathText('system', 'cleanup')} (Bounce repair)`,
   },
   {
     label: 'Split a merged thread',
-    where: 'Workspace Settings → System → Cleanup (Bounce repair)',
+    where: `Workspace ${settingsPathText('system', 'cleanup')} (Bounce repair)`,
   },
   {
     label: 'Re-read a KB mailbox’s history',
-    where: 'Workspace Settings → System → Cleanup (Knowledge base repair)',
+    where: `Workspace ${settingsPathText('system', 'cleanup')} (Knowledge base repair)`,
   },
 ];
 

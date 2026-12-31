@@ -32,6 +32,7 @@ import { ComposeNewAiDraft, type ComposeAiNote } from './ComposeNewAiDraft';
 import { COMPOSER_SEND, COMPOSER_TOOL, SEND_SHORTCUT } from './messageDetailConstants';
 import { TemplatePicker } from '@/components/shared/TemplatePicker';
 import { useComposerTemplates } from './composer/useComposerTemplates';
+import { settingsPathText } from '@/lib/settingsMap';
 
 // The addressing rows' names, as in a mail client: small, muted, one column wide.
 const ROW_LABEL = 'w-14 shrink-0 text-xs text-muted-foreground';
@@ -355,8 +356,9 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
                   <span className="text-xs text-destructive">{sourcesError}</span>
                 ) : emailSources.length === 0 ? (
                   <span className="text-xs text-muted-foreground">
-                    No email source you can send from. An admin can add one in Settings → Connected
-                    Services, or give you access to its team.
+                    No email source you can send from. An admin can add one in
+                    {settingsPathText('integrations', 'message-sources')}, or give you access to its
+                    team.
                   </span>
                 ) : (
                   <Select
@@ -474,6 +476,7 @@ export const ComposeNewModal = ({ open, onClose }: Props) => {
               {/* The thread box's templates: Compose new starts a thread. */}
               <TemplatePicker
                 use="thread"
+                manage
                 onPick={(template) => void insertTemplate(template)}
                 disabled={submitting || aiBusy}
                 triggerClassName={`${COMPOSER_TOOL} h-auto`}

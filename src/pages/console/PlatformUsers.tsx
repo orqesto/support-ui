@@ -9,6 +9,7 @@ import { getButtonClasses } from '@/components/ui/Button/button.styles';
 import { Select } from '@/components/ui/Select';
 import { DataTable, type ColumnDef } from '@/components/ui/DataTable';
 import { ConsoleLoading } from '@/components/console/ConsoleLoading';
+import { GlobalAdminMembershipsCard } from '@/components/console/maintenance/GlobalAdminMembershipsCard';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { CONSOLE_PAGE_SIZE as PAGE_SIZE } from '@/components/console/consoleConstants';
 import { usePlatformUsers } from '@/hooks/usePlatformAdmin';
@@ -175,7 +176,9 @@ export const PlatformUsers = () => {
       id: 'joined',
       header: 'Joined',
       cell: (row) => (
-        <span className="font-mono whitespace-nowrap text-muted-foreground">{formatDate(row.createdAt)}</span>
+        <span className="font-mono whitespace-nowrap text-muted-foreground">
+          {formatDate(row.createdAt)}
+        </span>
       ),
     },
   ];
@@ -231,7 +234,9 @@ export const PlatformUsers = () => {
     <div className="flex flex-col gap-4 h-full min-h-0">
       <ConsolePageHeader title="Users" description="Every user across all workspaces." />
 
-      <Card className="flex overflow-hidden flex-col flex-1 min-h-0">
+      {/* Never under 24rem: with the memberships card below, a short screen scrolls the page
+          instead of squeezing the table away. */}
+      <Card className="flex overflow-hidden flex-col flex-1 min-h-[24rem]">
         <CardHeader className="flex-shrink-0">
           <CardTitle>Directory</CardTitle>
         </CardHeader>
@@ -269,6 +274,10 @@ export const PlatformUsers = () => {
         </CardContent>
       </Card>
 
+      {/* From Maintenance (2026-12-30): it decides who has access, so it sits with the users. */}
+      <div className="flex-shrink-0">
+        <GlobalAdminMembershipsCard />
+      </div>
     </div>
   );
 };

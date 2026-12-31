@@ -110,6 +110,8 @@ describe('PlatformMaintenance — background jobs', () => {
   it('the switch PATCHes that job', async () => {
     renderPage();
     const sweep = await screen.findByTestId('job-lostJobSweep');
+    // Its group is closed while every job in it is on and fine.
+    fireEvent.click(screen.getByRole('button', { name: 'Threads and mail' }));
     fireEvent.click(within(sweep).getByRole('switch'));
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith('/api/system/maintenance/jobs/lostJobSweep', {
@@ -301,6 +303,7 @@ describe('PlatformMaintenance — repairs', () => {
   it('each job switch is named by its job, not by its state', async () => {
     renderPage();
     await screen.findByTestId('job-lostJobSweep');
+    fireEvent.click(screen.getByRole('button', { name: 'Threads and mail' }));
     expect(screen.getByRole('switch', { name: 'Lost-job sweep' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Nightly cleanup' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Repairs allowed' })).toBeTruthy();
@@ -648,11 +651,10 @@ describe('PlatformMaintenance — lost attachments repair', () => {
 });
 
 describe('PlatformMaintenance — tools moved from Console → System', () => {
-  it('shows the sync checkpoints and the global-admin memberships cards', async () => {
+  it('shows the sync checkpoints card', async () => {
     renderPage();
     expect(await screen.findByText('Sync checkpoints')).toBeTruthy();
     expect(screen.getByText(/2 checkpoints stored/)).toBeTruthy();
-    expect(screen.getByText('Global-admin memberships')).toBeTruthy();
   });
 });
 

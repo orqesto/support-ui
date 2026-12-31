@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Timer } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
@@ -25,6 +25,14 @@ export const SLAConfigSettings = () => {
   const [noChanges, setNoChanges] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The "saved" mark clears itself after two seconds; the timer must not outlive the page.
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+    },
+    []
+  );
   // The row whose "Reset to default" is in flight (`<type>:<key>`).
   const [resetting, setResetting] = useState<string | null>(null);
   // Bumped per row on a reset: its inputs start over from the default (dropping typed text).
@@ -127,7 +135,8 @@ export const SLAConfigSettings = () => {
         setBaseline(sentRows.map((row) => (sentOf(row) ? (storedOf(row) ?? row) : row)));
         setConfig((prev) => (prev ? { ...prev, rows: prev.rows.map(settle) } : prev));
         setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
+        if (savedTimer.current) clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSaved(false), 2000);
       })
       .catch((err) => setError(getApiErrorMessage(err) ?? 'Failed to save SLA configuration'))
       .finally(() => setSaving(false));
@@ -248,7 +257,7 @@ export const SLAConfigSettings = () => {
       <div>
         <h3 className="font-display flex gap-2 items-center text-sm font-semibold mb-1">
           <Timer className="w-4 h-4" />
-          SLA Thresholds
+          SLA targets
         </h3>
         <p className="text-xs text-muted-foreground mb-4">
           Response and resolution targets per priority and channel. Changes apply to new tickets and

@@ -340,7 +340,7 @@ describe('Audit Logs — the automatic replies view (backend 2026-11-23)', () =>
     const BOUND = 'Showing the last 7 days — choose a date range for older entries.';
     // CONTROL: without a reason or a channel the list is not bounded, and nothing says it is.
     expect(screen.queryByText(BOUND)).toBeNull();
-    await pick('Filter by reason', 'Would have been sent (check-only mode)');
+    await pick('Filter by reason', 'Would have been sent (kept as a draft)');
     await waitFor(() => expect(lastAsked().reason).toBe('would_send'));
     // The backend bounds such a list to the last 7 days when no date is given: said.
     expect(screen.getByText(BOUND)).toBeInTheDocument();

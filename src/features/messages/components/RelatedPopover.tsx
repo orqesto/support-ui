@@ -113,8 +113,8 @@ export const RelatedPopover = ({ label, onClose, children }: RelatedPopoverProps
   // Desktop only: phones show this as a bottom sheet pinned to the screen edges by CSS.
   const isPhone = useIsPhone();
   /*
-    v4 draws the 380px popover left-aligned under its chip. In the 640px slide-over a chip that
-    starts ~280px in pushes it past the panel's right edge, where overflow-hidden cuts it off — so
+    v4 draws the 380px popover left-aligned under its chip. In a narrow pane (the split view) a
+    chip that starts ~280px in pushes it past the panel's right edge, where overflow-hidden cuts it off — so
     it is measured when it opens and moved left just enough to fit.
   */
   const [shift, setShift] = useState(0);
@@ -203,7 +203,7 @@ export const RelatedPopover = ({ label, onClose, children }: RelatedPopoverProps
     <>
       {/* Phones: the popover is a bottom sheet over a scrim. A press on the scrim is outside the
           popover, so the listener above closes it — the scrim needs no handler of its own. */}
-      <div aria-hidden data-testid="related-scrim" className={MOBILE_SCRIM} />
+      <div aria-hidden data-dialog-layer="" data-testid="related-scrim" className={MOBILE_SCRIM} />
       <div
         ref={ref}
         role="dialog"

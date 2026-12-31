@@ -66,6 +66,7 @@ const database = {
 
 let payload: Record<string, unknown> = {};
 vi.mock('@/hooks/usePlatformAdmin', () => ({
+  usePlatformWorkspaces: () => ({ isLoading: false, data: { data: [] } }),
   usePlatformQueueStatus: () => ({ isLoading: false, isError: false, data: payload }),
   usePlatformQueueHistory: () => ({ isLoading: false, isError: false, error: null, data: [] }),
 }));

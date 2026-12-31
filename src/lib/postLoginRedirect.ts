@@ -8,8 +8,8 @@
  * on its way to /login. SSO leaves the site, so the SSO buttons park it in sessionStorage just
  * before the jump (after any clear) and the SSO callback takes it back.
  *
- * Only a same-site path is accepted (`/x`, never `//host` or `/\host`), so `next` can never send
- * a user to another site.
+ * Only a same-site path is accepted (`/x`, never `//host` or `/\host`, and nothing with a tab or
+ * a line break in it), so `next` can never send a user to another site.
  */
 
 const DEFAULT_AFTER_LOGIN = '/dashboard';
@@ -18,11 +18,16 @@ const SSO_NEXT_KEY = 'odly:post-login-next';
 const NOT_WORTH_RETURNING = ['/', '/login', '/signup', '/forgot-password', '/reset-password'];
 
 type PathLike = { pathname: string; search?: string; hash?: string };
+// eslint-disable-next-line no-control-regex -- the control characters are what is looked for
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 
 /** A same-site path to return to, or null when the value is missing or unsafe. */
 export const safeNextPath = (raw: string | null | undefined): string | null => {
   if (!raw) return null;
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return null;
+  // A browser drops tabs and line breaks from an address before it reads it, so `/<tab>/host`
+  // is `//host` to it: another site. No real path holds a control character (they are encoded).
+  if (CONTROL_CHARACTER.test(raw)) return null;
   const pathname = raw.split(/[?#]/)[0] ?? '';
   if (NOT_WORTH_RETURNING.includes(pathname)) return null;
   return raw;

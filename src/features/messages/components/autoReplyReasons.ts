@@ -214,7 +214,7 @@ const reviewReasonFilter = (code: string): { value: string; label: string } => (
 
 /** The reasons the Audit Logs filter offers, most asked-for first. */
 export const AUTO_REPLY_REASON_FILTERS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: WOULD_SEND, label: 'Would have been sent (check-only mode)' },
+  { value: WOULD_SEND, label: 'Would have been sent (kept as a draft)' },
   reviewReasonFilter('restricted_topic'),
   reviewReasonFilter('hold_phrase'),
   reviewReasonFilter('reply_unchecked'),

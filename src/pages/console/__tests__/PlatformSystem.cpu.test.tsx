@@ -27,6 +27,7 @@ const resources = {
 };
 
 vi.mock('@/hooks/usePlatformAdmin', () => ({
+  usePlatformWorkspaces: () => ({ isLoading: false, data: { data: [] } }),
   usePlatformQueueStatus: () => ({
     isLoading: false,
     isError: false,
@@ -38,7 +39,9 @@ vi.mock('@/hooks/usePlatformAdmin', () => ({
 }));
 vi.mock('@/components/console/FailureAnalysisCard', () => ({ FailureAnalysisCard: () => null }));
 vi.mock('@/components/console/WorkspaceHealthCard', () => ({ WorkspaceHealthCard: () => null }));
-vi.mock('@/services/license.service', () => ({ licenseService: { getLicenseStatus: vi.fn(() => Promise.resolve(null)) } }));
+vi.mock('@/services/license.service', () => ({
+  licenseService: { getLicenseStatus: vi.fn(() => Promise.resolve(null)) },
+}));
 
 import { PlatformSystem } from '../PlatformSystem';
 
@@ -47,7 +50,9 @@ afterEach(cleanup);
 describe('PlatformSystem — CPU in cores', () => {
   it('shows the cores behind the CPU percentage and every reading behind the status', () => {
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
         <PlatformSystem />
       </QueryClientProvider>
     );
@@ -64,12 +69,25 @@ describe('PlatformSystem — CPU in cores', () => {
 describe('PlatformSystem — health only', () => {
   it('no longer carries the run-something cards (they live on Console → Maintenance)', () => {
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
         <PlatformSystem />
       </QueryClientProvider>
     );
     expect(screen.queryByText('Sync checkpoints')).toBeNull();
     expect(screen.queryByText('Global-admin memberships')).toBeNull();
     expect(screen.queryByText('Maintenance')).toBeNull();
+  });
+
+  it('carries search diagnostics: a read-only report, moved from Maintenance', () => {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <PlatformSystem />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('Search diagnostics')).toBeTruthy();
   });
 });

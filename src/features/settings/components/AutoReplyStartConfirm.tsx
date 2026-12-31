@@ -5,6 +5,7 @@ import { integrationsService } from '@/services/integrations.service';
 import { sourceAddressLabel } from '@/services/sourceAddressLabel';
 import { logger } from '@/lib/logger';
 import type { AutoReplyMode } from '@/services/organization.service';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * What is about to be switched on:
@@ -227,7 +228,7 @@ export function AutoReplyStartConfirm({
             <p>
               {mailboxes.off === 0
                 ? 'No mailbox is connected, so nothing is sent until one is.'
-                : `Every mailbox has its "Automatic replies" switch off${team ? ` for ${team}` : ''}, so nothing is sent until one is switched on (Settings → Integrations).`}
+                : `Every mailbox has its "Automatic replies" switch off${team ? ` for ${team}` : ''}, so nothing is sent until one is switched on (${settingsPathText('integrations', 'message-sources')}).`}
             </p>
           )}
           {mailboxes.state === 'ready' && mailboxes.sending.length > 0 && mailboxes.off > 0 && (

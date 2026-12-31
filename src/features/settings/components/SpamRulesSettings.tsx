@@ -74,7 +74,7 @@ export const SpamRulesSettings = () => {
       {...ruleManagement}
       rules={filteredRules}
       renderPattern={prettifyRulePattern}
-      title="Spam Detection Rules"
+      title="Spam rules"
       description="Configure rules and red flags for spam detection"
       dialogTitle="Spam Rule"
       renderBanners={() => (

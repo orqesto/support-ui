@@ -96,6 +96,7 @@ export const TicketComposerTools = ({
     />
     <TemplatePicker
       use="ticket"
+      manage
       onPick={onInsertTemplate}
       disabled={disabled}
       triggerClassName={`${COMPOSER_TOOL} h-auto`}

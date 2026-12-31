@@ -92,6 +92,23 @@ export type ChatWidgetSessionsPage = {
   total: number;
   totalPages: number;
 };
+/** Where a bot line came from. `sources` is filled only for `knowledge`. */
+export type ChatAnswerSource = {
+  kind: 'about_us' | 'rule' | 'fixed' | 'knowledge';
+  sources: Array<{
+    kind: 'knowledge_base' | 'documentation';
+    /** null = the reader may not open it, or (`removed`) it no longer exists. */
+    title: string | null;
+    /** Team names; empty = for the whole workspace. */
+    teams: string[];
+    removed: boolean;
+  }>;
+  /**
+   * Only for `knowledge`: false = `sources` are all the AI was given, not known which it used.
+   * Absent (an older backend) reads as before.
+   */
+  sourcesUsed?: boolean;
+};
 export type ChatWidgetTranscript = {
   session: ChatWidgetSession;
   messages: Array<{
@@ -103,6 +120,8 @@ export type ChatWidgetTranscript = {
     createdAt: string;
     /** 0–100. */
     confidence: number | null;
+    /** Absent on a visitor's line and from an older backend; null = the row names no source. */
+    answerSource?: ChatAnswerSource | null;
   }>;
   truncated: boolean;
 };

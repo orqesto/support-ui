@@ -12,10 +12,12 @@ import { Spinner } from '@/components/ui/Spinner';
 import { Toggle } from '@/components/ui/Toggle';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { JobActivityCard } from '@/components/console/maintenance/JobActivityCard';
-import { GlobalAdminMembershipsCard } from '@/components/console/maintenance/GlobalAdminMembershipsCard';
-import { SearchDiagnosticsCard } from '@/components/console/maintenance/SearchDiagnosticsCard';
+import { JobGroupSection } from '@/components/console/maintenance/JobGroupSection';
+import { groupJobs } from '@/components/console/maintenance/jobGroups';
+import { LoadTestCard } from '@/components/console/maintenance/LoadTestCard';
 import { SyncCheckpointsCard } from '@/components/console/maintenance/SyncCheckpointsCard';
 import { SpoofedSenderReportView } from '@/components/console/maintenance/SpoofedSenderReportView';
+import { SplitThreadsView } from '@/components/console/maintenance/SplitThreadsView';
 import { TrustedAddressesCard } from '@/components/console/maintenance/TrustedAddressesCard';
 import { AnalyticsExclusionsCard } from '@/components/console/maintenance/AnalyticsExclusionsCard';
 import { LISTED_REPAIRS, ListedRepairRow } from '@/components/console/maintenance/ListedRepairRow';
@@ -75,6 +77,8 @@ const countOf = (count: number, noun: string): string =>
  */
 export const describeProgress = (progress: MaintenanceJobProgress | undefined): string | null => {
   if (!progress) return null;
+  // A run that was held (repairs switched off, …) did nothing: say so, never "In progress".
+  if (typeof progress.held === 'string') return `Not run: ${progress.held}`;
   const { stepsDone, stepsTotal, changed, leftForPerson } = progress;
   if (typeof stepsDone === 'number' && typeof stepsTotal === 'number') {
     const parts = [
@@ -99,17 +103,14 @@ export const describeProgress = (progress: MaintenanceJobProgress | undefined): 
     : rows;
 };
 
+/** The run was recorded as fine, and it did nothing: it was held. */
+const HELD_BADGE = { variant: 'secondary', label: 'Not run' } as const;
+
 const OUTCOME_BADGE = {
   ok: { variant: 'success', label: 'OK' },
   failed: { variant: 'danger', label: 'Failed' },
   skipped: { variant: 'secondary', label: 'Skipped (off)' },
 } as const;
-
-const JOB_GROUPS: Array<{ title: string; match: (job: MaintenanceJob) => boolean }> = [
-  { title: 'Every few minutes or hours', match: (job) => job.schedule.kind === 'interval' },
-  { title: 'Daily', match: (job) => job.schedule.kind === 'daily' },
-  { title: 'At start-up', match: (job) => job.schedule.kind === 'startup' },
-];
 
 const JobRow = ({
   job,
@@ -120,7 +121,8 @@ const JobRow = ({
   onToggle: (enabled: boolean) => void;
   pending: boolean;
 }) => {
-  const outcome = job.lastRun ? OUTCOME_BADGE[job.lastRun.outcome] : null;
+  const held = job.lastRun?.outcome === 'ok' && typeof job.lastRun.progress?.held === 'string';
+  const outcome = !job.lastRun ? null : held ? HELD_BADGE : OUTCOME_BADGE[job.lastRun.outcome];
   const progress = describeProgress(job.lastRun?.progress);
   return (
     <li className="py-3 border-b border-border last:border-b-0" data-testid={`job-${job.id}`}>
@@ -239,6 +241,7 @@ const RepairRow = ({
   };
 
   const applyDisabled = !allowed || needsWorkspace || busy !== null || checked === null;
+  const reports = REPAIRS.filter((entry) => entry.reportFor === repair.id);
 
   return (
     <li
@@ -294,18 +297,37 @@ const RepairRow = ({
       {checked &&
         (repair.id === 'spoofed-sender-report' ? (
           <SpoofedSenderReportView title="Check (nothing changed)" result={checked} />
+        ) : repair.id === 'split-campaign-threads' ? (
+          <SplitThreadsView title="Check (nothing changed)" result={checked} />
         ) : repair.pagedByEventId ? (
           <LostAttachmentsView title="Check (nothing changed)" result={checked} />
         ) : (
           <RepairResultView title="Check (nothing changed)" result={checked} />
         ))}
       {applied &&
-        (repair.pagedByEventId ? (
+        (repair.id === 'split-campaign-threads' ? (
+          <SplitThreadsView title="Applied" result={applied} />
+        ) : repair.pagedByEventId ? (
           <LostAttachmentsView title="Applied" result={applied} />
         ) : (
           <RepairResultView title="Applied" result={applied} />
         ))}
       {progress && <RepairResultView title="Newest run" result={progress} />}
+      {reports.length > 0 && (
+        <ul
+          className="pl-4 mt-2 border-l-2 border-border"
+          aria-label={`Reports for ${repair.label}`}
+        >
+          {reports.map((report) => (
+            <RepairRow
+              key={report.id}
+              repair={report}
+              organizationId={organizationId}
+              allowed={allowed}
+            />
+          ))}
+        </ul>
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -525,6 +547,15 @@ export const PlatformMaintenance = () => {
       <ConsolePageHeader
         title="Maintenance"
         description="Everything that runs besides the normal mail work: background jobs and one-off repairs."
+        actions={
+          <Toggle
+            checked={allowed}
+            disabled={toggleRepairs.isPending}
+            onChange={(next) => toggleRepairs.mutate(next)}
+            label={allowed ? 'Repairs allowed' : 'Repairs switched off'}
+            ariaLabel="Repairs allowed"
+          />
+        }
       />
 
       <Card>
@@ -539,35 +570,35 @@ export const PlatformMaintenance = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {JOB_GROUPS.map((group) => {
-            const jobs = state.jobs.filter(group.match);
-            if (jobs.length === 0) return null;
+          {groupJobs(state.jobs).map((entry) => {
+            const rows = (jobs: MaintenanceJob[]) =>
+              jobs.map((job) => (
+                <JobRow
+                  key={job.id}
+                  job={job}
+                  pending={toggleJob.isPending}
+                  onToggle={(enabled) =>
+                    toggleJob.mutate({
+                      id: job.id,
+                      enabled,
+                      startup: job.schedule.kind === 'startup',
+                    })
+                  }
+                />
+              ));
             return (
-              <section key={group.title}>
-                <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
-                <ul>
-                  {jobs.map((job) => (
-                    <JobRow
-                      key={job.id}
-                      job={job}
-                      pending={toggleJob.isPending}
-                      onToggle={(enabled) =>
-                        toggleJob.mutate({
-                          id: job.id,
-                          enabled,
-                          startup: job.schedule.kind === 'startup',
-                        })
-                      }
-                    />
-                  ))}
-                </ul>
-              </section>
+              <JobGroupSection
+                key={entry.group.id}
+                entry={entry}
+                finishedRows={rows(entry.finished)}
+              >
+                {rows(entry.active)}
+              </JobGroupSection>
             );
           })}
+          <JobActivityCard />
         </CardContent>
       </Card>
-
-      <JobActivityCard />
 
       <Card>
         <CardHeader>
@@ -582,20 +613,12 @@ export const PlatformMaintenance = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-4 justify-between items-center">
-            <div>
-              <Toggle
-                checked={allowed}
-                disabled={toggleRepairs.isPending}
-                onChange={(next) => toggleRepairs.mutate(next)}
-                label={allowed ? 'Repairs allowed' : 'Repairs switched off'}
-                ariaLabel="Repairs allowed"
-              />
-              {state.repairs.source === 'default' && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Not saved here yet — following the server&rsquo;s setting.
-                </p>
-              )}
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {allowed ? 'Repairs are allowed' : 'Repairs are switched off'} (the switch at the top
+              of the page).
+              {state.repairs.source === 'default' &&
+                ' Not saved here yet — following the server’s setting.'}
+            </p>
             <div className="w-full max-w-xs">
               <Select
                 inputId="maintenance-workspace"
@@ -618,7 +641,7 @@ export const PlatformMaintenance = () => {
           {/* A result read in one workspace must not sit next to an Apply that now writes to
               another: remount the rows on a switch. */}
           <ul key={workspace || 'none'}>
-            {REPAIRS.map((repair) => (
+            {REPAIRS.filter((repair) => !repair.reportFor).map((repair) => (
               <RepairRow
                 key={repair.id}
                 repair={repair}
@@ -667,12 +690,10 @@ export const PlatformMaintenance = () => {
         />
       )}
 
-      {/* Why a workspace's search is slow: plans and data sizes, read-only (2026-11-04). */}
-      <SearchDiagnosticsCard />
-
-      {/* Platform-wide tools moved here from Console → System (2026-10-20). */}
-      <SyncCheckpointsCard />
-      <GlobalAdminMembershipsCard />
+      {/* Moved here from Console → System (2026-10-20). Search diagnostics is on System, and the
+          global-admin memberships on Users (2026-12-30). */}
+      <SyncCheckpointsCard repairsAllowed={allowed} />
+      <LoadTestCard />
     </div>
   );
 };
