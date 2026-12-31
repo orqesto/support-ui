@@ -14,6 +14,7 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { JobActivityCard } from '@/components/console/maintenance/JobActivityCard';
 import { JobGroupSection } from '@/components/console/maintenance/JobGroupSection';
 import { groupJobs } from '@/components/console/maintenance/jobGroups';
+import { LoadTestCard } from '@/components/console/maintenance/LoadTestCard';
 import { SyncCheckpointsCard } from '@/components/console/maintenance/SyncCheckpointsCard';
 import { SpoofedSenderReportView } from '@/components/console/maintenance/SpoofedSenderReportView';
 import { SplitThreadsView } from '@/components/console/maintenance/SplitThreadsView';
@@ -692,6 +693,7 @@ export const PlatformMaintenance = () => {
       {/* Moved here from Console → System (2026-10-20). Search diagnostics is on System, and the
           global-admin memberships on Users (2026-12-30). */}
       <SyncCheckpointsCard repairsAllowed={allowed} />
+      <LoadTestCard />
     </div>
   );
 };
