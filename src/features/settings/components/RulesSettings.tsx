@@ -2,7 +2,6 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/types/roles';
 import { DetectionRulesSettings } from './DetectionRulesSettings';
 import { PriorityRulesSettings } from './PriorityRulesSettings';
-import { ReplyTemplatesSettings } from './ReplyTemplatesSettings';
 import { RoutingKeysSettings } from './RoutingKeysSettings';
 import { RoutingRulesSettings } from './RoutingRulesSettings';
 import { SettingsSections } from './SettingsSections';
@@ -29,9 +28,6 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
   // MANAGE_ROUTING_RULES (workspace admins and moderators). Without it the sections are hidden
   // rather than a dead end.
   const canManageRouting = hasPermission(Permission.MANAGE_ROUTING_RULES);
-  // Reply templates: every agent who can read messages uses them; who may change one is per
-  // template (`canEdit`) and MANAGE_REPLY_TEMPLATES.
-  const canSeeTemplates = hasPermission(Permission.VIEW_MESSAGES);
   // Routing skills is all editing and every call needs MANAGE_ROUTING_RULES; the page also reads
   // keys, mode and self-edit, which need VIEW_ORGANIZATION_SETTINGS. Without both an agent saw
   // every control, got 403 on each, and read a false "No routing keys defined yet".
@@ -42,7 +38,6 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
     if (sectionId === 'routing-skills') return !canManageSkills;
     if (!canViewRules) return true;
     if (sectionId === 'routing' || sectionId === 'priority') return !canManageRouting;
-    if (sectionId === 'templates') return !canSeeTemplates;
     return false;
   };
 
@@ -55,7 +50,6 @@ export const RulesSettings = ({ section }: RulesSettingsProps = {}) => {
           {active === 'routing' && <RoutingRulesSettings />}
           {active === 'routing-skills' && <RoutingKeysSettings />}
           {active === 'priority' && <PriorityRulesSettings />}
-          {active === 'templates' && <ReplyTemplatesSettings />}
         </>
       )}
     </SettingsSections>

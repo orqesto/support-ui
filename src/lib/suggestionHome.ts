@@ -1,3 +1,4 @@
+import { settingsPath } from '@/lib/settingsMap';
 /**
  * Where a learning suggestion is decided. Owner rule: every suggestion is decided only in the
  * feature it belongs to; Settings › AI › Learning activity only SHOWS what the engine found.
@@ -58,7 +59,7 @@ export const suggestionHome = (row: SuggestionRef): SuggestionHome | null => {
     case 'reply_style':
       return { label: 'AI Prompts › Suggested house style', href: '/settings#ai/prompts' };
     case 'auto_reply':
-      return { label: 'Automatic replies › Suggestions', href: '/settings#ai/auto-reply' };
+      return { label: 'Automatic replies › Suggestions', href: settingsPath('replies', 'auto-reply') };
     default:
       return null;
   }

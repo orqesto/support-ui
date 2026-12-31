@@ -233,6 +233,11 @@ describe('Settings as it is: where a link lands', () => {
     '/settings#organization/security',
     '/settings#organization/notification-roles',
     '/settings#rules/routing-skills',
+    '/settings#ai/auto-reply',
+    '/settings#ai/bot-texts',
+    '/settings#ai/lead-qualification',
+    '/settings#rules/templates',
+    '/settings#replies',
     // The forms other pages and the backend use.
     '/settings?tab=notifications',
     '/settings?tab=notifications&slack=connected',

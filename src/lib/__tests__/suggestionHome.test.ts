@@ -27,7 +27,7 @@ describe('suggestionHome', () => {
 
   it('reply style and auto-reply', () => {
     expect(home('reply_style', 'reply_style.update')?.href).toBe('/settings#ai/prompts');
-    expect(home('auto_reply', 'anything')?.href).toBe('/settings#ai/auto-reply');
+    expect(home('auto_reply', 'anything')?.href).toBe('/settings#replies/auto-reply');
   });
 
   it('anything else has no home (CONTROL: and a kb_quality type outside the KB list)', () => {

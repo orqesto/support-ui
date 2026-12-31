@@ -9,7 +9,9 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 let mockUser: { id: number; role: string; organizationRole?: string } | null = null;
 
 vi.mock('@/stores/authStore', () => ({
-  useAuthStore: vi.fn((selector: (state: { user: typeof mockUser }) => unknown) => selector({ user: mockUser })),
+  useAuthStore: vi.fn((selector: (state: { user: typeof mockUser }) => unknown) =>
+    selector({ user: mockUser })
+  ),
 }));
 vi.mock('@/features/kb', () => ({
   ConfluenceCatalogSection: () => null,
@@ -22,7 +24,13 @@ vi.mock('@/lib/api-client', () => ({
 vi.mock('@/hooks/useBackendVersion', () => ({ useBackendVersion: () => ({ data: undefined }) }));
 vi.mock('../AiDraftsSettings', () => ({ AiDraftsSettings: () => null }));
 vi.mock('@/components/ui/Tabs', () => ({
-  Tabs: ({ tabs, activeTab }: { tabs: Array<{ id: string; label: string }>; activeTab: string }) => (
+  Tabs: ({
+    tabs,
+    activeTab,
+  }: {
+    tabs: Array<{ id: string; label: string }>;
+    activeTab: string;
+  }) => (
     <nav>
       {tabs.map((tab) => (
         <span key={tab.id} data-testid={`ai-tab-${tab.id}`} data-active={tab.id === activeTab}>
@@ -59,12 +67,15 @@ describe('Settings › AI with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: no Lead Qualification, Automatic actions or Learning Trust', () => {
+  it('Advanced off: no Automatic actions or Learning Trust', () => {
     renderAdmin();
-    for (const id of ['lead-qualification', 'automatic-actions', 'learning-trust'])
+    for (const id of ['automatic-actions', 'learning-trust'])
       expect(screen.queryByTestId(`ai-tab-${id}`)).toBeNull();
     expect(screen.getByTestId('ai-tab-prompts')).toBeInTheDocument();
-    expect(screen.getByTestId('ai-tab-auto-reply')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-tab-documentation')).toBeInTheDocument();
+    // Moved to Settings › Replies (2026-12-31).
+    for (const id of ['auto-reply', 'bot-texts', 'lead-qualification'])
+      expect(screen.queryByTestId(`ai-tab-${id}`)).toBeNull();
   });
 
   it('links into hidden sections still open them (#ai/learning-trust, #ai/automatic-actions)', () => {
@@ -79,7 +90,7 @@ describe('Settings › AI with "Show advanced settings"', () => {
     useAdvancedStore.setState({ show: true });
     renderAdmin('learning-trust');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(screen.getByTestId('hash').textContent).toMatch(/^#ai\/(prompts|auto-reply)$/);
+    expect(screen.getByTestId('hash').textContent).toMatch(/^#ai\/prompts$/);
     expect(screen.queryByTestId('ai-tab-learning-trust')).toBeNull();
   });
 
@@ -88,11 +99,11 @@ describe('Settings › AI with "Show advanced settings"', () => {
     expect(screen.getByTestId('ai-tab-automatic-actions')).toHaveAttribute('data-active', 'true');
   });
 
-  it('switching Advanced off on Auto-reply (still shown) keeps you there', () => {
+  it('switching Advanced off on AI Prompts (still shown) keeps you there', () => {
     useAdvancedStore.setState({ show: true });
-    renderAdmin('auto-reply');
+    renderAdmin('prompts');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(screen.getByTestId('ai-tab-auto-reply')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('hash')).toHaveTextContent('#ai/auto-reply');
+    expect(screen.getByTestId('ai-tab-prompts')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('hash')).toHaveTextContent('#ai/prompts');
   });
 });
