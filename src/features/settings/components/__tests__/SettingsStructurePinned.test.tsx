@@ -224,6 +224,9 @@ describe('Settings as it is: where a link lands', () => {
     // An advanced section opens from a link with Advanced off.
     '/settings#rules/spam',
     '/settings#integrations/ai-providers',
+    '/settings#organization/ai-usage',
+    '/settings#ai',
+    '/settings#ai/prompts',
     '/settings#organization/routing-skills',
     '/settings#ai/learning-trust',
     '/settings#sign-in/sso',

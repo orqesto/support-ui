@@ -6,7 +6,7 @@ import { type SLABreachNotification } from '@/hooks/useSLANotifications';
 import { formatBreachAmount, minutesOver } from '@/components/layout/notificationFormat';
 import { useNow } from '@/hooks/useNow';
 import { senderLabel } from '@/lib/visitorEmail';
-import { settingsPathText } from '@/lib/settingsMap';
+import { settingsPath, settingsPathText } from '@/lib/settingsMap';
 
 /**
  * ⚠️ The default arm is load-bearing, not defensive padding. The bell's kind filter is
@@ -65,7 +65,7 @@ export const SLABreachItem = ({
   const isKbAction = (notification.type as string) === KB_AUTOMATIC_ACTION;
   const isNotice = isSlack || isReplyCheck || isKbAction;
   const href = isReplyCheck
-    ? '/settings#integrations/ai-providers'
+    ? settingsPath('ai', 'ai-providers')
     : isKbAction
       ? '/settings#ai/automatic-actions'
       : isSlack
@@ -122,7 +122,7 @@ export const SLABreachItem = ({
         {isReplyCheck ? (
           <p className="mt-1 text-xs text-muted-foreground">
             Replies that could not be checked are kept as drafts for a person, not sent. Check the
-            AI provider in {settingsPathText('integrations', 'ai-providers')}.
+            AI provider in {settingsPathText('ai', 'ai-providers')}.
           </p>
         ) : isKbAction ? (
           <p className="mt-1 text-xs text-muted-foreground">{notification.details.subject}</p>

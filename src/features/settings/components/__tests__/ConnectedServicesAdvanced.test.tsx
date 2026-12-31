@@ -1,8 +1,8 @@
 /**
- * Settings simplification (2026-11-23): in Integrations, AI Providers, Object Storage, Database and
- * Custom APIs sit behind "Show advanced settings". Links from banners and copy still open them:
- * #integrations/database (database banner), #integrations/ai-providers (starter allowance, SLA
- * breach item), #integrations/custom-apis (lookup paths).
+ * Settings simplification (2026-11-23): in Integrations, Object Storage, Database and Custom APIs
+ * sit behind "Show advanced settings". Links from banners and copy still open them:
+ * #integrations/database (database banner), #integrations/custom-apis (lookup paths).
+ * AI Providers moved to Settings › AI (2026-12-31).
  */
 import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
@@ -26,7 +26,6 @@ vi.mock('@/components/ui/Tabs', () => ({
 }));
 
 import { useAdvancedStore } from '@/features/settings/advanced';
-import { AI_KEY_SETTINGS_PATH } from '@/lib/starterAllowance';
 import { CUSTOM_APIS_SETTINGS_PATH } from '@/features/settings/components/customApi/lookupPaths';
 import { ConnectedServicesSettings } from '@/features/settings/components/ConnectedServicesSettings';
 
@@ -53,15 +52,15 @@ describe('Settings › Integrations with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: mail, tickets, chat widgets and import; no AI providers, storage, database, custom APIs', () => {
+  it('Advanced off: mail, tickets, chat widgets and import; no storage, database, custom APIs', () => {
     renderAdmin();
-    for (const id of ['ai-providers', 'object-storage', 'database', 'custom-apis'])
+    for (const id of ['object-storage', 'database', 'custom-apis'])
       expect(screen.queryByTestId(`int-tab-${id}`)).toBeNull();
     expect(screen.getByTestId('int-tab-message-sources')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('int-tab-chat-widgets')).toBeInTheDocument();
   });
 
-  it.each(['database', 'ai-providers', 'custom-apis'])('the link #integrations/%s still opens it', (id) => {
+  it.each(['database', 'custom-apis'])('the link #integrations/%s still opens it', (id) => {
     renderAdmin(id);
     expect(screen.getByTestId(`int-tab-${id}`)).toHaveAttribute('data-active', 'true');
   });
@@ -74,13 +73,17 @@ describe('Settings › Integrations with "Show advanced settings"', () => {
     expect(screen.queryByTestId('int-tab-database')).toBeNull();
   });
 
-  it.each([
-    ['the AI key link', AI_KEY_SETTINGS_PATH],
-    ['the custom API lookup link', CUSTOM_APIS_SETTINGS_PATH],
-  ])('%s (its exported path) opens its section with Advanced off', (_name, path) => {
+  it.each([['the custom API lookup link', CUSTOM_APIS_SETTINGS_PATH]])('%s (its exported path) opens its section with Advanced off', (_name, path) => {
     const id = path.split('#integrations/')[1];
     renderAdmin(id);
     expect(screen.getByTestId(`int-tab-${id}`)).toHaveAttribute('data-active', 'true');
+  });
+
+  it('AI Providers is gone from this tab, with Advanced on too (it is under Settings › AI)', () => {
+    useAdvancedStore.setState({ show: true });
+    renderAdmin();
+    expect(screen.queryByTestId('int-tab-ai-providers')).toBeNull();
+    expect(screen.getByTestId('int-tab-database')).toBeInTheDocument();
   });
 
   it('switching Advanced off on Chat Widgets (still shown) keeps you there', () => {

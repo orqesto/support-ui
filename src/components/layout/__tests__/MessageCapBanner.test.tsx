@@ -284,7 +284,7 @@ describe('Free starter allowance used up', () => {
     );
     expect(screen.getByText('Add your AI key')).toHaveAttribute(
       'href',
-      '/settings#integrations/ai-providers'
+      '/settings#ai/ai-providers'
     );
     expect(screen.getByText('Upgrade')).toHaveAttribute('href', '/pricing');
   });

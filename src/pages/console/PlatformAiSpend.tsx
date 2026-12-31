@@ -565,7 +565,7 @@ export const PlatformAiSpend = () => {
                   published rate is flagged here with its tokens; the AI budgets count it at
                   the highest known rate, so it is never free. Platform-key usage takes the tier rates under Platform defaults;
                   a workspace&apos;s own-key usage takes the cost rates on its AI provider
-                  ({settingsPathText('integrations', 'ai-providers')}).
+                  ({settingsPathText('ai', 'ai-providers')}).
                 </p>
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">

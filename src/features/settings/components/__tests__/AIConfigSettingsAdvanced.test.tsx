@@ -1,6 +1,7 @@
 /**
- * Settings simplification (2026-11-23): in the AI tab, Lead Qualification, Automatic actions and
- * Learning Trust sit behind "Show advanced settings"; a link still opens them.
+ * The AI tab with "Show advanced settings": Automatic actions, Learning Trust and (since
+ * 2026-12-31) AI Prompts sit behind it; a link still opens them. AI Providers and the AI budget
+ * joined the tab the same day.
  */
 import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
@@ -15,6 +16,7 @@ vi.mock('@/stores/authStore', () => ({
 }));
 vi.mock('@/features/kb', () => ({
   ConfluenceCatalogSection: () => null,
+  KnowledgeMarketsSection: () => null,
   KbAutoActionsPanel: () => null,
   useAutoActionsAvailable: () => true,
 }));
@@ -45,6 +47,10 @@ import { useAdvancedStore } from '@/features/settings/advanced';
 import { AUTO_ACTIONS_HREF } from '@/features/kb/shell';
 import { AIConfigSettings } from '@/features/settings/components/AIConfigSettings';
 
+const tabIds = () =>
+  screen
+    .queryAllByTestId(/^ai-tab-/)
+    .map((tab) => tab.getAttribute('data-testid')?.replace('ai-tab-', ''));
 const Hash = () => <span data-testid="hash">{useLocation().hash}</span>;
 /** As SettingsPage does: the section comes from the URL hash (#ai/<section>). */
 const FromHash = () => {
@@ -67,15 +73,29 @@ describe('Settings › AI with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: no Automatic actions or Learning Trust', () => {
+  it('Advanced off: learning, documentation, AI providers and the AI budget, opening on learning', () => {
     renderAdmin();
-    for (const id of ['automatic-actions', 'learning-trust'])
-      expect(screen.queryByTestId(`ai-tab-${id}`)).toBeNull();
-    expect(screen.getByTestId('ai-tab-prompts')).toBeInTheDocument();
-    expect(screen.getByTestId('ai-tab-documentation')).toBeInTheDocument();
-    // Moved to Settings › Replies (2026-12-31).
-    for (const id of ['auto-reply', 'bot-texts', 'lead-qualification'])
-      expect(screen.queryByTestId(`ai-tab-${id}`)).toBeNull();
+    expect(tabIds()).toEqual(['learning', 'documentation', 'ai-providers', 'ai-usage']);
+    expect(screen.getByTestId('ai-tab-learning')).toHaveAttribute('data-active', 'true');
+  });
+
+  it('Advanced on: automatic actions, learning trust and AI prompts follow, prompts last', () => {
+    useAdvancedStore.setState({ show: true });
+    renderAdmin();
+    expect(tabIds()).toEqual([
+      'learning',
+      'documentation',
+      'ai-providers',
+      'ai-usage',
+      'automatic-actions',
+      'learning-trust',
+      'prompts',
+    ]);
+  });
+
+  it('a link opens AI prompts with Advanced off (#ai/prompts)', () => {
+    renderAdmin('prompts');
+    expect(screen.getByTestId('ai-tab-prompts')).toHaveAttribute('data-active', 'true');
   });
 
   it('links into hidden sections still open them (#ai/learning-trust, #ai/automatic-actions)', () => {
@@ -90,7 +110,7 @@ describe('Settings › AI with "Show advanced settings"', () => {
     useAdvancedStore.setState({ show: true });
     renderAdmin('learning-trust');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(screen.getByTestId('hash').textContent).toMatch(/^#ai\/prompts$/);
+    expect(screen.getByTestId('hash').textContent).toBe('#ai/learning');
     expect(screen.queryByTestId('ai-tab-learning-trust')).toBeNull();
   });
 
@@ -99,11 +119,10 @@ describe('Settings › AI with "Show advanced settings"', () => {
     expect(screen.getByTestId('ai-tab-automatic-actions')).toHaveAttribute('data-active', 'true');
   });
 
-  it('switching Advanced off on AI Prompts (still shown) keeps you there', () => {
+  it('switching Advanced off on Documentation (still shown) keeps you there', () => {
     useAdvancedStore.setState({ show: true });
-    renderAdmin('prompts');
+    renderAdmin('documentation');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(screen.getByTestId('ai-tab-prompts')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('hash')).toHaveTextContent('#ai/prompts');
+    expect(screen.getByTestId('ai-tab-documentation')).toHaveAttribute('data-active', 'true');
   });
 });

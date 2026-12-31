@@ -435,7 +435,7 @@ describe('Subscription page: Free AI starter allowance', () => {
     expect(banner).toHaveTextContent('Your free AI allowance is used. Add your own AI key');
     expect(screen.getByText('Add your AI key')).toHaveAttribute(
       'href',
-      '/settings#integrations/ai-providers'
+      '/settings#ai/ai-providers'
     );
     expect(screen.getByTestId('starter-allowance-line')).toHaveTextContent('used up');
   });
