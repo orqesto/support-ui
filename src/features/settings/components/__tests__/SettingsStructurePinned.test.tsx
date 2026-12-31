@@ -195,9 +195,9 @@ describe('Settings as it is: tabs and sections per permission set', () => {
 
   it('a global admin who never chose has Advanced on; everyone else has it off', async () => {
     mockUser = PEOPLE[0][1];
-    expect((await open('/settings')).tabs).toContain('sso');
+    expect((await open('/settings#sign-in')).sections).toContain('sso');
     mockUser = PEOPLE[1][1];
-    expect((await open('/settings')).tabs).not.toContain('sso');
+    expect((await open('/settings#sign-in')).sections).not.toContain('sso');
   });
 });
 
@@ -226,8 +226,11 @@ describe('Settings as it is: where a link lands', () => {
     '/settings#integrations/ai-providers',
     '/settings#organization/routing-skills',
     '/settings#ai/learning-trust',
+    '/settings#sign-in/sso',
+    // Addresses from before a section moved.
     '/settings#sso',
     '/settings?tab=scim',
+    '/settings#organization/security',
     // The forms other pages and the backend use.
     '/settings?tab=notifications',
     '/settings?tab=notifications&slack=connected',

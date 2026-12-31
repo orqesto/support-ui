@@ -17,6 +17,7 @@ export { ProfileSettings } from './components/ProfileSettings';
 export { RulesSettings } from './components/RulesSettings';
 export { SCIMConfigSettings } from './components/SCIMConfigSettings';
 export { SSOConfigSettings } from './components/SSOConfigSettings';
+export { SignInSettings } from './components/SignInSettings';
 export { SlackNotificationsSettings } from './components/SlackNotificationsSettings';
 export { SystemSettings } from './components/SystemSettings';
 export { overTeamLimitText, TeamsSettings } from './components/TeamsSettings';

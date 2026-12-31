@@ -5,20 +5,22 @@ exports[`Settings as it is: tabs and sections per permission set > associate, ad
 exports[`Settings as it is: tabs and sections per permission set > associate, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > global admin, advanced off 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, system
-organization: details*, categories, labels, sla-config, business-hours, security, ai-usage, notification-roles
+"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in, system
+organization: details*, categories, labels, sla-config, business-hours, ai-usage, notification-roles
 ai: prompts*, auto-reply, bot-texts, learning, documentation
 integrations: message-sources*, ticket-automation, chat-widgets, import
 rules: priority*, templates
+sign-in: security*
 system: cleanup*, deleted, orphaned"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > global admin, advanced on 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, system, sso, scim
-organization: details*, categories, labels, routing-skills, sla-config, business-hours, open-conversations, automatic-replies, security, ai-usage, notification-roles
+"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in, system
+organization: details*, categories, labels, routing-skills, sla-config, business-hours, open-conversations, automatic-replies, ai-usage, notification-roles
 ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation, learning-trust
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis, import
 rules: spam*, detection, routing, priority, templates
+sign-in: security*, sso, scim
 system: cleanup*, deleted, orphaned"
 `;
 
@@ -119,23 +121,25 @@ exports[`Settings as it is: tabs and sections per permission set > support, adva
 exports[`Settings as it is: tabs and sections per permission set > support, advanced on 1`] = `"tabs: profile"`;
 
 exports[`Settings as it is: tabs and sections per permission set > workspace admin, advanced off 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules
-organization: details*, categories, labels, sla-config, business-hours, security, ai-usage, notification-roles
+"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in
+organization: details*, categories, labels, sla-config, business-hours, ai-usage, notification-roles
 ai: prompts*, auto-reply, bot-texts, learning, documentation
 integrations: message-sources*, ticket-automation, chat-widgets, import
-rules: priority*, templates"
+rules: priority*, templates
+sign-in: security*"
 `;
 
 exports[`Settings as it is: tabs and sections per permission set > workspace admin, advanced on 1`] = `
-"tabs: profile, organization, teams, ai, integrations, notifications, rules, sso, scim
-organization: details*, categories, labels, routing-skills, sla-config, business-hours, open-conversations, automatic-replies, security, ai-usage, notification-roles
+"tabs: profile, organization, teams, ai, integrations, notifications, rules, sign-in
+organization: details*, categories, labels, routing-skills, sla-config, business-hours, open-conversations, automatic-replies, ai-usage, notification-roles
 ai: prompts*, auto-reply, bot-texts, lead-qualification, learning, automatic-actions, documentation, learning-trust
 integrations: message-sources*, ticket-automation, ai-providers, object-storage, database, chat-widgets, custom-apis, import
-rules: spam*, detection, routing, priority, templates"
+rules: spam*, detection, routing, priority, templates
+sign-in: security*, sso, scim"
 `;
 
 exports[`Settings as it is: where a link lands > a moderator linked to a section only an admin sees 1`] = `
-"/settings#organization/security -> organization/categories
+"/settings#organization/security -> profile
 /settings#organization/ai-usage -> organization/categories
 /settings#ai/learning-trust -> ai/prompts
 /settings#teams -> profile
@@ -147,8 +151,10 @@ exports[`Settings as it is: where a link lands > moderator, advanced off 1`] = `
 /settings#integrations/ai-providers -> integrations/ai-providers
 /settings#organization/routing-skills -> organization/routing-skills
 /settings#ai/learning-trust -> ai/prompts
+/settings#sign-in/sso -> profile
 /settings#sso -> profile
 /settings?tab=scim -> profile
+/settings#organization/security -> profile
 /settings?tab=notifications -> profile
 /settings?tab=notifications&slack=connected -> profile
 /settings?tab=teams -> profile
@@ -172,8 +178,10 @@ exports[`Settings as it is: where a link lands > support, advanced off 1`] = `
 /settings#integrations/ai-providers -> profile
 /settings#organization/routing-skills -> profile
 /settings#ai/learning-trust -> profile
+/settings#sign-in/sso -> profile
 /settings#sso -> profile
 /settings?tab=scim -> profile
+/settings#organization/security -> profile
 /settings?tab=notifications -> profile
 /settings?tab=notifications&slack=connected -> profile
 /settings?tab=teams -> profile
@@ -197,8 +205,10 @@ exports[`Settings as it is: where a link lands > workspace admin, advanced off 1
 /settings#integrations/ai-providers -> integrations/ai-providers
 /settings#organization/routing-skills -> organization/routing-skills
 /settings#ai/learning-trust -> ai/learning-trust
-/settings#sso -> sso
-/settings?tab=scim -> scim
+/settings#sign-in/sso -> sign-in/sso
+/settings#sso -> sign-in/sso
+/settings?tab=scim -> sign-in/scim
+/settings#organization/security -> sign-in/security
 /settings?tab=notifications -> notifications
 /settings?tab=notifications&slack=connected -> notifications
 /settings?tab=teams -> teams

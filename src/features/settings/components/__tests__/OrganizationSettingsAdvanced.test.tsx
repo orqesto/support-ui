@@ -50,7 +50,7 @@ describe('Settings › Workspace with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: the 8 business sections, no engine ones', async () => {
+  it('Advanced off: the 7 business sections, no engine ones', async () => {
     renderAdmin();
     await waitFor(() => expect(screen.getByTestId('org-tab-notification-roles')).toBeInTheDocument());
     expect(tabIds()).toEqual([
@@ -59,7 +59,6 @@ describe('Settings › Workspace with "Show advanced settings"', () => {
       'labels',
       'sla-config',
       'business-hours',
-      'security',
       'ai-usage',
       'notification-roles',
     ]);
