@@ -51,12 +51,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         description: 'Custom ticket labels',
       },
       {
-        id: 'routing-skills',
-        label: 'Routing Skills',
-        description: 'Skill keys for auto-assignment',
-        advanced: true,
-      },
-      {
         id: 'sla-config',
         label: 'SLA Thresholds',
         description: 'Response and resolution time targets',
@@ -217,7 +211,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
   {
     id: 'rules',
     label: 'Rules',
-    description: 'Configure spam, detection, and KB extraction rules',
+    description: 'What happens to a mail when it arrives: spam, urgency, and who gets it',
     sections: [
       {
         id: 'spam',
@@ -235,6 +229,12 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         id: 'routing',
         label: 'Routing Rules',
         description: 'Route threads to teams by subject, sender, or header',
+        advanced: true,
+      },
+      {
+        id: 'routing-skills',
+        label: 'Routing Skills',
+        description: 'Skill keys for auto-assignment',
         advanced: true,
       },
       {
@@ -338,6 +338,7 @@ export const settingsPathText = (tabId: string, sectionId?: string): string => {
  * Keys and values are `<tab>` or `<tab>/<section>`.
  */
 export const SETTINGS_MOVED: Readonly<Record<string, string>> = {
+  'organization/routing-skills': 'rules/routing-skills',
   'organization/security': 'sign-in/security',
   'organization/notification-roles': 'notifications/notification-roles',
   sso: 'sign-in/sso',

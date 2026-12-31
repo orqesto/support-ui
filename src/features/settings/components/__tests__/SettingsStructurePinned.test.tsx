@@ -232,6 +232,7 @@ describe('Settings as it is: where a link lands', () => {
     '/settings?tab=scim',
     '/settings#organization/security',
     '/settings#organization/notification-roles',
+    '/settings#rules/routing-skills',
     // The forms other pages and the backend use.
     '/settings?tab=notifications',
     '/settings?tab=notifications&slack=connected',

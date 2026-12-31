@@ -68,10 +68,10 @@ describe('Settings › Workspace with "Show advanced settings"', () => {
     expect(screen.getByTestId('org-tab-open-conversations')).toHaveAttribute('data-active', 'true');
   });
 
-  it('switching Advanced off on Routing Skills moves to Details and rewrites the link', () => {
+  it('switching Advanced off on Open Threads moves to Details and rewrites the link', () => {
     useAdvancedStore.setState({ show: true });
-    renderAdmin('routing-skills');
-    expect(screen.getByTestId('org-tab-routing-skills')).toHaveAttribute('data-active', 'true');
+    renderAdmin('open-conversations');
+    expect(screen.getByTestId('org-tab-open-conversations')).toHaveAttribute('data-active', 'true');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
     expect(screen.getByTestId('org-tab-details')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('hash')).toHaveTextContent('#organization/details');

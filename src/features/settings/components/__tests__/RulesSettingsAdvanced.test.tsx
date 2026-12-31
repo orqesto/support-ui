@@ -10,10 +10,20 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 let mockUser: { id: number; role: string; organizationRole?: string } | null = null;
 
 vi.mock('@/stores/authStore', () => ({
-  useAuthStore: vi.fn((selector: (state: { user: typeof mockUser }) => unknown) => selector({ user: mockUser })),
+  useAuthStore: vi.fn((selector: (state: { user: typeof mockUser }) => unknown) =>
+    selector({ user: mockUser })
+  ),
 }));
 vi.mock('@/components/ui/Tabs', () => ({
-  Tabs: ({ tabs, activeTab, children }: { tabs: Array<{ id: string; label: string }>; activeTab: string; children: React.ReactNode }) => (
+  Tabs: ({
+    tabs,
+    activeTab,
+    children,
+  }: {
+    tabs: Array<{ id: string; label: string }>;
+    activeTab: string;
+    children: React.ReactNode;
+  }) => (
     <div>
       <nav>
         {tabs.map((tab) => (
@@ -26,11 +36,24 @@ vi.mock('@/components/ui/Tabs', () => ({
     </div>
   ),
 }));
-vi.mock('@/features/settings/components/SpamRulesSettings', () => ({ SpamRulesSettings: () => <div data-testid="spam-content" /> }));
-vi.mock('@/features/settings/components/DetectionRulesSettings', () => ({ DetectionRulesSettings: () => <div data-testid="detection-content" /> }));
-vi.mock('@/features/settings/components/RoutingRulesSettings', () => ({ RoutingRulesSettings: () => <div data-testid="routing-content" /> }));
-vi.mock('@/features/settings/components/PriorityRulesSettings', () => ({ PriorityRulesSettings: () => <div data-testid="priority-content" /> }));
-vi.mock('@/features/settings/components/ReplyTemplatesSettings', () => ({ ReplyTemplatesSettings: () => <div data-testid="templates-content" /> }));
+vi.mock('@/features/settings/components/SpamRulesSettings', () => ({
+  SpamRulesSettings: () => <div data-testid="spam-content" />,
+}));
+vi.mock('@/features/settings/components/DetectionRulesSettings', () => ({
+  DetectionRulesSettings: () => <div data-testid="detection-content" />,
+}));
+vi.mock('@/features/settings/components/RoutingKeysSettings', () => ({
+  RoutingKeysSettings: () => <div data-testid="skills-content" />,
+}));
+vi.mock('@/features/settings/components/RoutingRulesSettings', () => ({
+  RoutingRulesSettings: () => <div data-testid="routing-content" />,
+}));
+vi.mock('@/features/settings/components/PriorityRulesSettings', () => ({
+  PriorityRulesSettings: () => <div data-testid="priority-content" />,
+}));
+vi.mock('@/features/settings/components/ReplyTemplatesSettings', () => ({
+  ReplyTemplatesSettings: () => <div data-testid="templates-content" />,
+}));
 
 import { useAdvancedStore } from '@/features/settings/advanced';
 import { RulesSettings } from '@/features/settings/components/RulesSettings';
@@ -48,7 +71,9 @@ const renderAs = (organizationRole: string, section?: string) => {
 };
 
 const tabIds = () =>
-  screen.queryAllByTestId(/^rule-tab-/).map((tab) => tab.getAttribute('data-testid')?.replace('rule-tab-', ''));
+  screen
+    .queryAllByTestId(/^rule-tab-/)
+    .map((tab) => tab.getAttribute('data-testid')?.replace('rule-tab-', ''));
 
 describe('Settings › Rules with "Show advanced settings"', () => {
   beforeEach(() => {
@@ -73,7 +98,14 @@ describe('Settings › Rules with "Show advanced settings"', () => {
   it('Advanced on: every section is back', () => {
     renderAs('org_admin');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
-    expect(tabIds()).toEqual(['spam', 'detection', 'routing', 'priority', 'templates']);
+    expect(tabIds()).toEqual([
+      'spam',
+      'detection',
+      'routing',
+      'routing-skills',
+      'priority',
+      'templates',
+    ]);
   });
 
   it('switching Advanced off on Spam moves to Priority and rewrites the link', () => {

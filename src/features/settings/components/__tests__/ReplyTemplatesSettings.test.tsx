@@ -78,7 +78,9 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  perms.granted = new Set([Permission.VIEW_MESSAGES]);
+  // VIEW_AI_SETTINGS: the Rules tab's rule sections need it (it was the tab's own gate before
+  // routing skills joined the tab).
+  perms.granted = new Set([Permission.VIEW_MESSAGES, Permission.VIEW_AI_SETTINGS]);
   perms.orgAdmin = false;
   list.mockResolvedValue({
     unavailable: false,
@@ -253,7 +255,7 @@ describe('RulesSettings — the Reply templates tab', () => {
   });
 
   it('without VIEW_MESSAGES the tab is hidden and the deep link falls back to spam (Advanced on)', () => {
-    perms.granted = new Set();
+    perms.granted = new Set([Permission.VIEW_AI_SETTINGS]);
     useAdvancedStore.setState({ show: true });
     renderRules('templates');
     expect(screen.queryByText('Reply templates')).toBeNull();
