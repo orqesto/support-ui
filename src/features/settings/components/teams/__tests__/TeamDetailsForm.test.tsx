@@ -637,7 +637,7 @@ describe('TeamPage: leaving', () => {
     await renderPage();
     type('Team name', 'Fixes');
     openAdvanced();
-    fireEvent.click(await screen.findByText('Prompts (1)'));
+    fireEvent.click(await screen.findByText('AI prompts (1)'));
     openAdvanced();
     expect(value('Team name')).toBe('Fixes');
   });

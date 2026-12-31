@@ -141,8 +141,8 @@ describe('TeamPage', () => {
 
   it('shows one tab per flow with totals; the routing tab lists rows with fire counts', async () => {
     renderPage(5, { notice: 'Held roles notice.' });
-    expect(await screen.findByText('Routing (2)')).toBeTruthy();
-    expect(screen.getByText('Prompts (1)')).toBeTruthy();
+    expect(await screen.findByText('Routing rules (2)')).toBeTruthy();
+    expect(screen.getByText('AI prompts (1)')).toBeTruthy();
     expect(screen.getByText('Response (1)')).toBeTruthy();
     expect(screen.getByText('Held roles notice.')).toBeTruthy();
     expect(screen.getByText('Default')).toBeTruthy();
@@ -189,7 +189,7 @@ describe('TeamPage', () => {
         expect.objectContaining({ flow: 'routing', neverFired: true })
       )
     );
-    fireEvent.click(screen.getByText('Prompts (1)'));
+    fireEvent.click(screen.getByText('AI prompts (1)'));
     await waitFor(() =>
       expect(svc.teamRules).toHaveBeenCalledWith(5, expect.objectContaining({ flow: 'prompts' }))
     );
@@ -433,7 +433,7 @@ describe('TeamPage', () => {
     renderPage();
     expect(await screen.findByText("Could not load this team's rules.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Routing (2)')).toBeTruthy();
+    expect(await screen.findByText('Routing rules (2)')).toBeTruthy();
     expect(svc.ruleSummary).toHaveBeenCalledTimes(2);
   });
 
