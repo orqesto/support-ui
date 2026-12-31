@@ -20,8 +20,8 @@ type Props = {
 
 /**
  * The sections of one Settings tab: which are shown, which is open, and the address that follows
- * it. One implementation for the tabs made when Settings was regrouped (2026-12-31); the five
- * older tabs still carry their own copy and move here one at a time.
+ * it. One implementation for every tab that has sections and "Show advanced settings"; System,
+ * which has neither a heading nor advanced sections, keeps its own short list.
  *
  * - Shown: every section the person may see; with "Show advanced settings" off, only the plain
  *   ones plus the one a link asked for.

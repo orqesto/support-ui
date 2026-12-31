@@ -1,146 +1,52 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Plug } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { CustomApiSection } from './customApi/CustomApiSection';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Permission } from '@/types/roles';
 import { ChatWidgetSettings } from './ChatWidgetSettings';
+import { CustomApiSection } from './customApi/CustomApiSection';
 import { MessageSourcesSettings } from './MessageSourcesSettings';
 import { DatabaseConfigCard } from './providers/DatabaseConfigCard';
 import { ObjectStorageConfigCard } from './providers/ObjectStorageConfigCard';
+import { SettingsSections } from './SettingsSections';
 import { TicketAutomationSettings } from './TicketAutomationSettings';
 import { ZendeskImportSettings } from './zendeskImport/ZendeskImportSettings';
-import { Tabs } from '@/components/ui/Tabs';
-import { usePermissions } from '@/hooks/usePermissions';
-import { Permission } from '@/types/roles';
-import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
-import { AdvancedToggle } from './AdvancedToggle';
-import { settingsSectionInfo } from '@/lib/settingsMap';
-
-type ServiceSection =
-  | 'message-sources'
-  | 'ticket-automation'
-  | 'chat-widgets'
-  | 'object-storage'
-  | 'database'
-  | 'custom-apis'
-  | 'import';
 
 type Props = {
-  /** Sub-section from parent hash (e.g. `/settings#integrations/ai-providers`). */
+  /** Section id from the address (`/settings#integrations/database`). */
   section?: string;
 };
 
+/**
+ * Settings › Integrations: what Odly is connected to.
+ *
+ * Channels and Jira show to everyone who sees the tab. Chat widgets, Object storage, Database and
+ * Custom APIs are per-workspace configuration an org admin can own: they need MANAGE_INTEGRATIONS,
+ * which their save endpoints require anyway. Zendesk import writes the whole workspace's history:
+ * MANAGE_ORGANIZATION, as the backend routes require (a moderator sees Integrations, not the
+ * import).
+ */
 export const ConnectedServicesSettings = ({ section }: Props) => {
-  const navigate = useNavigate();
   const { hasPermission, isOrgAdmin } = usePermissions();
-  // AI Providers, Object Storage, and Chat Widgets are per-workspace config an org admin
-  // can own — gate them on MANAGE_INTEGRATIONS (which the save endpoints require anyway)
-  // so the onboarding wizard's "set this up in Settings" promises are actually reachable.
   const canManageIntegrations = hasPermission(Permission.MANAGE_INTEGRATIONS);
-  // Importing from Zendesk writes the whole workspace's history: org admins only, as the BE
-  // routes require (a moderator sees Integrations but not Import).
   const canImport = hasPermission(Permission.MANAGE_ORGANIZATION);
 
-  // Fold visibility into the section list so a deep-link a user can't see falls
-  // back to the default rather than selecting a tab that renders blank.
-  // Declared before the section logic that reads them. AI providers, storage, database and custom
-  // APIs are infrastructure: behind "Show advanced settings" (settings simplification, 2026-11-23).
-  const sections: Array<{
-    id: ServiceSection;
-    label: string;
-    description: string;
-    advanced?: boolean;
-  }> = useMemo(
-    () => [
-      settingsSectionInfo<ServiceSection>('integrations', 'message-sources'),
-      settingsSectionInfo<ServiceSection>('integrations', 'ticket-automation'),
-      ...(canManageIntegrations
-        ? [settingsSectionInfo<ServiceSection>('integrations', 'chat-widgets')]
-        : []),
-      ...(canImport ? [settingsSectionInfo<ServiceSection>('integrations', 'import')] : []),
-      ...(canManageIntegrations
-        ? [
-            settingsSectionInfo<ServiceSection>('integrations', 'object-storage'),
-            settingsSectionInfo<ServiceSection>('integrations', 'database'),
-            settingsSectionInfo<ServiceSection>('integrations', 'custom-apis'),
-          ]
-        : []),
-    ],
-    [canManageIntegrations, canImport]
-  );
-  const [showAdvanced] = useShowAdvanced();
-  // A section a link asks for stays visible even when Advanced hides it.
-  const shown = useMemo(
-    () => visibleSections(sections, showAdvanced, section),
-    [sections, showAdvanced, section]
-  );
-  const visibleIds = useMemo(() => shown.map((sect) => sect.id), [shown]);
-  const initial =
-    section && (visibleIds as string[]).includes(section)
-      ? (section as ServiceSection)
-      : 'message-sources';
-  const [selected, setActive] = useState<ServiceSection>(initial);
-
-  useEffect(() => {
-    if (!section) return;
-    if ((visibleIds as string[]).includes(section)) {
-      setActive(section as ServiceSection);
-    }
-  }, [section, visibleIds]);
-
-  // Clamp at render: the open section is always one that is shown.
-  const active: ServiceSection = (visibleIds as string[]).includes(selected)
-    ? selected
-    : ((firstVisibleId(shown, 'message-sources') ?? 'message-sources') as ServiceSection);
-
-  const goToSection = (next: ServiceSection) => {
-    setActive(next);
-    void navigate(`#integrations/${next}`, { replace: true });
-  };
-
-  // From the toggle only: leave a section that Advanced just hid.
-  const onTurnOff = () => {
-    // Only a section that Advanced off now hides is left; one still shown keeps your place.
-    if (visibleSections(sections, false).some((sect) => sect.id === active)) return;
-    const target = (firstVisibleId(visibleSections(sections, false), 'message-sources') ??
-      'message-sources') as ServiceSection;
-    setActive(target);
-    void navigate(`#integrations/${target}`, { replace: true });
+  const hidden = (sectionId: string): boolean => {
+    if (sectionId === 'message-sources' || sectionId === 'ticket-automation') return false;
+    if (sectionId === 'import') return !canImport;
+    return !canManageIntegrations;
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-display flex gap-2 items-center text-xl font-semibold">
-          <Plug className="w-5 h-5" />
-          Integrations
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Connect message channels, ticket systems, and your own services
-        </p>
-        <AdvancedToggle onTurnOff={onTurnOff} />
-      </div>
-
-      <Tabs<ServiceSection>
-        tabs={shown.map((sect) => ({
-          id: sect.id,
-          label: sect.label,
-          description: sect.description,
-        }))}
-        activeTab={active}
-        onTabChange={goToSection}
-        variant="simple"
-        showIcons={false}
-      >
-        {active === 'message-sources' && <MessageSourcesSettings />}
-        {active === 'ticket-automation' && <TicketAutomationSettings />}
-        {canManageIntegrations && active === 'object-storage' && <ObjectStorageConfigCard />}
-        {canManageIntegrations && active === 'database' && <DatabaseConfigCard />}
-        {canManageIntegrations && active === 'chat-widgets' && <ChatWidgetSettings />}
-        {canManageIntegrations && active === 'custom-apis' && (
-          <CustomApiSection canManageVendors={isOrgAdmin} />
-        )}
-        {canImport && active === 'import' && <ZendeskImportSettings />}
-      </Tabs>
-    </div>
+    <SettingsSections tabId="integrations" section={section} hidden={hidden}>
+      {(active) => (
+        <>
+          {active === 'message-sources' && <MessageSourcesSettings />}
+          {active === 'ticket-automation' && <TicketAutomationSettings />}
+          {active === 'chat-widgets' && <ChatWidgetSettings />}
+          {active === 'import' && <ZendeskImportSettings />}
+          {active === 'object-storage' && <ObjectStorageConfigCard />}
+          {active === 'database' && <DatabaseConfigCard />}
+          {active === 'custom-apis' && <CustomApiSection canManageVendors={isOrgAdmin} />}
+        </>
+      )}
+    </SettingsSections>
   );
 };
