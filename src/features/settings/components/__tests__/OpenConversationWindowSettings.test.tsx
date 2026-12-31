@@ -52,7 +52,9 @@ vi.mock('../RoutingKeysSettings', () => ({ RoutingKeysSettings: () => null }));
 vi.mock('../BusinessHoursSettings', () => ({ BusinessHoursSettings: () => null }));
 vi.mock('../SLAConfigSettings', () => ({ SLAConfigSettings: () => null }));
 vi.mock('../SecuritySettings', () => ({ SecuritySettings: () => null }));
-vi.mock('../WorkspaceDetailsSettings', () => ({ WorkspaceDetailsSettings: () => null }));
+vi.mock('../WorkspaceDetailsSettings', () => ({
+  WorkspaceDetailsSettings: () => <div>details</div>,
+}));
 
 import { OpenConversationWindowSettings } from '../OpenConversationWindowSettings';
 import { OrganizationSettings } from '../OrganizationSettings';
@@ -364,7 +366,8 @@ describe('Workspace → Open threads', () => {
       </MemoryRouter>
     );
     expect(screen.queryByText('Open threads')).not.toBeInTheDocument();
-    expect(screen.getByText('categories')).toBeInTheDocument();
+    // The tab's first section opens, as in every other tab (it used to be Categories here).
+    expect(screen.getByText('details')).toBeInTheDocument();
     expect(getOpenConversationWindow).not.toHaveBeenCalled();
   });
 });

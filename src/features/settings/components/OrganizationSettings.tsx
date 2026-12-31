@@ -1,152 +1,57 @@
-import { useEffect, useState } from 'react';
-import { Layers } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { Tabs } from '@/components/ui/Tabs';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Permission } from '@/types/roles';
+import { AutomaticReplySubjectsSettings } from './AutomaticReplySubjectsSettings';
+import { BusinessHoursSettings } from './BusinessHoursSettings';
 import { CategoriesSettings } from './CategoriesSettings';
 import { LabelsSettings } from './LabelsSettings';
-import { BusinessHoursSettings } from './BusinessHoursSettings';
 import { OpenConversationWindowSettings } from './OpenConversationWindowSettings';
-import { AutomaticReplySubjectsSettings } from './AutomaticReplySubjectsSettings';
+import { SettingsSections } from './SettingsSections';
 import { SLAConfigSettings } from './SLAConfigSettings';
 import { WorkspaceDetailsSettings } from './WorkspaceDetailsSettings';
-import { firstVisibleId, useShowAdvanced, visibleSections } from '@/features/settings/advanced';
-import { AdvancedToggle } from './AdvancedToggle';
-import { settingsSectionInfo } from '@/lib/settingsMap';
-
-type OrgSection =
-  | 'details'
-  | 'categories'
-  | 'labels'
-  | 'sla-config'
-  | 'business-hours'
-  | 'open-conversations'
-  | 'automatic-replies';
-
-// Settings simplification (2026-11-23): engine knobs behind "Show advanced settings".
-const sections: Array<{ id: OrgSection; label: string; description: string; advanced?: boolean }> =
-  [
-    settingsSectionInfo<OrgSection>('organization', 'details'),
-    settingsSectionInfo<OrgSection>('organization', 'categories'),
-    settingsSectionInfo<OrgSection>('organization', 'labels'),
-    settingsSectionInfo<OrgSection>('organization', 'sla-config'),
-    settingsSectionInfo<OrgSection>('organization', 'business-hours'),
-    settingsSectionInfo<OrgSection>('organization', 'open-conversations'),
-    settingsSectionInfo<OrgSection>('organization', 'automatic-replies'),
-  ];
-
-// Workspace-wide policy sub-sections — admin-only (org_admin+/global), hidden from
-// moderators who can otherwise reach the Workspace tab via VIEW_ORGANIZATION_SETTINGS.
-const ADMIN_ONLY_SECTIONS: OrgSection[] = [
-  'business-hours',
-  'open-conversations',
-];
-
-const KNOWN_ORG_SECTIONS = sections.map((sect) => sect.id);
-const isOrgSection = (value: string): value is OrgSection =>
-  (KNOWN_ORG_SECTIONS as string[]).includes(value);
 
 type OrganizationSettingsProps = {
-  /** Sub-section id from the parent's URL hash. Initializes the active tab
-   *  and lets `/settings#organization/security` deep-link straight to Security. */
+  /** Section id from the address (`/settings#organization/labels`). */
   section?: string;
 };
 
+/**
+ * Settings › Workspace: what this workspace is, and how work is classified and measured.
+ *
+ * The tab is reachable by moderators (VIEW_ORGANIZATION_SETTINGS). Two sections configure
+ * workspace-wide policy and are for workspace and platform admins only: Business hours (the
+ * working calendar every response metric reads) and Open threads. SLA targets is for admins and
+ * moderators (owner, 2026-11-16): saving needs MANAGE_SLA_CONFIG on the backend, reading needs
+ * VIEW_ORGANIZATION_SETTINGS. These are what is offered; the backend is the authority.
+ */
 export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}) => {
-  const navigate = useNavigate();
   const { isAdmin, isOrgAdmin, hasPermission } = usePermissions();
-
-  // The "Workspace" tab is reachable by moderators (VIEW_ORGANIZATION_SETTINGS), but SLA
-  // Business Hours and Authentication configure workspace-wide policy (the
-  // working calendar every response metric reads, 2FA enforcement) —
-  // admin-only controls. Gate them to org_admin+ / global admin so they
-  // aren't shown to moderators. UX-only; the BE requireOrgAdmin guard is the authority.
   const canManageOrgPolicy = isAdmin || isOrgAdmin;
-  // SLA Thresholds: moderators too (owner, 2026-11-16) — saving and resetting need MANAGE_SLA_CONFIG on
-  // the BE (admins and moderators); the targets are read with VIEW_ORGANIZATION_SETTINGS.
   const canManageSla =
     isAdmin ||
     (hasPermission(Permission.MANAGE_SLA_CONFIG) &&
       hasPermission(Permission.VIEW_ORGANIZATION_SETTINGS));
-  const isHidden = (sect: OrgSection): boolean =>
-    (ADMIN_ONLY_SECTIONS.includes(sect) && !canManageOrgPolicy) ||
-    (sect === 'sla-config' && !canManageSla);
-  const gatedSections = sections.filter((sect) => !isHidden(sect.id));
-  const [showAdvanced] = useShowAdvanced();
-  const linked = section && isOrgSection(section) ? section : undefined;
-  const shown = visibleSections(gatedSections, showAdvanced, linked);
-  // Default 'details'; a hidden link falls back to 'categories' as before, else the first shown.
-  const fallbackFor = (preferred: OrgSection): OrgSection =>
-    (firstVisibleId(shown, preferred) ?? 'details') as OrgSection;
 
-  const [selected, setActive] = useState<OrgSection>(
-    linked && shown.some((sect) => sect.id === linked)
-      ? linked
-      : fallbackFor(linked ? 'categories' : 'details')
-  );
-
-  useEffect(() => {
-    if (!linked) return;
-    setActive(shown.some((sect) => sect.id === linked) ? linked : fallbackFor('categories'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- shown derives from these flags
-  }, [section, canManageOrgPolicy, canManageSla]);
-
-  // Clamp at render: the open section is always one that is shown.
-  const active: OrgSection = shown.some((sect) => sect.id === selected)
-    ? selected
-    : fallbackFor('details');
-
-  const goToSection = (next: OrgSection) => {
-    setActive(next);
-    void navigate(`#organization/${next}`, { replace: true });
-  };
-
-  // From the toggle only: leave a section that Advanced just hid.
-  const onTurnOff = () => {
-    // Only a section that Advanced off now hides is left; one still shown keeps your place.
-    if (visibleSections(gatedSections, false).some((sect) => sect.id === active)) return;
-    const target = (firstVisibleId(visibleSections(gatedSections, false), 'details') ??
-      'details') as OrgSection;
-    setActive(target);
-    void navigate(`#organization/${target}`, { replace: true });
+  const hidden = (sectionId: string): boolean => {
+    if (sectionId === 'business-hours' || sectionId === 'open-conversations')
+      return !canManageOrgPolicy;
+    if (sectionId === 'sla-config') return !canManageSla;
+    return false;
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-display flex gap-2 items-center text-xl font-semibold">
-          <Layers className="w-5 h-5" />
-          Workspace
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your workspace details, categories, and labels
-        </p>
-        <AdvancedToggle onTurnOff={onTurnOff} />
-      </div>
-
-      <Tabs<OrgSection>
-        tabs={shown.map((sect) => ({
-          id: sect.id,
-          label: sect.label,
-          description: sect.description,
-        }))}
-        activeTab={active}
-        onTabChange={goToSection}
-        variant="simple"
-        showIcons={false}
-      >
-        {active === 'details' && <WorkspaceDetailsSettings />}
-        {active === 'categories' && <CategoriesSettings />}
-        {active === 'labels' && <LabelsSettings />}
-        {active === 'sla-config' && canManageSla && <SLAConfigSettings />}
-        {active === 'business-hours' && canManageOrgPolicy && <BusinessHoursSettings />}
-        {active === 'open-conversations' && canManageOrgPolicy && (
-          <OpenConversationWindowSettings />
-        )}
-        {/* Not admin-only: any member may read the list; the card itself offers editing to admins. */}
-        {active === 'automatic-replies' && <AutomaticReplySubjectsSettings />}
-      </Tabs>
-    </div>
+    <SettingsSections tabId="organization" section={section} hidden={hidden}>
+      {(active) => (
+        <>
+          {active === 'details' && <WorkspaceDetailsSettings />}
+          {active === 'categories' && <CategoriesSettings />}
+          {active === 'labels' && <LabelsSettings />}
+          {active === 'sla-config' && <SLAConfigSettings />}
+          {active === 'business-hours' && <BusinessHoursSettings />}
+          {active === 'open-conversations' && <OpenConversationWindowSettings />}
+          {/* Not admin-only: any member may read the list; the card itself offers editing to admins. */}
+          {active === 'automatic-replies' && <AutomaticReplySubjectsSettings />}
+        </>
+      )}
+    </SettingsSections>
   );
 };
