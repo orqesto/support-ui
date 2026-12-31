@@ -21,5 +21,6 @@ export const answerSourceLine = (source: ChatAnswerSource | null | undefined): s
     return null;
   const more = source.sources.length - SHOWN_SOURCES;
   const named = source.sources.slice(0, SHOWN_SOURCES).map(sourceName).join(', ');
-  return `From: ${named}${more > 0 ? ` and ${more} more` : ''}`;
+  const label = source.sourcesUsed === false ? 'Given to the AI' : 'From';
+  return `${label}: ${named}${more > 0 ? ` and ${more} more` : ''}`;
 };

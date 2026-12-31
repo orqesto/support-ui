@@ -34,6 +34,20 @@ describe('answerSourceLine', () => {
     ).toBe('From: a page you cannot open, a removed page');
   });
 
+  it('says "Given to the AI" only when the backend says the used sources are not known', () => {
+    const sources = [page('Returns policy'), page(null)];
+    const line = (sourcesUsed?: boolean) =>
+      answerSourceLine({
+        kind: 'knowledge',
+        sources,
+        ...(sourcesUsed !== undefined && { sourcesUsed }),
+      });
+    expect(line(false)).toBe('Given to the AI: Returns policy, a page you cannot open');
+    expect(line(true)).toBe('From: Returns policy, a page you cannot open');
+    // An older backend does not send the field.
+    expect(line()).toBe('From: Returns policy, a page you cannot open');
+  });
+
   it('names at most three sources and counts the rest', () => {
     expect(
       answerSourceLine({
