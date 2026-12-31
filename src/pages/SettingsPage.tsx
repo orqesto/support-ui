@@ -8,11 +8,10 @@ import {
   Layers,
   Plug,
   KeyRound,
-  Users,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, type Tab } from '@/components/ui/Tabs';
 import {
@@ -24,8 +23,7 @@ import {
   RulesSettings,
   SlackNotificationsSettings,
   SystemSettings,
-  SSOConfigSettings,
-  SCIMConfigSettings,
+  SignInSettings,
   TeamsSettings,
   AdvancedToggle,
   useShowAdvanced,
@@ -33,7 +31,7 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuthStore } from '@/stores/authStore';
 import { Permission } from '@/types/roles';
-import { settingsTabInfo } from '@/lib/settingsMap';
+import { currentSettingsPlace, settingsTabInfo } from '@/lib/settingsMap';
 
 export type SettingsTabContext = {
   isGlobalAdmin: boolean;
@@ -118,6 +116,14 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
   },
   {
+    // How members sign in. The two-factor policy, SSO and SCIM were each admin-only before they
+    // were gathered here (2026-12-31), so the tab is.
+    ...settingsTabInfo('sign-in'),
+    icon: KeyRound,
+    render: (ctx) => <SignInSettings section={ctx.section} />,
+    visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
+  },
+  {
     ...settingsTabInfo('system'),
     icon: Database,
     render: (ctx) => <SystemSettings section={ctx.section} isGlobalAdmin={ctx.isGlobalAdmin} />,
@@ -126,18 +132,6 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     // Deleted Messages / Orphaned Outbound were already global-only. Showing this
     // to org_admins left them clicking cleanup buttons that 403.
     visible: (ctx) => ctx.isGlobalAdmin,
-  },
-  {
-    ...settingsTabInfo('sso'),
-    icon: KeyRound,
-    render: () => <SSOConfigSettings />,
-    visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
-  },
-  {
-    ...settingsTabInfo('scim'),
-    icon: Users,
-    render: () => <SCIMConfigSettings />,
-    visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
 ];
 
@@ -165,8 +159,22 @@ export const SettingsPage = () => {
   // because it is the form this page writes back on every tab change.
   const queryTab = new URLSearchParams(location.search).get('tab') ?? '';
   const [hashTabRaw, ...hashRest] = hashWithoutQuery.split('/');
-  const hashTab = hashTabRaw || queryTab;
-  const hashSection = hashRest.join('/');
+  // An address from before a section moved lands where the section is now.
+  const place = currentSettingsPlace(hashTabRaw || queryTab, hashRest.join('/'));
+  const hashTab = place.tabId;
+  const hashSection = place.sectionId;
+  // Show the current address, keeping any query before the hash and any `?…` tail inside it.
+  const hashTail = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?')) : '';
+  const movedTo = place.moved
+    ? `#${hashTab}${hashSection ? `/${hashSection}` : ''}${hashTail}`
+    : null;
+  useEffect(() => {
+    if (!movedTo) return;
+    const search = new URLSearchParams(location.search);
+    search.delete('tab');
+    const query = search.toString();
+    void navigate(`${query ? `?${query}` : ''}${movedTo}`, { replace: true });
+  }, [movedTo, location.search, navigate]);
 
   const ctx: SettingsTabContext = {
     isGlobalAdmin,

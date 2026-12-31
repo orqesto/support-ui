@@ -11,7 +11,6 @@ import { BusinessHoursSettings } from './BusinessHoursSettings';
 import { OpenConversationWindowSettings } from './OpenConversationWindowSettings';
 import { AutomaticReplySubjectsSettings } from './AutomaticReplySubjectsSettings';
 import { SLAConfigSettings } from './SLAConfigSettings';
-import { SecuritySettings } from './SecuritySettings';
 import { WorkspaceDetailsSettings } from './WorkspaceDetailsSettings';
 import { WorkspaceAiUsage } from './WorkspaceAiUsage';
 import { NotificationRoleDefaults } from './NotificationRoleDefaults';
@@ -30,7 +29,6 @@ type OrgSection =
   | 'business-hours'
   | 'open-conversations'
   | 'automatic-replies'
-  | 'security'
   | 'ai-usage'
   | 'notification-roles';
 
@@ -45,7 +43,6 @@ const sections: Array<{ id: OrgSection; label: string; description: string; adva
     settingsSectionInfo<OrgSection>('organization', 'business-hours'),
     settingsSectionInfo<OrgSection>('organization', 'open-conversations'),
     settingsSectionInfo<OrgSection>('organization', 'automatic-replies'),
-    settingsSectionInfo<OrgSection>('organization', 'security'),
     settingsSectionInfo<OrgSection>('organization', 'ai-usage'),
     settingsSectionInfo<OrgSection>('organization', 'notification-roles'),
   ];
@@ -55,7 +52,6 @@ const sections: Array<{ id: OrgSection; label: string; description: string; adva
 const ADMIN_ONLY_SECTIONS: OrgSection[] = [
   'business-hours',
   'open-conversations',
-  'security',
   // Money (≈ $) is for workspace / platform admins; the AI usage tab is all money.
   'ai-usage',
   'notification-roles',
@@ -195,7 +191,6 @@ export const OrganizationSettings = ({ section }: OrganizationSettingsProps = {}
         )}
         {/* Not admin-only: any member may read the list; the card itself offers editing to admins. */}
         {active === 'automatic-replies' && <AutomaticReplySubjectsSettings />}
-        {active === 'security' && canManageOrgPolicy && <SecuritySettings />}
         {active === 'ai-usage' && canManageOrgPolicy && <WorkspaceAiUsage />}
         {active === 'notification-roles' && canManageOrgPolicy && <NotificationRoleDefaults />}
       </Tabs>

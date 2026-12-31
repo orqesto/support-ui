@@ -80,11 +80,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         advanced: true,
       },
       {
-        id: 'security',
-        label: 'Authentication',
-        description: 'Workspace two-factor authentication policy',
-      },
-      {
         id: 'ai-usage',
         label: 'AI usage',
         description: 'AI budget per billing period and bulk processing',
@@ -249,6 +244,30 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
     ],
   },
   {
+    id: 'sign-in',
+    label: 'Sign-in',
+    description: 'How members sign in: two-factor policy, single sign-on and user provisioning',
+    sections: [
+      {
+        id: 'security',
+        label: 'Two-factor policy',
+        description: 'Require two-factor authentication for everyone in this workspace',
+      },
+      {
+        id: 'sso',
+        label: 'SSO',
+        description: 'Configure single sign-on (OIDC) for your workspace',
+        advanced: true,
+      },
+      {
+        id: 'scim',
+        label: 'SCIM',
+        description: 'Provision members and map groups from your identity provider',
+        advanced: true,
+      },
+    ],
+  },
+  {
     id: 'system',
     label: 'System',
     description: 'Cleanup, recovery, and system operations',
@@ -269,20 +288,6 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
         description: 'Outbound messages with no threaded parent',
       },
     ],
-  },
-  {
-    id: 'sso',
-    label: 'SSO',
-    description: 'Configure single sign-on (OIDC) for your workspace',
-    advanced: true,
-    sections: [],
-  },
-  {
-    id: 'scim',
-    label: 'SCIM',
-    description: 'Provision members and map groups from your identity provider',
-    advanced: true,
-    sections: [],
   },
 ];
 
@@ -319,4 +324,26 @@ export const settingsPathText = (tabId: string, sectionId?: string): string => {
   const parts = ['Settings', settingsTabInfo(tabId).label];
   if (sectionId) parts.push(settingsSectionInfo(tabId, sectionId).label);
   return parts.join(' › ');
+};
+
+/**
+ * Addresses from before Settings was regrouped, and where each lands now. Old links live on in
+ * emails, bookmarks, stored notifications and backend texts, so an entry here is never removed.
+ * Keys and values are `<tab>` or `<tab>/<section>`.
+ */
+export const SETTINGS_MOVED: Readonly<Record<string, string>> = {
+  'organization/security': 'sign-in/security',
+  sso: 'sign-in/sso',
+  scim: 'sign-in/scim',
+};
+
+/** Where an address lands now: the moved place when it has one, else the address itself. */
+export const currentSettingsPlace = (
+  tabId: string,
+  sectionId: string
+): { tabId: string; sectionId: string; moved: boolean } => {
+  const target = SETTINGS_MOVED[sectionId ? `${tabId}/${sectionId}` : tabId];
+  if (!target) return { tabId, sectionId, moved: false };
+  const [nextTab, ...rest] = target.split('/');
+  return { tabId: nextTab, sectionId: rest.join('/'), moved: true };
 };
