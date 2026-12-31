@@ -36,8 +36,8 @@ export const LeadQualificationGate = () => {
         <p className="font-semibold">Lead qualification is not included in your plan</p>
         <p className="text-sm text-muted-foreground mt-1">
           {billingEnabled
-            ? 'Upgrade to Enterprise or Admin plan to access AI Lead Qualification.'
-            : 'AI Lead Qualification isn’t enabled for your plan. Contact your administrator to enable it.'}
+            ? 'Upgrade to Enterprise or Admin plan to access AI lead qualification.'
+            : 'AI lead qualification isn’t enabled for your plan. Contact your administrator to enable it.'}
         </p>
       </div>
       {billingEnabled && <Button onClick={() => navigate('/pricing')}>View Plans</Button>}
