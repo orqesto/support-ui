@@ -33,7 +33,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
   {
     id: 'organization',
     label: 'Workspace',
-    description: 'Manage categories and labels',
+    description: 'What this workspace is, and how work is classified and measured',
     sections: [
       {
         id: 'details',
@@ -83,12 +83,12 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       {
         id: 'message-sources',
         label: 'Channels',
-        description: 'Configure Email, Gmail, Telegram, Slack inboxes',
+        description: 'Mailboxes, Telegram, Slack and the other places mail comes from',
       },
       {
         id: 'ticket-automation',
         label: 'Jira',
-        description: 'Configure Jira and ticket workflows',
+        description: 'The Jira connection and how tickets are created',
       },
       {
         id: 'chat-widgets',
@@ -186,7 +186,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       {
         id: 'lead-qualification',
         label: 'Lead qualification',
-        description: 'Configure AI lead qualification for any team',
+        description: 'Have the AI qualify leads for the teams you choose',
         advanced: true,
       },
     ],
@@ -210,7 +210,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       {
         id: 'ai-providers',
         label: 'AI providers',
-        description: 'Configure OpenAI, Anthropic and models',
+        description: 'Our AI or your own keys, and which models are used',
       },
       {
         id: 'ai-usage',
@@ -233,7 +233,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       {
         id: 'prompts',
         label: 'AI prompts',
-        description: 'Customize AI prompt templates',
+        description: 'The prompt templates the AI is given',
         advanced: true,
       },
     ],
@@ -268,7 +268,7 @@ export const SETTINGS_TABS_INFO: readonly SettingsTabInfo[] = [
       {
         id: 'sso',
         label: 'SSO',
-        description: 'Configure single sign-on (OIDC) for your workspace',
+        description: 'Single sign-on (OIDC) for your workspace',
         advanced: true,
       },
       {

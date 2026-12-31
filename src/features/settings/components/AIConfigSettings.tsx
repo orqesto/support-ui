@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AIProvidersSettings } from './AIProvidersSettings';
+import { AiDraftsOffNotice } from './AiDraftsOffNotice';
 import { DocumentationSettings } from './DocumentationSettings';
 import {
   ConfluenceCatalogSection,
@@ -70,7 +71,12 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
   const bumpKb = useCallback(() => setKbVersion((version) => version + 1), []);
 
   return (
-    <SettingsSections tabId="ai" section={section} hidden={hidden}>
+    <SettingsSections
+      tabId="ai"
+      section={section}
+      hidden={hidden}
+      pinned={canViewAi ? <AiDraftsOffNotice /> : undefined}
+    >
       {(active) => (
         <>
           {active === 'learning' && (

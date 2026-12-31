@@ -60,6 +60,9 @@ export const SettingsSections = ({ tabId, section, hidden, pinned, children }: P
   };
 
   const hasAdvanced = allowed.some((entry) => entry.advanced);
+  // What Advanced off leaves out of this tab, by name: a tab that shows one or two sections
+  // says what else is in it, so nobody concludes the rest was removed.
+  const notShown = allowed.filter((entry) => !shown.some((seen) => seen.id === entry.id));
 
   return (
     <div className="space-y-6">
@@ -71,9 +74,17 @@ export const SettingsSections = ({ tabId, section, hidden, pinned, children }: P
         {hasAdvanced && <AdvancedToggle onTurnOff={onTurnOff} />}
       </div>
       {pinned}
+      {notShown.length > 0 && active !== null && (
+        <p className="text-sm text-muted-foreground" data-testid="settings-also-here">
+          Also here: {notShown.map((entry) => entry.label).join(', ')}. Show advanced settings to
+          see {notShown.length === 1 ? 'it' : 'them'}.
+        </p>
+      )}
       {active === null ? (
         <p className="text-sm text-muted-foreground">
-          Nothing to show here. Show advanced settings to see more.
+          {notShown.length > 0
+            ? `Here: ${notShown.map((entry) => entry.label).join(', ')}. Show advanced settings to see ${notShown.length === 1 ? 'it' : 'them'}.`
+            : 'Nothing to show here.'}
         </p>
       ) : (
         <Tabs<string>

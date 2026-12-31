@@ -188,6 +188,12 @@ export const SettingsPage = () => {
   // because it is the form this page writes back on every tab change.
   const queryTab = new URLSearchParams(location.search).get('tab') ?? '';
   const [hashTabRaw, ...hashRest] = hashWithoutQuery.split('/');
+  // Backend emails about the plan link to `/settings?tab=billing`. Settings has no such tab (the
+  // link used to land on Profile); billing is the Subscription page.
+  const toSubscription = !hashTabRaw && queryTab === 'billing';
+  useEffect(() => {
+    if (toSubscription) void navigate('/subscription', { replace: true });
+  }, [toSubscription, navigate]);
   // An address from before a section moved lands where the section is now.
   const place = currentSettingsPlace(hashTabRaw || queryTab, hashRest.join('/'));
   const hashTab = place.tabId;
@@ -244,9 +250,7 @@ export const SettingsPage = () => {
             </div>
             <div>
               <h1 className="font-display text-2xl font-bold">Settings</h1>
-              <p className="text-muted-foreground">
-                Configure AI behavior, categories, and integrations
-              </p>
+              <p className="text-muted-foreground">Your account and how this workspace is set up</p>
             </div>
           </div>
         </div>

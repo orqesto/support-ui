@@ -142,6 +142,7 @@ vi.mock('@/components/layout/Layout', () => ({
 vi.mock('@/features/kb/components/ConfluenceCatalogSection', () => ({
   ConfluenceCatalogSection: () => <p>confluence catalog</p>,
 }));
+vi.mock('@/features/settings/components/AiDraftsOffNotice', () => ({ AiDraftsOffNotice: () => null }));
 vi.mock('@/features/settings/components/DocumentationSettings', () => ({
   DocumentationSettings: () => <p>documentation settings</p>,
 }));

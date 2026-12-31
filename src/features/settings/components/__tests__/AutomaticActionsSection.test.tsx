@@ -33,7 +33,7 @@ vi.mock('@/features/kb/services/kbAutoActions.service', () => ({
 const nothing = () => null;
 vi.mock('../PromptsSettings', () => ({ PromptsSettings: nothing }));
 vi.mock('../AutoReplyConfiguration', () => ({ AutoReplyConfiguration: nothing }));
-vi.mock('../AiDraftsSettings', () => ({ AiDraftsSettings: nothing }));
+vi.mock('../AiDraftsOffNotice', () => ({ AiDraftsOffNotice: nothing }));
 vi.mock('../LeadQualificationSection', () => ({ LeadQualificationSection: nothing }));
 vi.mock('../LearningNotificationsInbox', () => ({ LearningNotificationsInbox: nothing }));
 vi.mock('../LearningEvidenceCard', () => ({ LearningEvidenceCard: nothing }));

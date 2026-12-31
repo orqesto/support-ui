@@ -7,8 +7,8 @@
  * what a reviewer reads; a PR that only reorganises the code must leave it untouched.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 
 type MockUser = {
@@ -83,6 +83,9 @@ vi.mock('@/features/settings/components/SSOConfigSettings', () => ({
 }));
 vi.mock('@/features/settings/components/SCIMConfigSettings', () => ({
   SCIMConfigSettings: () => null,
+}));
+vi.mock('@/features/settings/components/AiDraftsOffNotice', () => ({
+  AiDraftsOffNotice: () => null,
 }));
 vi.mock('@/features/settings/components/AiDraftsSettings', () => ({
   AiDraftsSettings: () => null,
@@ -285,5 +288,24 @@ describe('Settings as it is: where a link lands', () => {
       lines.push(`${link} -> ${await landing(link)}`);
     }
     expect(lines.join('\n')).toMatchSnapshot();
+  });
+
+  it('the plan emails’ address, /settings?tab=billing, opens the Subscription page', async () => {
+    mockUser = member('org_admin');
+    const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
+    render(
+      <MemoryRouter initialEntries={['/settings?tab=billing']}>
+        <Routes>
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/subscription'));
+  });
+
+  it('CONTROL: another ?tab= stays in Settings', async () => {
+    mockUser = member('org_admin');
+    expect(await landing('/settings?tab=ai')).toContain('ai/');
   });
 });
