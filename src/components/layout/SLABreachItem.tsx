@@ -6,6 +6,7 @@ import { type SLABreachNotification } from '@/hooks/useSLANotifications';
 import { formatBreachAmount, minutesOver } from '@/components/layout/notificationFormat';
 import { useNow } from '@/hooks/useNow';
 import { senderLabel } from '@/lib/visitorEmail';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * ⚠️ The default arm is load-bearing, not defensive padding. The bell's kind filter is
@@ -121,7 +122,7 @@ export const SLABreachItem = ({
         {isReplyCheck ? (
           <p className="mt-1 text-xs text-muted-foreground">
             Replies that could not be checked are kept as drafts for a person, not sent. Check the
-            AI provider in Settings › Integrations › AI providers.
+            AI provider in {settingsPathText('integrations', 'ai-providers')}.
           </p>
         ) : isKbAction ? (
           <p className="mt-1 text-xs text-muted-foreground">{notification.details.subject}</p>
@@ -129,8 +130,8 @@ export const SLABreachItem = ({
           <p className="mt-1 text-xs text-muted-foreground">
             {notification.details.subject ??
               (notification.type === 'slack_channel_route'
-                ? 'Check the Slack channel in Settings › Slack notifications.'
-                : 'Open Settings › Slack notifications to reconnect Slack.')}
+                ? `Check the Slack channel in ${settingsPathText('notifications')}.`
+                : `Open ${settingsPathText('notifications')} to reconnect Slack.`)}
           </p>
         ) : (
           <div className="flex gap-2 items-center mt-1 text-xs text-muted-foreground">

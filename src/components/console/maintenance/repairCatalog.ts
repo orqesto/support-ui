@@ -1,3 +1,5 @@
+import { settingsPathText } from '@/lib/settingsMap';
+
 /**
  * The one-off repairs Console → Maintenance can run (backend `/api/system/*`, each global-admin
  * only, dry run unless `apply` is exactly `true`, audit-logged on apply). Each runs in ONE
@@ -161,18 +163,21 @@ export const REPAIRS: RepairEntry[] = [
 
 /** Repairs that have a screen of their own — listed so the page names every repair. */
 export const REPAIRS_ELSEWHERE: Array<{ label: string; where: string }> = [
-  { label: 'KB question text clean-up', where: 'Workspace Settings → System → Cleanup' },
+  {
+    label: 'KB question text clean-up',
+    where: `Workspace ${settingsPathText('system', 'cleanup')}`,
+  },
   {
     label: 'Repair bounce damage',
-    where: 'Workspace Settings → System → Cleanup (Bounce repair)',
+    where: `Workspace ${settingsPathText('system', 'cleanup')} (Bounce repair)`,
   },
   {
     label: 'Split a merged thread',
-    where: 'Workspace Settings → System → Cleanup (Bounce repair)',
+    where: `Workspace ${settingsPathText('system', 'cleanup')} (Bounce repair)`,
   },
   {
     label: 'Re-read a KB mailbox’s history',
-    where: 'Workspace Settings → System → Cleanup (Knowledge base repair)',
+    where: `Workspace ${settingsPathText('system', 'cleanup')} (Knowledge base repair)`,
   },
 ];
 

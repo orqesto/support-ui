@@ -22,6 +22,7 @@ import { TokenLimitRulesCard } from './TokenLimitRulesCard';
 import { TokenLimitsCard } from './TokenLimitsCard';
 import { KB_MIN_TOKENS_PER_DAY } from './tokenLimits.helpers';
 import { WorkspaceLimitCell, WorkspaceTokenLimitsDialog } from './WorkspaceTokenLimits';
+import { settingsPathText } from '@/lib/settingsMap';
 
 const RANGES = [7, 30, 90] as const;
 
@@ -564,7 +565,7 @@ export const PlatformAiSpend = () => {
                   published rate is flagged here with its tokens; the AI budgets count it at
                   the highest known rate, so it is never free. Platform-key usage takes the tier rates under Platform defaults;
                   a workspace&apos;s own-key usage takes the cost rates on its AI provider
-                  (Settings › Integrations › AI Providers).
+                  ({settingsPathText('integrations', 'ai-providers')}).
                 </p>
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">

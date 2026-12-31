@@ -8,6 +8,7 @@ import { deriveTeamsMode } from '@/hooks/useTeamsEnabled';
 import { isDepartmentServed } from '@/utils/departmentReachability';
 import { cn } from '@/lib/utils';
 import { NavTip, railMenuStyle } from './SidebarNav';
+import { settingsPathText } from '@/lib/settingsMap';
 
 type DepartmentSwitcherProps = {
   /** Icon-only trigger for the collapsed desktop rail; the menu opens beside it. */
@@ -190,7 +191,7 @@ export const DepartmentSwitcher = ({ compact = false }: DepartmentSwitcherProps 
               {servedDepts.length === 0 && (
                 <p className="px-3 py-2 text-xs text-muted-foreground">
                   No team is served by a message channel yet. Connect a channel and route it to a
-                  team in Settings › Channels.
+                  team in {settingsPathText('integrations', 'message-sources')}.
                 </p>
               )}
 

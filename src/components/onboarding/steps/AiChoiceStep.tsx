@@ -2,6 +2,7 @@ import { Bot, Check, KeyRound } from 'lucide-react';
 import { AIProvidersSettings } from '@/features/settings';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ChoiceCard } from '@/components/ui/ChoiceCard';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * "Use our AI" in the wizard (audit A-F15): the 14-day trial comes first; after it a paid plan keeps
@@ -81,7 +82,7 @@ export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
         <Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">
           You&apos;re all set — we handle the AI. Features switch on when you finish setup. You can
-          switch to your own provider anytime in Settings → Integrations → AI Providers.
+          switch to your own provider anytime in {settingsPathText('integrations', 'ai-providers')}.
         </p>
       </div>
     )}
@@ -89,7 +90,7 @@ export const AiChoiceStep = ({ value, onChoose, managedAvailable }: Props) => (
       <div className="space-y-3 rounded-lg border border-border p-4">
         <p className="text-sm text-muted-foreground">
           Add a provider now — pick one, enter your API key, and save. You can add or change
-          providers later in Settings → Integrations → AI Providers.
+          providers later in {settingsPathText('integrations', 'ai-providers')}.
         </p>
         <AIProvidersSettings />
       </div>

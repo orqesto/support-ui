@@ -5,6 +5,7 @@ import {
   isAiNotConfiguredError,
   rateLimitedText,
 } from '@/lib/errorMessages';
+import { settingsPath } from '@/lib/settingsMap';
 
 /*
  * Free AI starter allowance (owner decision 2026-10-22): a one-time allowance on our AI key for a
@@ -90,7 +91,7 @@ export const AI_REFUSAL_CODES: readonly string[] = [
 export const AI_TIMEOUT_TEXT = 'The AI took too long to answer. Try again in a moment.';
 
 /** The route of the workspace's own AI key settings (Settings › Integrations › AI Providers). */
-export const AI_KEY_SETTINGS_PATH = '/settings#integrations/ai-providers';
+export const AI_KEY_SETTINGS_PATH = settingsPath('integrations', 'ai-providers');
 
 /** The Free plan's AI line on in-app plan cards and the switch-to-Free dialog. */
 export const FREE_PLAN_AI_LINE = 'Your own AI key, with a starter allowance of AI on us';

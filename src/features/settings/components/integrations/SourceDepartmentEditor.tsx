@@ -10,6 +10,7 @@ import { logger } from '@/lib/logger';
 import { DepartmentMultiPicker } from '@/components/shared/DepartmentMultiPicker';
 import { useAiDraftsOff } from '@/features/settings/hooks/useAiDraftsOff';
 import { deriveTeamsEnabled } from '@/hooks/useTeamsEnabled';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * Which channel the editor serves: its automatic-replies switch means something different on each.
@@ -33,10 +34,10 @@ type Props = {
 const SWITCH_HELP: Record<Exclude<SourceAutoReplyKind, 'none'>, string> = {
   mailbox:
     'Mailbox: stops keyword rules and AI replies for this mailbox, the AI\'s missing-info email ' +
-    'included. They also need Settings → AI → Automatic replies switched on. Not covered: the ' +
+    `included. They also need ${settingsPathText('ai', 'auto-reply')} switched on. Not covered: the ` +
     'receipt confirmation.',
   telegram:
-    'Telegram: stops the bot\'s answers and commands; the Settings → AI → Automatic replies ' +
+    `Telegram: stops the bot's answers and commands; the ${settingsPathText('ai', 'auto-reply')} ` +
     'setting does not affect the bot.',
 };
 

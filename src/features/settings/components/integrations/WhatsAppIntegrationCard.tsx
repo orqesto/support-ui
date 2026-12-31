@@ -22,6 +22,7 @@ import { useCreateSourceDepartments } from '@/features/settings/hooks/useCreateS
 import { useIntegrationCard } from '@/features/settings/hooks/useIntegrationCard';
 import { API_BASE_URL } from '@/lib/config';
 import { integrationsService, type WhatsAppConfig } from '@/services/integrations.service';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * Form state mirrors the service's WhatsAppConfig, but with every field present: a
@@ -447,7 +448,7 @@ export const WhatsAppIntegrationCard = ({
                   />
                   {!deptPicker.loading && deptPicker.departments.length === 0 && (
                     <p className="text-xs text-warning">
-                      No active teams. Add one in Settings › Teams before adding a channel.
+                      No active teams. Add one in {settingsPathText('teams')} before adding a channel.
                     </p>
                   )}
                   {!deptPicker.loading &&

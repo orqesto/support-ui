@@ -47,7 +47,7 @@ describe('the unreadable reply check in the bell', () => {
     expect(screen.getByText(/kept as drafts for a person, not sent/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/over|reply_unchecked/);
     // Where the model that checks the replies is set — named, and linked.
-    expect(screen.getByText(/Settings › Integrations › AI providers/)).toBeInTheDocument();
+    expect(screen.getByText(/Settings › Integrations › AI Providers/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Automatic replies' })).toHaveAttribute(
       'href',
       '/settings#integrations/ai-providers'

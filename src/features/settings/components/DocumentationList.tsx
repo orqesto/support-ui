@@ -40,6 +40,7 @@ import {
   type DocumentationProgress,
 } from '@/features/kb/shell';
 import { useTeamsEnabled } from '@/hooks/useTeamsEnabled';
+import { settingsPathText } from '@/lib/settingsMap';
 
 type DocumentationListProps = {
   docs: Documentation[];
@@ -344,7 +345,8 @@ export const DocumentationList = ({
             <>
               <p>No Confluence pages synced yet.</p>
               <p className="text-sm">
-                Connect a Confluence space in Settings → Integrations, then Sync.
+                Connect a Confluence space in {settingsPathText('integrations', 'message-sources')},
+                then Sync.
               </p>
             </>
           ) : (
