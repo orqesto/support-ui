@@ -14,8 +14,36 @@
 
 const DEFAULT_AFTER_LOGIN = '/dashboard';
 const SSO_NEXT_KEY = 'odly:post-login-next';
-// Pages that are not worth returning to: the auth pages themselves and the default landing.
-const NOT_WORTH_RETURNING = ['/', '/login', '/signup', '/forgot-password', '/reset-password'];
+// Pages that are not worth returning to: the auth pages themselves and the default landing. The
+// single sign-on return page too: it only finishes a sign-in. Kept as the address to return to, the
+// next single sign-on ended on that page asked to go to itself, and it waited for ever.
+const NOT_WORTH_RETURNING = [
+  '/',
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+  '/sso/callback',
+];
+
+/**
+ * A path as the router matches it: it ignores letter case and a trailing slash, and reads an
+ * escaped letter as the letter, so `/SSO/callback/` and `/sso/c%61llback` show the same page as
+ * `/sso/callback` and must be the same page here.
+ */
+export const routePath = (pathname: string): string => {
+  let decoded = pathname;
+  try {
+    // Segment by segment, as the router does: an escaped slash stays an escaped slash.
+    decoded = pathname
+      .split('/')
+      .map((segment) => decodeURIComponent(segment).replace(/\//g, '%2F'))
+      .join('/');
+  } catch {
+    // Not valid escapes: the router matches the path as it is written, too.
+  }
+  return decoded.replace(/\/+$/, '').toLowerCase() || '/';
+};
 
 type PathLike = { pathname: string; search?: string; hash?: string };
 // eslint-disable-next-line no-control-regex -- the control characters are what is looked for
@@ -29,7 +57,7 @@ export const safeNextPath = (raw: string | null | undefined): string | null => {
   // is `//host` to it: another site. No real path holds a control character (they are encoded).
   if (CONTROL_CHARACTER.test(raw)) return null;
   const pathname = raw.split(/[?#]/)[0] ?? '';
-  if (NOT_WORTH_RETURNING.includes(pathname)) return null;
+  if (NOT_WORTH_RETURNING.includes(routePath(pathname))) return null;
   return raw;
 };
 

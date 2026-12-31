@@ -38,6 +38,23 @@ const loginRevoked = (): boolean => {
   }
 };
 
+/** When this browser last ended a session by itself, after idle time (lib/idleSignOut). */
+const IDLE_SIGN_OUT_KEY = 'odly:unsent-draft-idle-sign-out:v1';
+export const noteIdleSignOut = (now = Date.now()): void => {
+  try {
+    storage()?.setItem(IDLE_SIGN_OUT_KEY, String(now));
+  } catch {
+    // Storage blocked: there are no drafts either.
+  }
+};
+const idleSignOutJustNow = (now: number): boolean => {
+  try {
+    return Math.abs(now - Number(storage()?.getItem(IDLE_SIGN_OUT_KEY))) < 60_000;
+  } catch {
+    return false;
+  }
+};
+
 /** Someone signed in on this browser after this moment (a renewal asked before it is stale). */
 export const signedInSince = (moment: number): boolean => {
   try {
@@ -225,6 +242,8 @@ export const clearUnsentDraftsOfOthers = (userId: number, now = Date.now()): voi
 export const forgetDraftsOfRevokedLogin = (askedAt: number, now = Date.now()): boolean => {
   // The answer is about a login that was replaced while it travelled: the new one stays untouched.
   if (signedInSince(askedAt)) return false;
+  // This browser ended the session itself after idle time: another tab's request may hear "revoked".
+  if (idleSignOutJustNow(now)) return false;
   clearAllUnsentDrafts();
   revokedHere = true;
   try {

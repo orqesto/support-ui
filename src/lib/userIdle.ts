@@ -38,6 +38,7 @@ const since = (from: Moment): number => {
 let started = false;
 let idle = false;
 let lastInput: Moment = now();
+let lastHandsInput: Moment = lastInput;
 let idleFrom: Moment = lastInput;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let teardown: (() => void)[] = [];
@@ -100,12 +101,33 @@ export const whenUserActive = (): Promise<void> => {
   });
 };
 
+/**
+ * `hands`: a key, the pointer, a touch — somebody is at the computer. `presence`: the window got
+ * the focus or the tab came to the front, which a notification or a waking screen does with nobody
+ * there. Both wake an idle tab's reads; only hands keep a session signed in (idleSignOut.ts).
+ */
+export type InputKind = 'hands' | 'presence';
+type InputListener = (event: Event | undefined, kind: InputKind) => void;
+const inputListeners = new Set<InputListener>();
+/** Called at every input, BEFORE it counts: `msSinceHandsInput()` still gives the quiet time it ends. */
+export const onUserInput = (listener: InputListener): (() => void) => {
+  inputListeners.add(listener);
+  return () => inputListeners.delete(listener);
+};
+
+/** How long nobody has touched this tab, by the clocks. */
+export const msSinceInput = (): number => since(lastInput);
+/** The same for input by hand only: the window's focus and the tab coming to the front do not count. */
+export const msSinceHandsInput = (): number => since(lastHandsInput);
+
 /** The person did something in this tab. */
-export const noteUserInput = (): void => {
+export const noteUserInput = (event?: Event, kind: InputKind = 'hands'): void => {
   if (!started) return;
+  inputListeners.forEach((listener) => listener(event, kind));
   // Slept past the limit with no timer run: idle first, so everything that resumes does resume.
   isUserIdle();
   lastInput = now();
+  if (kind === 'hands') lastHandsInput = lastInput;
   if (idle) setIdle(false);
   // Not on every key press: the running timer re-arms itself from `lastInput`.
   if (timer === null) arm();
@@ -133,6 +155,7 @@ export const startUserIdleWatch = (): void => {
   started = true;
   idle = false;
   lastInput = now();
+  lastHandsInput = lastInput;
 
   const options: AddEventListenerOptions = { passive: true, capture: true };
   const listen = (target: EventTarget, name: string, handler: (event: Event) => void) => {
@@ -140,7 +163,7 @@ export const startUserIdleWatch = (): void => {
     teardown.push(() => target.removeEventListener(name, handler, options));
   };
 
-  INPUT_EVENTS.forEach((name) => listen(window, name, noteUserInput));
+  INPUT_EVENTS.forEach((name) => listen(window, name, (event) => noteUserInput(event)));
   listen(window, 'click', (event) => {
     if (event.isTrusted) noteUserInput();
   });
@@ -151,14 +174,17 @@ export const startUserIdleWatch = (): void => {
     const { screenX, screenY } = event as MouseEvent;
     const point = `${screenX},${screenY}`;
     if (point === lastPoint) return;
+    // The first one after a load only says where the pointer is: a page that loads under a still
+    // pointer gets one too. A hand that moves sends the next at once.
+    const first = lastPoint === null;
     lastPoint = point;
-    noteUserInput();
+    if (!first) noteUserInput();
   };
   listen(window, 'pointermove', onMove);
 
   // The person came to this tab: its window got the focus, or it was brought to the front.
   listen(window, 'focus', (event) => {
-    if (!(event.target instanceof Node)) noteUserInput();
+    if (!(event.target instanceof Node)) noteUserInput(undefined, 'presence');
   });
   // A press inside an embedded frame (a PDF, a preview) is not heard here; the focus moving into it
   // is. `blur` comes before the focus has moved, so it is read a moment later.
@@ -168,7 +194,7 @@ export const startUserIdleWatch = (): void => {
     }, 0);
   });
   listen(document, 'visibilitychange', () => {
-    if (document.visibilityState === 'visible') noteUserInput();
+    if (document.visibilityState === 'visible') noteUserInput(undefined, 'presence');
   });
   arm();
 };

@@ -105,6 +105,9 @@ export const LoginPage = () => {
         navigate(`/login?${query.toString()}`, { replace: true });
       }
     }
+    if (query.get('reason') === 'idle') {
+      setInfo('You were signed out because Odly was not used for a while. Sign in to go on.');
+    }
     const orgSlug = query.get('org');
     if (orgSlug) {
       rememberNextForSso(location.search);

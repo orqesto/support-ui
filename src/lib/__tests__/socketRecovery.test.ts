@@ -116,6 +116,35 @@ describe('the WebSocket handshake refused for an expired token', () => {
     expect(socket.connect).not.toHaveBeenCalled();
   });
 
+  it('closed by a server with an automatic sign-out: connects again once, and is left closed when closed again at once', async () => {
+    manager.reconnectSocketAfterServerCut(true);
+    manager.getSocket();
+    const [socket] = created;
+    socket.fire('connect');
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    // The tab's old session ran out (another tab switched workspace): the tab is signed in.
+    socket.fire('disconnect', 'io server disconnect');
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    // It connects, and the server closes it again within the minute: not asked a third time.
+    socket.fire('connect');
+    await vi.advanceTimersByTimeAsync(5_000);
+    socket.fire('disconnect', 'io server disconnect');
+    expect(socket.connect).toHaveBeenCalledTimes(1);
+    expect(assignedHref).toBeNull();
+  });
+
+  it('CONTROL: without that limit a close by the server is left as it is, and so is any other close', async () => {
+    manager.getSocket();
+    const [socket] = created;
+    socket.fire('connect');
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    socket.fire('disconnect', 'io server disconnect');
+    manager.reconnectSocketAfterServerCut(true);
+    socket.fire('disconnect', 'transport close');
+    socket.fire('disconnect', 'io client disconnect');
+    expect(socket.connect).not.toHaveBeenCalled();
+  });
+
   it('a pending reconnect dies with its socket: no reconnect after a sign-out teardown', async () => {
     renewal = () => Promise.reject(rateLimited());
     manager.getSocket();
