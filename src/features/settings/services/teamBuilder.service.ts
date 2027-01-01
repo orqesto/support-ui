@@ -39,6 +39,19 @@ export type PresetView = {
   retiredCount: number;
 };
 
+/** One rule a preset would copy, as its preview lists it. */
+export type PresetRule = {
+  flow: string;
+  name: string;
+  description: string;
+  preview: string | null;
+  /** The rule is written for the whole workspace, not for the team. */
+  workspaceWide: boolean;
+};
+
+/** What applying a preset would copy. `retired`/`missing`: items an apply leaves out. */
+export type PresetPreview = { items: PresetRule[]; retired: number; missing: number };
+
 /**
  * The create answered 2xx but without the team: it most likely exists. The page must not say it
  * could not be created, or a retry makes a second team.
@@ -267,6 +280,18 @@ const normaliseLibraryItem = (raw: unknown): WorkspaceLibraryItem | null => {
   };
 };
 
+const normalisePresetRule = (raw: unknown): PresetRule | null => {
+  const body = objectOf(raw);
+  if (typeof body.name !== 'string' || typeof body.flow !== 'string') return null;
+  return {
+    flow: body.flow,
+    name: body.name,
+    description: stringOf(body.description),
+    preview: stringOrNull(body.preview),
+    workspaceWide: body.workspaceWide === true,
+  };
+};
+
 const normaliseRuleRow = (raw: unknown): TeamRuleRow | null => {
   const body = objectOf(raw);
   if (typeof body.id !== 'number') return null;
@@ -354,6 +379,19 @@ export const teamBuilderService = {
   listPresets: async (): Promise<PresetView[]> => {
     const response = await apiClient.get<unknown>('/api/departments/presets');
     return listOf(unwrap(response.data)).map(normalisePreset).filter(notNull);
+  },
+
+  /** The rules an apply of the preset would copy. Reads only. */
+  previewPreset: async (ref: PresetRef): Promise<PresetPreview> => {
+    const response = await apiClient.get<unknown>(
+      `/api/departments/presets/${ref.scope}/${ref.id}/items`
+    );
+    const body = objectOf(unwrap(response.data));
+    return {
+      items: listOf(body.items).map(normalisePresetRule).filter(notNull),
+      retired: numberOf(body.retired),
+      missing: numberOf(body.missing),
+    };
   },
 
   createFromPreset: async (input: {

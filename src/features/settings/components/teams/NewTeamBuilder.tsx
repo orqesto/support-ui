@@ -31,6 +31,7 @@ import { LeaveGuard } from './LeaveGuard';
 import { LibraryPicker } from './LibraryPicker';
 import { LimitedText } from './LimitedText';
 import { MailboxPicker } from './MailboxPicker';
+import { PresetRules } from './PresetRules';
 import { RemoveWorkspacePreset } from './RemoveWorkspacePreset';
 import { RolesHeldDialog } from './RolesHeldDialog';
 import { TryEmailPanel } from './TryEmailPanel';
@@ -623,6 +624,7 @@ const TeamBuilder = ({ focusName, earlier, onAnother }: BuilderProps) => {
                   </Badge>
                 ))}
               </div>
+              <PresetRules key={`rules:${presetKey(preset)}`} preset={preset} />
               <RemoveWorkspacePreset key={presetKey(preset)} preset={preset} disabled={busy} />
             </div>
           )}
