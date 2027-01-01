@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
 import { Select } from '@/components/ui/Select';
+import { settingsPathText } from '@/lib/settingsMap';
 
 /**
  * The workspace's database is NOT chosen here (BYODB §4). Like AI and storage, it is picked in
@@ -220,7 +221,7 @@ export const CreateOrganizationModal = ({
 
           <p className="text-xs text-muted-foreground">
             The workspace starts on the managed database. Its own Postgres is connected in the setup
-            wizard or in Settings → Integrations → Database, like AI keys and storage.
+            wizard or in {settingsPathText('integrations', 'database')}, like AI keys and storage.
           </p>
 
           {error && (

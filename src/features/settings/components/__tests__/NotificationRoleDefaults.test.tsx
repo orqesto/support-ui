@@ -14,9 +14,11 @@ const toastMock = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success:
 vi.mock('@/lib/toast', () => ({ toast: toastMock }));
 const perms = { isAdmin: false, isOrgAdmin: true, hasPermission: () => true };
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => perms }));
+vi.mock('../SlackNotificationsSettings', () => ({ SlackNotificationsSettings: () => null }));
 
 const { NotificationRoleDefaults } = await import('../NotificationRoleDefaults');
 const { OrganizationSettings } = await import('../OrganizationSettings');
+const { WorkspaceNotificationsSettings } = await import('../WorkspaceNotificationsSettings');
 const { MemoryRouter } = await import('react-router-dom');
 const { invalidateSharedFetch } = await import('@/lib/sharedFetch');
 const { useAuthStore } = await import('@/stores/authStore');
@@ -62,21 +64,21 @@ describe('notifications by role', () => {
     fetchRoles.mockResolvedValue(overview());
     const { unmount } = render(
       <MemoryRouter>
-        <OrganizationSettings />
+        <WorkspaceNotificationsSettings />
       </MemoryRouter>
     );
-    await screen.findByText('Notifications by role');
+    await screen.findByText('Defaults by role');
     unmount();
     invalidateSharedFetch();
     fetchRoles.mockResolvedValue(null);
     render(
       <MemoryRouter>
-        <OrganizationSettings />
+        <WorkspaceNotificationsSettings />
       </MemoryRouter>
     );
     await waitFor(() => expect(fetchRoles).toHaveBeenCalledTimes(2));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(screen.queryByText('Notifications by role')).toBeNull();
+    expect(screen.queryByText('Defaults by role')).toBeNull();
   });
 
   it('hidden when the BE has no endpoint (page itself)', async () => {
@@ -127,7 +129,7 @@ describe('notifications by role', () => {
     fetchRoles.mockResolvedValue(overview());
     render(
       <MemoryRouter>
-        <OrganizationSettings section="notification-roles" />
+        <WorkspaceNotificationsSettings section="notification-roles" />
       </MemoryRouter>
     );
     await screen.findByText('Spam arrived');
@@ -178,11 +180,11 @@ describe('notifications by role', () => {
     fetchRoles.mockRejectedValue(new Error('503'));
     render(
       <MemoryRouter>
-        <OrganizationSettings section="notification-roles" />
+        <WorkspaceNotificationsSettings section="notification-roles" />
       </MemoryRouter>
     );
     expect(await screen.findByText('Could not load the role defaults.')).toBeInTheDocument();
-    expect(screen.getAllByText('Notifications by role').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Defaults by role').length).toBeGreaterThan(0);
     fetchRoles.mockResolvedValue(overview());
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByText('Spam arrived');

@@ -13,6 +13,8 @@ export interface JobGroup {
   alwaysOpen?: boolean;
   /** Its jobs are off until someone switches one on: off is not counted as a state to look at. */
   offIsNormal?: boolean;
+  /** Its jobs end: one whose newest run says "done" is shown in the group's one "Finished" line. */
+  finishes?: boolean;
   jobs: readonly string[];
 }
 
@@ -83,6 +85,7 @@ export const JOB_GROUPS: readonly JobGroup[] = [
     title: 'One-time work',
     about:
       'Fills and repairs for data stored by older versions. Each stops by itself once every workspace is done.',
+    finishes: true,
     jobs: [
       'retiredRepairs',
       'acknowledgmentTurnRepair',
@@ -117,12 +120,22 @@ export const OTHER_GROUP: JobGroup = {
 interface JobLike {
   id: string;
   enabled: boolean;
-  lastRun?: { outcome?: string } | null;
+  lastRun?: { outcome?: string; progress?: Record<string, unknown> } | null;
 }
+
+/**
+ * Finished: switched on, its newest run went fine and reported that nothing is left. A job with no
+ * progress report, a failed, skipped or held run, or a job switched off is never counted finished.
+ */
+export const isFinished = (job: JobLike): boolean =>
+  job.enabled && job.lastRun?.outcome === 'ok' && job.lastRun.progress?.done === true;
 
 export interface GroupedJobs<T> {
   group: JobGroup;
   jobs: T[];
+  /** In a group whose jobs end: the ones still to look at, and the finished ones. */
+  active: T[];
+  finished: T[];
   /** Switched off, where off is not the normal state. */
   off: number;
   failed: number;
@@ -140,9 +153,12 @@ export const groupJobs = <T extends JobLike>(jobs: readonly T[]): Array<GroupedJ
       const rank = (job: T): number =>
         job.lastRun?.outcome === 'failed' ? 0 : !job.enabled && !group.offIsNormal ? 1 : 2;
       mine.sort((left, right) => rank(left) - rank(right));
+      const finished = group.finishes === true ? mine.filter(isFinished) : [];
       return {
         group,
         jobs: mine,
+        active: mine.filter((job) => !finished.includes(job)),
+        finished,
         off: group.offIsNormal ? 0 : mine.filter((job) => !job.enabled).length,
         failed: mine.filter((job) => job.lastRun?.outcome === 'failed').length,
       };

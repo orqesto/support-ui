@@ -50,15 +50,15 @@ describe('ApplyResultSummary', () => {
     expect(screen.getByText('3 were already on this team')).toBeInTheDocument();
     expect(screen.getByText('2 were archived in the library and left out')).toBeInTheDocument();
     expect(
-      screen.getByText('Refund wording (Prompts): no longer in the library')
+      screen.getByText('Refund wording (AI prompts): no longer in the library')
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Sender list (Spam): applies to the whole workspace, not one team')
+      screen.getByText('Sender list (Spam rules): applies to the whole workspace, not one team')
     ).toBeInTheDocument();
-    expect(screen.getByText('Odd rule (Routing): could not be saved; try again')).toBeInTheDocument();
-    expect(screen.getByText(/^Invoices \(Routing\): this team already has it, but it is switched off/)).toBeInTheDocument();
+    expect(screen.getByText('Odd rule (Routing rules): could not be saved; try again')).toBeInTheDocument();
+    expect(screen.getByText(/^Invoices \(Routing rules\): this team already has it, but it is switched off/)).toBeInTheDocument();
     // CONTROL: a code the page does not know still gets a reason.
-    expect(screen.getByText('Unknown reason (Routing): could not be added')).toBeInTheDocument();
+    expect(screen.getByText('Unknown reason (Routing rules): could not be added')).toBeInTheDocument();
     expect(screen.getByText(/starts with rules only/)).toBeInTheDocument();
     expect(screen.getByText(/No routing rules came with it/)).toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe('ApplyResultSummary plural', () => {
         result={{ inserted: 0, alreadyPresent: 0, retired: 0, failed: [twin, twin], rolesSet: [], previousHolders: [] }}
       />
     );
-    expect(screen.getAllByText('Twin (Spam): no longer in the library')).toHaveLength(2);
+    expect(screen.getAllByText('Twin (Spam rules): no longer in the library')).toHaveLength(2);
     expect(spy.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(false);
     spy.mockRestore();
   });

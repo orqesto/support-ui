@@ -8,7 +8,7 @@ export const LeadSettingsHeader = () => (
       <Target className="w-5 h-5 text-muted-foreground" />
     </div>
     <div>
-      <h2 className="font-display text-lg font-semibold">Lead Qualification</h2>
+      <h2 className="font-display text-lg font-semibold">Lead qualification</h2>
       <p className="text-sm text-muted-foreground">
         Configure multi-turn AI lead qualification — which teams use it, what to collect, and how to
         categorize leads.
