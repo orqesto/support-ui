@@ -14,6 +14,7 @@ import {
 import { Spinner } from '@/components/ui/Spinner';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import { teamBuilderService, type PresetView } from '../../services/teamBuilder.service';
+import { PresetRules } from './PresetRules';
 import { TEAM_ROLE_LABELS } from './teamLabels';
 
 type Props = {
@@ -79,6 +80,7 @@ export const ApplyPresetDialog = ({ open, busy, error, onClose, onApply }: Props
             </ChoiceCard>
           ))}
         </div>
+        {chosen && <PresetRules key={keyOf(chosen)} preset={chosen} />}
         {error && <Alert variant="danger">{error}</Alert>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>
