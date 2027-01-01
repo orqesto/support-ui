@@ -10,19 +10,32 @@ import { canSwitchRules, switchTeamRule } from './teamRuleSwitch';
 import { RULE_TOGGLE_FAILED_MESSAGE } from '@/features/settings/ruleMessages';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import { toast } from '@/lib/toast';
+import { settingsPath } from '@/lib/settingsMap';
+import { teamFilterPath } from '@/lib/teamFilterLink';
 
 const PAGE_SIZE = 50;
 const SYSTEM_TEXT = 'These rules are managed by the system.';
 
-/** Where each flow's rules are edited. response and contradiction have no page. */
+/**
+ * Where each flow's rules are edited, from the Settings map so a moved section moves the link.
+ * response and contradiction have no page.
+ */
 const SETTINGS_LINKS: Record<string, string> = {
-  spam: '/settings#rules/spam',
-  detection: '/settings#rules/detection',
-  routing: '/settings#rules/routing',
-  priority: '/settings#rules/priority',
-  categories: '/settings#organization/categories',
-  sla: '/settings#organization/sla-config',
-  prompts: '/settings#ai/prompts',
+  spam: settingsPath('rules', 'spam'),
+  detection: settingsPath('rules', 'detection'),
+  routing: settingsPath('rules', 'routing'),
+  priority: settingsPath('rules', 'priority'),
+  categories: settingsPath('organization', 'categories'),
+  sla: settingsPath('organization', 'sla-config'),
+  prompts: settingsPath('ai', 'prompts'),
+};
+
+/** The lists that can open filtered to one team (their rows say which team a rule belongs to). */
+const TEAM_FILTERED = new Set(['spam', 'detection', 'routing']);
+
+const linkOf = (flow: string, teamId: number): string | undefined => {
+  const path = SETTINGS_LINKS[flow];
+  return path && TEAM_FILTERED.has(flow) ? teamFilterPath(path, teamId) : path;
 };
 
 const dateOf = (iso: string | null): string => {
@@ -81,7 +94,7 @@ export const TeamRulesTab = ({ teamId, flow, counted }: Props) => {
       }),
     placeholderData: keepPreviousData,
   });
-  const link = SETTINGS_LINKS[flow];
+  const link = linkOf(flow, teamId);
   const total = data?.total ?? 0;
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<number | null>(null);
