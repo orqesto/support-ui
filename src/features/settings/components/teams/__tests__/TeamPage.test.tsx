@@ -153,7 +153,7 @@ describe('TeamPage', () => {
     expect(screen.getByText('Off')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Edit these rules in Settings' }).getAttribute('href')
-    ).toBe('/settings#rules/routing');
+    ).toBe('/settings?team=5#rules/routing');
   });
 
   it('a row with no on/off shows a dash and one with no fire record shows Not recorded', async () => {

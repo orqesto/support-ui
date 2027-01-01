@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/Dialog';
 import { useDepartmentContextStore } from '@/stores/departmentContextStore';
+import { teamFilterFromAddress } from '@/lib/teamFilterLink';
 import { useDepartments } from '@/hooks/useDepartments';
 import { deriveTeamsEnabled } from '@/hooks/useTeamsEnabled';
 import { useAuthStore } from '@/stores/authStore';
@@ -162,9 +163,12 @@ export function RuleEditor<
   placeholder,
   renderPattern,
 }: RuleEditorProps<TRule, TForm>) {
-  // Dept filter — local state, pre-seeded from the sidebar switcher, evolves independently
+  // Dept filter — local state, pre-seeded from a team page's link (`?team=`) or else from the
+  // sidebar switcher, evolves independently
   const { getSelectedDeptIds } = useDepartmentContextStore();
-  const [localDeptFilter, setLocalDeptFilter] = useState<number[]>(() => getSelectedDeptIds());
+  const [localDeptFilter, setLocalDeptFilter] = useState<number[]>(
+    () => teamFilterFromAddress() ?? getSelectedDeptIds()
+  );
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null);
 
