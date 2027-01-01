@@ -41,6 +41,8 @@ type Props = {
    * Unset (an older backend) ⇒ neither.
    */
   onReset?: (row: SlaTargetRow) => void;
+  /** The reset button's text. Default "Reset to default" (a team's table: "Follow workspace"). */
+  resetLabel?: string;
   /** The row whose reset is in flight (`<type>:<key>`). */
   resetting?: string | null;
   /** A save or a reset is in flight: no other reset starts. */
@@ -66,6 +68,7 @@ export const SlaTargetTable = ({
   onValidity,
   onChange,
   onReset,
+  resetLabel,
   resetting = null,
   busy = false,
   inputsDisabled = false,
@@ -157,12 +160,16 @@ export const SlaTargetTable = ({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Reset ${title} ${labelOf(row)} to default`}
+                      aria-label={
+                        resetLabel
+                          ? `${resetLabel}: ${title} ${labelOf(row)}`
+                          : `Reset ${title} ${labelOf(row)} to default`
+                      }
                       isLoading={resetting === idOf(row)}
                       disabled={busy}
                       onClick={() => onReset(row)}
                     >
-                      Reset to default
+                      {resetLabel ?? 'Reset to default'}
                     </Button>
                   ) : null
               : undefined

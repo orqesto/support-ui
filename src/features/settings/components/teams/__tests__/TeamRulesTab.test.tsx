@@ -27,12 +27,24 @@ vi.mock('@/features/settings/services/routingRule.service', () => ({
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/toast', () => ({ toast: { error: toastError } }));
 
+// The SLA editor has its own suites; here only which team it is given.
+vi.mock('../../SLAConfigSettings', () => ({
+  SLAConfigSettings: ({ teamId }: { teamId?: number }) => <p>SLA editor for team {teamId}</p>,
+}));
+
 import { TeamRulesTab } from '../TeamRulesTab';
 
 const rowsOf = (active: boolean | null) => ({
   items: [
     { id: 7, label: 'Refund words', active, matchCount: 2, lastMatchedAt: null, createdAt: null },
-    { id: 8, label: 'Late parcel', active: false, matchCount: 0, lastMatchedAt: null, createdAt: null },
+    {
+      id: 8,
+      label: 'Late parcel',
+      active: false,
+      matchCount: 0,
+      lastMatchedAt: null,
+      createdAt: null,
+    },
   ],
   total: 2,
   page: 1,
@@ -59,6 +71,21 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe('TeamRulesTab: SLA targets', () => {
+  it("shows the SLA editor on the team's rows, not a list with a link to Settings", () => {
+    renderTab('sla');
+    expect(screen.getByText('SLA editor for team 5')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Edit these rules in Settings' })).toBeNull();
+    expect(svc.teamRules).not.toHaveBeenCalled();
+  });
+
+  it('CONTROL: another flow still lists its rules', async () => {
+    renderTab('categories');
+    expect(await screen.findByText('Refund words')).toBeTruthy();
+    expect(screen.queryByText(/SLA editor/)).toBeNull();
+  });
+});
+
 describe('TeamRulesTab: switching a rule on the team page', () => {
   it.each([
     ['spam', calls.spam, { active: false }],
@@ -66,13 +93,17 @@ describe('TeamRulesTab: switching a rule on the team page', () => {
     ['priority', calls.priority, { active: false }],
     ['prompts', calls.prompt, { active: false }],
     ['routing', calls.routing, { enabled: false }],
-  ])('%s: the switch sends only the flag through the call its Settings page makes', async (flow, call, body) => {
-    renderTab(flow);
-    fireEvent.click(await screen.findByRole('switch', { name: 'Refund words' }));
-    await waitFor(() => expect(call).toHaveBeenCalledWith(7, body));
-    expect(call).toHaveBeenCalledTimes(1);
-    for (const other of Object.values(calls)) if (other !== call) expect(other).not.toHaveBeenCalled();
-  });
+  ])(
+    '%s: the switch sends only the flag through the call its Settings page makes',
+    async (flow, call, body) => {
+      renderTab(flow);
+      fireEvent.click(await screen.findByRole('switch', { name: 'Refund words' }));
+      await waitFor(() => expect(call).toHaveBeenCalledWith(7, body));
+      expect(call).toHaveBeenCalledTimes(1);
+      for (const other of Object.values(calls))
+        if (other !== call) expect(other).not.toHaveBeenCalled();
+    }
+  );
 
   it('switching a rule that is off sends on, and the list is read again', async () => {
     renderTab('spam');

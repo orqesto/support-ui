@@ -37,7 +37,18 @@ export type SlaConfig = {
    * sent both fields (as before) and offered no reset.
    */
   supportsFieldSave: boolean;
+  /**
+   * The team every row says it is about, or null: the workspace's list. A backend without the
+   * team parameter answers a team's request with the workspace's list (no team on its rows); a
+   * screen that asked for a team must then not edit, or it would change the workspace's targets.
+   */
+  teamId: number | null;
 };
+
+const BASE = '/api/organizations/sla-config';
+/** The address for the workspace's rows, or with `teamId` for that team's own rows. */
+const urlOf = (teamId: number | undefined, tail = ''): string =>
+  `${BASE}${tail}${teamId === undefined ? '' : `?departmentId=${teamId}`}`;
 
 const PRIORITY_KEYS = ['critical', 'high', 'medium', 'low'];
 
@@ -48,6 +59,7 @@ export const normaliseSlaConfig = (raw: unknown): SlaConfig => {
   const list = Array.isArray(raw) ? raw : [];
   const rows: SlaTargetRow[] = [];
   let perFieldRows = 0;
+  const teams = new Set<unknown>();
   for (const item of list) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
@@ -75,16 +87,19 @@ export const normaliseSlaConfig = (raw: unknown): SlaConfig => {
         typeof row.resolutionIsCustom === 'boolean' ? row.resolutionIsCustom : isCustom,
     });
     if (typeof row.firstResponseIsCustom === 'boolean') perFieldRows += 1;
+    teams.add(row.departmentId);
   }
+  const [team] = [...teams];
   return {
     rows,
+    teamId: teams.size === 1 && typeof team === 'number' ? team : null,
     supportsThreadPriority: rows.some((row) => row.group === 'threadPriority'),
     supportsFieldSave: rows.length > 0 && perFieldRows === rows.length,
   };
 };
 
-export const getSlaConfig = async (): Promise<SlaConfig> => {
-  const result = await apiClient.get('/api/organizations/sla-config');
+export const getSlaConfig = async (teamId?: number): Promise<SlaConfig> => {
+  const result = await apiClient.get(urlOf(teamId));
   return normaliseSlaConfig((result.data as { data?: unknown } | undefined)?.data);
 };
 
@@ -110,7 +125,8 @@ export const changedSlaRows = (rows: SlaTargetRow[], baseline: SlaTargetRow[]): 
 
 export const saveSlaConfig = async (
   changes: SlaRowChange[],
-  caps: { supportsThreadPriority: boolean; supportsFieldSave: boolean }
+  caps: { supportsThreadPriority: boolean; supportsFieldSave: boolean },
+  teamId?: number
 ): Promise<SlaConfig | null> => {
   const configs = changes
     .filter(({ row }) => caps.supportsThreadPriority || row.group !== 'threadPriority')
@@ -137,16 +153,19 @@ export const saveSlaConfig = async (
     });
   // The backend refuses an empty list; nothing to send is nothing to save.
   if (configs.length === 0) return null;
-  const result = await apiClient.put('/api/organizations/sla-config', { configs });
+  const result = await apiClient.put(urlOf(teamId), { configs });
   // A backend that answers with the config (as GET) is used as is; one that answers null is not.
   const data = (result.data as { data?: unknown } | undefined)?.data;
   return Array.isArray(data) ? normaliseSlaConfig(data) : null;
 };
 
 /** Removes a row's override (both fields); the backend answers with the whole config, as GET. */
-export const resetSlaRow = async (row: Pick<SlaTargetRow, 'type' | 'key'>): Promise<SlaConfig> => {
+export const resetSlaRow = async (
+  row: Pick<SlaTargetRow, 'type' | 'key'>,
+  teamId?: number
+): Promise<SlaConfig> => {
   const result = await apiClient.delete(
-    `/api/organizations/sla-config/${encodeURIComponent(row.type)}/${encodeURIComponent(row.key)}`
+    urlOf(teamId, `/${encodeURIComponent(row.type)}/${encodeURIComponent(row.key)}`)
   );
   return normaliseSlaConfig((result.data as { data?: unknown } | undefined)?.data);
 };
