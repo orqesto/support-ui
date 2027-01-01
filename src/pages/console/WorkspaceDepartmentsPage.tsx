@@ -16,6 +16,7 @@ import {
   type WorkspaceDepartmentRow,
   type WorkspaceDepartmentsView,
 } from '@/services/platform.service';
+import { settingsPathText } from '@/lib/settingsMap';
 
 // The BE encodes "unlimited" (pro/enterprise/self-hosted/admin plans) as this sentinel.
 const UNLIMITED = 999999;
@@ -172,7 +173,7 @@ export const WorkspaceDepartmentsPage = () => {
             onClick={keepWorkspaceOnExit}
             className="underline text-foreground"
           >
-            Settings › Teams
+            {settingsPathText('teams')}
           </Link>
           .
         </p>

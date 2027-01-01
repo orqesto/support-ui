@@ -66,7 +66,7 @@ describe('AiPausedBanner', () => {
     expect(screen.getByText('Upgrade')).toBeInTheDocument();
     expect(screen.getByText('Connect your own AI key')).toHaveAttribute(
       'href',
-      '/settings#integrations/ai-providers'
+      '/settings#ai/ai-providers'
     );
     expect(screen.queryByText('Buy 1,000 messages')).not.toBeInTheDocument();
   });
@@ -132,7 +132,7 @@ describe('AiPausedBanner', () => {
       );
       expect(screen.getByText('Add your AI key')).toHaveAttribute(
         'href',
-        '/settings#integrations/ai-providers'
+        '/settings#ai/ai-providers'
       );
       expect(screen.getByText('Upgrade')).toHaveAttribute('href', '/pricing');
       expect(screen.queryByText('Buy 1,000 messages')).not.toBeInTheDocument();

@@ -214,7 +214,7 @@ describe('NewTeamBuilder', () => {
     await blankNamed('Billing Team');
     openAdvanced();
     fireEvent.click(await screen.findByLabelText('Pick Rule 1'));
-    fireEvent.click(screen.getByText('Detection'));
+    fireEvent.click(screen.getByText('Detection rules'));
     fireEvent.click(await screen.findByLabelText('Pick Rule 2'));
     expect(screen.getByText('2 rules picked')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
@@ -495,7 +495,7 @@ describe('NewTeamBuilder', () => {
         expect.objectContaining({ flow: 'detection', q: 'x' })
       )
     );
-    expect(screen.queryByText('Spam')).toBeNull();
+    expect(screen.queryByText('Spam rules')).toBeNull();
   });
 
   it('no "No rules match." while the replacing tab loads after a search empties the active one', async () => {
@@ -558,7 +558,7 @@ describe('LibraryPicker cap', () => {
     fireEvent.click(unpicked);
     expect(onChange).not.toHaveBeenCalled();
     // CONTROL: removing a pick still works at the cap.
-    fireEvent.click(screen.getByText('Detection'));
+    fireEvent.click(screen.getByText('Detection rules'));
     fireEvent.click(await screen.findByLabelText('Pick Rule 2'));
     expect(onChange).toHaveBeenCalledTimes(1);
     expect((onChange.mock.calls[0][0] as Set<number>).has(2)).toBe(false);

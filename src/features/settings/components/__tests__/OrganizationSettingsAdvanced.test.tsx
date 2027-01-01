@@ -50,18 +50,15 @@ describe('Settings › Workspace with "Show advanced settings"', () => {
   });
   afterEach(cleanup);
 
-  it('Advanced off: the 8 business sections, no engine ones', async () => {
+  it('Advanced off: the 5 business sections, no engine ones', async () => {
     renderAdmin();
-    await waitFor(() => expect(screen.getByTestId('org-tab-notification-roles')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('org-tab-sla-config')).toBeInTheDocument());
     expect(tabIds()).toEqual([
       'details',
       'categories',
       'labels',
       'sla-config',
       'business-hours',
-      'security',
-      'ai-usage',
-      'notification-roles',
     ]);
   });
 
@@ -70,10 +67,10 @@ describe('Settings › Workspace with "Show advanced settings"', () => {
     expect(screen.getByTestId('org-tab-open-conversations')).toHaveAttribute('data-active', 'true');
   });
 
-  it('switching Advanced off on Routing Skills moves to Details and rewrites the link', () => {
+  it('switching Advanced off on Open Threads moves to Details and rewrites the link', () => {
     useAdvancedStore.setState({ show: true });
-    renderAdmin('routing-skills');
-    expect(screen.getByTestId('org-tab-routing-skills')).toHaveAttribute('data-active', 'true');
+    renderAdmin('open-conversations');
+    expect(screen.getByTestId('org-tab-open-conversations')).toHaveAttribute('data-active', 'true');
     fireEvent.click(screen.getByRole('switch', { name: /show advanced settings/i }));
     expect(screen.getByTestId('org-tab-details')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('hash')).toHaveTextContent('#organization/details');

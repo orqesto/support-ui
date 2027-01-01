@@ -34,6 +34,7 @@ import { isAIProviderType, type AIModel, type AIProvider } from '@/types/aiProvi
 import { logger } from '@/lib/logger';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import { subscribeToEvent, unsubscribeFromEvent } from '@/lib/socketManager';
+import { settingsPath, settingsPathText } from '@/lib/settingsMap';
 
 export const AIProvidersSettings = ({
   showModeSwitch = false,
@@ -465,8 +466,12 @@ export const AIProvidersSettings = ({
         The <strong>receipt confirmation</strong> (below, per mailbox) is a fixed &quot;we got
         your message&quot; text with a tracking link; it is off until you enable it.{' '}
         <strong>Keyword rules and AI replies</strong> are set under{' '}
-        <a href="#ai" className="font-medium underline text-foreground">
-          AI → Automatic replies
+        {/* A hash on this page, as before: this card is also shown in onboarding, outside a router link's reach. */}
+        <a
+          href={settingsPath('replies', 'auto-reply').replace('/settings', '')}
+          className="font-medium underline text-foreground"
+        >
+          {settingsPathText('replies', 'auto-reply')}
         </a>
         . The two have separate switches, so a customer can receive both.
       </p>

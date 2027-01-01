@@ -1,4 +1,5 @@
 import type { AiChoice, TeamRole } from '../../services/teamBuilder.service';
+import { settingsSectionInfo } from '@/lib/settingsMap';
 
 /** Plain-language names for the team roles. */
 export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
@@ -9,22 +10,26 @@ export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
   intentRouted: 'Routed by intent',
 };
 
+const section = (tab: string, id: string): string => settingsSectionInfo(tab, id).label;
+
 /**
- * Flow names. A copy of the rule library's `FLOW_LABELS`, on purpose: settings must not import
- * from `features/rule-library` (module boundary). The team page adds `sla`.
+ * Names of the rule families on the team page. Where a family is also a section of workspace
+ * Settings it carries that section's name, read from the Settings map, so the same thing has one
+ * name in both places. The rest have no Settings section and keep their own name. The platform
+ * rule library (console) keeps its short flow names: `FLOW_LABELS` in `features/rule-library`.
  */
 export const TEAM_FLOW_LABELS: Record<string, string> = {
-  spam: 'Spam',
-  detection: 'Detection',
-  categories: 'Categories',
-  prompts: 'Prompts',
+  spam: section('rules', 'spam'),
+  detection: section('rules', 'detection'),
+  categories: section('organization', 'categories'),
+  prompts: section('ai', 'prompts'),
   contradiction: 'Contradiction',
   kb_detection: 'KB detection',
-  priority: 'Priority',
+  priority: section('rules', 'priority'),
   response: 'Response',
-  routing: 'Routing',
-  sla: 'SLA',
-  auto_reply: 'Auto reply',
+  routing: section('rules', 'routing'),
+  sla: section('organization', 'sla-config'),
+  auto_reply: section('replies', 'auto-reply'),
   capability: 'Capability',
 };
 

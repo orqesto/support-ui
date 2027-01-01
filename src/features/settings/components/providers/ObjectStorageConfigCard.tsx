@@ -263,7 +263,7 @@ export const ObjectStorageConfigCard = () => {
       <CardHeader>
         <CardTitle className="flex gap-2 items-center">
           <HardDrive className="w-5 h-5" />
-          Object Storage
+          Object storage
           {configured && (
             <span className="px-2 py-0.5 text-xs rounded-full border border-success/40 bg-success/10 text-success">
               Configured

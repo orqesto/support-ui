@@ -86,7 +86,7 @@ const RoleDefaultsBody = ({ orgKey }: { orgKey: number | string | null }) => {
     );
   if (data === undefined) return <Spinner />;
   if (data === null)
-    return <p className="text-sm text-muted-foreground">Notifications by role are not available on this server yet.</p>;
+    return <p className="text-sm text-muted-foreground">Defaults by role are not available on this server yet.</p>;
 
   const current = data.roles.find((each) => each.role === role) ?? data.roles[0];
   const roleDrafts = (current && drafts[current.role]) || {};
@@ -233,7 +233,7 @@ const RoleDefaultsBody = ({ orgKey }: { orgKey: number | string | null }) => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-lg font-semibold">Notifications by role</h2>
+        <h2 className="font-display text-lg font-semibold">Defaults by role</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           What each role gets by default. Lock a line to stop people changing it.
         </p>

@@ -135,7 +135,7 @@ export const DetectionRulesSettings = () => {
         </div>
       )}
       renderPattern={prettifyRulePattern}
-      title="Detection Rules"
+      title="Detection rules"
       description="Configure patterns to identify legitimate support requests"
       dialogTitle="Detection Rule"
       renderBanners={() => (

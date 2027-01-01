@@ -113,7 +113,7 @@ describe('Lead qualification — deleted opted-in departments', () => {
   ])('CONTROL — %s: no warning', async (_label, extra) => {
     api.leadConfig = { ...leadBase, ...extra };
     renderLeadSettings();
-    await screen.findByText('Lead Qualification');
+    await screen.findAllByRole('heading', { name: 'Lead qualification' });
     expect(screen.queryByTestId('lead-missing-departments')).toBeNull();
   });
 

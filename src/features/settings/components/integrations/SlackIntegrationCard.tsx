@@ -18,6 +18,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { useCreateSourceDepartments } from '@/features/settings/hooks/useCreateSourceDepartments';
 import { useIntegrationCard } from '@/features/settings/hooks/useIntegrationCard';
+import { settingsPathText } from '@/lib/settingsMap';
 
 type SlackConfig = {
   botToken: string;
@@ -254,7 +255,7 @@ export const SlackIntegrationCard = ({
                   />
                   {!deptPicker.loading && deptPicker.departments.length === 0 && (
                     <p className="text-xs text-warning">
-                      No active teams. Add one in Settings › Teams before adding a channel.
+                      No active teams. Add one in {settingsPathText('teams')} before adding a channel.
                     </p>
                   )}
                   {!deptPicker.loading &&

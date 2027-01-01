@@ -52,7 +52,9 @@ vi.mock('../RoutingKeysSettings', () => ({ RoutingKeysSettings: () => null }));
 vi.mock('../BusinessHoursSettings', () => ({ BusinessHoursSettings: () => null }));
 vi.mock('../SLAConfigSettings', () => ({ SLAConfigSettings: () => null }));
 vi.mock('../SecuritySettings', () => ({ SecuritySettings: () => null }));
-vi.mock('../WorkspaceDetailsSettings', () => ({ WorkspaceDetailsSettings: () => null }));
+vi.mock('../WorkspaceDetailsSettings', () => ({
+  WorkspaceDetailsSettings: () => <div>details</div>,
+}));
 
 import { OpenConversationWindowSettings } from '../OpenConversationWindowSettings';
 import { OrganizationSettings } from '../OrganizationSettings';
@@ -344,7 +346,7 @@ describe('OpenConversationWindowSettings — Off', () => {
   });
 });
 
-describe('Workspace → Open Threads tab', () => {
+describe('Workspace → Open threads', () => {
   it('an org admin can open it by deep link', async () => {
     getOpenConversationWindow.mockResolvedValue(supported(14));
     render(
@@ -352,7 +354,7 @@ describe('Workspace → Open Threads tab', () => {
         <OrganizationSettings section="open-conversations" />
       </MemoryRouter>
     );
-    expect(screen.getByText('Open Threads')).toBeInTheDocument();
+    expect(screen.getByText('Open threads')).toBeInTheDocument();
     expect(await screen.findByText(/Currently 14 days/)).toBeInTheDocument();
   });
 
@@ -363,8 +365,9 @@ describe('Workspace → Open Threads tab', () => {
         <OrganizationSettings section="open-conversations" />
       </MemoryRouter>
     );
-    expect(screen.queryByText('Open Threads')).not.toBeInTheDocument();
-    expect(screen.getByText('categories')).toBeInTheDocument();
+    expect(screen.queryByText('Open threads')).not.toBeInTheDocument();
+    // The tab's first section opens, as in every other tab (it used to be Categories here).
+    expect(screen.getByText('details')).toBeInTheDocument();
     expect(getOpenConversationWindow).not.toHaveBeenCalled();
   });
 });

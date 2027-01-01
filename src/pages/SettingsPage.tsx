@@ -8,17 +8,32 @@ import {
   Layers,
   Plug,
   KeyRound,
-  Users,
+  MessageSquareReply,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Tabs, type Tab } from '@/components/ui/Tabs';
-import { AIConfigSettings, ConnectedServicesSettings, OrganizationSettings, ProfileSettings, NotificationPreferencesSettings, RulesSettings, SlackNotificationsSettings, SystemSettings, SSOConfigSettings, SCIMConfigSettings, TeamsSettings, AdvancedToggle, useShowAdvanced } from '@/features/settings';
+import {
+  AIConfigSettings,
+  ConnectedServicesSettings,
+  OrganizationSettings,
+  ProfileSettings,
+  NotificationPreferencesSettings,
+  RulesSettings,
+  WorkspaceNotificationsSettings,
+  SystemSettings,
+  SignInSettings,
+  RepliesSettings,
+  TeamsSettings,
+  AdvancedToggle,
+  useShowAdvanced,
+} from '@/features/settings';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuthStore } from '@/stores/authStore';
 import { Permission } from '@/types/roles';
+import { currentSettingsPlace, settingsTabInfo } from '@/lib/settingsMap';
 
 export type SettingsTabContext = {
   isGlobalAdmin: boolean;
@@ -45,6 +60,8 @@ type SettingsTabDef = {
   visible?: (ctx: SettingsTabContext) => boolean;
   /** Behind "Show advanced settings" unless the URL asks for it (settings simplification, 2026-11-23). */
   advanced?: boolean;
+  /** True when every section this person may see is advanced: the tab then behaves as `advanced`. */
+  onlyAdvanced?: (ctx: SettingsTabContext) => boolean;
 };
 
 const SETTINGS_TABS: SettingsTabDef[] = [
@@ -53,10 +70,8 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     // workspace tabs below need the permission the server checks on their reads — before
     // 2026-11-06 only the sidebar link was hidden, so an Associate who opened /settings by
     // URL saw the Workspace, AI, Integrations and Rules tabs.
-    id: 'profile',
-    label: 'Profile',
+    ...settingsTabInfo('profile'),
     icon: User,
-    description: 'Manage your account and password',
     render: () => (
       <div className="space-y-8">
         <ProfileSettings />
@@ -65,86 +80,87 @@ const SETTINGS_TABS: SettingsTabDef[] = [
     ),
   },
   {
-    id: 'organization',
-    label: 'Workspace',
+    ...settingsTabInfo('organization'),
     icon: Layers,
-    description: 'Manage categories and labels',
     render: (ctx) => <OrganizationSettings section={ctx.section} />,
     visible: (ctx) => ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS),
   },
   {
-    id: 'teams',
-    label: 'Teams',
+    ...settingsTabInfo('integrations'),
+    icon: Plug,
+    render: (ctx) => <ConnectedServicesSettings section={ctx.section} />,
+    visible: (ctx) => ctx.can(Permission.VIEW_INTEGRATIONS),
+  },
+  {
+    ...settingsTabInfo('teams'),
     icon: UsersRound,
-    description: 'Switch teams on or off, add, rename and colour them',
     render: () => <TeamsSettings />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
-    id: 'ai',
-    label: 'AI',
-    icon: BrainCog,
-    description: 'Configure AI prompts and lead qualification',
-    render: (ctx) => <AIConfigSettings section={ctx.section} />,
+    ...settingsTabInfo('rules'),
+    icon: ShieldAlert,
+    render: (ctx) => <RulesSettings section={ctx.section} />,
+    // The rule sections need VIEW_AI_SETTINGS; routing skills (from the Workspace tab) needs
+    // MANAGE_ROUTING_RULES and VIEW_ORGANIZATION_SETTINGS. The tab shows for either, so nobody
+    // lost routing skills when it moved; RulesSettings hides the sections a person may not see.
+    visible: (ctx) =>
+      ctx.can(Permission.VIEW_AI_SETTINGS) ||
+      ctx.isGlobalAdmin ||
+      (ctx.can(Permission.MANAGE_ROUTING_RULES) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
+    // Priority and Routing rules are the tab's plain sections; without them there is nothing to
+    // show until Advanced is on.
+    onlyAdvanced: (ctx) =>
+      !ctx.isGlobalAdmin &&
+      !(ctx.can(Permission.VIEW_AI_SETTINGS) && ctx.can(Permission.MANAGE_ROUTING_RULES)),
+  },
+  {
+    // What Odly sends or offers as a reply. Its sections came from the AI and Rules tabs, which
+    // both needed VIEW_AI_SETTINGS, so this tab does.
+    ...settingsTabInfo('replies'),
+    icon: MessageSquareReply,
+    render: (ctx) => <RepliesSettings section={ctx.section} />,
     visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
   },
   {
-    id: 'integrations',
-    label: 'Integrations',
-    icon: Plug,
-    description: 'Connect channels, ticket systems, and AI providers',
-    render: (ctx) => <ConnectedServicesSettings section={ctx.section} />,
-    visible: (ctx) => ctx.can(Permission.VIEW_INTEGRATIONS),
+    ...settingsTabInfo('ai'),
+    icon: BrainCog,
+    render: (ctx) => <AIConfigSettings section={ctx.section} />,
+    // The AI sections need VIEW_AI_SETTINGS. AI providers (from Integrations) and the AI budget
+    // (from Workspace) keep their own rules, so the tab shows for any of the three and
+    // AIConfigSettings hides the sections a person may not see.
+    visible: (ctx) =>
+      ctx.can(Permission.VIEW_AI_SETTINGS) ||
+      (ctx.can(Permission.VIEW_INTEGRATIONS) && ctx.can(Permission.MANAGE_INTEGRATIONS)) ||
+      ((ctx.isGlobalAdmin || ctx.isOrgAdmin) && ctx.can(Permission.VIEW_ORGANIZATION_SETTINGS)),
   },
   {
     // The Slack connect callback returns to `/settings?tab=notifications`; the bell's
     // `slack_connection_broken` item links to `/settings#notifications` — so the id stays. The
     // label names Slack: a plain "Notifications" read as the personal notification preferences,
     // which live under Profile.
-    id: 'notifications',
-    label: 'Slack notifications',
+    ...settingsTabInfo('notifications'),
     icon: Bell,
-    description: 'Send new work and workspace problems to Slack',
-    render: () => <SlackNotificationsSettings />,
+    render: (ctx) => <WorkspaceNotificationsSettings section={ctx.section} />,
     visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
-    id: 'rules',
-    label: 'Rules',
-    icon: ShieldAlert,
-    description: 'Configure spam, detection, and KB extraction rules',
-    render: (ctx) => <RulesSettings section={ctx.section} />,
-    visible: (ctx) => ctx.can(Permission.VIEW_AI_SETTINGS),
+    // How members sign in. The two-factor policy, SSO and SCIM were each admin-only before they
+    // were gathered here (2026-12-31), so the tab is.
+    ...settingsTabInfo('sign-in'),
+    icon: KeyRound,
+    render: (ctx) => <SignInSettings section={ctx.section} />,
+    visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
   },
   {
-    id: 'system',
-    label: 'System',
+    ...settingsTabInfo('system'),
     icon: Database,
-    description: 'Cleanup, recovery, and system operations',
     render: (ctx) => <SystemSettings section={ctx.section} isGlobalAdmin={ctx.isGlobalAdmin} />,
     // GLOBAL-ADMIN only. Every sub-section is now global-admin: Cleanup hits the
     // /api/system/* routes the backend locked to global-admin (BE #272), and
     // Deleted Messages / Orphaned Outbound were already global-only. Showing this
     // to org_admins left them clicking cleanup buttons that 403.
     visible: (ctx) => ctx.isGlobalAdmin,
-  },
-  {
-    id: 'sso',
-    label: 'SSO',
-    icon: KeyRound,
-    description: 'Configure single sign-on (OIDC) for your workspace',
-    render: () => <SSOConfigSettings />,
-    visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
-    advanced: true,
-  },
-  {
-    id: 'scim',
-    label: 'SCIM',
-    icon: Users,
-    description: 'Provision members and map groups from your identity provider',
-    render: () => <SCIMConfigSettings />,
-    visible: (ctx) => ctx.isGlobalAdmin || ctx.isOrgAdmin,
-    advanced: true,
   },
 ];
 
@@ -172,8 +188,28 @@ export const SettingsPage = () => {
   // because it is the form this page writes back on every tab change.
   const queryTab = new URLSearchParams(location.search).get('tab') ?? '';
   const [hashTabRaw, ...hashRest] = hashWithoutQuery.split('/');
-  const hashTab = hashTabRaw || queryTab;
-  const hashSection = hashRest.join('/');
+  // Backend emails about the plan link to `/settings?tab=billing`. Settings has no such tab (the
+  // link used to land on Profile); billing is the Subscription page.
+  const toSubscription = !hashTabRaw && queryTab === 'billing';
+  useEffect(() => {
+    if (toSubscription) void navigate('/subscription', { replace: true });
+  }, [toSubscription, navigate]);
+  // An address from before a section moved lands where the section is now.
+  const place = currentSettingsPlace(hashTabRaw || queryTab, hashRest.join('/'));
+  const hashTab = place.tabId;
+  const hashSection = place.sectionId;
+  // Show the current address, keeping any query before the hash and any `?…` tail inside it.
+  const hashTail = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?')) : '';
+  const movedTo = place.moved
+    ? `#${hashTab}${hashSection ? `/${hashSection}` : ''}${hashTail}`
+    : null;
+  useEffect(() => {
+    if (!movedTo) return;
+    const search = new URLSearchParams(location.search);
+    search.delete('tab');
+    const query = search.toString();
+    void navigate(`${query ? `?${query}` : ''}${movedTo}`, { replace: true });
+  }, [movedTo, location.search, navigate]);
 
   const ctx: SettingsTabContext = {
     isGlobalAdmin,
@@ -183,7 +219,7 @@ export const SettingsPage = () => {
   };
 
   const visibleTabs = SETTINGS_TABS.filter((tab) => (tab.visible ? tab.visible(ctx) : true)).filter(
-    (tab) => !tab.advanced || showAdvanced || tab.id === hashTab
+    (tab) => !(tab.advanced || tab.onlyAdvanced?.(ctx)) || showAdvanced || tab.id === hashTab
   );
   const validIds = visibleTabs.map((tab) => tab.id);
 
@@ -214,9 +250,7 @@ export const SettingsPage = () => {
             </div>
             <div>
               <h1 className="font-display text-2xl font-bold">Settings</h1>
-              <p className="text-muted-foreground">
-                Configure AI behavior, categories, and integrations
-              </p>
+              <p className="text-muted-foreground">Your account and how this workspace is set up</p>
             </div>
           </div>
         </div>

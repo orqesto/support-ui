@@ -132,7 +132,7 @@ export const AutomaticReplySubjectsSettings = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <MailCheck className="h-5 w-5" />
-          Automated email subjects
+          Automated emails to ignore
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -153,7 +153,7 @@ export const AutomaticReplySubjectsSettings = () => {
         {subjects.length === 0 ? (
           <p className="text-sm text-muted-foreground">No subjects yet.</p>
         ) : (
-          <ul className="space-y-2" aria-label="Automated email subjects">
+          <ul className="space-y-2" aria-label="Automated emails to ignore">
             {subjects.map((subject) => (
               <li
                 key={subject}
