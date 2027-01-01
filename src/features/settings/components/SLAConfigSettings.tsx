@@ -18,7 +18,23 @@ import { SlaTargetTable } from './SlaTargetTable';
  * resolution); threads by channel as caps — the shorter of priority and channel applies to each
  * clock. Every value is a number + minutes / hours / days, stored in minutes.
  */
-export const SLAConfigSettings = () => {
+type Props = {
+  /** Set ⇒ this team's own targets (they override the workspace's field by field). */
+  teamId?: number;
+  /** A save or a reset was stored. */
+  onStored?: () => void;
+};
+
+const WORKSPACE_TEXT =
+  'Response and resolution targets per priority and channel. Changes apply to new tickets and threads, and to a thread or ticket whose priority changes.';
+const TEAM_TEXT =
+  "This team's own targets. A value marked custom is the team's; every other value follows the workspace's SLA targets. Changes apply to new tickets and threads of this team, and to one whose priority changes.";
+/** The backend answered a team's request with the workspace's list: it has no team targets yet. */
+const TEAM_NOT_YET_TEXT = "Editing a team's own SLA targets is not available yet.";
+
+export const SLAConfigSettings = ({ teamId, onStored }: Props = {}) => {
+  const forTeam = teamId !== undefined;
+  const [unavailable, setUnavailable] = useState(false);
   const [config, setConfig] = useState<SlaConfig | null>(null);
   // The values as loaded or last saved: Save sends only rows that differ from these.
   const [baseline, setBaseline] = useState<SlaTargetRow[]>([]);
@@ -58,13 +74,18 @@ export const SLAConfigSettings = () => {
     });
 
   useEffect(() => {
-    getSlaConfig()
+    getSlaConfig(teamId)
       .then((loaded) => {
+        // Never edit the workspace's list as a team's (see `SlaConfig.teamId`).
+        if (teamId !== undefined && loaded.teamId !== teamId) {
+          setUnavailable(true);
+          return;
+        }
         setConfig(loaded);
         setBaseline(loaded.rows);
       })
       .catch((err) => setError(getApiErrorMessage(err) ?? 'Failed to load SLA configuration'));
-  }, []);
+  }, [teamId]);
 
   const update = (
     target: SlaTargetRow,
@@ -102,13 +123,13 @@ export const SLAConfigSettings = () => {
     const sentRows = config.rows;
     const sentOf = (row: SlaTargetRow) =>
       changed.find((entry) => entry.row.type === row.type && entry.row.key === row.key);
-    saveSlaConfig(changed, config)
+    saveSlaConfig(changed, config, teamId)
       // What is stored now, from the server: a value equal to the current default is stored as
       // "follows the default", which only the server knows. The PUT's answer when it carries the
       // config, else one GET. An older backend has no per-field flags: reckoned here as before.
       .then(async (answered) => {
         if (!config.supportsFieldSave) return null;
-        return answered ?? (await getSlaConfig().catch(() => null));
+        return answered ?? (await getSlaConfig(teamId).catch(() => null));
       })
       .then((stored) => {
         const storedOf = (row: SlaTargetRow) =>
@@ -135,6 +156,7 @@ export const SLAConfigSettings = () => {
         setBaseline(sentRows.map((row) => (sentOf(row) ? (storedOf(row) ?? row) : row)));
         setConfig((prev) => (prev ? { ...prev, rows: prev.rows.map(settle) } : prev));
         setSaved(true);
+        onStored?.();
         if (savedTimer.current) clearTimeout(savedTimer.current);
         savedTimer.current = setTimeout(() => setSaved(false), 2000);
       })
@@ -155,12 +177,13 @@ export const SLAConfigSettings = () => {
     const rowOf = (loaded: SlaConfig) =>
       loaded.rows.find((row) => row.type === target.type && row.key === target.key);
     let deleted = false;
-    resetSlaRow(target)
+    resetSlaRow(target, teamId)
       // A response without the row cannot say what is stored now: read it back rather than leave
       // the old override on screen.
       .then(async (fresh) => {
         deleted = true;
-        return rowOf(fresh) ?? rowOf(await getSlaConfig());
+        onStored?.();
+        return rowOf(fresh) ?? rowOf(await getSlaConfig(teamId));
       })
       .then((next) => {
         if (!next) {
@@ -200,7 +223,7 @@ export const SLAConfigSettings = () => {
         .map((change) => [idOf(change.row), change.row])
     );
     setReloading(true);
-    getSlaConfig()
+    getSlaConfig(teamId)
       .then((loaded) => {
         setConfig({
           ...loaded,
@@ -240,6 +263,7 @@ export const SLAConfigSettings = () => {
   const resetProps = config?.supportsFieldSave
     ? {
         onReset: reset,
+        resetLabel: forTeam ? 'Follow workspace' : undefined,
         resetting,
         resetCounts,
         busy: saving || resetting !== null || stale !== null,
@@ -259,11 +283,14 @@ export const SLAConfigSettings = () => {
           <Timer className="w-4 h-4" />
           SLA targets
         </h3>
-        <p className="text-xs text-muted-foreground mb-4">
-          Response and resolution targets per priority and channel. Changes apply to new tickets and
-          threads, and to a thread or ticket whose priority changes.
-        </p>
+        <p className="text-xs text-muted-foreground mb-4">{forTeam ? TEAM_TEXT : WORKSPACE_TEXT}</p>
       </div>
+
+      {unavailable && (
+        <Alert variant="info">
+          <p className="text-sm">{TEAM_NOT_YET_TEXT}</p>
+        </Alert>
+      )}
 
       {error && (
         <Alert variant="danger">

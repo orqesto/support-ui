@@ -116,10 +116,23 @@ describe('SLA config service (minutes, thread targets by priority)', () => {
       rows: [],
       supportsThreadPriority: false,
       supportsFieldSave: false,
+      teamId: null,
     });
     expect(
       normaliseSlaConfig([null, 3, { type: 'x' }, { type: 'ticket', key: 'low' }]).rows
     ).toEqual([]);
+  });
+
+  it("names the team only when every row says the same team (a team's list)", () => {
+    const forTeam = (team: unknown) => newBackend.map((row) => ({ ...row, departmentId: team }));
+    expect(normaliseSlaConfig(forTeam(5)).teamId).toBe(5);
+    // CONTROL: the workspace's list, a mixed list and a non-number name no team.
+    expect(normaliseSlaConfig(newBackend).teamId).toBeNull();
+    expect(normaliseSlaConfig([...forTeam(5), ...newBackend]).teamId).toBeNull();
+    expect(
+      normaliseSlaConfig([...forTeam(5).slice(0, 1), ...forTeam(6).slice(1)]).teamId
+    ).toBeNull();
+    expect(normaliseSlaConfig(forTeam('5')).teamId).toBeNull();
   });
 
   describe('L1: Save sends only the changed FIELD (backend with per-field flags)', () => {

@@ -11,6 +11,7 @@ import { RULE_TOGGLE_FAILED_MESSAGE } from '@/features/settings/ruleMessages';
 import { getApiErrorMessage } from '@/lib/errorMessages';
 import { toast } from '@/lib/toast';
 import { settingsPath } from '@/lib/settingsMap';
+import { SLAConfigSettings } from '../SLAConfigSettings';
 import { teamFilterPath } from '@/lib/teamFilterLink';
 
 const PAGE_SIZE = 50;
@@ -55,7 +56,9 @@ type RuleSwitch = { busyId: number | null; onSwitch: (row: TeamRuleRow, on: bool
 const stateCell = (row: TeamRuleRow, ruleSwitch: RuleSwitch | null) => {
   if (row.active === null) return '—';
   if (!ruleSwitch) {
-    return <Badge variant={row.active ? 'success' : 'secondary'}>{row.active ? 'On' : 'Off'}</Badge>;
+    return (
+      <Badge variant={row.active ? 'success' : 'secondary'}>{row.active ? 'On' : 'Off'}</Badge>
+    );
   }
   return (
     <Toggle
@@ -78,8 +81,27 @@ const columnsOf = (ruleSwitch: RuleSwitch | null): ColumnDef<TeamRuleRow>[] => [
 
 type Props = { teamId: number; flow: string; counted: boolean };
 
+/** A team's own SLA targets, edited here: the same editor as the workspace's, on the team's rows. */
+const TeamSlaTab = ({ teamId }: { teamId: number }) => {
+  const queryClient = useQueryClient();
+  return (
+    <div data-testid="team-rules-sla">
+      <SLAConfigSettings
+        teamId={teamId}
+        onStored={() =>
+          void queryClient.invalidateQueries({ queryKey: ['team-rule-summary', teamId] })
+        }
+      />
+    </div>
+  );
+};
+
+/** One flow's rules on a team. SLA targets are edited in place; the rest are listed. */
+export const TeamRulesTab = (props: Props) =>
+  props.flow === 'sla' ? <TeamSlaTab teamId={props.teamId} /> : <TeamRulesList {...props} />;
+
 /** One flow's rules on a team, with an optional "Never fired" filter and paging. */
-export const TeamRulesTab = ({ teamId, flow, counted }: Props) => {
+const TeamRulesList = ({ teamId, flow, counted }: Props) => {
   const [neverFired, setNeverFired] = useState(false);
   const [page, setPage] = useState(1);
   const filter = counted && neverFired;
