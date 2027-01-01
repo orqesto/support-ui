@@ -261,7 +261,6 @@ export const SettingsPage = () => {
           onTabChange={handleTabChange}
           variant="default"
           size="md"
-          fullWidth
         >
           {activeTab?.advanced && (
             // On SSO / SCIM: switching Advanced off leaves the tab it just hid.

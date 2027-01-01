@@ -34,23 +34,23 @@ vi.mock('@/components/ui/Tabs', () => ({
   Tabs: ({
     tabs,
     activeTab,
-    fullWidth,
+    variant,
     children,
   }: {
     tabs: Array<{ id: string; label: string }>;
     activeTab: string;
-    fullWidth?: boolean;
+    variant?: 'default' | 'simple';
     children?: ReactNode;
   }) => (
     <div>
-      <nav data-testid={fullWidth ? 'page-tabs' : 'section-tabs'} data-active={activeTab}>
+      <nav data-testid={variant === 'simple' ? 'section-tabs' : 'page-tabs'} data-active={activeTab}>
         {tabs.map((tab) => (
           <span key={tab.id} data-id={tab.id}>
             {tab.label}
           </span>
         ))}
       </nav>
-      {fullWidth ? children : null}
+      {variant === 'simple' ? null : children}
     </div>
   ),
 }));

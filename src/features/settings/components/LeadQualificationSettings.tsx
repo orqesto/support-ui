@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2, Info, ArrowRight, Zap, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
+import { DEFAULT_LEAD_CONFIG, withLeadDefaults } from './leadConfigDefaults';
 import { LeadMissingDepartmentsWarning, LeadSettingsHeader } from './LeadSettingsParts';
 import {
   organizationService,
@@ -23,16 +24,6 @@ const PRIORITY_OPTIONS = ['high', 'medium', 'low'] as const;
 const inputCls =
   'px-3 py-2 w-full rounded-md border bg-input text-foreground border-border focus:outline-none focus:ring-2 focus:ring-primary text-sm';
 const labelCls = 'block text-xs font-medium text-muted-foreground mb-1';
-
-const DEFAULT_CONFIG: OrgLeadConfig = {
-  // Empty, not ['sales']: the opt-in is now a list of department IDs, and this component
-  // cannot know an id before `useDepartments()` resolves. The server sends the real default.
-  departments: [],
-  requiredContactFields: ['name', 'email'],
-  autoMarkNewSenders: false,
-  qualificationFields: [],
-  categories: [],
-};
 
 export const LeadQualificationSettings = () => {
   const { data: depts, teamsEnabled: teamsMode } = useDepartments();
@@ -57,7 +48,7 @@ export const LeadQualificationSettings = () => {
   const isEnabled = (dept: { id: number; slug: string }): boolean =>
     config.departments.some((entry) => entry === dept.id || entry === dept.slug);
 
-  const [config, setConfig] = useState<OrgLeadConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<OrgLeadConfig>(DEFAULT_LEAD_CONFIG);
   // Digest recipients are edited as a raw comma-separated string; parsed to an
   // array only at save time so typing commas/spaces doesn't fight the state.
   const [recipientsInput, setRecipientsInput] = useState('');
@@ -87,7 +78,7 @@ export const LeadQualificationSettings = () => {
     organizationService
       .getLeadConfig()
       .then((cfg) => {
-        setConfig(cfg);
+        setConfig(withLeadDefaults(cfg));
         setRecipientsInput((cfg.digestRecipients ?? []).join(', '));
       })
       .catch((err) =>
