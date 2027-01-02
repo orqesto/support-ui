@@ -34,7 +34,6 @@ vi.mock('@/components/ui/Tabs', () => ({
     children?: React.ReactNode;
     variant?: string;
     size?: string;
-    fullWidth?: boolean;
   }) => (
     <div>
       <nav data-testid="settings-tabs">

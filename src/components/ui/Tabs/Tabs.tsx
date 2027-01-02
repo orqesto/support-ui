@@ -19,7 +19,6 @@ type TabsProps<T extends string = string> = {
   size?: 'sm' | 'md' | 'lg';
   showIcons?: boolean;
   showLabels?: boolean;
-  fullWidth?: boolean;
   children?: React.ReactNode;
 };
 
@@ -31,13 +30,12 @@ export const Tabs = <T extends string = string>({
   size = 'md',
   showIcons = true,
   showLabels = true,
-  fullWidth = false,
   children,
 }: TabsProps<T>) => {
   // Size classes
   const sizeClasses = {
     sm: 'px-2 py-2 text-xs',
-    md: 'px-1 py-2 sm:px-2 sm:py-3 md:px-4 md:py-4 text-[10px] sm:text-xs md:text-sm',
+    md: 'px-1 py-2 sm:px-2 sm:py-3 md:px-2 md:py-4 text-[10px] sm:text-xs md:text-sm',
     lg: 'px-4 py-4 text-sm md:text-base',
   };
 
@@ -89,7 +87,8 @@ export const Tabs = <T extends string = string>({
     <Card>
       <CardContent className="overflow-visible p-0">
         <div className="overflow-visible border-b">
-          <div className="flex">
+          {/* Tabs that do not fit go to the next row: a name is never cut, on any width. */}
+          <div className="flex flex-wrap">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               return (
@@ -99,7 +98,7 @@ export const Tabs = <T extends string = string>({
                   onClick={() => !tab.disabled && onTabChange(tab.id)}
                   title={tab.description ?? tab.label}
                   disabled={tab.disabled}
-                  className={`${fullWidth ? 'flex-1' : ''} h-auto rounded-none items-center justify-center gap-1 sm:gap-2 ${
+                  className={`h-auto rounded-none items-center justify-center gap-1 sm:gap-2 ${
                     sizeClasses[size]
                   } border-b-2 transition-colors min-w-0 ${
                     activeTab === tab.id
@@ -108,9 +107,7 @@ export const Tabs = <T extends string = string>({
                   }`}
                 >
                   {showIcons && Icon && <Icon className={`${iconSizeClasses[size]} shrink-0`} />}
-                  {showLabels && (
-                    <span className="font-medium truncate hidden sm:block">{tab.label}</span>
-                  )}
+                  {showLabels && <span className="font-medium">{tab.label}</span>}
                   {tab.badge !== undefined && (
                     <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-primary/10 text-primary">
                       {tab.badge}
