@@ -1,3 +1,4 @@
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -63,5 +64,17 @@ describe('TeamPlanNotice', () => {
   ])('shows nothing when %s', (_name, plan) => {
     const { container } = renderNotice(plan as TeamPlan | null | undefined);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('HIPAA mode', () => {
+  afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
+  it.each([true, false])('mode %s: an upgrade is offered only when off', (on) => {
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    billing = !on;
+    renderNotice({ activeTeams: 2, teamLimit: 1, overLimit: true });
+    const text = screen.getByTestId('team-plan-notice').textContent;
+    expect(text).toContain(on ? 'Switch some off.' : 'Upgrade or switch some off.');
+    expect(/upgrade/i.test(text)).toBe(!on);
   });
 });

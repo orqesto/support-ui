@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { JiraIntegrationCard } from '@/features/settings/components/integrations/JiraIntegrationCard';
+import { HipaaOffConnections } from '@/features/settings/components/HipaaOffConnections';
 import type { AlertState } from '@/features/settings/components/integrations/types';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { integrationsService, type Integration } from '@/services/integrations.service';
 import { logger } from '@/lib/logger';
@@ -8,6 +10,7 @@ import { logger } from '@/lib/logger';
 export const TicketAutomationSettings = () => {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [loading, setLoading] = useState(true);
+  const hipaaMode = useHipaaMode();
   const [alertDialog, setAlertDialog] = useState<AlertState>({
     open: false,
     title: '',
@@ -52,11 +55,20 @@ export const TicketAutomationSettings = () => {
       </div>
 
       {/* Jira Integration */}
-      <JiraIntegrationCard
-        integrations={integrations}
-        onRefresh={fetchIntegrations}
-        onShowAlert={setAlertDialog}
-      />
+      {hipaaMode ? (
+        <HipaaOffConnections
+          title="Jira"
+          integrations={integrations.filter((integration) => integration.type === 'jira')}
+          onRefresh={fetchIntegrations}
+          onShowAlert={setAlertDialog}
+        />
+      ) : (
+        <JiraIntegrationCard
+          integrations={integrations}
+          onRefresh={fetchIntegrations}
+          onShowAlert={setAlertDialog}
+        />
+      )}
 
       <AlertDialog
         open={alertDialog.open}

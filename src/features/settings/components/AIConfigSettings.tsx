@@ -1,3 +1,5 @@
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useCallback, useState } from 'react';
 import { AIProvidersSettings } from './AIProvidersSettings';
 import { AiDraftsOffNotice } from './AiDraftsOffNotice';
@@ -36,6 +38,7 @@ type AIConfigSettingsProps = {
  * The tab shows to anyone who may see at least one (see SettingsPage).
  */
 export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
+  const hipaaMode = useHipaaMode();
   const { isAdmin, isOrgAdmin, hasAnyPermission, hasPermission } = usePermissions();
   const canViewAi = hasPermission(Permission.VIEW_AI_SETTINGS);
   // Learning activity: anyone who can act on at least one suggestion domain. An admin always
@@ -91,7 +94,11 @@ export const AIConfigSettings = ({ section }: AIConfigSettingsProps = {}) => {
           )}
           {active === 'documentation' && (
             <div className="space-y-6">
-              <ConfluenceCatalogSection refreshSignal={kbVersion} onKbChange={bumpKb} />
+              {hipaaMode ? (
+                <HipaaOffNote what="Confluence" detail="Pages already added stay readable." />
+              ) : (
+                <ConfluenceCatalogSection refreshSignal={kbVersion} onKbChange={bumpKb} />
+              )}
               <KnowledgeMarketsSection refreshSignal={kbVersion} />
               <DocumentationSettings refreshSignal={kbVersion} onKbChange={bumpKb} />
             </div>

@@ -1,3 +1,4 @@
+import { isHipaaBlocked } from '@/lib/hipaa';
 import type { components } from '@/types/generated/api';
 
 type ReplyNotDelivered = components['schemas']['ReplyNotDelivered'];
@@ -38,8 +39,9 @@ export const resolveSendFailureMessage = (err: unknown): string => {
  * The reply endpoint's 502 for a reply that was SAVED and not delivered (the contract's
  * ReplyNotDelivered): the saved reply's event and whether it may have gone out anyway. This is
  * what the `send-failed` socket event says too — read from the answer so a dropped socket cannot
- * hide it. Null for every other failure (a proxy's 502 names no event). Anything but an explicit
- * `uncertain: false` counts as uncertain: the agent is then warned before sending again.
+ * hide it. HIPAA mode answers the same body with 403 (the mail server is not approved). Null for
+ * every other failure (a proxy's 502 names no event). Anything but an explicit `uncertain: false`
+ * counts as uncertain: the agent is then warned before sending again.
  */
 export const replyNotDelivered = (
   err: unknown
@@ -64,8 +66,8 @@ export const replyNotDelivered = (
     data?: Partial<Record<keyof ReplyNotDelivered, unknown>> | null;
   };
   const eventId = data?.eventId;
-  if (status !== 502 || typeof eventId !== 'number' || !Number.isInteger(eventId) || eventId <= 0)
-    return null;
+  if (status !== 502 && !isHipaaBlocked(err)) return null;
+  if (typeof eventId !== 'number' || !Number.isInteger(eventId) || eventId <= 0) return null;
   const uncertain = data?.uncertain !== false;
   const sentence = typeof data?.error === 'string' ? data.error.trim() : '';
   return {

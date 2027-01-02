@@ -1,3 +1,6 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
+import { isHipaaBlockedType } from '@/components/shared/HipaaOffNote';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { messageService, type ReplyAssignIntent } from '@/services/message.service';
 import type { Message } from '@/types';
@@ -176,10 +179,18 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
     return () => clearInterval(timer);
   }, [message.whatsappWindow]);
 
+  // HIPAA mode: a reply on this channel would be refused. Notes stay, and so does what is typed.
+  const hipaaMode = useHipaaMode();
+  const channelOff = hipaaMode && isHipaaBlockedType(message.channel);
+
   const composerWindow = useMemo(
     () => {
       // A replyBlock (e.g. a Zendesk-imported Telegram thread) outranks the WhatsApp
       // window: channels never overlap, and the block is unconditional, not a countdown.
+      if (channelOff) {
+        const off = resolveReplyBlock({ reason: 'hipaa', message: HIPAA_OFF_TEXT }, composerMode);
+        if (off.blocked) return off;
+      }
       const block = resolveReplyBlock(message.replyBlock, composerMode);
       if (block.blocked) return block;
       // A website chat with no email account to reply from, or whose visitor left no email: read
@@ -198,6 +209,7 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
     [
       message.whatsappWindow,
+      channelOff,
       message.replyBlock,
       message.channel,
       message.sender,
@@ -257,7 +269,7 @@ export function useReplyComposerState(message: Message, composerMode: 'reply' | 
     setFromChoice,
     composerWindow,
     // No reply can be sent, whatever the composer's mode (useReplySend's guards).
-    noChatReply: resolveChatReplyBlock(message, 'reply', chatAccountState).blocked,
+    noChatReply: channelOff || resolveChatReplyBlock(message, 'reply', chatAccountState).blocked,
     // A chat with no email account: the picker's accounts, what it shows, the setter (null = none).
     chatAccountPicker:
       // Not when the visitor left no email: no account would reach them.

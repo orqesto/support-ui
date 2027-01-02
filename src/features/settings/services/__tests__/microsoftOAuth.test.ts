@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const post = vi.fn<(url: string, body?: unknown, options?: { timeout?: number }) => Promise<unknown>>();
+const post =
+  vi.fn<(url: string, body?: unknown, options?: { timeout?: number }) => Promise<unknown>>();
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
     post: (url: string, body?: unknown, options?: { timeout?: number }) => post(url, body, options),
@@ -24,7 +25,9 @@ const { microsoftOAuthService, MICROSOFT_CALLBACK_TIMEOUT_MS } = await import(
 const { gmailOAuthService } = await import('../gmail-oauth.service');
 const { announceGmailOAuthCode } = await import('../gmailOAuthHandoff');
 const { microsoftHandoff } = await import('@/lib/oauthHandoff');
-const { classifyMicrosoftReturn, microsoftFailure, MICROSOFT_FAILURE_KINDS } = await import('@/lib/microsoftOAuthFailures');
+const { classifyMicrosoftReturn, microsoftFailure, MICROSOFT_FAILURE_KINDS } = await import(
+  '@/lib/microsoftOAuthFailures'
+);
 
 const AUTH = 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?state=m1';
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -263,6 +266,8 @@ describe('what each refusal says', () => {
     [400, 'MICROSOFT_NO_REFRESH_TOKEN', 'permissions', /every permission/],
     [400, 'MICROSOFT_NO_MAILBOX', 'no_mailbox', /has no mailbox/],
     [403, 'PERMISSION_DENIED', 'no_permission', /not allowed to connect/],
+    [403, undefined, 'no_permission', /not allowed to connect/],
+    [403, 'HIPAA_MODE_BLOCKED', 'hipaa_off', /Off in HIPAA mode/],
     [404, undefined, 'not_found', /no longer in this workspace/],
     [500, undefined, 'unclear', /Check the list/],
     [503, undefined, 'unclear', /Check the list/],

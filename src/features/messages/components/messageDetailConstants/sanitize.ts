@@ -291,7 +291,9 @@ export function proxyRemoteImages(
   html: string,
   eventId: number,
   apiBaseUrl: string,
-  organizationId?: number | null
+  organizationId?: number | null,
+  /** HIPAA mode: the server refuses remote pictures, so they are never asked for. cid: stays. */
+  blockRemote = false
 ): string {
   // ⛔ The workspace has to be IN THE URL. A browser loads these `<img>` urls itself, with no
   // axios interceptor, so `X-Organization-Context` — the only carrier a global admin's org
@@ -327,7 +329,8 @@ export function proxyRemoteImages(
         return `${prefix}"${inline}"`;
       }
 
-      if (!/^https?:\/\//i.test(src)) return whole;
+      // HIPAA mode: left as it is, so the sanitizer (which keeps only `?cid=`) removes the picture.
+      if (blockRemote || !/^https?:\/\//i.test(src)) return whole;
       const proxied = `${base}?src=${encodeURIComponent(decodeHtmlEntities(src))}`;
       return `${prefix}"${proxied}"`;
     }

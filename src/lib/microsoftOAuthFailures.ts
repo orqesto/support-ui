@@ -1,4 +1,5 @@
 import { apiErrorMessage, apiErrorStatus } from '@/lib/apiError';
+import { isHipaaBlocked } from '@/lib/hipaa';
 
 /**
  * Why a Microsoft 365 sign-in did not connect the mailbox, in our own words. Microsoft's
@@ -23,16 +24,16 @@ const FAILURE_TEXT = {
     'This mailbox already had a free trial in another workspace. Choose a plan to connect it. Free is fine too.',
   imap_off:
     'Microsoft does not let Odly open this mailbox. Ask your Microsoft 365 administrator to switch on IMAP for it, wait a few minutes, then start again.',
-  temporary:
-    'Microsoft is not answering right now. Nothing was saved. Try again in a few minutes.',
+  temporary: 'Microsoft is not answering right now. Nothing was saved. Try again in a few minutes.',
   not_configured:
     'This server is not set up for Microsoft 365 mailboxes. Ask the person who runs it.',
   expired: 'This sign-in is too old or was already used. Start again.',
   permissions:
     'Microsoft did not give Odly every permission it needs. Start again and accept all of them, or ask your Microsoft 365 administrator to allow them.',
-  no_mailbox:
-    'This Microsoft account has no mailbox. Start again with an account that has one.',
+  no_mailbox: 'This Microsoft account has no mailbox. Start again with an account that has one.',
   no_permission: 'You are not allowed to connect mailboxes here. Ask a workspace admin.',
+  hipaa_off:
+    'Off in HIPAA mode: this server is not allowed to connect to Microsoft 365. Ask the person who runs it.',
   not_found: 'This mailbox is no longer in this workspace. Connect it as a new one.',
   popup_blocked: 'Your browser blocked the Microsoft window.',
   cancelled: 'The sign-in was stopped. Nothing was connected.',
@@ -75,6 +76,8 @@ const kindOf = (error: unknown): MicrosoftFailureKind => {
   const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
   const known = typeof code === 'string' ? KIND_OF_CODE[code] : undefined;
   if (known) return known;
+  // Before the status: this 403 says nothing about the person's rights.
+  if (isHipaaBlocked(error)) return 'hipaa_off';
   const status = apiErrorStatus(error);
   if (status === 403) return 'no_permission';
   if (status === 404) return 'not_found';

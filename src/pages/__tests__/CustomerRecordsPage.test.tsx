@@ -5,8 +5,9 @@
  * chose "stored on load, live on demand" precisely so a page could exist without reversing SC1,
  * and a regression there is invisible to the eye — the page looks identical either way.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 
@@ -635,5 +636,27 @@ describe('CustomerRecordsPage', () => {
 
     expect(await screen.findByText(/could not be opened/i)).toBeInTheDocument();
     expect(getById).not.toHaveBeenCalled();
+  });
+});
+
+describe('HIPAA mode', () => {
+  afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
+  it.each([true, false])('mode %s: stored records stay; nothing is asked for when on', async (on) => {
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    renderPage();
+    expect(await screen.findByText('137416')).toBeInTheDocument();
+    expect(lookupOptions).toHaveBeenCalledTimes(on ? 0 : 1);
+    expect(screen.queryByText('Custom APIs: Off in HIPAA mode') !== null).toBe(on);
+    expect(screen.queryByPlaceholderText('Reference') === null).toBe(on);
+  });
+
+  it('switched on after the page opened: the box goes and Refresh asks for nothing', async () => {
+    renderPage();
+    await screen.findByPlaceholderText('Reference');
+    act(() => useHipaaModeStore.setState({ hipaaMode: true, settled: true }));
+    expect(screen.queryByPlaceholderText('Reference')).toBeNull();
+    const refresh = screen.queryByRole('button', { name: /Refresh/ });
+    if (refresh) fireEvent.click(refresh);
+    expect(run).not.toHaveBeenCalled();
   });
 });

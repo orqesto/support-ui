@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -35,7 +36,10 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useHipaaModeStore.setState({ hipaaMode: false });
+});
 beforeEach(() => {
   isLoading = false;
   version = { selfHostedDeployment: false };
@@ -71,5 +75,15 @@ describe('PlatformBilling', () => {
 
     expect(screen.queryByText('plan catalog')).not.toBeInTheDocument();
     expect(screen.queryByText('Plans & Pricing')).not.toBeInTheDocument();
+  });
+});
+
+describe('HIPAA mode', () => {
+  it.each([true, false])('mode %s: Stripe prices only when off', (on) => {
+    version = { selfHostedDeployment: false };
+    useHipaaModeStore.setState({ hipaaMode: on });
+    renderPage();
+    expect(screen.queryByText('stripe mapping') === null).toBe(on);
+    expect(screen.queryByText('Stripe prices: Off in HIPAA mode') !== null).toBe(on);
   });
 });

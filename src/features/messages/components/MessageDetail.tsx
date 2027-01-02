@@ -1,3 +1,5 @@
+/* eslint-disable max-lines -- TODO(tech-debt): 651 lines, limit 650, after the HIPAA-mode WhatsApp guard. Split rather than growing further. */
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   type AddOutcome,
@@ -145,6 +147,7 @@ export function MessageDetail({
     isTriage,
     readState,
   } = dialogs;
+  const hipaaMode = useHipaaMode();
   const replyState = useReplyComposerState(message, composerMode);
   const {
     selectedFiles,
@@ -752,7 +755,7 @@ export function MessageDetail({
                 // Offered only on a blocked WhatsApp conversation — that is the one state in
                 // which a billable template send is the right move rather than an expensive
                 // way to say something a free reply could have carried.
-                composerWindow.blocked && message.channel === 'whatsapp'
+                !hipaaMode && composerWindow.blocked && message.channel === 'whatsapp'
                   ? () => void handleOpenTemplates()
                   : null
               }

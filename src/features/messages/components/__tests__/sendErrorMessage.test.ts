@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSendFailureMessage } from '@/features/messages/components/sendErrorMessage';
+import {
+  replyNotDelivered,
+  resolveSendFailureMessage,
+} from '@/features/messages/components/sendErrorMessage';
 
 /**
  * What an agent is told when a send fails.
@@ -9,8 +12,7 @@ import { resolveSendFailureMessage } from '@/features/messages/components/sendEr
  * the agent needs to know a template is the only way through. The BE already sends that
  * copy on a 409 — this decides whether it survives to the screen.
  */
-const err = (message: string, status?: number) =>
-  Object.assign(new Error(message), { status });
+const err = (message: string, status?: number) => Object.assign(new Error(message), { status });
 
 const GENERIC = 'Failed to send. Please try again.';
 const WINDOW_CLOSED =
@@ -52,5 +54,33 @@ describe('resolveSendFailureMessage', () => {
   it('falls back to generic when a 4xx carries an empty message', () => {
     // An empty string must not render as a blank error box.
     expect(resolveSendFailureMessage(err('', 422))).toBe(GENERIC);
+  });
+});
+
+describe('replyNotDelivered: a reply that was saved and refused in HIPAA mode', () => {
+  const refused = (status: number, data: Record<string, unknown>) =>
+    Object.assign(new Error('x'), { status, data });
+  const body = {
+    error: 'Off in HIPAA mode',
+    code: 'HIPAA_MODE_BLOCKED',
+    eventId: 7,
+    uncertain: false,
+    retryable: false,
+    warnings: ['files_not_stored'],
+  };
+
+  it('names the saved reply, says why, offers no retry and keeps the files warning', () => {
+    expect(replyNotDelivered(refused(403, body))).toEqual({
+      eventId: 7,
+      uncertain: false,
+      sentence: 'Off in HIPAA mode',
+      retryable: false,
+      filesNotStored: true,
+    });
+  });
+
+  it('is null when nothing was saved, and for any other 403', () => {
+    expect(replyNotDelivered(refused(403, { ...body, eventId: undefined }))).toBeNull();
+    expect(replyNotDelivered(refused(403, { ...body, code: 'PERMISSION_DENIED' }))).toBeNull();
   });
 });

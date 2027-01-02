@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { AlertTriangle, CheckCircle, Inbox, Loader2, Mail, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -27,6 +29,7 @@ export const DashboardQuickActions = ({
   noNewMessagesInfo,
   onIngest,
 }: Props) => {
+  const hipaaMode = useHipaaMode();
   const blockedByActive =
     isProcessing || processingStatus === 'processing' || processingStatus === 'complete';
 
@@ -46,13 +49,15 @@ export const DashboardQuickActions = ({
         ? 'Wait for widget to close'
         : '';
 
-  const telegramTitle = !hasTelegramIntegrations
-    ? 'No Telegram integration configured'
-    : isProcessing || processingStatus === 'processing'
-      ? 'Processing already in progress'
-      : processingStatus === 'complete'
-        ? 'Wait for widget to close'
-        : '';
+  const telegramTitle = hipaaMode
+    ? HIPAA_OFF_TEXT
+    : !hasTelegramIntegrations
+      ? 'No Telegram integration configured'
+      : isProcessing || processingStatus === 'processing'
+        ? 'Processing already in progress'
+        : processingStatus === 'complete'
+          ? 'Wait for widget to close'
+          : '';
 
   return (
     <Card>
@@ -124,7 +129,7 @@ export const DashboardQuickActions = ({
             variant="outline"
             onClick={() => onIngest('telegram')}
             isLoading={ingesting === 'telegram'}
-            disabled={!hasTelegramIntegrations || blockedByActive}
+            disabled={hipaaMode || !hasTelegramIntegrations || blockedByActive}
             className="w-full"
             title={telegramTitle}
           >

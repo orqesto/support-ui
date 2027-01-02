@@ -16,6 +16,7 @@ import { Button } from './components/ui/Button';
 import { LoadingRing } from './components/ui/LoadingRing';
 import { AppShellRoute } from './components/layout/AppShellRoute';
 import { useBackendVersion } from './hooks/useBackendVersion';
+import { isHipaaBlocked } from './lib/hipaa';
 import NotFoundPage from './pages/NotFoundPage';
 import { userService } from './services/user.service';
 import { useAuthStore } from './stores/authStore';
@@ -219,8 +220,8 @@ const AppRoutes = () => {
           if (status === 401) {
             // Expired: what was typed stays 24 hours for the same person.
             logout({ keepDrafts: true });
-          } else if (status === 403) {
-            // Refused: access was removed, so the drafts go too.
+          } else if (status === 403 && !isHipaaBlocked(err)) {
+            // Refused: access was removed, so the drafts go too. (A HIPAA block is not a refusal.)
             logout();
           } else if (status === 402) {
             // Subscription inactive. Retrying cannot help — payment state will not

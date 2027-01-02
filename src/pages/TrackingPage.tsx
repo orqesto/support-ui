@@ -7,6 +7,8 @@
 // validates the token query param. We still surface them in the URL so the
 // link self-describes and looks trustworthy in email previews.
 
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useCallback, useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -363,6 +365,7 @@ export const TrackingPage = () => {
     | { kind: 'ok'; data: TrackingPayload }
   >({ kind: 'loading' });
 
+  const hipaaMode = useHipaaMode();
   const [replyText, setReplyText] = useState('');
   const [replyState, setReplyState] = useState<ReplyState>({ kind: 'idle' });
 
@@ -448,6 +451,8 @@ export const TrackingPage = () => {
   };
 
   useEffect(() => {
+    // HIPAA mode: tracking is off, so nothing is asked for.
+    if (hipaaMode) return;
     // Preview mode short-circuits the fetch — render the mock payload so
     // designers/sales can demo the page at /track/:orgSlug/:deptSlug.
     if (isPreview) {
@@ -488,7 +493,7 @@ export const TrackingPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [token, conversationId, isPreview]);
+  }, [token, conversationId, isPreview, hipaaMode]);
 
   /**
    * Keep the page current while it is open.
@@ -501,9 +506,23 @@ export const TrackingPage = () => {
    */
   const loaded = state.kind === 'ok';
   const refreshNow = useCallback(() => void refetch(), [refetch]);
-  useVisiblePolling(refreshNow, !isPreview && Boolean(token) && loaded, TRACKING_REFRESH_MS, {
+  // HIPAA mode: the tracking page is off, so nothing is fetched.
+  useVisiblePolling(refreshNow, !hipaaMode && !isPreview && Boolean(token) && loaded, TRACKING_REFRESH_MS, {
     immediate: false,
   });
+
+  if (hipaaMode) {
+    return (
+      <div className="surface-light flex justify-center items-center px-4 min-h-screen bg-background">
+        <div className="w-full max-w-md p-6 text-center bg-card rounded-lg shadow-sm">
+          <h1 className="font-display text-lg font-medium text-foreground">{HIPAA_OFF_TEXT}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This page is not available. Reply to our email if you need help.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (state.kind === 'loading') {
     return (

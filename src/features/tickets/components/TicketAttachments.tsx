@@ -1,3 +1,5 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { HIPAA_OFF_TEXT } from '@/lib/hipaa';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Paperclip, Download, File as FileIcon, Trash2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -27,7 +29,12 @@ type TicketAttachmentsProps = {
   onCountChange?: (count: number) => void;
 };
 
+/** Its bytes live in Jira. */
+const isJiraHosted = (attachment: Attachment): boolean =>
+  Boolean(attachment.externalId) && attachment.url.startsWith('http');
+
 export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachmentsProps) => {
+  const hipaaMode = useHipaaMode();
   // From the last read of this ticket (seededState): a tab switch draws the files at once.
   const [attachments, setAttachments, attachmentsSeeded] = useSeededState<Attachment[]>(
     ['ticket', ticketId, 'attachments'],
@@ -102,14 +109,16 @@ export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachments
   */
   useEffect(() => {
     let cancelled = false;
-    setImageBlobUrls(heldThumbnails(attachments));
-    void loadThumbnails(attachments).then((urls) => {
+    // HIPAA mode: Jira is off, so its files are not asked for (each would be refused).
+    const readable = hipaaMode ? attachments.filter((file) => !isJiraHosted(file)) : attachments;
+    setImageBlobUrls(heldThumbnails(readable));
+    void loadThumbnails(readable).then((urls) => {
       if (!cancelled) setImageBlobUrls(urls);
     });
     return () => {
       cancelled = true;
     };
-  }, [attachments]);
+  }, [attachments, hipaaMode]);
 
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) {
@@ -153,7 +162,11 @@ export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachments
 
   const handleDownload = async (attachment: Attachment) => {
     try {
-      const isJira = attachment.externalId && attachment.url.startsWith('http');
+      const isJira = isJiraHosted(attachment);
+      if (isJira && hipaaMode) {
+        toast.error(HIPAA_OFF_TEXT);
+        return;
+      }
       const path = isJira
         ? `/api/attachments/jira/${attachment.id}/download`
         : `/api/attachments/${attachment.id}/download`;
@@ -260,19 +273,20 @@ export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachments
                   </p>
                 </div>
                 <div className="flex gap-0.5 items-center">
-                  {isPreviewable(attachment.mimeType) && (
-                    <Tooltip content="Preview" size="sm">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setPreviewAttachment(attachment)}
-                        aria-label="Preview"
-                        className={iconButton}
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </Button>
-                    </Tooltip>
-                  )}
+                  {isPreviewable(attachment.mimeType) &&
+                    !(hipaaMode && isJiraHosted(attachment)) && (
+                      <Tooltip content="Preview" size="sm">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setPreviewAttachment(attachment)}
+                          aria-label="Preview"
+                          className={iconButton}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </Button>
+                      </Tooltip>
+                    )}
                   <Tooltip content="Download" size="sm">
                     <Button
                       variant="ghost"
@@ -317,6 +331,7 @@ export const TicketAttachments = ({ ticketId, onCountChange }: TicketAttachments
         title={`Delete “${attachmentToDelete?.name ?? 'this file'}”?`}
         description={
           attachmentToDelete &&
+          !hipaaMode &&
           attachments.find((att) => att.id === attachmentToDelete.id)?.externalId
             ? 'It is also deleted from Jira. This can’t be undone.'
             : 'This can’t be undone.'

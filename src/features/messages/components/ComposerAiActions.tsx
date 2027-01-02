@@ -1,3 +1,4 @@
+import { HIPAA_OFF_TEXT, isHipaaBlocked } from '@/lib/hipaa';
 import { AiDraftNoteNotices } from '@/components/shared/AiDraftNoteNotices';
 import { FileAbsenceWarning } from '@/components/shared/FileAbsenceWarning';
 import { readDraftNote, type DraftNoteInfo } from '@/lib/aiDraftNote';
@@ -186,6 +187,8 @@ export function ComposerAiActions({
     // in the viewer's words: an agent is never sent to Settings.
     const refusal = refusalText(err);
     if (refusal) return refusal;
+    // HIPAA mode refused the saved provider: not a missing one.
+    if (isHipaaBlocked(err)) return HIPAA_OFF_TEXT;
     if (status === 429) return 'AI limit reached for now — try again shortly.';
     if (status === 403)
       return 'No AI provider is connected for this workspace. An admin can add one in Settings.';

@@ -11,6 +11,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { chooseOption, listOptions } from '@/test/chooseOption';
 
@@ -505,6 +506,18 @@ describe('Create ticket — one page for New ticket and a thread’s Create tick
       await user.click(createButton());
       await waitFor(() => expect(create).toHaveBeenCalled());
       expect(createdBody()).not.toHaveProperty('syncToJira');
+    });
+
+    it('HIPAA mode: no "Sync to Jira", even from a thread (control: the next test)', async () => {
+      useHipaaModeStore.setState({ hipaaMode: true, settled: true });
+      integrations.list = [{ type: 'jira', enabled: true }];
+      renderPage('/tickets/create?messageId=11');
+      await waitFor(() => expect(createButton()).not.toBeInactive());
+      const offered = screen.queryByText('Sync to Jira');
+      useHipaaModeStore.setState({ hipaaMode: false, settled: false });
+      expect(offered).toBeNull();
+      // The same page offers it once the mode is off: the saved Jira had been read.
+      expect(await screen.findByText('Sync to Jira')).toBeInTheDocument();
     });
 
     it('CONTROL: from a thread, "Sync to Jira" is offered and sent', async () => {

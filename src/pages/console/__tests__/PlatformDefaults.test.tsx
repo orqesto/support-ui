@@ -1,3 +1,4 @@
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import type { PlatformSettings, SecretStatus } from '@/services/platformSettings.service';
@@ -69,7 +70,7 @@ vi.mock('@/components/console/platformDefaults/OfflineTranslationCard', () => ({
   OfflineTranslationCard: () => null,
 }));
 vi.mock('@/components/console/platformDefaults/CommentConditionGateCard', () => ({
-  CommentConditionGateCard: () => null,
+  CommentConditionGateCard: () => <p>Model check card</p>,
 }));
 vi.mock('@/hooks/useBackendVersion', () => ({
   useBackendVersion: () => ({ data: { bedrockInstanceProfile: false }, isLoading: false }),
@@ -121,6 +122,21 @@ beforeEach(() => {
 });
 
 describe('PlatformDefaults', () => {
+  it('shows the four model checks, but not in HIPAA mode (the platform model is off)', () => {
+    render(<PlatformDefaults />);
+    expect(screen.getAllByText('Model check card')).toHaveLength(4);
+    cleanup();
+    useHipaaModeStore.setState({ hipaaMode: true });
+    try {
+      render(<PlatformDefaults />);
+      expect(screen.queryByText('Model check card')).toBeNull();
+      expect(screen.getByText('AI drafts')).toBeInTheDocument();
+    } finally {
+      cleanup();
+      useHipaaModeStore.setState({ hipaaMode: false });
+    }
+  });
+
   it('shows the knowledge-base capture setting (absent from this backend: says so)', () => {
     render(<PlatformDefaults />);
     expect(screen.getByText('Rewrite captured questions with AI')).toBeInTheDocument();
@@ -326,5 +342,15 @@ describe('PlatformDefaults on a backend without reasoning settings', () => {
     render(<PlatformDefaults />);
     expect(screen.getByText('Managed AI Defaults')).toBeInTheDocument();
     expect(screen.getByText(/not available on this server/i)).toBeInTheDocument();
+  });
+});
+
+describe('HIPAA mode', () => {
+  afterEach(() => useHipaaModeStore.setState({ hipaaMode: false, settled: false }));
+  it.each([true, false])('mode %s: the note about our AI', (on) => {
+    useHipaaModeStore.setState({ hipaaMode: on, settled: true });
+    render(<PlatformDefaults />);
+    expect(screen.queryByText('Odly AI: Off in HIPAA mode') !== null).toBe(on);
+    expect(screen.getByText('Managed AI Defaults')).toBeInTheDocument();
   });
 });

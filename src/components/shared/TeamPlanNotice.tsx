@@ -1,3 +1,4 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
 import { Link } from 'react-router-dom';
 import { useBackendVersion } from '@/hooks/useBackendVersion';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -20,6 +21,7 @@ export const TeamPlanNotice = ({
 }) => {
   const { hasPermission } = usePermissions();
   const { data: backendVersion } = useBackendVersion();
+  const hipaaMode = useHipaaMode();
   // /pricing is behind the billing gate and VIEW_SUBSCRIPTION (as TrialBanner): else a dead end.
   const canUpgrade =
     backendVersion?.billingEnabled === true && hasPermission(Permission.VIEW_SUBSCRIPTION);
@@ -28,8 +30,8 @@ export const TeamPlanNotice = ({
     <Alert variant="warning" role="status" label="Team plan limit">
       <AlertDescription>
         <span data-testid="team-plan-notice">
-          Your plan allows {teams(teamPlan.teamLimit)}; {teamPlan.activeTeams} are on. Upgrade or
-          switch some off.
+          Your plan allows {teams(teamPlan.teamLimit)}; {teamPlan.activeTeams} are on.{' '}
+          {hipaaMode ? 'Switch some off.' : 'Upgrade or switch some off.'}
         </span>
         {canUpgrade && (
           <>

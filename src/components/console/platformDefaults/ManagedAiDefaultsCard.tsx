@@ -224,7 +224,7 @@ export const ManagedAiDefaultsCard = ({
   const backendVersion = useBackendVersion();
   const instanceProfileKnown = backendVersion.data !== undefined;
   const allowInstanceProfile = instanceProfileKnown
-    ? backendVersion.data.bedrockInstanceProfile
+    ? (backendVersion.data.bedrockInstanceProfile ?? false)
     : true;
   const isOllama = provider === 'ollama';
   const baseUrlEditable = PROVIDERS_WITH_BASE_URL.includes(provider);

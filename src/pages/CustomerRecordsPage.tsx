@@ -1,3 +1,6 @@
+import { useHipaaMode } from '@/hooks/useHipaaMode';
+import { useHipaaModeStore } from '@/stores/hipaaModeStore';
+import { HipaaOffNote } from '@/components/shared/HipaaOffNote';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -180,6 +183,7 @@ export const CustomerRecordsPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const contactId = Number(id);
+  const hipaaMode = useHipaaMode();
 
   const [contact, setContact] = useState<ContactProfile | null>(null);
   const [records, setRecords] = useState<CustomApiStoredRecord[]>([]);
@@ -292,7 +296,9 @@ export const CustomerRecordsPage = () => {
     const [profile, stored, options] = await Promise.allSettled([
       contactService.getById(contactId),
       customApiLookupService.storedRecords(contactId),
-      customApiLookupService.lookupOptions('contact'),
+      useHipaaModeStore.getState().hipaaMode
+        ? Promise.resolve([])
+        : customApiLookupService.lookupOptions('contact'),
     ]);
 
     if (profile.status === 'fulfilled') {
@@ -355,7 +361,7 @@ export const CustomerRecordsPage = () => {
 
   const search = async () => {
     const value = reference.trim();
-    if (!value || manualLookups.length === 0) return;
+    if (hipaaMode || !value || manualLookups.length === 0) return;
     /**
      * ⛔ ONE IN FLIGHT AT A TIME. Audit pass 2: the original press was a `Button` with
      * `disabled={searching || !reference.trim()}`, and converting to the design-system
@@ -428,6 +434,7 @@ export const CustomerRecordsPage = () => {
   };
 
   const refresh = async () => {
+    if (hipaaMode) return;
     // Same bound as the box, and the same instrument: Refresh is a vendor call too.
     if (inFlight.current === contactId) return;
     inFlight.current = contactId;
@@ -509,7 +516,10 @@ export const CustomerRecordsPage = () => {
               <p className="text-[12px] text-muted-foreground">{LOOKUPS_NOT_ON_SERVER}</p>
             )}
 
-            {manualLookups.length > 0 && (
+            {hipaaMode && (
+              <HipaaOffNote what="Custom APIs" detail="Records already held stay readable below." />
+            )}
+            {!hipaaMode && manualLookups.length > 0 && (
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm">Check a reference</CardTitle>
@@ -569,7 +579,7 @@ export const CustomerRecordsPage = () => {
                   variant="outline"
                   size="sm"
                   onClick={() => void refresh()}
-                  disabled={searching}
+                  disabled={searching || hipaaMode}
                 >
                   <RefreshCw className="h-3 w-3 mr-1" aria-hidden />
                   {/*
