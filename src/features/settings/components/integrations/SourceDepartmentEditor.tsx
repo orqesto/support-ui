@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Building2, X, Loader2, MessageCircleReply, MessageCircleOff } from 'lucide-react';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { getApiErrorMessage } from '@/lib/errorMessages';
 import { departmentService, type Department } from '@/services/department.service';
 import {
   integrationsService,
@@ -41,6 +43,11 @@ const SWITCH_HELP: Record<Exclude<SourceAutoReplyKind, 'none'>, string> = {
     'setting does not affect the bot.',
 };
 
+const LOAD_FAILED_TEXT =
+  'The teams of this channel could not be loaded. Close the panel and open it again.';
+const SAVE_FAILED_TEXT = 'The teams could not be saved.';
+const SWITCH_FAILED_TEXT = 'Automatic replies could not be changed.';
+
 export const SourceDepartmentEditor = ({
   sourceId,
   onClose,
@@ -56,6 +63,11 @@ export const SourceDepartmentEditor = ({
   const [saving, setSaving] = useState(false);
   const [togglingLinkId, setTogglingLinkId] = useState<number | null>(null);
   const [teamsMode, setTeamsMode] = useState<boolean | undefined | null>(null);
+  // Why the last load, save or switch did not go through; the server's own words when it gave any
+  // (a team with no routing rule and no description cannot be linked, …).
+  const [error, setError] = useState<string | null>(null);
+  // The load failed: what is shown is not what is stored, so Save would overwrite the real links.
+  const [loadFailed, setLoadFailed] = useState(false);
   // Teams off: no team picker, only the channel's auto-reply switch (one team, one link).
   const teamsEnabled = deriveTeamsEnabled(teamsMode, allDepts);
 
@@ -90,6 +102,10 @@ export const SourceDepartmentEditor = ({
         }
       } catch (err) {
         logger.error('Failed to load teams:', err);
+        if (!ignore) {
+          setLoadFailed(true);
+          setError(getApiErrorMessage(err) ?? LOAD_FAILED_TEXT);
+        }
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -104,11 +120,13 @@ export const SourceDepartmentEditor = ({
 
   const handleSave = async () => {
     setSaving(true);
+    setError(null);
     try {
       await integrationsService.setSourceDepartments(sourceId, selected, defaultId);
       onSaved();
     } catch (err) {
       logger.error('Failed to save teams:', err);
+      setError(getApiErrorMessage(err) ?? SAVE_FAILED_TEXT);
     } finally {
       setSaving(false);
     }
@@ -116,6 +134,7 @@ export const SourceDepartmentEditor = ({
 
   const handleToggleAutoReply = async (link: SourceDepartmentLink) => {
     setTogglingLinkId(link.id);
+    setError(null);
     try {
       await integrationsService.updateSourceDepartmentLink(sourceId, link.id, {
         autoReplyEnabled: !link.autoReplyEnabled,
@@ -123,6 +142,7 @@ export const SourceDepartmentEditor = ({
       await refreshLinks();
     } catch (err) {
       logger.error('Failed to toggle auto-reply:', err);
+      setError(getApiErrorMessage(err) ?? SWITCH_FAILED_TEXT);
     } finally {
       setTogglingLinkId(null);
     }
@@ -226,12 +246,18 @@ export const SourceDepartmentEditor = ({
         </div>
       )}
 
+      {error && (
+        <Alert variant="danger" className="mt-3">
+          <p className="text-sm">{error}</p>
+        </Alert>
+      )}
+
       {!loading && (
         <div className="flex justify-end gap-2 mt-3">
           <Button variant="ghost" size="sm" onClick={onClose}>
             {teamsEnabled ? 'Cancel' : 'Close'}
           </Button>
-          {teamsEnabled && (
+          {teamsEnabled && !loadFailed && (
             <Button size="sm" onClick={() => void handleSave()} disabled={saving}>
               {saving && <Loader2 className="mr-1 w-3 h-3 animate-spin" />}
               Save
